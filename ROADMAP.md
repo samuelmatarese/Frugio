@@ -186,6 +186,8 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-26 | `@expo/vector-icons` (Feather, Material Community Icons) | Gratis, MIT; Icons liegen in der App |
 | 2026-11-26 | `zod` in der Edge Function (über `npm:zod@4`) | Gratis, MIT; läuft nur in der Edge Function, kommt nicht in die App |
 | 2026-11-26 | `expo-image` für die SVG-Grafiken des Kühlschranks aus Figma (`assets/fridge/`) | Gratis, MIT (Expo); zeigt SVG-Dateien an und kann sie einfärben, keine Dienste Dritter. Natives Modul: Development Build neu bauen |
+| 2026-11-26 | Auch manuell erfasste Artikel gehen zuerst in die Prüfübersicht; erst dort wird gespeichert | Entscheid des Teams; alle Erfassungsarten enden gleich (Nr. 10) |
+| 2026-11-26 | Texte von Frugio im Chat (Begrüssung, Antworten) sind selbst formuliert, nicht aus Figma | Vom Team bestätigt |
 | 2026-11-26 | Beispielfotos für Demos ohne Kamera (`assets/demo/`: fiktiver Kassenzettel und Etikett, selbst erstellt), geladen mit `expo-asset` | `expo-asset` gratis, MIT (Expo), war schon indirekt dabei. Die Kamera bleibt der normale Weg; «Beispielfoto verwenden» ist eine zusätzliche Möglichkeit. Keine echten Kassenbons im Repository |
 | 2026-11-26 | `react-native-web` und `@expo/metro-runtime` (nur Entwicklung, `npm run web`) | Gratis, MIT; nur um die Screens mit den Mocks im Browser anzuschauen. Kamera, Sprache und Erinnerungen gehen im Browser nicht; Abnahmen bleiben auf dem Handy |
 
@@ -225,8 +227,6 @@ Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen
 - Haltbarkeitstabelle: Milchprodukte im Kühlschrank neu «mindestens haltbar bis» statt «zu verbrauchen bis» (Joghurt, Käse, Butter wie in Figma). Frische Milch hat in der Schweiz teils «zu verbrauchen bis»; die echte KI kann das pro Produkt unterscheiden
 - Hinweis «Du hast davon noch …»: gleiches Produkt = gleiche Kategorie und ein Name enthält den anderen, ohne Mengenangaben (`// ASSUMPTION:` in `src/domain/inventory.ts`)
 - Kategorie-Vorschlag beim manuellen Erfassen über eine feste Wortliste (`src/domain/categorySuggestion.ts`), nicht über die KI
-- «Speichern» beim manuellen Erfassen führt wie alle Erfassungsarten in die Prüfübersicht; erst dort wird gespeichert. In Figma heisst der Knopf «Speichern». Passt das, oder soll manuell direkt gespeichert werden?
 - Sprechen: «Hinzufügen» im Chat speichert direkt (wie Figma). Die Artikel sind vorher sichtbar, «Bearbeiten» öffnet die Prüfübersicht (Nr. 10)
 - Löschen eines Artikels vor dem Speichern: in Figma gibt es dafür kein Symbol auf der Karte. Umgesetzt als «Aus dem Einkauf entfernen» in der Bearbeitungsansicht (Karte antippen)
-- Begrüssung und Antworten von Frugio im Chat («Was hast du eingekauft? …») sind selbst formuliert, nicht aus Figma
 
