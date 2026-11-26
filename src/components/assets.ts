@@ -2,17 +2,19 @@
 
 import type { Category } from '@/domain';
 
-/** Line icon per category (Figma «icon/…», 20 px). */
+import { ICON_SOURCES } from './Icon';
+
+/** Line icon per category (Figma «Icon/…»). */
 export const CATEGORY_ICONS: Record<Category, number> = {
-  readyMeals: require('../../assets/fridge/icon-pot.svg'),
-  other: require('../../assets/fridge/icon-dots.svg'),
-  dairy: require('../../assets/fridge/icon-milk.svg'),
-  meat: require('../../assets/fridge/icon-meat.svg'),
-  fish: require('../../assets/fridge/icon-fish.svg'),
-  vegetables: require('../../assets/fridge/icon-carrot.svg'),
-  fruit: require('../../assets/fridge/icon-apple.svg'),
-  sauces: require('../../assets/fridge/icon-jar.svg'),
-  drinks: require('../../assets/fridge/icon-bottle.svg'),
+  readyMeals: ICON_SOURCES.pot,
+  other: ICON_SOURCES.dots,
+  dairy: ICON_SOURCES.milk,
+  meat: ICON_SOURCES.meat,
+  fish: ICON_SOURCES.fish,
+  vegetables: ICON_SOURCES.carrot,
+  fruit: ICON_SOURCES.apple,
+  sauces: ICON_SOURCES.jar,
+  drinks: ICON_SOURCES.bottle,
 };
 
 /** Coloured compartment illustrations of the fridge (Figma «Illustration/…»). */
@@ -35,22 +37,27 @@ export const PRODUCT_ILLUSTRATIONS = {
   milk: { source: require('../../assets/illustrations/milk.svg'), width: 16, height: 28 },
   carrots: { source: require('../../assets/illustrations/carrots.svg'), width: 22, height: 29 },
   apple: { source: require('../../assets/illustrations/apple.svg'), width: 22.9, height: 26.1 },
+  chicken: { source: require('../../assets/illustrations/chicken.svg'), width: 25.6, height: 26 },
+  spinach: { source: require('../../assets/illustrations/spinach.svg'), width: 27, height: 21.5 },
+  toast: { source: require('../../assets/illustrations/toast.svg'), width: 26, height: 24.9 },
+  /** Recipe teaser on Home (Figma «Illustration/topf», 36 × 28). */
+  pot: { source: require('../../assets/illustrations/pot.svg'), width: 36, height: 28 },
 } as const;
 
 export const ICONS = {
-  alert: require('../../assets/icons/alert.svg'),
-  calendar: require('../../assets/icons/calendar.svg'),
-  check: require('../../assets/icons/check.svg'),
-  clock: require('../../assets/fridge/icon-clock-amber.svg'),
-  info: require('../../assets/fridge/icon-info.svg'),
-  leaf: require('../../assets/icons/leaf.svg'),
-  mic: require('../../assets/icons/mic.svg'),
-  minus: require('../../assets/icons/minus.svg'),
-  plus: require('../../assets/icons/plus.svg'),
-  receipt: require('../../assets/icons/receipt.svg'),
-  scan: require('../../assets/icons/scan.svg'),
-  search: require('../../assets/fridge/icon-search.svg'),
-  send: require('../../assets/icons/send.svg'),
+  alert: ICON_SOURCES.alert,
+  calendar: ICON_SOURCES.cal,
+  check: ICON_SOURCES.check,
+  clock: ICON_SOURCES.clock,
+  info: ICON_SOURCES.info,
+  leaf: ICON_SOURCES.leaf,
+  mic: ICON_SOURCES.mic,
+  minus: ICON_SOURCES.minus,
+  plus: ICON_SOURCES.plus,
+  receipt: ICON_SOURCES.receipt,
+  scan: ICON_SOURCES.scan,
+  search: ICON_SOURCES.search,
+  send: ICON_SOURCES.send,
 } as const;
 
 export const MASCOT = {

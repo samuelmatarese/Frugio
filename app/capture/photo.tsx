@@ -11,6 +11,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AiErrorPanel } from '@/components/AiErrorPanel';
+import { ICON_SOURCES } from '@/components/Icon';
 import { ScanFrame } from '@/components/ScanFrame';
 import { Button, Notice } from '@/components/ui';
 import { today, type RecognitionResult } from '@/domain';
@@ -23,11 +24,11 @@ import { de } from '@/strings/de';
 import { darkColors, radius, space, typography } from '@/theme';
 
 const ICON = {
-  x: require('../../assets/camera/icon-x.svg'),
-  check: require('../../assets/camera/icon-check.svg'),
-  flash: require('../../assets/camera/icon-flash.svg'),
-  image: require('../../assets/camera/icon-image.svg'),
-  pen: require('../../assets/camera/icon-pen.svg'),
+  x: ICON_SOURCES.x,
+  check: ICON_SOURCES.check,
+  flash: ICON_SOURCES.flash,
+  image: ICON_SOURCES.image,
+  pen: ICON_SOURCES.pen,
 };
 
 // ASSUMPTION: show «Kassenzettel erkannt» briefly before the review screen opens (not counted in the
@@ -184,7 +185,7 @@ export default function PhotoScreen() {
               {phase.kind === 'error' ? (
                 <AiErrorPanel error={phase.error} onRetry={() => setPhase({ kind: 'ready' })} />
               ) : (
-                <Notice text={de.photo.wrongFormat} tone="tomato" icon="alert-circle" />
+                <Notice text={de.photo.wrongFormat} tone="tomato" icon="alert" />
               )}
             </View>
           )}

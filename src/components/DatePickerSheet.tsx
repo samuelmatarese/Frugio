@@ -1,7 +1,6 @@
 // Calendar in a bottom sheet for the date field (Figma «06 · Manuell erfassen», «Icon/cal»).
 // Plain React Native, no extra library.
 
-import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, today as todayIso } from '@/domain';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
+
+import { Icon } from './Icon';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
@@ -53,11 +54,11 @@ export function DatePickerSheet({
         <View style={styles.handle} />
         <View style={styles.monthRow}>
           <Pressable onPress={() => shift(-1)} hitSlop={12} accessibilityRole="button" accessibilityLabel={de.datePicker.previous}>
-            <Feather name="chevron-left" size={24} color={colors.ink} />
+            <Icon name="back" size={24} />
           </Pressable>
           <Text style={[typography.bodyStrong, styles.monthTitle]}>{de.datePicker.month(month.y, month.m)}</Text>
           <Pressable onPress={() => shift(1)} hitSlop={12} accessibilityRole="button" accessibilityLabel={de.datePicker.next}>
-            <Feather name="chevron-right" size={24} color={colors.ink} />
+            <Icon name="chev" size={24} />
           </Pressable>
         </View>
         <View style={styles.grid}>

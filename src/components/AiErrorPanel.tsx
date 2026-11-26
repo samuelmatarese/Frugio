@@ -31,11 +31,11 @@ export function AiErrorPanel({
       <Text style={[typography.bodyStrong, { color: colors.tomato }]}>{de.ai.unavailableTitle}</Text>
       <Text style={[typography.bodySmall, { color: colors.ink }]}>{aiErrorText(error)}</Text>
       <View style={styles.row}>
-        <Button label={de.common.retry} icon="refresh-cw" small onPress={onRetry} style={styles.flex} />
+        <Button label={de.common.retry} icon="refresh" small onPress={onRetry} style={styles.flex} />
         {showManual && (
           <Button
             label={de.ai.manualCapture}
-            icon="edit-3"
+            icon="pen"
             variant="secondary"
             small
             style={styles.flex}

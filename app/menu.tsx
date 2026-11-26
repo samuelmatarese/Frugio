@@ -1,14 +1,18 @@
 // Menu: account, reminder time (Phase 4), sign out (Phase 1), test switches.
 
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AiStatusBanner } from '@/components/AiStatusBanner';
-import { Button, Card, Field, Header, Input, Notice, Screen, Segmented } from '@/components/ui';
+import { Button, Card, Field, Header, Input, Notice, Screen, Segmented, Toggle } from '@/components/ui';
 import { BACKEND_KIND } from '@/data';
 import { formatTime, parseTime } from '@/domain';
 import { getDevSettings, updateDevSettings, type DevSettings } from '@/services/devSettings';
-import { getNotificationPermission, requestNotificationPermission, type PermissionState } from '@/services/notifications';
+import {
+  getNotificationPermission,
+  requestNotificationPermission,
+  type PermissionState,
+} from '@/services/notifications';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
 import { colors, space, typography } from '@/theme';
@@ -72,7 +76,7 @@ export default function MenuScreen() {
             <Notice
               text={timeMessage.text}
               tone={timeMessage.ok ? 'basil' : 'tomato'}
-              icon={timeMessage.ok ? 'check' : 'alert-circle'}
+              icon={timeMessage.ok ? 'check' : 'alert'}
             />
           )}
           {permission === 'undetermined' && (
@@ -81,12 +85,12 @@ export default function MenuScreen() {
               <Button label={de.notifications.allow} variant="secondary" small onPress={allow} />
             </>
           )}
-          {permission === 'denied' && <Notice text={de.notifications.denied} tone="neutral" icon="bell-off" />}
+          {permission === 'denied' && <Notice text={de.notifications.denied} tone="neutral" icon="info" />}
         </Card>
 
         <Button
           label={de.menu.signOut}
-          icon="log-out"
+          icon="logout"
           variant="danger"
           loading={signingOut}
           onPress={async () => {
@@ -103,10 +107,10 @@ export default function MenuScreen() {
             <>
               <View style={styles.switchRow}>
                 <Text style={[typography.body, styles.flex, { color: colors.ink }]}>{de.menu.simulateAiOffline}</Text>
-                <Switch
+                <Toggle
                   value={dev.simulateAiOffline}
                   onValueChange={(value) => changeDev({ simulateAiOffline: value })}
-                  trackColor={{ true: colors.basil, false: colors.border }}
+                  label={de.menu.simulateAiOffline}
                 />
               </View>
               <Field label={de.menu.speechVariant}>

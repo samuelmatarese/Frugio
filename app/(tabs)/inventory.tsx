@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { ICONS } from '@/components/assets';
 import { AvatarButton } from '@/components/AvatarButton';
 import { InfoHint, StorageView } from '@/components/FridgeView';
 import { ProductRow } from '@/components/product';
@@ -40,7 +41,7 @@ export default function InventoryScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.search}>
           <Image
-            source={require('../../assets/fridge/icon-search.svg')}
+            source={ICONS.search}
             style={styles.searchIcon}
             tintColor={colors.inkMuted}
           />

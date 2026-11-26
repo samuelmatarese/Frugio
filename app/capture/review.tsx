@@ -148,12 +148,12 @@ export default function ReviewScreen() {
         )}
 
         {items.length === 0 && <EmptyState text={de.review.empty} />}
-        {error && <Notice text={error} tone="tomato" icon="alert-circle" />}
+        {error && <Notice text={error} tone="tomato" icon="alert" />}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space[4]) }]}>
         <Button label={de.review.save(items.length)} onPress={save} loading={saving} disabled={items.length === 0} />
-        <Button label={de.review.addMissing} image={ICONS.plus} variant="link" small onPress={addMissing} />
+        <Button label={de.review.addMissing} icon="plus" variant="link" small onPress={addMissing} />
       </View>
     </Screen>
   );
@@ -176,7 +176,7 @@ function ItemHead({ item, onEdit }: { item: ReviewItem; onEdit: () => void }) {
   const { product } = item;
   return (
     <Pressable onPress={onEdit} accessibilityRole="button" accessibilityHint={de.common.edit} style={styles.itemHead}>
-      <ProductIllustration product={product} />
+      <ProductIllustration product={product} highlightCritical />
       <View style={styles.flex}>
         <Text style={[typography.bodyStrong, { color: colors.ink }]}>{displayName(item)}</Text>
         <Text style={[typography.caption, styles.muted]}>
@@ -204,7 +204,7 @@ function ScanCard({ item, onEdit, onScan }: { item: ReviewItem; onEdit: () => vo
         <Badge label={de.common.estimate} />
       </View>
       <Notice text={de.critical.checkPackage} />
-      <Button label={de.actions.scanDate} image={ICONS.scan} variant="secondary" small onPress={onScan} />
+      <Button label={de.actions.scanDate} icon="scan" variant="secondary" small onPress={onScan} />
     </View>
   );
 }
@@ -234,7 +234,7 @@ function CheckCard({
             </View>
           )}
         </View>
-        <Button label={de.review.scan} image={ICONS.scan} variant="secondary" small onPress={onScan} />
+        <Button label={de.review.scan} icon="scan" variant="secondary" small onPress={onScan} />
       </View>
     </View>
   );
@@ -244,7 +244,7 @@ function RecognizedRow({ item, onEdit }: { item: ReviewItem; onEdit: () => void 
   const { product } = item;
   return (
     <Pressable onPress={onEdit} accessibilityRole="button" accessibilityHint={de.common.edit} style={styles.row}>
-      <ProductIllustration product={product} />
+      <ProductIllustration product={product} highlightCritical />
       <View style={styles.flex}>
         <Text style={[typography.bodyStrong, { color: colors.ink }]}>{displayName(item)}</Text>
         <Text style={[typography.caption, styles.muted]}>

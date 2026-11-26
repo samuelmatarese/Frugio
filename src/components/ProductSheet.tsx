@@ -65,7 +65,7 @@ export function ProductSheet({ product, onClose }: { product: Product | null; on
           <View style={styles.actions}>
             <Button
               label={de.actions.scanDate}
-              icon="maximize"
+              icon="scan"
               variant="secondary"
               small
               style={styles.flex}
@@ -73,7 +73,7 @@ export function ProductSheet({ product, onClose }: { product: Product | null; on
             />
             <Button
               label={de.common.edit}
-              icon="edit-2"
+              icon="pen"
               variant="soft"
               small
               style={styles.flex}
@@ -92,7 +92,7 @@ export function ProductSheet({ product, onClose }: { product: Product | null; on
             />
             <Button
               label={de.actions.discarded}
-              icon="trash-2"
+              icon="trash"
               variant="danger"
               style={styles.flex}
               loading={busy === 'discarded'}

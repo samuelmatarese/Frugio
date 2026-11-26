@@ -1,49 +1,13 @@
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { daysLeft, isCritical, today, urgency, type Category, type ExpiryDate, type Product } from '@/domain';
+import { daysLeft, isCritical, today, urgency, type ExpiryDate, type Product } from '@/domain';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
+import { Icon } from './Icon';
+import { ProductIllustration } from './ProductIllustration';
 import { Badge } from './ui';
-
-const CATEGORY_ICON: Record<Category, ComponentProps<typeof MaterialCommunityIcons>['name']> = {
-  meat: 'food-drumstick',
-  fish: 'fish',
-  dairy: 'cheese',
-  readyMeals: 'food',
-  vegetables: 'carrot',
-  fruit: 'food-apple',
-  sauces: 'bottle-tonic-outline',
-  drinks: 'bottle-soda-outline',
-  other: 'basket',
-};
-
-const CATEGORY_TINT: Record<Category, string> = {
-  meat: colors.tomatoSoft,
-  fish: colors.basilSoft,
-  dairy: colors.amberSoft,
-  readyMeals: colors.amberSoft,
-  vegetables: colors.basilSoft,
-  fruit: colors.tomatoSoft,
-  sauces: colors.amberSoft,
-  drinks: colors.basilSoft,
-  other: colors.surface,
-};
-
-export function CategoryIcon({ category, size = 44 }: { category: Category; size?: number }) {
-  return (
-    <View
-      style={[
-        styles.icon,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: CATEGORY_TINT[category] },
-      ]}
-    >
-      <MaterialCommunityIcons name={CATEGORY_ICON[category]} size={size * 0.5} color={colors.ink} />
-    </View>
-  );
-}
 
 /** "Zu verbrauchen bis morgen" – always the legal wording (LIV, Art. 13). */
 export function expiryText(expiry: ExpiryDate, todayIso = today()): string {
@@ -67,9 +31,7 @@ export function UrgencyBadge({ expiry }: { expiry: ExpiryDate }) {
 }
 
 export function CriticalIcon() {
-  return (
-    <Feather name="alert-triangle" size={16} color={colors.amber} accessibilityLabel={de.critical.a11y} />
-  );
+  return <Icon name="alert" size={16} color={colors.amber} accessibilityLabel={de.critical.a11y} />;
 }
 
 export function ProductRow({
@@ -88,8 +50,13 @@ export function ProductRow({
     .join(' · ');
   return (
     <View style={styles.rowWrap}>
-      <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={styles.row}>
-        <CategoryIcon category={product.category} />
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        style={styles.row}
+      >
+        <ProductIllustration product={product} />
         <View style={styles.rowText}>
           <View style={styles.nameLine}>
             <Text style={[typography.bodyStrong, styles.name]} numberOfLines={1}>
@@ -97,7 +64,7 @@ export function ProductRow({
             </Text>
             {isCritical(product) && <CriticalIcon />}
           </View>
-          <Text style={[typography.bodySmall, styles.muted]} numberOfLines={2}>
+          <Text style={[typography.caption, styles.muted]} numberOfLines={2}>
             {details}
           </Text>
         </View>
@@ -109,11 +76,11 @@ export function ProductRow({
 }
 
 export const styles = StyleSheet.create({
-  icon: { alignItems: 'center', justifyContent: 'center' },
-  rowWrap: { gap: space[2] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[4] - 4, paddingVertical: space[2] },
+  rowWrap: { gap: 0 },
+  // Figma «02 · Home» row: 40 px illustration, gap 12, 12 px vertical padding.
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rowText: { flex: 1, gap: 2 },
-  nameLine: { flexDirection: 'row', alignItems: 'center', gap: space[1] + 2 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   name: { color: colors.ink, flexShrink: 1 },
   muted: { color: colors.inkMuted },
   divider: { height: 1, backgroundColor: colors.border, borderRadius: radius.pill },

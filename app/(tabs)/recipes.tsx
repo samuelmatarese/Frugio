@@ -1,11 +1,11 @@
 // Recipe suggestions (Phase 6, Nr. 7): use up what expires within 3 days.
 
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { aiErrorText } from '@/components/AiErrorPanel';
+import { Icon } from '@/components/Icon';
 import { Badge, Button, Card, EmptyState, Header, Loading, Screen } from '@/components/ui';
 import { keepRecipesUsingSoon, recipeInput, today } from '@/domain';
 import { getAi } from '@/services/ai';
@@ -54,7 +54,7 @@ export default function RecipesScreen() {
     <Screen>
       <Header title={de.recipes.title} subtitle={de.recipes.subtitle} large />
       {soon.length === 0 ? (
-        <EmptyState text={de.recipes.empty} icon="book-open" />
+        <EmptyState text={de.recipes.empty} icon="book" />
       ) : loading ? (
         <Loading />
       ) : error !== null ? (
@@ -62,7 +62,7 @@ export default function RecipesScreen() {
           <Card style={styles.errorCard}>
             <Text style={[typography.bodyStrong, { color: colors.tomato }]}>{de.ai.unavailableTitle}</Text>
             <Text style={[typography.bodySmall, { color: colors.ink }]}>{aiErrorText(error)}</Text>
-            <Button label={de.common.retry} icon="refresh-cw" small onPress={load} />
+            <Button label={de.common.retry} icon="refresh" small onPress={load} />
           </Card>
         </View>
       ) : (
@@ -77,7 +77,7 @@ export default function RecipesScreen() {
               <Card>
                 <View style={styles.titleRow}>
                   <Text style={[typography.title, styles.flex, { color: colors.ink }]}>{recipe.title}</Text>
-                  <Feather name="chevron-right" size={22} color={colors.ink} />
+                  <Icon name="chev" size={20} />
                 </View>
                 <Badge label={de.recipes.minutes(recipe.durationMinutes)} icon="clock" />
                 <View style={styles.uses}>
@@ -86,7 +86,7 @@ export default function RecipesScreen() {
                       key={id}
                       label={nameOf(id)}
                       tone={soonIds.has(id) ? 'amber' : 'basil'}
-                      icon={soonIds.has(id) ? 'alert-circle' : undefined}
+                      icon={soonIds.has(id) ? 'alert' : undefined}
                     />
                   ))}
                 </View>
@@ -94,7 +94,7 @@ export default function RecipesScreen() {
             </Pressable>
           ))}
           {recipes && (
-            <Button label={de.recipes.refresh} icon="refresh-cw" variant="secondary" onPress={load} />
+            <Button label={de.recipes.refresh} icon="refresh" variant="secondary" onPress={load} />
           )}
         </ScrollView>
       )}

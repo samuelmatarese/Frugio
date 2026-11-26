@@ -92,6 +92,9 @@ export const de = {
     emptyInventory: 'Du hast noch nichts erfasst. Tippe unten auf «Erfassen» und fotografiere deinen Einkauf.',
     recipeIdea: 'Rezeptidee',
     recipeIdeaHint: 'Rezepte für das, was bald abläuft',
+    recipeIdeaOpen: 'Tippe, um Vorschläge zu sehen',
+    recipeUses: (n: number, minutes: number) =>
+      `Nutzt ${n} ${n === 1 ? 'Artikel' : 'Artikel'} aus «Bald verbrauchen» · ${minutes} Min.`,
     openMenu: 'Menü öffnen',
   },
 

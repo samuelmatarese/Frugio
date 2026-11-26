@@ -2,7 +2,6 @@
 // A plausible date replaces the estimate (source 'label'); the photo is deleted afterwards.
 // ?key=… edits an item in the review screen, ?productId=… a saved product.
 
-import { Feather } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -10,6 +9,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AiErrorPanel } from '@/components/AiErrorPanel';
+import { Icon } from '@/components/Icon';
 import { Button, Notice } from '@/components/ui';
 import { applyExpiry, checkLabelDate, today, type DateType, type ExpiryDate } from '@/domain';
 import { getAi } from '@/services/ai';
@@ -97,7 +97,7 @@ export default function LabelScreen() {
             accessibilityRole="button"
             accessibilityLabel={de.common.close}
           >
-            <Feather name="x" size={28} color={colors.onBasil} />
+            <Icon name="x" size={28} color={colors.onBasil} />
           </Pressable>
           <Text style={[typography.bodyStrong, { color: colors.onBasil }]}>{de.label.title}</Text>
           <View style={{ width: 28 }} />

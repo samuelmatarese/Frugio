@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ICON_SOURCES } from '@/components/Icon';
 import { Button, Field, Notice } from '@/components/ui';
 import { AuthError, BACKEND_KIND } from '@/data';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/data/mock';
@@ -27,7 +28,7 @@ import { colors, radius, space, typography } from '@/theme';
 const ASSETS = {
   background: require('../../assets/login/background.png'),
   appIcon: require('../../assets/login/app-icon.svg'),
-  eye: require('../../assets/login/icon-eye.svg'),
+  eye: ICON_SOURCES.eye,
   apple: require('../../assets/login/logo-apple.svg'),
   google: require('../../assets/login/logo-google.svg'),
 };
@@ -137,7 +138,7 @@ export default function LoginScreen() {
               )}
             </View>
 
-            {error && <Notice text={error} tone="tomato" icon="alert-circle" />}
+            {error && <Notice text={error} tone="tomato" icon="alert" />}
 
             <Button
               label={mode === 'signIn' ? de.auth.signIn : de.auth.signUp}

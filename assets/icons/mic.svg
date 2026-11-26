@@ -1,5 +1,5 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="icon/mic">
-<path id="Glyph" d="M12.6667 6.66667V7.33333C12.6667 8.57101 12.175 9.758 11.2998 10.6332C10.4247 11.5083 9.23768 12 8 12M8 12C6.76232 12 5.57534 11.5083 4.70017 10.6332C3.825 9.758 3.33333 8.57101 3.33333 7.33333V6.66667M8 12V14.6667M8 1.33333C9.10457 1.33333 10 2.22876 10 3.33333V7.33333C10 8.4379 9.10457 9.33333 8 9.33333C6.89543 9.33333 6 8.4379 6 7.33333V3.33333C6 2.22876 6.89543 1.33333 8 1.33333Z" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icon/mic">
+<path id="Glyph" d="M19 10V11C19 12.8565 18.2625 14.637 16.9497 15.9497C15.637 17.2625 13.8565 18 12 18M12 18C10.1435 18 8.36301 17.2625 7.05025 15.9497C5.7375 14.637 5 12.8565 5 11V10M12 18V22M12 2C13.6569 2 15 3.34315 15 5V11C15 12.6569 13.6569 14 12 14C10.3431 14 9 12.6569 9 11V5C9 3.34315 10.3431 2 12 2Z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1C2621"/>
 </g>
 </svg>

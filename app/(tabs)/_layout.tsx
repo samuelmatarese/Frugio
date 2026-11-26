@@ -1,12 +1,24 @@
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+// Bottom bar as in Figma «Bottom Bar» (Design System): Home, Kühlschrank, Erfassen (camera, centre),
+// Rezepte, Sprechen. Icons 24 px, labels Caption; active tab basil, others ink-muted.
+// «Erfassen» opens the camera screen instead of a tab.
+
 import { router, Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { de } from '@/strings/de';
-import { colors, typography } from '@/theme';
+import { colors, radius, typography } from '@/theme';
 
-// Bottom bar as in Figma: Home, Kühlschrank, Erfassen (camera, centre), Rezepte, Sprechen.
-// «Erfassen» and «Sprechen» open the capture screens instead of a tab.
+function TabIcon({ name, focused }: { name: IconName; focused: boolean }) {
+  return <Icon name={name} size={24} color={focused ? colors.basil : colors.inkMuted} />;
+}
+
+const tabIcon = (name: IconName) => {
+  const render = ({ focused }: { focused: boolean }) => <TabIcon name={name} focused={focused} />;
+  render.displayName = `TabIcon(${name})`;
+  return render;
+};
+
 export default function TabLayout() {
   return (
     <Tabs
@@ -14,32 +26,29 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.basil,
         tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: { backgroundColor: colors.surfaceRaised, borderTopColor: colors.border, height: 88, paddingTop: 6 },
-        tabBarLabelStyle: typography.caption,
+        tabBarStyle: {
+          backgroundColor: colors.surfaceRaised,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          paddingTop: 10,
+          height: 92,
+        },
+        tabBarLabelStyle: [typography.caption, { marginTop: 4 }],
         sceneStyle: { backgroundColor: colors.surface },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{ title: de.tabs.home, tabBarIcon: ({ focused }) => <Feather name="home" size={22} color={focused ? colors.basil : colors.inkMuted} /> }}
-      />
-      <Tabs.Screen
-        name="inventory"
-        options={{
-          title: de.tabs.inventory,
-          tabBarIcon: ({ focused }) => <MaterialCommunityIcons name="fridge-outline" size={24} color={focused ? colors.basil : colors.inkMuted} />,
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: de.tabs.home, tabBarIcon: tabIcon('home') }} />
+      <Tabs.Screen name="inventory" options={{ title: de.tabs.inventory, tabBarIcon: tabIcon('fridge') }} />
       <Tabs.Screen
         name="capture"
         options={{
           title: de.tabs.capture,
           tabBarIcon: () => (
             <View style={styles.captureButton}>
-              <Feather name="camera" size={26} color={colors.onBasil} />
+              <Icon name="camera" size={28} color={colors.onBasil} />
             </View>
           ),
-          tabBarLabelStyle: [typography.caption, { color: colors.ink }],
+          tabBarLabelStyle: [typography.caption, { color: colors.ink, marginTop: 4 }],
         }}
         listeners={{
           tabPress: (event) => {
@@ -48,28 +57,28 @@ export default function TabLayout() {
           },
         }}
       />
-      <Tabs.Screen
-        name="recipes"
-        options={{ title: de.tabs.recipes, tabBarIcon: ({ focused }) => <Feather name="book-open" size={22} color={focused ? colors.basil : colors.inkMuted} /> }}
-      />
-      <Tabs.Screen
-        name="voice"
-        options={{ title: de.tabs.voice, tabBarIcon: ({ focused }) => <Feather name="mic" size={22} color={focused ? colors.basil : colors.inkMuted} /> }}
-      />
+      <Tabs.Screen name="recipes" options={{ title: de.tabs.recipes, tabBarIcon: tabIcon('book') }} />
+      <Tabs.Screen name="voice" options={{ title: de.tabs.voice, tabBarIcon: tabIcon('mic') }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
+  // Figma «Capture button»: 64 px, basil, 4 px white border, soft green shadow, lifted by 26 px.
   captureButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    marginTop: -26,
+    width: 64,
+    height: 64,
+    borderRadius: radius.pill,
+    marginTop: -30,
     backgroundColor: colors.basil,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderWidth: 4,
     borderColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.basil,
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
 });

@@ -1,9 +1,7 @@
 // Basic building blocks in the Figma style. Colours, spacing and type only from src/theme.
 
-import { Feather } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -21,7 +19,9 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
-export type IconName = ComponentProps<typeof Feather>['name'];
+import { Icon, type IconName } from './Icon';
+
+export type { IconName } from './Icon';
 
 export function Screen({
   children,
@@ -57,7 +57,7 @@ export function Header({
     <View style={styles.header}>
       {back && (
         <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel={de.common.back}>
-          <Feather name="chevron-left" size={28} color={colors.ink} />
+          <Icon name="back" size={28} />
         </Pressable>
       )}
       <View style={styles.headerText}>
@@ -75,14 +75,13 @@ export function Header({
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'danger' | 'link';
+type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'neutral' | 'danger' | 'link';
 
 export function Button({
   label,
   onPress,
   variant = 'primary',
   icon,
-  image,
   loading = false,
   disabled = false,
   style,
@@ -92,8 +91,6 @@ export function Button({
   onPress: () => void;
   variant?: ButtonVariant;
   icon?: IconName;
-  /** Figma icon asset instead of a Feather icon; tinted with the text colour. */
-  image?: number;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -120,9 +117,8 @@ export function Button({
         <ActivityIndicator color={v.text} />
       ) : (
         <>
-          {icon && <Feather name={icon} size={small ? 16 : 18} color={v.text} />}
-          {image !== undefined && <Image source={image} style={styles.buttonImage} tintColor={v.text} contentFit="contain" />}
-          <Text style={[small ? typography.label : typography.bodyStrong, { color: v.text }]}>{label}</Text>
+          {icon && <Icon name={icon} size={20} color={v.text} />}
+          <Text style={[typography.label, { color: v.text }]}>{label}</Text>
         </>
       )}
     </Pressable>
@@ -133,6 +129,8 @@ const buttonVariants: Record<ButtonVariant, { background: string; border: string
   primary: { background: colors.basil, border: colors.basil, text: colors.onBasil },
   secondary: { background: colors.surfaceRaised, border: colors.basil, text: colors.basil },
   soft: { background: colors.basilSoft, border: colors.basilSoft, text: colors.basil },
+  // Figma «02 · Home» quick action «Weggeworfen»: surface with border, ink text.
+  neutral: { background: colors.surface, border: colors.border, text: colors.ink },
   danger: { background: colors.tomatoSoft, border: colors.tomatoSoft, text: colors.tomato },
   link: { background: 'transparent', border: 'transparent', text: colors.basil },
 };
@@ -149,8 +147,14 @@ export function IconButton({
   color?: string;
 }) {
   return (
-    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
-      <Feather name={icon} size={22} color={color} />
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={styles.iconButton}
+    >
+      <Icon name={icon} size={22} color={color} />
     </Pressable>
   );
 }
@@ -172,18 +176,18 @@ export function Badge({ label, tone = 'neutral', icon }: { label: string; tone?:
   const t = toneColors[tone];
   return (
     <View style={[styles.badge, { backgroundColor: t.background, borderColor: t.border }]}>
-      {icon && <Feather name={icon} size={12} color={t.text} />}
+      {icon && <Icon name={icon} size={14} color={t.text} />}
       <Text style={[typography.caption, { color: t.text }]}>{label}</Text>
     </View>
   );
 }
 
-export function Notice({ text, tone = 'amber', icon = 'alert-triangle' }: { text: string; tone?: Tone; icon?: IconName }) {
+export function Notice({ text, tone = 'amber', icon = 'alert' }: { text: string; tone?: Tone; icon?: IconName }) {
   const t = toneColors[tone];
   return (
     <View style={[styles.notice, { backgroundColor: t.background }]}>
-      <Feather name={icon} size={16} color={t.text} />
-      <Text style={[typography.bodySmall, styles.flex, { color: t.text }]}>{text}</Text>
+      <Icon name={icon} size={16} color={t.text} />
+      <Text style={[typography.caption, styles.flex, { color: t.text }]}>{text}</Text>
     </View>
   );
 }
@@ -217,6 +221,30 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Figma «Toggle»: 44 × 26, basil when on, border colour when off, white 20 px knob. */
+export function Toggle({
+  value,
+  onValueChange,
+  label,
+}: {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  label: string;
+}) {
+  return (
+    <Pressable
+      onPress={() => onValueChange(!value)}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      hitSlop={8}
+      style={[styles.toggle, { backgroundColor: value ? colors.basil : colors.border }]}
+    >
+      <View style={[styles.toggleKnob, { alignSelf: value ? 'flex-end' : 'flex-start' }]} />
+    </Pressable>
+  );
+}
+
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
@@ -238,7 +266,17 @@ export function ChipRow({ children }: { children: ReactNode }) {
   );
 }
 
-export function Field({ label, children, hint, error }: { label: string; children: ReactNode; hint?: string; error?: string | null }) {
+export function Field({
+  label,
+  children,
+  hint,
+  error,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: string;
+  error?: string | null;
+}) {
   return (
     <View style={styles.field}>
       <Text style={[typography.label, { color: colors.ink }]}>{label}</Text>
@@ -256,7 +294,15 @@ export function Input(props: TextInputProps) {
   return <TextInput placeholderTextColor={colors.inkMuted} {...props} style={[styles.input, props.style]} />;
 }
 
-export function Stepper({ value, onChange, min = 1 }: { value: number; onChange: (value: number) => void; min?: number }) {
+export function Stepper({
+  value,
+  onChange,
+  min = 1,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+}) {
   return (
     <View style={styles.stepper}>
       <IconButton icon="minus" label="−" onPress={() => onChange(Math.max(min, value - 1))} />
@@ -266,7 +312,17 @@ export function Stepper({ value, onChange, min = 1 }: { value: number; onChange:
   );
 }
 
-export function SectionTitle({ title, hint, tone, right }: { title: string; hint?: string; tone?: Tone; right?: ReactNode }) {
+export function SectionTitle({
+  title,
+  hint,
+  tone,
+  right,
+}: {
+  title: string;
+  hint?: string;
+  tone?: Tone;
+  right?: ReactNode;
+}) {
   const color = tone === 'amber' ? colors.amber : tone === 'tomato' ? colors.tomato : colors.ink;
   return (
     <View style={styles.section}>
@@ -279,10 +335,10 @@ export function SectionTitle({ title, hint, tone, right }: { title: string; hint
   );
 }
 
-export function EmptyState({ text, icon = 'inbox' }: { text: string; icon?: IconName }) {
+export function EmptyState({ text, icon = 'box' }: { text: string; icon?: IconName }) {
   return (
     <View style={styles.empty}>
-      <Feather name={icon} size={28} color={colors.inkMuted} />
+      <Icon name={icon} size={28} color={colors.inkMuted} />
       <Text style={[typography.body, styles.muted, styles.center]}>{text}</Text>
     </View>
   );
@@ -302,21 +358,29 @@ export const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   muted: { color: colors.inkMuted },
   // Figma: 20 px side margin for screen titles.
-  header: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: 20, paddingVertical: space[2] },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingHorizontal: 20,
+    paddingVertical: space[2],
+  },
   headerText: { flex: 1, gap: 2 },
+  // Figma «Button»: M = 14/20 px padding (48 px high), S = 8/12 px (36 px), label 14 px SemiBold.
+  // The 1.5 px border is part of the height (transparent for all but Secondary).
   button: {
-    minHeight: 52,
+    minHeight: 48,
     borderRadius: radius.pill,
     borderWidth: 1.5,
-    paddingHorizontal: space[4],
+    paddingHorizontal: 20,
+    paddingVertical: 14 - 1.5,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space[2],
   },
-  buttonImage: { width: 20, height: 20 },
-  buttonSmall: { minHeight: 40, paddingHorizontal: space[4] - 4 },
-  buttonLink: { minHeight: 44 },
+  buttonSmall: { minHeight: 36, paddingHorizontal: 12, paddingVertical: space[2] - 1.5 },
+  buttonLink: {},
   iconButton: { padding: space[1] },
   card: {
     backgroundColor: colors.surfaceRaised,
@@ -336,7 +400,15 @@ export const styles = StyleSheet.create({
     paddingHorizontal: space[2] + 2,
     paddingVertical: 3,
   },
-  notice: { flexDirection: 'row', gap: space[2], borderRadius: radius.sm, padding: space[2] + 4, alignItems: 'flex-start' },
+  notice: {
+    flexDirection: 'row',
+    gap: space[2],
+    borderRadius: radius.sm,
+    // Figma: 12 / 8 px padding, 16 px icon, Caption text.
+    paddingHorizontal: 12,
+    paddingVertical: space[2],
+    alignItems: 'center',
+  },
   segmented: {
     flexDirection: 'row',
     backgroundColor: colors.surfaceRaised,
@@ -353,9 +425,11 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceRaised,
-    paddingHorizontal: space[4] - 2,
+    paddingHorizontal: space[4],
     paddingVertical: space[2],
   },
+  toggle: { width: 44, height: 26, borderRadius: radius.pill, padding: 3, justifyContent: 'center' },
+  toggleKnob: { width: 20, height: 20, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised },
   chipSelected: { backgroundColor: colors.basil, borderColor: colors.basil },
   chipRow: { gap: space[2], paddingVertical: 2 },
   field: { gap: space[2] },
@@ -364,10 +438,11 @@ export const styles = StyleSheet.create({
     color: colors.ink,
     backgroundColor: colors.surfaceRaised,
     borderWidth: 1,
-    borderColor: colors.border,
+    // Figma «Input»: «Rahmen in ink-muted, nicht border».
+    borderColor: colors.inkMuted,
     borderRadius: radius.sm,
-    paddingHorizontal: space[4] - 2,
-    paddingVertical: space[2] + 4,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   stepperValue: { minWidth: 28, textAlign: 'center', color: colors.ink },

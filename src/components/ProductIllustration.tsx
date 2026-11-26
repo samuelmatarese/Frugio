@@ -14,17 +14,23 @@ const MAX = 28;
 
 function pick(product: Pick<RecognizedProduct, 'name' | 'category'>) {
   const name = product.name.toLowerCase();
+  const has = (...words: string[]) => words.some((w) => name.includes(w));
   switch (product.category) {
     case 'meat':
-      return PRODUCT_ILLUSTRATIONS.mincedMeat;
+      return has('poulet', 'huhn', 'hähnchen', 'geflügel', 'trute', 'chicken')
+        ? PRODUCT_ILLUSTRATIONS.chicken
+        : PRODUCT_ILLUSTRATIONS.mincedMeat;
     case 'dairy':
-      return name.includes('milch') ? PRODUCT_ILLUSTRATIONS.milk : PRODUCT_ILLUSTRATIONS.yoghurt;
+      return has('milch', 'drink') ? PRODUCT_ILLUSTRATIONS.milk : PRODUCT_ILLUSTRATIONS.yoghurt;
     case 'vegetables':
-      return PRODUCT_ILLUSTRATIONS.carrots;
+      return has('spinat', 'salat', 'blatt', 'kohl', 'lauch')
+        ? PRODUCT_ILLUSTRATIONS.spinach
+        : PRODUCT_ILLUSTRATIONS.carrots;
     case 'fruit':
       return PRODUCT_ILLUSTRATIONS.apple;
     case 'other':
-      return null; // drawn below (Figma «Illustration/spaghetti» is built from shapes)
+      // Figma «Illustration/spaghetti» is built from shapes (drawn below).
+      return has('brot', 'toast', 'zopf', 'gipfeli', 'brötli') ? PRODUCT_ILLUSTRATIONS.toast : null;
     default: {
       const fridge = FRIDGE_ILLUSTRATIONS[product.category];
       const scale = Math.min(MAX / fridge.width, MAX / fridge.height);
@@ -33,19 +39,29 @@ function pick(product: Pick<RecognizedProduct, 'name' | 'category'>) {
   }
 }
 
+/**
+ * @param highlightCritical amber background for critical items (Figma «04 · Prüfen»); elsewhere neutral
+ *   (Figma «02 · Home»).
+ */
 export function ProductIllustration({
   product,
   size = 40,
+  highlightCritical = false,
 }: {
   product: Pick<RecognizedProduct, 'name' | 'category'>;
   size?: number;
+  highlightCritical?: boolean;
 }) {
   const art = pick(product);
   return (
     <View
       style={[
         styles.badge,
-        { width: size, height: size, backgroundColor: isCritical(product) ? colors.amberSoft : colors.surface },
+        {
+          width: size,
+          height: size,
+          backgroundColor: highlightCritical && isCritical(product) ? colors.amberSoft : colors.surface,
+        },
       ]}
     >
       {art ? (

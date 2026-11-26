@@ -2,7 +2,6 @@
 // Also used to edit an item in the review screen (?key=…) and a saved product (?productId=…).
 // ?from=review: opened from «Fehlenden Artikel hinzufügen», goes back to the review screen.
 
-import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -11,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CATEGORY_ICONS, ICONS } from '@/components/assets';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
+import { Icon } from '@/components/Icon';
 import { Badge, Button, Chip, ChipRow, Field, Header, Notice, Screen, Segmented } from '@/components/ui';
 import {
   addDays,
@@ -207,7 +207,7 @@ export default function ManualScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={de.manual.clearName}
                 >
-                  <Feather name="x" size={20} color={colors.ink} />
+                  <Icon name="x" size={20} />
                 </Pressable>
               )}
             </View>
@@ -297,7 +297,7 @@ export default function ManualScreen() {
           <View style={styles.dateActions}>
             <Button
               label={de.actions.scanDate}
-              image={ICONS.scan}
+              icon="scan"
               variant="secondary"
               small
               style={styles.flex}
@@ -305,7 +305,7 @@ export default function ManualScreen() {
             />
             <Button
               label={de.manual.estimateWithAi}
-              image={ICONS.leaf}
+              icon="leaf"
               variant="soft"
               small
               style={styles.flex}
@@ -319,7 +319,7 @@ export default function ManualScreen() {
             <Notice
               text={notice.text}
               tone={notice.tone}
-              icon={notice.tone === 'basil' ? 'check' : notice.tone === 'tomato' ? 'alert-circle' : 'info'}
+              icon={notice.tone === 'basil' ? 'check' : notice.tone === 'tomato' ? 'alert' : 'info'}
             />
           )}
         </ScrollView>

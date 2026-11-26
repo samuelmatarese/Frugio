@@ -1,5 +1,5 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Icon">
-<path id="Glyph" d="M1.66667 17.5C1.66667 15 3.25 13 5.91667 12.5M9.16667 16.6667C7.70338 16.6711 6.29188 16.1254 5.2121 15.1378C4.13232 14.1503 3.46314 12.793 3.33728 11.3351C3.21142 9.87722 3.63808 8.4253 4.53262 7.26728C5.42717 6.10927 6.72427 5.32975 8.16667 5.08333C12.9167 4.16667 14.1667 3.75 15.8333 1.66667C16.6667 3.33333 17.5 5.16667 17.5 8.33333C17.5 12.9167 13.5 16.6667 9.16667 16.6667Z" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" stroke="#2E6B46"/>
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icon/leaf">
+<path id="Glyph" d="M2 21C2 18 3.9 15.6 7.1 15M11 20C9.24406 20.0053 7.55025 19.3505 6.25452 18.1654C4.95878 16.9803 4.15577 15.3515 4.00474 13.6021C3.8537 11.8527 4.36569 10.1104 5.43915 8.72074C6.51261 7.33112 8.06913 6.3957 9.8 6.1C15.5 5 17 4.5 19 2C20 4 21 6.2 21 10C21 15.5 16.2 20 11 20Z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1C2621"/>
 </g>
 </svg>
