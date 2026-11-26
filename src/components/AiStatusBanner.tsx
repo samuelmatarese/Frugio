@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { getAiStatus, type AiStatus } from '@/services/ai';
+import { getAi, type AiStatus } from '@/services/ai';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
@@ -12,7 +12,7 @@ export function AiStatusBanner() {
 
   useEffect(() => {
     let cancelled = false;
-    getAiStatus().then((result) => {
+    getAi().status().then((result) => {
       if (!cancelled) setStatus(result);
     });
     return () => {
@@ -37,8 +37,8 @@ export function AiStatusBanner() {
   if (status.ok) {
     return (
       <View style={[styles.banner, styles.ok]}>
-        <Text style={styles.title}>{de.aiStatus.connected}</Text>
-        <Text style={styles.text}>{de.aiStatus.model(status.model)}</Text>
+        <Text style={styles.title}>{status.mock ? de.aiStatus.mock : de.aiStatus.connected}</Text>
+        {!status.mock && <Text style={styles.text}>{de.aiStatus.model(status.model)}</Text>}
       </View>
     );
   }
