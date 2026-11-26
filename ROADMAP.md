@@ -186,6 +186,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-26 | `@expo/vector-icons` (Feather, Material Community Icons) | Gratis, MIT; Icons liegen in der App |
 | 2026-11-26 | `zod` in der Edge Function (über `npm:zod@4`) | Gratis, MIT; läuft nur in der Edge Function, kommt nicht in die App |
 | 2026-11-26 | `expo-image` für die SVG-Grafiken des Kühlschranks aus Figma (`assets/fridge/`) | Gratis, MIT (Expo); zeigt SVG-Dateien an und kann sie einfärben, keine Dienste Dritter. Natives Modul: Development Build neu bauen |
+| 2026-11-26 | Prüfübersicht in drei Abschnitten nach Datumsart: «Datum scannen» = heikel mit geschätztem «zu verbrauchen bis»; «Datum geschätzt» = übrige heikle Schätzungen; «Erkannt» = Rest | Entscheid des Teams. Nach «zu verbrauchen bis» kann ein Lebensmittel unsicher sein, darum ist dort eine Schätzung zu riskant; heikle Produkte stehen weiterhin zuoberst (Nr. 11) |
 | 2026-11-26 | Auch manuell erfasste Artikel gehen zuerst in die Prüfübersicht; erst dort wird gespeichert | Entscheid des Teams; alle Erfassungsarten enden gleich (Nr. 10) |
 | 2026-11-26 | Texte von Frugio im Chat (Begrüssung, Antworten) sind selbst formuliert, nicht aus Figma | Vom Team bestätigt |
 | 2026-11-26 | Beispielfotos für Demos ohne Kamera (`assets/demo/`: fiktiver Kassenzettel und Etikett, selbst erstellt), geladen mit `expo-asset` | `expo-asset` gratis, MIT (Expo), war schon indirekt dabei. Die Kamera bleibt der normale Weg; «Beispielfoto verwenden» ist eine zusätzliche Möglichkeit. Keine echten Kassenbons im Repository |
@@ -223,7 +224,6 @@ Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen
 
 ### Aus dem Nachbau von Prüfen, Manuell erfassen und Sprechen (2026-11-26)
 
-- Prüfübersicht wie Figma in drei Abschnitten: «Datum scannen» (heikel und geschätztes «zu verbrauchen bis»), «Datum geschätzt» (übrige heikle Schätzungen), «Erkannt» (Rest). Heikle Produkte stehen damit weiterhin zuoberst (Nr. 11). Bitte bestätigen
 - Haltbarkeitstabelle: Milchprodukte im Kühlschrank neu «mindestens haltbar bis» statt «zu verbrauchen bis» (Joghurt, Käse, Butter wie in Figma). Frische Milch hat in der Schweiz teils «zu verbrauchen bis»; die echte KI kann das pro Produkt unterscheiden
 - Hinweis «Du hast davon noch …»: gleiches Produkt = gleiche Kategorie und ein Name enthält den anderen, ohne Mengenangaben (`// ASSUMPTION:` in `src/domain/inventory.ts`)
 - Kategorie-Vorschlag beim manuellen Erfassen über eine feste Wortliste (`src/domain/categorySuggestion.ts`), nicht über die KI
