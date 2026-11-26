@@ -1,5 +1,5 @@
 // All visible UI texts (German, Swiss spelling: "ss" instead of "ß").
-import type { Category, DateType, StorageLocation } from '@/domain/types';
+import type { Category, DateType, Retailer, StorageLocation } from '@/domain/types';
 
 const WEEKDAYS_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -142,6 +142,9 @@ export const de = {
     datePlaceholder: 'TT.MM.JJJJ',
     dateHint: 'Leer lassen, dann schätzt Frugio das Datum.',
     dateInvalid: 'Bitte ein Datum wie 16.10.2026 eingeben.',
+    quickTomorrow: 'Morgen',
+    quick3Days: '+3 Tage',
+    quickWeek: '+1 Woche',
     nameMissing: 'Bitte einen Produktnamen eingeben.',
     addToReview: 'Zur Prüfübersicht',
     apply: 'Übernehmen',
@@ -290,6 +293,8 @@ export const de = {
     freezer: 'Tiefkühler',
     pantry: 'Vorrat',
   } satisfies Record<StorageLocation, string>,
+  /** null = do not show a name («anderer Händler»). */
+  retailer: { coop: 'Coop', migros: 'Migros', denner: 'Denner', other: null } as Record<Retailer, string | null>,
   dateType: {
     useBy: 'zu verbrauchen bis',
     bestBefore: 'mindestens haltbar bis',
