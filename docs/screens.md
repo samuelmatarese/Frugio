@@ -1,6 +1,6 @@
 # Frugio – aktueller Stand der Screens
 
-Stand: 26.11.2026 (Commit nach `a99e970`). Alle Bilder sind im Browser in Handygrösse (390 × 844) aufgenommen, mit `npm run web`, dem Demo-Konto (`demo@frugio.ch`) sowie Mock-Backend und Mock-KI.
+Stand: 26.11.2026 (Commit nach `33b2382`). Alle Bilder sind im Browser in Handygrösse (390 × 844) aufgenommen, mit `npm run web`, dem Demo-Konto (`demo@frugio.ch`) sowie Mock-Backend und Mock-KI.
 
 **Grenzen der Bilder:** Im Browser gibt es keine Kamera, kein Mikrofon und keine Benachrichtigungen. Die Kamera-Screens zeigen deshalb den Zustand «Zugriff erlauben», erfasst wird mit «Beispielfoto verwenden». Auf dem Handy erscheint dort das Kamerabild. Ob Schrift, Abstände und Tastatur auf iPhone und Android gleich aussehen, ist noch nicht geprüft.
 
@@ -9,7 +9,7 @@ Stand: 26.11.2026 (Commit nach `a99e970`). Alle Bilder sind im Browser in Handyg
 | Login | Home | Artikel antippen |
 |---|---|---|
 | ![Login](screenshots/01-login.png) | ![Home](screenshots/02-home.png) | ![Produkt-Detail](screenshots/03-product-sheet.png) |
-| E-Mail und Passwort (Nr. 15). Der Hinweis zum Demo-Konto erscheint nur mit dem Mock. | «Bald verbrauchen»: alles, was in den nächsten 3 Tagen abläuft. Beim ersten Artikel direkt «Gegessen» / «Weggeworfen» (Nr. 13). | Detail mit Datum, Quelle, «Datum scannen», «Bearbeiten» und Austragen. |
+| E-Mail und Passwort (Nr. 15). Der Hinweis zum Demo-Konto erscheint nur mit dem Mock. | Wie Figma «02»: «Bald verbrauchen» (nächste 3 Tage), beim ersten Artikel direkt «Gegessen» / «Weggeworfen» (Nr. 13), darunter eine Rezeptidee. | Wie Figma «11 · Artikeldetail»: Datumsfeld in der Farbe der Dringlichkeit, Quelle, «Bearbeiten», «Datum scannen», «Entfernen». |
 
 ## Vorrat nach Lagerort (Nr. 14)
 
@@ -21,7 +21,12 @@ Stand: 26.11.2026 (Commit nach `a99e970`). Alle Bilder sind im Browser in Handyg
 | Ein Fach | Suche |
 |---|---|
 | ![Fach Milchprodukte & Eier](screenshots/07-compartment.png) | ![Suche](screenshots/08-search.png) |
-| Artikel eines Fachs, nach Datum sortiert. | «Alle Artikel durchsuchen» über alle Lagerorte. |
+| Wie Figma «09»: nach Datum sortiert, «Frisch» oder Datum in Amber/Rot. Nach links wischen zeigt «Entfernen». | «Alle Artikel durchsuchen» über alle Lagerorte. |
+
+| Entfernen |
+|---|
+| ![Was ist damit passiert?](screenshots/23-remove-sheet.png) |
+| Wie Figma «10»: «Gegessen» oder «Weggeworfen» wählen, erst dann ist «Eintragen» aktiv (Nr. 13). |
 
 ## Einkauf per Foto (Nr. 1, 4, 10, 11, 16)
 
@@ -54,17 +59,16 @@ Stand: 26.11.2026 (Commit nach `a99e970`). Alle Bilder sind im Browser in Handyg
 | Vorschläge | Rezept |
 |---|---|
 | ![Rezepte](screenshots/19-recipes.png) | ![Rezept](screenshots/20-recipe.png) |
-| Rezepte für Lebensmittel, die bald ablaufen (Mock-Rezepte). | «In deiner Küche», «Du brauchst», Zubereitung. |
+| Wie Figma «12»: «Rettet …», Dauer, «Nutzt N deiner Artikel», «Fehlt: …». Statt Fotos eine Illustration. | Wie Figma «13»: «In deiner Küche», «Du brauchst», Zubereitung; «Ich habe das gekocht» trägt die Artikel als gegessen aus. |
 
 ## Menü und Fehlerfall
 
 | Menü | KI nicht erreichbar |
 |---|---|
 | ![Menü](screenshots/21-menu.png) | ![KI nicht erreichbar](screenshots/22-ai-offline.png) |
-| Erinnerungszeit (Nr. 6), Abmelden, Schalter für Tests. Im Browser sind Benachrichtigungen ausgeschaltet. | Mit «KI-Ausfall simulieren»: «Nochmals versuchen» oder «Manuell erfassen», die App stürzt nicht ab. |
+| Seitenmenü von rechts: Erinnerungszeit (Nr. 6), Schalter für Tests, Abmelden. Im Browser ist der Hintergrund grau statt durchsichtig, und Benachrichtigungen sind aus. | Mit «KI-Ausfall simulieren»: «Nochmals versuchen» oder «Manuell erfassen», die App stürzt nicht ab. |
 
 ## Noch nicht wie in Figma
 
-- Home mit konkreter Rezeptidee, Seitenmenü
-- Wischen zum Entfernen und getrennte Sheets in der Fachliste (Figma 09–11), Rezeptbilder
-- Bewusst nicht gebaut (keine Anforderung): Einkaufsliste, Meine Bilanz, Einfrieren, Geöffnet, Verschenkt
+- Rezeptfotos (ersetzt durch eine Illustration), Portionen, Schwierigkeit, Filter
+- Bewusst nicht gebaut (keine Anforderung): Einkaufsliste, Meine Bilanz, Familie, Einfrieren, Geöffnet, Verschenkt, «Warum?»
