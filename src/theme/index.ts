@@ -31,17 +31,24 @@ export const radius = {
   pill: 999,
 } as const;
 
-// ASSUMPTION: Figma uses the font «Figtree». Loading it needs an extra package
-// (e.g. @expo-google-fonts/figtree), which has to be recorded under «Entscheide»
-// first. Until then the system font is used; sizes, weights and line heights match Figma.
+// Figma uses the font «Figtree» (loaded in app/_layout.tsx).
+// Android picks a custom font's weight only from the family name, so every
+// weight has its own family and fontWeight is not set.
+export const fonts = {
+  regular: 'Figtree_400Regular',
+  medium: 'Figtree_500Medium',
+  semiBold: 'Figtree_600SemiBold',
+  bold: 'Figtree_700Bold',
+} as const;
+
 export const typography = {
-  display: { fontSize: 28, fontWeight: '700', lineHeight: 34 },
-  title: { fontSize: 20, fontWeight: '600', lineHeight: 26 },
-  bodyStrong: { fontSize: 16, fontWeight: '600', lineHeight: 24 },
-  body: { fontSize: 16, fontWeight: '400', lineHeight: 24 },
-  bodySmall: { fontSize: 14, fontWeight: '400', lineHeight: 20 },
-  label: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
-  caption: { fontSize: 12, fontWeight: '500', lineHeight: 16 },
+  display: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34 },
+  title: { fontFamily: fonts.semiBold, fontSize: 20, lineHeight: 26 },
+  bodyStrong: { fontFamily: fonts.semiBold, fontSize: 16, lineHeight: 24 },
+  body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
+  bodySmall: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 20 },
+  caption: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
 } as const satisfies Record<string, TextStyle>;
 
-export const theme = { colors, space, radius, typography } as const;
+export const theme = { colors, space, radius, fonts, typography } as const;

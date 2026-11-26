@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 
 import { de } from '@/strings/de';
-import { colors } from '@/theme';
+import { colors, typography } from '@/theme';
 
 export default function TabLayout() {
   return (
@@ -12,6 +12,8 @@ export default function TabLayout() {
         tabBarStyle: { backgroundColor: colors.surfaceRaised, borderTopColor: colors.border },
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.ink,
+        headerTitleStyle: typography.title,
+        tabBarLabelStyle: typography.caption,
         sceneStyle: { backgroundColor: colors.surface },
       }}
     >
