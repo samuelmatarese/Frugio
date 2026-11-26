@@ -222,11 +222,14 @@ export const de = {
   },
 
   photo: {
-    hint: 'Fotografiere den Kassenzettel oder deinen Einkauf',
+    hint: 'Fotografiere deinen Kassenzettel oder Einkauf. Frugio erkennt die Lebensmittel automatisch.',
     gallery: 'Galerie',
     manual: 'Manuell',
     shutter: 'Foto aufnehmen',
     recognizing: 'Frugio liest deinen Einkauf …',
+    recognized: { receipt: 'Kassenzettel erkannt', groceries: 'Einkauf erkannt' },
+    flashOn: 'Licht einschalten',
+    flashOff: 'Licht ausschalten',
     permissionTitle: 'Frugio braucht deine Kamera',
     permissionText: 'Damit kannst du Kassenzettel und Ablaufdaten fotografieren. Jedes Foto wird gleich nach der Auswertung gelöscht.',
     permissionButton: 'Zugriff erlauben',

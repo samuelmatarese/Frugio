@@ -1,0 +1,27 @@
+<svg width="270" height="48" viewBox="0 0 270 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- Figma «Scanlinie» (node 100:1012): glow «Schein» and «Linie»; background layers of the export removed. -->
+<rect id="Schein" y="0" width="270" height="36" fill="url(#paint0)"/>
+<g id="Linie" filter="url(#shadow)">
+<rect y="36" width="270" height="3" rx="1.5" fill="url(#paint1)"/>
+</g>
+<defs>
+<filter id="shadow" x="-8" y="28" width="286" height="19" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="4"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.49 0 0 0 0 0.78 0 0 0 0 0.61 0 0 0 0.8 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow" result="shape"/>
+</filter>
+<linearGradient id="paint0" x1="135" y1="0" x2="135" y2="36" gradientUnits="userSpaceOnUse">
+<stop stop-color="#7DC79C" stop-opacity="0"/>
+<stop offset="1" stop-color="#7DC79C" stop-opacity="0.28"/>
+</linearGradient>
+<linearGradient id="paint1" x1="0" y1="37.5" x2="270" y2="37.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="#7DC79C" stop-opacity="0"/>
+<stop offset="0.5" stop-color="#7DC79C"/>
+<stop offset="1" stop-color="#7DC79C" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>

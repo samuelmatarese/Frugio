@@ -22,6 +22,17 @@ export const colors = {
   doorShelf: 'rgba(255, 255, 255, 0.4)',
 } as const;
 
+/** Dark camera screens (Figma variables «dunkel/…», «03 · Kamera»). */
+export const darkColors = {
+  surface: '#121613',
+  surfaceRaised: '#1c211d',
+  ink: '#ecf0eb',
+  inkMuted: '#a3ada6',
+  // Raw values from the Figma camera layers (no variable in Figma).
+  scrim: 'rgba(18, 23, 18, 0.45)',
+  frame: 'rgba(255, 255, 255, 0.35)',
+} as const;
+
 export const space = {
   1: 4,
   2: 8,
