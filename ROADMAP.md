@@ -187,6 +187,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-26 | `zod` in der Edge Function (über `npm:zod@4`) | Gratis, MIT; läuft nur in der Edge Function, kommt nicht in die App |
 | 2026-11-26 | `expo-image` für die SVG-Grafiken des Kühlschranks aus Figma (`assets/fridge/`) | Gratis, MIT (Expo); zeigt SVG-Dateien an und kann sie einfärben, keine Dienste Dritter. Natives Modul: Development Build neu bauen |
 | 2026-11-26 | Prüfübersicht in drei Abschnitten nach Datumsart: «Datum scannen» = heikel mit geschätztem «zu verbrauchen bis»; «Datum geschätzt» = übrige heikle Schätzungen; «Erkannt» = Rest | Entscheid des Teams. Nach «zu verbrauchen bis» kann ein Lebensmittel unsicher sein, darum ist dort eine Schätzung zu riskant; heikle Produkte stehen weiterhin zuoberst (Nr. 11) |
+| 2026-11-26 | Login wie Figma «01»: «Mit Apple anmelden» und «Mit Google anmelden» sind sichtbar, melden aber mit dem Demo-Konto an (kein echtes Apple- oder Google-Login). «Passwort vergessen?» zeigt nur einen Hinweis | Entscheid des Teams; Nr. 15 verlangt nur E-Mail und Passwort, keine zusätzlichen Dienste oder Kosten |
 | 2026-11-26 | Auch manuell erfasste Artikel gehen zuerst in die Prüfübersicht; erst dort wird gespeichert | Entscheid des Teams; alle Erfassungsarten enden gleich (Nr. 10) |
 | 2026-11-26 | Texte von Frugio im Chat (Begrüssung, Antworten) sind selbst formuliert, nicht aus Figma | Vom Team bestätigt |
 | 2026-11-26 | Beispielfotos für Demos ohne Kamera (`assets/demo/`: fiktiver Kassenzettel und Etikett, selbst erstellt), geladen mit `expo-asset` | `expo-asset` gratis, MIT (Expo), war schon indirekt dabei. Die Kamera bleibt der normale Weg; «Beispielfoto verwenden» ist eine zusätzliche Möglichkeit. Keine echten Kassenbons im Repository |
@@ -209,7 +210,6 @@ Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen
 - **Datumsbegriffe:** Figma schreibt «Verbrauchen bis» und «Mind. haltbar bis», `CLAUDE.md` verlangt «zu verbrauchen bis» und «mindestens haltbar bis» (LIV, Art. 13). Vorschlag: gesetzliche Begriffe in der App, Figma anpassen
 - **Austragen:** Figma bietet zusätzlich «Verschenkt», «Warum? (optional)», «Einfrieren» und den Zustand «Geöffnet» (ändert das Datum). `ProductStatus` kennt nur gegessen und weggeworfen (Nr. 13)
 - **Screens ohne Anforderung:** Einkaufsliste, Meine Bilanz (gerettet, CHF gespart, Abfallquote), Einstellungen, Hilfe, Über Frugio. Vorschlag: nicht im Prototyp, als Idee für später
-- **Login:** «oder» deutet auf Login mit Apple oder Google hin; Nr. 15 verlangt nur E-Mail und Passwort. «Passwort vergessen?» ist ebenfalls nicht verlangt
 - **Rezepte:** Figma zeigt Bild, Portionen und Schwierigkeit; `Recipe` hat diese Felder nicht (Nr. 7)
 
 ### Aus der Mock-Umsetzung (2026-11-26)

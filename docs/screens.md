@@ -65,7 +65,6 @@ Stand: 26.11.2026 (Commit nach `a99e970`). Alle Bilder sind im Browser in Handyg
 
 ## Noch nicht wie in Figma
 
-- Login mit Maskottchen und Hintergrund, Home mit konkreter Rezeptidee, Seitenmenü
-- Kamera-Sucher mit animierter Scanlinie, Ecken und «Kassenzettel erkannt» (Figma «03 · Kamera»)
+- Home mit konkreter Rezeptidee, Seitenmenü
 - Wischen zum Entfernen und getrennte Sheets in der Fachliste (Figma 09–11), Rezeptbilder
-- Bewusst nicht gebaut (keine Anforderung): Einkaufsliste, Meine Bilanz, Einfrieren, Geöffnet, Verschenkt, Login mit Apple/Google
+- Bewusst nicht gebaut (keine Anforderung): Einkaufsliste, Meine Bilanz, Einfrieren, Geöffnet, Verschenkt

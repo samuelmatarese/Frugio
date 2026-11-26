@@ -32,7 +32,7 @@ const joinAnd = (list: readonly string[]) =>
 
 export const de = {
   appName: 'Frugio',
-  tagline: 'Verbrauchen, bevor es verdirbt',
+  tagline: 'Verbrauchen, bevor es verdirbt.',
 
   common: {
     cancel: 'Abbrechen',
@@ -65,6 +65,14 @@ export const de = {
     signUp: 'Registrieren',
     noAccount: 'Noch kein Konto?',
     hasAccount: 'Du hast schon ein Konto?',
+    or: 'oder',
+    withApple: 'Mit Apple anmelden',
+    withGoogle: 'Mit Google anmelden',
+    showPassword: 'Passwort anzeigen',
+    hidePassword: 'Passwort verbergen',
+    forgotPassword: 'Passwort vergessen?',
+    forgotTitle: 'Passwort vergessen',
+    forgotText: 'Im Prototyp kann das Passwort noch nicht zurückgesetzt werden. Registriere dich neu oder nutze das Demo-Konto.',
     demoHint: (email: string, password: string) => `Demo-Konto: ${email} / ${password}`,
     errors: {
       invalidCredentials: 'E-Mail-Adresse oder Passwort stimmt nicht.',
