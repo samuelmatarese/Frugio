@@ -1,6 +1,6 @@
 import { addDays, daysBetween, formatSwissDate, isIsoDate, parseSwissDate, parseTime } from './dates';
 import { applyExpiry, checkLabelDate } from './expiry';
-import { byStorageLocation, reviewSections, urgency, useSoon, type ReviewItem } from './inventory';
+import { byStorageLocation, reviewSections, urgency, dueSoon, type ReviewItem } from './inventory';
 import { keepRecipesUsingSoon } from './recipes';
 import { planReminders, selectDueProducts } from './reminders';
 import { estimateExpiryFallback, SHELF_LIFE } from './shelfLife';
@@ -108,7 +108,7 @@ describe('inventory', () => {
     const overdue = product({ daysLeft: -1, name: 'C' });
     const eaten = product({ daysLeft: 1, status: 'eaten' });
     const notYet = product({ daysLeft: 3 });
-    expect(useSoon([later, soon, overdue, eaten, notYet], TODAY).map((p) => p.id)).toEqual([
+    expect(dueSoon([later, soon, overdue, eaten, notYet], TODAY).map((p) => p.id)).toEqual([
       overdue.id,
       soon.id,
       later.id,

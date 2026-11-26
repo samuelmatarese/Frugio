@@ -1,9 +1,9 @@
-import { inStock, useSoon, USE_SOON_DAYS } from './inventory';
+import { inStock, dueSoon, USE_SOON_DAYS } from './inventory';
 import type { Product, Recipe } from './types';
 
 /** Input for suggestRecipes (Phase 6): items due within 3 days first, then the rest of the inventory. */
 export const recipeInput = (products: readonly Product[], todayIso: string): { soon: Product[]; others: Product[] } => {
-  const soon = useSoon(products, todayIso, USE_SOON_DAYS);
+  const soon = dueSoon(products, todayIso, USE_SOON_DAYS);
   const soonIds = new Set(soon.map((p) => p.id));
   return { soon, others: inStock(products).filter((p) => !soonIds.has(p.id)) };
 };

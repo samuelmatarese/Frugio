@@ -75,7 +75,7 @@ export const de = {
     title: 'Home',
     greeting: (hour: number, name: string) =>
       `${hour < 11 ? 'Guten Morgen' : hour < 17 ? 'Guten Tag' : 'Guten Abend'}, ${name}`,
-    useSoon: 'Bald verbrauchen',
+    dueSoon: 'Bald verbrauchen',
     empty: 'Nichts läuft in den nächsten 3 Tagen ab. Gut gemacht!',
     emptyInventory: 'Noch nichts erfasst. Tippe unten auf «Erfassen», um deinen Einkauf zu fotografieren.',
     recipeIdea: 'Rezeptidee',

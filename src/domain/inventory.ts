@@ -13,7 +13,7 @@ export const sortByExpiry = <T extends { expiry: ExpiryDate; name: string }>(ite
 
 export const daysLeft = (expiry: ExpiryDate, todayIso: string): number => daysBetween(todayIso, expiry.date);
 
-export const useSoon = (products: readonly Product[], todayIso: string, days = USE_SOON_DAYS): Product[] =>
+export const dueSoon = (products: readonly Product[], todayIso: string, days = USE_SOON_DAYS): Product[] =>
   sortByExpiry(inStock(products).filter((p) => daysLeft(p.expiry, todayIso) < days));
 
 export const byStorageLocation = (products: readonly Product[], location: StorageLocation): Product[] =>

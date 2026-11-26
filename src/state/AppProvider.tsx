@@ -45,18 +45,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [backend]);
 
   const reload = useCallback(async () => {
-    if (!user) {
-      setProducts([]);
-      setProductsLoaded(false);
-      return;
-    }
+    if (!user) return;
     setProducts(await backend.inventory.listProducts());
     setProductsLoaded(true);
   }, [backend, user]);
 
   useEffect(() => {
-    reload().catch((error) => console.warn('loading products failed', error));
-  }, [reload]);
+    if (!user) return;
+    let cancelled = false;
+    backend.inventory
+      .listProducts()
+      .then((list) => {
+        if (cancelled) return;
+        setProducts(list);
+        setProductsLoaded(true);
+      })
+      .catch((error) => console.warn('loading products failed', error));
+    return () => {
+      cancelled = true;
+    };
+  }, [backend, user]);
 
   // Phase 4: recompute reminders on start and after every inventory change.
   useEffect(() => {
@@ -71,15 +79,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       recipes,
       setRecipes,
       async signIn(email, password) {
-        setUser(await backend.auth.signIn(email, password));
+        const next = await backend.auth.signIn(email, password);
+        setProducts([]);
+        setProductsLoaded(false);
+        setUser(next);
       },
       async signUp(input) {
-        setUser(await backend.auth.signUp(input));
+        const next = await backend.auth.signUp(input);
+        setProducts([]);
+        setProductsLoaded(false);
+        setUser(next);
       },
       async signOut() {
         await backend.auth.signOut();
         await cancelReminders();
         setRecipes(null);
+        setProducts([]);
+        setProductsLoaded(false);
         setUser(null);
       },
       async updateUser(patch) {

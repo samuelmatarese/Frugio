@@ -3,6 +3,7 @@
 // Known limit: if the app is not opened for days, the planned list can be out of date.
 
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { planReminders, type Product } from '@/domain';
@@ -35,7 +36,7 @@ export async function requestNotificationPermission(): Promise<PermissionState> 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
         name: de.notifications.channelName,
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: AndroidImportance.HIGH,
       });
     }
     const { status } = await Notifications.requestPermissionsAsync();
