@@ -10,32 +10,27 @@ import { CATEGORIES, compartmentAlert, today, type Category, type Product, type 
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
-const ICONS: Record<Category, number> = {
-  readyMeals: require('../../assets/fridge/icon-pot.svg'),
-  other: require('../../assets/fridge/icon-dots.svg'),
-  dairy: require('../../assets/fridge/icon-milk.svg'),
-  meat: require('../../assets/fridge/icon-meat.svg'),
-  fish: require('../../assets/fridge/icon-fish.svg'),
-  vegetables: require('../../assets/fridge/icon-carrot.svg'),
-  fruit: require('../../assets/fridge/icon-apple.svg'),
-  sauces: require('../../assets/fridge/icon-jar.svg'),
-  drinks: require('../../assets/fridge/icon-bottle.svg'),
-};
+import { CATEGORY_ICONS, FRIDGE_ILLUSTRATIONS, ICONS as ICONS_UI } from './assets';
 
-/** Illustration per compartment, size and position from Figma (bottom/right offsets in px). */
-const ILLUSTRATIONS: Record<Category, { source: number; width: number; height: number; bottom: number; right: number }> = {
-  readyMeals: { source: require('../../assets/fridge/illustration-ready-meals.svg'), width: 44, height: 34, bottom: 4, right: 8 },
-  other: { source: require('../../assets/fridge/illustration-other.svg'), width: 30, height: 26, bottom: 4, right: 8 },
-  dairy: { source: require('../../assets/fridge/illustration-dairy.svg'), width: 84, height: 64, bottom: -4, right: 8 },
-  meat: { source: require('../../assets/fridge/illustration-meat.svg'), width: 32, height: 32, bottom: 0, right: 0 },
-  fish: { source: require('../../assets/fridge/illustration-fish.svg'), width: 44, height: 24, bottom: 4, right: 6 },
-  vegetables: { source: require('../../assets/fridge/illustration-vegetables.svg'), width: 44, height: 40, bottom: -2, right: -4 },
-  fruit: { source: require('../../assets/fridge/illustration-fruit.svg'), width: 44, height: 40, bottom: 0, right: 6 },
-  sauces: { source: require('../../assets/fridge/illustration-sauces.svg'), width: 54, height: 50, bottom: 26, right: 8 },
-  drinks: { source: require('../../assets/fridge/illustration-drinks.svg'), width: 54, height: 60, bottom: 24, right: 8 },
-};
+const ICONS = CATEGORY_ICONS;
 
-const CLOCK = require('../../assets/fridge/icon-clock-amber.svg');
+/** Position of each illustration inside its compartment (bottom/right offsets in px, from Figma). */
+const PLACEMENT: Record<Category, { bottom: number; right: number }> = {
+  readyMeals: { bottom: 4, right: 8 },
+  other: { bottom: 4, right: 8 },
+  dairy: { bottom: -4, right: 8 },
+  meat: { bottom: 0, right: 0 },
+  fish: { bottom: 4, right: 6 },
+  vegetables: { bottom: -2, right: -4 },
+  fruit: { bottom: 0, right: 6 },
+  sauces: { bottom: 26, right: 8 },
+  drinks: { bottom: 24, right: 8 },
+};
+const ILLUSTRATIONS = Object.fromEntries(
+  (Object.keys(FRIDGE_ILLUSTRATIONS) as Category[]).map((c) => [c, { ...FRIDGE_ILLUSTRATIONS[c], ...PLACEMENT[c] }]),
+) as Record<Category, (typeof FRIDGE_ILLUSTRATIONS)[Category] & { bottom: number; right: number }>;
+
+const CLOCK = ICONS_UI.clock;
 const LIGHT_GLOW = require('../../assets/fridge/light-glow.svg');
 
 type CompartmentKind = 'shelf' | 'drawer' | 'door';
@@ -204,7 +199,7 @@ export function InfoHint({ children }: { children: ReactNode }) {
   return (
     <View style={styles.hint}>
       <Image
-        source={require('../../assets/fridge/icon-info.svg')}
+        source={ICONS_UI.info}
         style={styles.clock}
         tintColor={colors.inkMuted}
         contentFit="contain"

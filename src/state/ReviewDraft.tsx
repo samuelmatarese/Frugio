@@ -5,11 +5,13 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { createId } from '@/data/storage';
-import { applyExpiry, today, type ExpiryDate, type Purchase, type ReviewItem } from '@/domain';
+import { applyExpiry, today, type DateType, type ExpiryDate, type Purchase, type ReviewItem } from '@/domain';
 
 export interface ReviewDraft {
   purchase: Purchase;
   imageType?: 'receipt' | 'groceries';
+  /** Non-food lines the AI left out (shown in the review header). */
+  ignoredItems?: string[];
   items: ReviewItem[];
   /** Dev only: time from shutter to review screen (Nr. 16). */
   durationMs?: number;
@@ -22,17 +24,23 @@ interface DraftState {
   updateItem(key: string, update: Partial<Omit<ReviewItem, 'key' | 'expiry'>> & { expiry?: ExpiryDate }): void;
   removeItem(key: string): void;
   clear(): void;
+  /** Date read by the label scanner for the manual form (Figma «06»: «Datum scannen»). */
+  formLabel: { date: string; type: DateType } | null;
+  setFormLabel(label: { date: string; type: DateType } | null): void;
 }
 
 const DraftContext = createContext<DraftState | null>(null);
 
 export function ReviewDraftProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<ReviewDraft | null>(null);
+  const [formLabel, setFormLabel] = useState<{ date: string; type: DateType } | null>(null);
 
   const value = useMemo<DraftState>(
     () => ({
       draft,
-      start({ captureMethod, retailer, imageType, items, durationMs }) {
+      formLabel,
+      setFormLabel,
+      start({ captureMethod, retailer, imageType, ignoredItems, items, durationMs }) {
         setDraft({
           purchase: {
             id: createId(),
@@ -43,6 +51,7 @@ export function ReviewDraftProvider({ children }: { children: ReactNode }) {
             ...(retailer ? { retailer } : {}),
           },
           imageType,
+          ignoredItems,
           items,
           durationMs,
         });
@@ -83,7 +92,7 @@ export function ReviewDraftProvider({ children }: { children: ReactNode }) {
         setDraft(null);
       },
     }),
-    [draft],
+    [draft, formLabel],
   );
 
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;

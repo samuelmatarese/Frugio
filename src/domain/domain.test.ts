@@ -1,6 +1,17 @@
+import { suggestCategory } from './categorySuggestion';
 import { addDays, daysBetween, formatSwissDate, isIsoDate, parseSwissDate, parseTime } from './dates';
 import { applyExpiry, checkLabelDate } from './expiry';
-import { byStorageLocation, compartmentAlert, dueSoon, reviewSections, urgency, type ReviewItem } from './inventory';
+import {
+  byStorageLocation,
+  compartmentAlert,
+  dueSoon,
+  findInStock,
+  normalizeProductName,
+  reviewSections,
+  shortProductName,
+  urgency,
+  type ReviewItem,
+} from './inventory';
 import { keepRecipesUsingSoon } from './recipes';
 import { planReminders, selectDueProducts } from './reminders';
 import { estimateExpiryFallback, SHELF_LIFE } from './shelfLife';
@@ -164,22 +175,49 @@ describe('compartmentAlert', () => {
 });
 
 describe('reviewSections', () => {
-  const item = (key: string, category: Category, source: ExpiryDate['source']): ReviewItem => ({
+  const item = (key: string, category: Category, source: ExpiryDate['source'], type: ExpiryDate['type'] = 'bestBefore'): ReviewItem => ({
     key,
     product: { name: key, quantity: 1, category, storageLocation: 'fridge' },
-    expiry: { date: '2026-10-20', type: 'bestBefore', source },
+    expiry: { date: '2026-10-20', type, source },
   });
 
-  it('puts critical items on top regardless of the date source', () => {
+  it('splits items like Figma and keeps critical items on top', () => {
     const sections = reviewSections([
       item('Rüebli', 'vegetables', 'estimate'),
-      item('Hackfleisch', 'meat', 'estimate'),
+      item('Hackfleisch', 'meat', 'estimate', 'useBy'),
       item('Spaghetti', 'other', 'manual'),
-      item('Joghurt', 'dairy', 'label'),
+      item('Joghurt', 'dairy', 'estimate'),
+      item('Feta', 'dairy', 'label', 'useBy'),
     ]);
-    expect(sections.critical.map((i) => i.key)).toEqual(['Hackfleisch', 'Joghurt']);
-    expect(sections.estimated.map((i) => i.key)).toEqual(['Rüebli']);
-    expect(sections.confirmed.map((i) => i.key)).toEqual(['Spaghetti']);
+    expect(sections.scan.map((i) => i.key)).toEqual(['Hackfleisch']);
+    expect(sections.check.map((i) => i.key)).toEqual(['Joghurt']);
+    expect(sections.recognized.map((i) => i.key)).toEqual(['Feta', 'Rüebli', 'Spaghetti']);
+  });
+});
+
+describe('findInStock', () => {
+  it('finds the same product regardless of amounts', () => {
+    const yoghurt = product({ name: 'Rahmjoghurt Nature', category: 'dairy', daysLeft: 5 });
+    const older = product({ name: 'Rahmjoghurt Nature 180 g', category: 'dairy', daysLeft: 2 });
+    const eaten = product({ name: 'Rahmjoghurt Nature', category: 'dairy', status: 'eaten' });
+    expect(findInStock({ name: 'Rahmjoghurt Nature, 2 Stk.', category: 'dairy' }, [yoghurt, older, eaten])).toBe(older);
+  });
+
+  it('ignores other categories and very short names', () => {
+    const milk = product({ name: 'Vollmilch 1 l', category: 'dairy' });
+    expect(findInStock({ name: 'Vollmilch', category: 'drinks' }, [milk])).toBeNull();
+    expect(findInStock({ name: 'Ei', category: 'dairy' }, [product({ name: 'Ei', category: 'dairy' })])).toBeNull();
+  });
+
+  it('shortens names for running text', () => {
+    expect(shortProductName('Rindshackfleisch 500 g')).toBe('Rindshackfleisch');
+    expect(shortProductName('Rahmjoghurt Nature, 2 Stk.')).toBe('Rahmjoghurt Nature');
+    expect(shortProductName('500 g')).toBe('500 g');
+  });
+
+  it('normalises names', () => {
+    expect(normalizeProductName('Rindshackfleisch 500 g')).toBe('rindshackfleisch');
+    expect(normalizeProductName('Gala-Äpfel, 4 Stk.')).toBe('gala äpfel');
   });
 });
 
@@ -236,5 +274,29 @@ describe('keepRecipesUsingSoon', () => {
       TODAY,
     );
     expect(result).toEqual([recipe('A', [soon.id])]);
+  });
+});
+
+describe('suggestCategory', () => {
+  it.each([
+    ['Feta 200 g', 'dairy'],
+    ['Vollmilch UHT 1 l', 'dairy'],
+    ['Eier, 6 Stk.', 'dairy'],
+    ['Rindshackfleisch 500 g', 'meat'],
+    ['Lachsfilet', 'fish'],
+    ['Pizza Margherita', 'readyMeals'],
+    ['Härdöpfel', 'vegetables'],
+    ['Gala-Äpfel', 'fruit'],
+    ['Pesto alla Genovese', 'sauces'],
+    ['Orangensaft 1 l', 'drinks'],
+    ['Spaghetti 500 g', 'other'],
+  ] as const)('suggests a category for %s', (name, category) => {
+    expect(suggestCategory(name)).toBe(category);
+  });
+
+  it('returns null for unknown names and does not match short stems inside words', () => {
+    expect(suggestCategory('Xyz')).toBeNull();
+    expect(suggestCategory('')).toBeNull();
+    expect(suggestCategory('Weizen')).toBeNull();
   });
 });

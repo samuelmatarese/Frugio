@@ -21,7 +21,8 @@ export const SHELF_LIFE: Record<Category, Record<StorageLocation, ShelfLife>> = 
     pantry: { days: 365, type: 'bestBefore' }, // ASSUMPTION: canned fish
   },
   dairy: {
-    fridge: { days: 7, type: 'useBy' }, // ASSUMPTION
+    // ASSUMPTION: yoghurt, cheese, butter and UHT milk carry «mindestens haltbar bis» (as in Figma «04 · Prüfen»).
+    fridge: { days: 7, type: 'bestBefore' }, // ASSUMPTION
     freezer: { days: 60, type: 'bestBefore' }, // ASSUMPTION
     pantry: { days: 90, type: 'bestBefore' }, // ASSUMPTION: UHT milk
   },

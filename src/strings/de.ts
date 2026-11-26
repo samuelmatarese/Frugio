@@ -26,6 +26,10 @@ const parts = (iso: string) => {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
+/** «A», «A und B», «A, B und C» */
+const joinAnd = (list: readonly string[]) =>
+  list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} und ${list[list.length - 1]}`;
+
 export const de = {
   appName: 'Frugio',
   tagline: 'Verbrauchen, bevor es verdirbt',
@@ -104,7 +108,13 @@ export const de = {
 
   critical: {
     checkPackage: 'Bitte das Datum auf der Packung prüfen.',
-    manualHint: (category: string) => `${category} sind heikel. Prüfe das Datum auf der Packung.`,
+    /** Figma: «Milchprodukte verderben schnell. Prüfe das Datum auf der Packung.» */
+    spoilsFast: {
+      meat: 'Fleisch und Geflügel verderben schnell. Prüfe das Datum auf der Packung.',
+      fish: 'Fisch und Meeresfrüchte verderben schnell. Prüfe das Datum auf der Packung.',
+      dairy: 'Milchprodukte verderben schnell. Prüfe das Datum auf der Packung.',
+      readyMeals: 'Reste und Fertiggerichte verderben schnell. Prüfe das Datum auf der Packung.',
+    } as Partial<Record<Category, string>>,
     a11y: 'Heikles Lebensmittel',
   },
 
@@ -155,15 +165,30 @@ export const de = {
     quantity: 'Menge',
     dateType: 'Art des Datums',
     date: 'Datum',
-    datePlaceholder: 'TT.MM.JJJJ',
-    dateHint: 'Lässt du das Feld leer, schätzt Frugio das Datum.',
-    dateInvalid: 'Bitte gib ein Datum wie 16.10.2026 ein.',
+    datePlaceholder: 'Datum wählen',
+    dateHint: 'Ohne Datum schätzt Frugio es beim Speichern.',
+    dateFromLabel: 'Vom Etikett',
+    estimateWithAi: 'Mit KI schätzen',
+    aiFallback: 'Die KI antwortet gerade nicht. Frugio hat das Datum aus einer Tabelle geschätzt.',
+    suggested: 'vorgeschlagen',
+    changeCategory: 'Ändern',
+    clearName: 'Eingabe löschen',
     quickTomorrow: 'Morgen',
     quick3Days: '+3 Tage',
     quickWeek: '+1 Woche',
     nameMissing: 'Bitte gib an, was du gekauft hast.',
-    addToReview: 'Weiter',
+    save: 'Speichern',
+    saveAndNext: 'Speichern und weitere erfassen',
+    savedNext: (name: string) => `${name} ist im Einkauf. Erfasse den nächsten Artikel.`,
     apply: 'Übernehmen',
+    remove: 'Aus dem Einkauf entfernen',
+  },
+
+  datePicker: {
+    previous: 'Vorheriger Monat',
+    next: 'Nächster Monat',
+    weekdays: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+    month: (year: number, month: number) => `${MONTHS_LONG[month - 1]} ${year}`,
   },
 
   review: {
@@ -174,19 +199,23 @@ export const de = {
       voice: 'Gesprochen',
       manual: 'Manuell erfasst',
     },
-    sectionCritical: (n: number) => `Datum scannen · ${n} Artikel`,
-    sectionCriticalHint: 'Bei heiklen Lebensmitteln ist eine Schätzung zu unsicher. Scanne das Datum auf der Packung.',
-    sectionEstimated: (n: number) => `Datum geschätzt · ${n} Artikel`,
-    sectionEstimatedHint: 'Passt meistens. Scanne nur, wenn du sicher sein willst.',
-    sectionConfirmed: (n: number) => `Datum bekannt · ${n} Artikel`,
+    sectionScan: (n: number) => `Datum scannen · ${n} Artikel`,
+    sectionScanHint: (names: string[]) =>
+      `Bei ${joinAnd(names)} ist eine Schätzung zu unsicher. Scanne das Datum auf der Packung.`,
+    sectionCheck: (n: number) => `Datum geschätzt · ${n} Artikel`,
+    sectionCheckHint: 'Passt meistens. Scanne nur, wenn du sicher sein willst.',
+    sectionRecognized: (n: number) => `Erkannt · ${n} Artikel`,
+    scan: 'Scannen',
+    inStock: (quantity: number, expiry: string) => `Du hast davon noch ${quantity} Stk. zu Hause, ${expiry}`,
     save: (n: number) => `${n} Artikel hinzufügen`,
     addMissing: 'Fehlenden Artikel hinzufügen',
     empty: 'Noch keine Artikel. Füge einen hinzu.',
     discardTitle: 'Einkauf verwerfen?',
     discardMessage: 'Die erkannten Artikel gehen verloren.',
     discard: 'Verwerfen',
-    removeItem: (name: string) => `${name} entfernen`,
-    recognized: (n: number) => `${n} Lebensmittel erkannt.`,
+    removeItem: 'Aus dem Einkauf entfernen',
+    recognized: (n: number, ignored: readonly string[] = []) =>
+      `${n} Lebensmittel erkannt.${ignored.length > 0 ? ` ${joinAnd(ignored)} ausgeblendet.` : ''}`,
     noneRecognized: 'Keine Lebensmittel erkannt. Füge sie von Hand hinzu.',
     duration: (seconds: string) => `Dauer bis Prüfübersicht: ${seconds} s (nur Entwicklung)`,
     saved: (n: number) => `${n} ${plural(n, 'Artikel', 'Artikel')} gespeichert`,
@@ -331,9 +360,14 @@ export const de = {
 
   format: {
     /** "Do, 15. Okt." */
+    /** "Di, 20. Okt. 2026" (date field) */
+    fieldDate: (iso: string) => {
+      const { y, m, d, wd } = parts(iso);
+      return `${WEEKDAYS_SHORT[wd]}, ${d}.\u00a0${MONTHS_SHORT[m - 1]}\u00a0${y}`;
+    },
     shortDate: (iso: string) => {
       const { m, d, wd } = parts(iso);
-      return `${WEEKDAYS_SHORT[wd]}, ${d}. ${MONTHS_SHORT[m - 1]}`;
+      return `${WEEKDAYS_SHORT[wd]},\u00a0${d}.\u00a0${MONTHS_SHORT[m - 1]}`;
     },
     /** "Donnerstag, 15. Oktober 2026" */
     longDate: (iso: string) => {

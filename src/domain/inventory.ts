@@ -90,28 +90,74 @@ export interface ReviewItem {
   expiry: ExpiryDate;
 }
 
+/**
+ * Sections of the review screen as in Figma «04 · Prüfen» (Nr. 10, 11). Critical items always come first:
+ * - scan: critical, estimated «zu verbrauchen bis» (fresh meat, fish …): an estimate is too unsafe,
+ * - check: other critical items with an estimated date (e.g. yoghurt, UHT milk),
+ * - recognized: everything else; critical items with a known date (label, by hand) on top.
+ */
 export interface ReviewSections {
-  /** Critical items (Nr. 11): always on top, user should check the date on the package. */
-  critical: ReviewItem[];
-  /** Non-critical items with an estimated date. */
-  estimated: ReviewItem[];
-  /** Non-critical items whose date comes from the label or was entered by hand. */
-  confirmed: ReviewItem[];
+  scan: ReviewItem[];
+  check: ReviewItem[];
+  recognized: ReviewItem[];
 }
 
 export const reviewSections = (items: readonly ReviewItem[]): ReviewSections => {
-  const sections: ReviewSections = { critical: [], estimated: [], confirmed: [] };
+  const scan: ReviewItem[] = [];
+  const check: ReviewItem[] = [];
+  const recognizedCritical: ReviewItem[] = [];
+  const recognizedOther: ReviewItem[] = [];
   for (const item of items) {
-    if (isCritical(item.product)) sections.critical.push(item);
-    else if (item.expiry.source === 'estimate') sections.estimated.push(item);
-    else sections.confirmed.push(item);
+    const critical = isCritical(item.product);
+    const estimated = item.expiry.source === 'estimate';
+    if (critical && estimated && item.expiry.type === 'useBy') scan.push(item);
+    else if (critical && estimated) check.push(item);
+    else if (critical) recognizedCritical.push(item);
+    else recognizedOther.push(item);
   }
+  const sorted = (list: ReviewItem[]) => sortByExpiry(list.map(withName)).map(unwrap);
   return {
-    critical: sortByExpiry(sections.critical.map(withName)).map(unwrap),
-    estimated: sortByExpiry(sections.estimated.map(withName)).map(unwrap),
-    confirmed: sortByExpiry(sections.confirmed.map(withName)).map(unwrap),
+    scan: sorted(scan),
+    check: sorted(check),
+    recognized: [...sorted(recognizedCritical), ...sorted(recognizedOther)],
   };
 };
 
 const withName = (item: ReviewItem) => ({ item, name: item.product.name, expiry: item.expiry });
 const unwrap = ({ item }: { item: ReviewItem }) => item;
+
+/** Name without amounts and packaging («Rahmjoghurt Nature 180 g» → «rahmjoghurt nature»). */
+export const normalizeProductName = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/\b\d+([.,]\d+)?\s*(g|kg|l|dl|cl|ml|stk|stück|x)\b\.?/g, ' ')
+    .replace(/\b\d+\b/g, ' ')
+    .replace(/[^\p{L}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Name without amounts, for running text («Rindshackfleisch 500 g» → «Rindshackfleisch»). */
+export const shortProductName = (name: string): string =>
+  name
+    .replace(/,?\s*\b\d+([.,]\d+)?\s*(g|kg|l|dl|cl|ml|stk|stück|x)\b\.?/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim() || name;
+
+/**
+ * Same product already in stock? (Figma «Du hast noch einen, haltbar bis …»).
+ * ASSUMPTION: same category and one normalised name contains the other (at least 4 letters).
+ * Returns the item that expires first.
+ */
+export const findInStock = (
+  product: Pick<RecognizedProduct, 'name' | 'category'>,
+  inventory: readonly Product[],
+): Product | null => {
+  const name = normalizeProductName(product.name);
+  if (name.length < 4) return null;
+  const matches = inStock(inventory).filter((p) => {
+    if (p.category !== product.category) return false;
+    const other = normalizeProductName(p.name);
+    return other.length >= 4 && (other.includes(name) || name.includes(other));
+  });
+  return sortByExpiry(matches)[0] ?? null;
+};

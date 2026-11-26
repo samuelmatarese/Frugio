@@ -91,6 +91,7 @@ const RecognitionAnswer = z.object({
   retailer: z.enum(['coop', 'migros', 'denner', 'other']).optional(),
   products: z.array(RecognizedProduct).max(60),
   statedExpiry: z.array(z.object({ index: z.number().int().min(0), date: IsoDate, type: DateType })).optional(),
+  ignoredItems: z.array(z.string().max(40)).max(20).optional(),
 });
 
 const ProductsInput = z.array(RecognizedProduct.pick({ name: true, quantity: true, category: true, storageLocation: true })).max(60);
@@ -112,7 +113,9 @@ Return only JSON. Each product: {"name": string, "quantity": integer, "category"
 
 const recognizeImagePrompt = `You read a photo from a Swiss supermarket: either a receipt from Coop, Migros, Denner or
 another shop, or a photo of groceries on a table. Answer with
-{"imageType": "receipt" | "groceries", "retailer": "coop" | "migros" | "denner" | "other", "products": [...]}.
+{"imageType": "receipt" | "groceries", "retailer": "coop" | "migros" | "denner" | "other", "products": [...],
+"ignoredItems": [short German names of the non-food items you left out, e.g. "Abwaschmittel", "Tragtasche";
+not discounts, deposit, totals or payment lines]}.
 For a photo of groceries, set "retailer" to "other". ${PRODUCT_RULES}`;
 
 const recognizeTextPrompt = (todayIso: string) => `You get a sentence in which a person in Switzerland lists what they bought,

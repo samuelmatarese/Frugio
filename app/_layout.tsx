@@ -4,18 +4,18 @@ import {
   Figtree_600SemiBold,
   Figtree_700Bold,
   useFonts,
-} from "@expo-google-fonts/figtree";
-import * as Notifications from "expo-notifications";
-import { router, Stack } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
-import { Platform } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+} from '@expo-google-fonts/figtree';
+import * as Notifications from 'expo-notifications';
+import { router, Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AppProvider, useApp } from "@/state/AppProvider";
-import { ReviewDraftProvider } from "@/state/ReviewDraft";
-import { colors } from "@/theme";
+import { AppProvider, useApp } from '@/state/AppProvider';
+import { ReviewDraftProvider } from '@/state/ReviewDraft';
+import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -52,7 +52,7 @@ function RootNavigator() {
 
   return (
     <>
-      {user && Platform.OS !== "web" && <ReminderTapHandler />}
+      {user && Platform.OS !== 'web' && <ReminderTapHandler />}
       <Stack
         screenOptions={{
           headerShown: false,
@@ -61,13 +61,10 @@ function RootNavigator() {
       >
         <Stack.Protected guard={user !== null}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="capture"
-            options={{ presentation: "fullScreenModal" }}
-          />
+          <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal' }} />
           <Stack.Screen name="inventory/[category]" />
           <Stack.Screen name="recipes/[index]" />
-          <Stack.Screen name="menu" options={{ presentation: "modal" }} />
+          <Stack.Screen name="menu" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={user === null}>
           <Stack.Screen name="(auth)/login" />
@@ -81,7 +78,7 @@ function RootNavigator() {
 function ReminderTapHandler() {
   const lastResponse = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    if (lastResponse) router.navigate("/");
+    if (lastResponse) router.navigate('/');
   }, [lastResponse]);
   return null;
 }

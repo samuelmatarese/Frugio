@@ -1,6 +1,7 @@
 // Basic building blocks in the Figma style. Colours, spacing and type only from src/theme.
 
 import { Feather } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
 import {
@@ -64,7 +65,7 @@ export function Header({
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[typography.bodySmall, styles.muted]} numberOfLines={2}>
+          <Text style={[typography.caption, styles.muted]} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}
@@ -81,6 +82,7 @@ export function Button({
   onPress,
   variant = 'primary',
   icon,
+  image,
   loading = false,
   disabled = false,
   style,
@@ -90,6 +92,8 @@ export function Button({
   onPress: () => void;
   variant?: ButtonVariant;
   icon?: IconName;
+  /** Figma icon asset instead of a Feather icon; tinted with the text colour. */
+  image?: number;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -117,6 +121,7 @@ export function Button({
       ) : (
         <>
           {icon && <Feather name={icon} size={small ? 16 : 18} color={v.text} />}
+          {image !== undefined && <Image source={image} style={styles.buttonImage} tintColor={v.text} contentFit="contain" />}
           <Text style={[small ? typography.label : typography.bodyStrong, { color: v.text }]}>{label}</Text>
         </>
       )}
@@ -309,6 +314,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space[2],
   },
+  buttonImage: { width: 20, height: 20 },
   buttonSmall: { minHeight: 40, paddingHorizontal: space[4] - 4 },
   buttonLink: { minHeight: 44 },
   iconButton: { padding: space[1] },

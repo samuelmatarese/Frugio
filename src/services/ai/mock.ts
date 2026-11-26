@@ -26,6 +26,7 @@ async function simulate(ms: number) {
 const RECEIPT: RecognitionResult = {
   imageType: 'receipt',
   retailer: 'other',
+  ignoredItems: ['Abwaschmittel', 'Tragtasche'],
   products: [
     { name: 'Rindshackfleisch 500 g', quantity: 1, category: 'meat', storageLocation: 'fridge' },
     { name: 'Rahmjoghurt Nature', quantity: 2, category: 'dairy', storageLocation: 'fridge' },

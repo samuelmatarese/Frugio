@@ -89,4 +89,6 @@ export interface RecognitionResult {
    * Taken over with source 'manual' (Phase 5).
    */
   statedExpiry?: { index: number; date: string; type: DateType }[];
+  /** Non-food lines the AI left out on purpose, e.g. «Abwaschmittel», «Tragtasche» (Figma «04 · Prüfen»). */
+  ignoredItems?: string[];
 }

@@ -44,6 +44,7 @@ export default function PhotoScreen() {
         captureMethod: 'photo',
         retailer: items.result.retailer,
         imageType: items.result.imageType,
+        ignoredItems: items.result.ignoredItems,
         items: items.items,
         durationMs: Date.now() - startedAt,
       });

@@ -6,3 +6,4 @@ export * from './expiry';
 export * from './inventory';
 export * from './reminders';
 export * from './recipes';
+export * from './categorySuggestion';

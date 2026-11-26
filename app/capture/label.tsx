@@ -29,14 +29,17 @@ type Phase =
   | { kind: 'error'; error: unknown };
 
 export default function LabelScreen() {
-  const params = useLocalSearchParams<{ key?: string; productId?: string }>();
+  const params = useLocalSearchParams<{ key?: string; productId?: string; target?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'ready' });
   const draft = useReviewDraft();
   const { products, updateProduct } = useApp();
 
-  const read = async (takePicture: () => Promise<{ uri: string; width: number; height: number }>, keepOriginal: boolean) => {
+  const read = async (
+    takePicture: () => Promise<{ uri: string; width: number; height: number }>,
+    keepOriginal: boolean,
+  ) => {
     setPhase({ kind: 'reading' });
     try {
       const picture = await takePicture();
@@ -62,7 +65,9 @@ export default function LabelScreen() {
 
   const apply = async (date: string, type: DateType) => {
     const expiry: ExpiryDate = { date, type, source: 'label' };
-    if (params.key) {
+    if (params.target === 'form') {
+      draft.setFormLabel({ date, type });
+    } else if (params.key) {
       draft.updateItem(params.key, { expiry });
     } else if (params.productId) {
       const product = products.find((p) => p.id === params.productId);
@@ -72,10 +77,12 @@ export default function LabelScreen() {
   };
 
   const enterManually = () =>
-    router.replace({
-      pathname: '/capture/manual',
-      params: params.key ? { key: params.key } : params.productId ? { productId: params.productId } : {},
-    });
+    params.target === 'form'
+      ? router.back()
+      : router.replace({
+          pathname: '/capture/manual',
+          params: params.key ? { key: params.key } : params.productId ? { productId: params.productId } : {},
+        });
 
   if (!permission) return <View style={styles.dark} />;
 
@@ -84,7 +91,12 @@ export default function LabelScreen() {
       {permission.granted ? <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" /> : null}
       <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={de.common.close}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={de.common.close}
+          >
             <Feather name="x" size={28} color={colors.onBasil} />
           </Pressable>
           <Text style={[typography.bodyStrong, { color: colors.onBasil }]}>{de.label.title}</Text>
@@ -117,8 +129,19 @@ export default function LabelScreen() {
                 {de.label.result(de.dateType[phase.type], de.format.longDate(phase.date))}
               </Text>
               <View style={styles.row}>
-                <Button label={de.label.again} variant="secondary" small style={styles.flex} onPress={() => setPhase({ kind: 'ready' })} />
-                <Button label={de.label.apply} small style={styles.flex} onPress={() => apply(phase.date, phase.type)} />
+                <Button
+                  label={de.label.again}
+                  variant="secondary"
+                  small
+                  style={styles.flex}
+                  onPress={() => setPhase({ kind: 'ready' })}
+                />
+                <Button
+                  label={de.label.apply}
+                  small
+                  style={styles.flex}
+                  onPress={() => apply(phase.date, phase.type)}
+                />
               </View>
             </View>
           )}
@@ -126,7 +149,13 @@ export default function LabelScreen() {
             <View style={styles.result}>
               <Notice text={phase.kind === 'notFound' ? de.label.notFound : de.label.implausible} />
               <View style={styles.row}>
-                <Button label={de.label.again} variant="secondary" small style={styles.flex} onPress={() => setPhase({ kind: 'ready' })} />
+                <Button
+                  label={de.label.again}
+                  variant="secondary"
+                  small
+                  style={styles.flex}
+                  onPress={() => setPhase({ kind: 'ready' })}
+                />
                 <Button label={de.label.enterManually} small style={styles.flex} onPress={enterManually} />
               </View>
             </View>
@@ -134,9 +163,16 @@ export default function LabelScreen() {
           {phase.kind === 'error' && (
             <AiErrorPanel error={phase.error} onRetry={() => setPhase({ kind: 'ready' })} showManual={false} />
           )}
-          {phase.kind === 'error' && <Button label={de.label.enterManually} variant="secondary" small onPress={enterManually} />}
+          {phase.kind === 'error' && (
+            <Button label={de.label.enterManually} variant="secondary" small onPress={enterManually} />
+          )}
           {phase.kind === 'ready' && permission.granted && (
-            <Pressable onPress={shoot} accessibilityRole="button" accessibilityLabel={de.photo.shutter} style={styles.shutter}>
+            <Pressable
+              onPress={shoot}
+              accessibilityRole="button"
+              accessibilityLabel={de.photo.shutter}
+              style={styles.shutter}
+            >
               <View style={styles.shutterInner} />
             </Pressable>
           )}
