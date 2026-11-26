@@ -233,6 +233,9 @@ export const de = {
     notUnderstood: 'Frugio hat nichts verstanden. Sprich nochmals oder tippe deinen Einkauf ein.',
     localeMissing: 'Schweizerdeutsch ist auf diesem Handy nicht installiert. Frugio versucht es mit Hochdeutsch.',
     unavailable: 'Die Spracherkennung geht auf diesem Handy nicht. Bitte tippe deinen Einkauf ein.',
+    useExample: 'Kein Mikrofon zur Hand? Beispielsatz verwenden',
+    /** Swiss German example for demos without microphone; includes a stated date («bis morn»). */
+    exampleSentence: 'Ich ha Milch, zwöi Öpfel und Hackfleisch bis morn kauft',
   },
 
   recipes: {

@@ -48,6 +48,12 @@ function VoiceCapture({ variant }: { variant: SpeechVariant }) {
     }
   };
 
+  // Demo without microphone: behaves as if the example sentence had been heard.
+  const useExample = () => {
+    speech.setTranscript(de.voice.exampleSentence);
+    evaluate(de.voice.exampleSentence);
+  };
+
   const toggle = async () => {
     if (speech.state === 'listening') {
       const text = await speech.stop();
@@ -120,6 +126,11 @@ function VoiceCapture({ variant }: { variant: SpeechVariant }) {
               <Text style={[typography.label, { color: listening ? colors.tomato : colors.inkMuted }]}>
                 {listening ? de.voice.stop : de.voice.start}
               </Text>
+              {!listening && (
+                <Pressable onPress={useExample} accessibilityRole="button" hitSlop={8}>
+                  <Text style={[typography.label, styles.exampleLink]}>{de.voice.useExample}</Text>
+                </Pressable>
+              )}
             </>
           )}
         </View>
@@ -132,6 +143,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: space[4], gap: space[4] },
   textArea: { minHeight: 96, textAlignVertical: 'top' },
+  exampleLink: { color: colors.basil, textDecorationLine: 'underline', marginTop: space[1] },
   micArea: { alignItems: 'center', gap: space[2], padding: space[6], borderTopWidth: 1, borderTopColor: colors.border },
   mic: {
     width: 88,

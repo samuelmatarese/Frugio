@@ -1,7 +1,16 @@
 // Mock only: turns a spoken or typed purchase into products with a small word list,
 // so the voice flow can be demonstrated without the AI. The real recognition is done by Apertus.
 
-import { addDays, parseSwissDate, weekday, type Category, type DateType, type RecognitionResult, type StorageLocation } from '@/domain';
+import {
+  addDays,
+  isCritical,
+  parseSwissDate,
+  weekday,
+  type Category,
+  type DateType,
+  type RecognitionResult,
+  type StorageLocation,
+} from '@/domain';
 
 interface Entry {
   words: string[];
@@ -65,10 +74,17 @@ const tokenize = (text: string) =>
     .split(/\s+/)
     .filter(Boolean);
 
-function statedDate(tokens: string[], todayIso: string): { date: string; type: DateType } | null {
+function statedDate(tokens: string[], todayIso: string, category: Category): { date: string; type: DateType } | null {
   const bis = tokens.indexOf('bis');
   if (bis < 0 || bis + 1 >= tokens.length) return null;
-  const type: DateType = tokens.some((t) => t.startsWith('verbrauch')) ? 'useBy' : 'bestBefore';
+  // Said type wins; otherwise critical items (fresh meat, fish, dairy, ready meals) get «zu verbrauchen bis».
+  const type: DateType = tokens.some((t) => t.startsWith('verbrauch'))
+    ? 'useBy'
+    : tokens.some((t) => t.startsWith('haltbar'))
+      ? 'bestBefore'
+      : isCritical({ category })
+        ? 'useBy'
+        : 'bestBefore';
   const word = tokens[bis + 1].replace(/\.$/, '');
   if (word === 'morgen' || word === 'morn') return { date: addDays(todayIso, 1), type };
   if (word === 'übermorgen' || word === 'übermorn') return { date: addDays(todayIso, 2), type };
@@ -89,8 +105,8 @@ export function parsePurchaseText(text: string, todayIso: string): RecognitionRe
     const entry = ENTRIES.find((e) => tokens.some((t) => e.words.includes(t)));
     if (!entry) {
       // «Milch gekauft, haltbar bis Freitag»: the date belongs to the previous product.
-      const date = statedDate(tokens, todayIso);
       const last = result.products.length - 1;
+      const date = last >= 0 ? statedDate(tokens, todayIso, result.products[last].category) : null;
       if (date && last >= 0 && !result.statedExpiry?.some((s) => s.index === last)) {
         result.statedExpiry?.push({ index: last, ...date });
       }
@@ -108,7 +124,7 @@ export function parsePurchaseText(text: string, todayIso: string): RecognitionRe
       category: entry.category,
       storageLocation: entry.storageLocation,
     });
-    const date = statedDate(tokens, todayIso);
+    const date = statedDate(tokens, todayIso, entry.category);
     if (date) result.statedExpiry?.push({ index: result.products.length - 1, ...date });
   }
   return result;
