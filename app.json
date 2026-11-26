@@ -30,7 +30,41 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Frugio braucht die Kamera, um Kassenzettel, Einkäufe und Ablaufdaten zu lesen. Fotos werden nach der Auswertung gelöscht.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Frugio liest ein Foto deines Kassenzettels aus der Galerie. Das Foto in der Galerie bleibt unverändert.",
+          "cameraPermission": "Frugio braucht die Kamera, um Kassenzettel zu fotografieren.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Frugio braucht das Mikrofon, damit du deinen Einkauf sagen kannst. Aufnahmen werden nach der Auswertung gelöscht."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Frugio braucht das Mikrofon, damit du deinen Einkauf sagen kannst.",
+          "speechRecognitionPermission": "Frugio wandelt deinen gesprochenen Einkauf in Text um.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      "expo-notifications",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
