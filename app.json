@@ -34,7 +34,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Frugio braucht die Kamera, um Kassenzettel, Einkäufe und Ablaufdaten zu lesen. Fotos werden nach der Auswertung gelöscht.",
+          "cameraPermission": "Damit kannst du Kassenzettel, Einkäufe und Ablaufdaten fotografieren. Jedes Foto wird gleich nach der Auswertung gelöscht.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -42,22 +42,22 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Frugio liest ein Foto deines Kassenzettels aus der Galerie. Das Foto in der Galerie bleibt unverändert.",
-          "cameraPermission": "Frugio braucht die Kamera, um Kassenzettel zu fotografieren.",
+          "photosPermission": "Damit kannst du ein Foto deines Kassenzettels aus der Galerie wählen. Das Foto in der Galerie bleibt, wie es ist.",
+          "cameraPermission": "Damit kannst du deinen Kassenzettel fotografieren.",
           "microphonePermission": false
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "Frugio braucht das Mikrofon, damit du deinen Einkauf sagen kannst. Aufnahmen werden nach der Auswertung gelöscht."
+          "microphonePermission": "Damit kannst du deinen Einkauf einfach sagen. Die Aufnahme wird gleich nach der Auswertung gelöscht."
         }
       ],
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Frugio braucht das Mikrofon, damit du deinen Einkauf sagen kannst.",
-          "speechRecognitionPermission": "Frugio wandelt deinen gesprochenen Einkauf in Text um.",
+          "microphonePermission": "Damit kannst du deinen Einkauf einfach sagen.",
+          "speechRecognitionPermission": "Damit Frugio versteht, was du gekauft hast.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
           ]
