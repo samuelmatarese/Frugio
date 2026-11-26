@@ -64,7 +64,7 @@ function RootNavigator() {
           <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal' }} />
           <Stack.Screen name="inventory/[category]" />
           <Stack.Screen name="recipes/[index]" />
-          <Stack.Screen name="menu" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="menu" options={{ presentation: 'transparentModal', animation: 'fade' }} />
         </Stack.Protected>
         <Stack.Protected guard={user === null}>
           <Stack.Screen name="(auth)/login" />

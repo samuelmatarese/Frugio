@@ -107,6 +107,10 @@ export const de = {
     markedEaten: (name: string) => `${name} als gegessen ausgetragen`,
     markedDiscarded: (name: string) => `${name} als weggeworfen ausgetragen`,
     undo: 'Rückgängig',
+    remove: 'Entfernen',
+    confirmEaten: 'Als gegessen eintragen',
+    confirmNone: 'Eintragen',
+    confirmDiscarded: 'Als weggeworfen eintragen',
   },
 
   badge: {
@@ -134,6 +138,7 @@ export const de = {
       ({ fridge: 'Mein Kühlschrank', freezer: 'Mein Tiefkühler', pantry: 'Mein Vorrat' })[location],
     all: 'Alle Artikel',
     hint: 'Tippe auf ein Fach, um seine Artikel zu sehen.',
+    listHint: 'Nach links wischen, um einen Artikel zu entfernen. Antippen öffnet die Details.',
     empty: 'Hier ist noch nichts drin.',
     search: 'Alle Artikel durchsuchen',
     noResults: 'Nichts gefunden.',
@@ -164,6 +169,20 @@ export const de = {
       label: 'Vom Etikett gelesen.',
       manual: 'Von dir eingegeben.',
     },
+    sourcePill: { estimate: 'Schätzung', label: 'Vom Etikett', manual: 'Von Hand' },
+    fresh: 'Frisch',
+    /** Relative time for the date box and list rows: «heute», «morgen», «in 2 Tagen», «seit 3 Tagen abgelaufen». */
+    relative: (daysLeft: number) =>
+      daysLeft === 0
+        ? 'heute'
+        : daysLeft === 1
+          ? 'morgen'
+          : daysLeft > 1
+            ? `in ${daysLeft} Tagen`
+            : daysLeft === -1
+              ? 'seit gestern abgelaufen'
+              : `seit ${-daysLeft} Tagen abgelaufen`,
+    detailLine: (expiry: string, relative: string) => `${expiry} · ${relative}`,
   },
 
   manual: {
@@ -305,6 +324,15 @@ export const de = {
     steps: 'Zubereitung',
     expiresSoon: 'läuft bald ab',
     notFound: 'Dieses Rezept ist nicht mehr da. Lade neue Vorschläge.',
+    basedOn: (n: number) => `Basierend auf ${n} ${n === 1 ? 'Artikel' : 'Artikeln'} in deiner Küche`,
+    usesCount: (n: number) => `Nutzt ${n} ${n === 1 ? 'deiner Artikel' : 'deiner Artikel'}`,
+    missingCount: (n: number) => `Fehlt: ${n} ${n === 1 ? 'Zutat' : 'Zutaten'}`,
+    saves: (names: string[]) => `Rettet ${joinAnd(names)}`,
+    moreIdeas: 'Mehr Ideen',
+    notInKitchen: 'Nicht in deiner Küche',
+    cooked: 'Ich habe das gekocht',
+    cookedHint: 'Die verwendeten Artikel werden als gegessen ausgetragen.',
+    aiError: 'Die KI antwortet gerade nicht. Versuch es in einem Moment nochmals.',
   },
 
   ai: {

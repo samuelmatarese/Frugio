@@ -4,6 +4,7 @@
 import {
   estimateExpiryFallback,
   recipeInput,
+  shortProductName,
   today,
   type Category,
   type Product,
@@ -56,12 +57,12 @@ function mockRecipes(products: Product[]): Recipe[] {
     const side = others[i] ?? soon.find((p) => p.id !== main.id);
     const ingredients = side ? [main, side] : [main];
     return {
-      title: template.title(main.name.replace(/\s+\d.*$/, '')),
+      title: template.title(shortProductName(main.name)),
       durationMinutes: template.minutes,
       productIds: ingredients.map((p) => p.id),
       missingIngredients: template.missing,
       instructions: [
-        `${ingredients.map((p) => p.name).join(' und ')} vorbereiten und in mundgerechte Stücke schneiden.`,
+        `${ingredients.map((p) => shortProductName(p.name)).join(' und ')} vorbereiten und in mundgerechte Stücke schneiden.`,
         'In einer Pfanne mit wenig Öl anbraten, mit Salz und Pfeffer würzen.',
         `${template.missing.join(', ')} dazugeben und kurz ziehen lassen.`,
         'Sofort servieren.',

@@ -40,6 +40,8 @@ export const PRODUCT_ILLUSTRATIONS = {
   chicken: { source: require('../../assets/illustrations/chicken.svg'), width: 25.6, height: 26 },
   spinach: { source: require('../../assets/illustrations/spinach.svg'), width: 27, height: 21.5 },
   toast: { source: require('../../assets/illustrations/toast.svg'), width: 26, height: 24.9 },
+  eaten: { source: require('../../assets/illustrations/eaten.svg'), width: 32, height: 32 },
+  discarded: { source: require('../../assets/illustrations/discarded.svg'), width: 32, height: 32 },
   /** Recipe teaser on Home (Figma «Illustration/topf», 36 × 28). */
   pot: { source: require('../../assets/illustrations/pot.svg'), width: 36, height: 28 },
 } as const;

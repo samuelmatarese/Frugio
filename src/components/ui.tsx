@@ -237,6 +237,7 @@ export function Toggle({
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked: value }}
+      aria-checked={value}
       hitSlop={8}
       style={[styles.toggle, { backgroundColor: value ? colors.basil : colors.border }]}
     >

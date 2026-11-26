@@ -70,7 +70,18 @@ export default function ManualScreen() {
   const [dateSource, setDateSource] = useState<DateSource | null>(initial?.expiry.source ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [estimating, setEstimating] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; tone: 'basil' | 'amber' | 'tomato' } | null>(null);
+  // Messages are shown where they belong: name error under the name, AI fallback under the date,
+  // «… ist im Einkauf» at the top, save errors at the bottom.
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [dateNote, setDateNote] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const clearMessages = () => {
+    setNameError(null);
+    setDateNote(null);
+    setSavedNote(null);
+    setSaveError(null);
+  };
   const [saving, setSaving] = useState(false);
 
   // A date read by the label scanner replaces whatever is in the form (Nr. 12).
@@ -95,7 +106,7 @@ export default function ManualScreen() {
 
   const changeName = (text: string) => {
     setName(text);
-    setNotice(null);
+    clearMessages();
     if (categoryMode === 'chosen') return;
     const suggestion = suggestCategory(text);
     if (suggestion) applyCategory(suggestion, 'suggested');
@@ -105,19 +116,19 @@ export default function ManualScreen() {
   const pickDate = (value: string, source: DateSource = 'manual') => {
     setDate(value);
     setDateSource(source);
-    setNotice(null);
+    clearMessages();
   };
 
   const estimateWithAi = async () => {
     setEstimating(true);
-    setNotice(null);
+    clearMessages();
     const product = { name: name.trim() || de.category[category], quantity, category, storageLocation: location };
     let expiry: ExpiryDate;
     try {
       [expiry] = await getAi().estimateExpiry([product], today());
     } catch {
       expiry = estimateExpiryFallback(product, today());
-      setNotice({ text: de.manual.aiFallback, tone: 'amber' });
+      setDateNote(de.manual.aiFallback);
     }
     setDate(expiry.date);
     setDateType(expiry.type);
@@ -149,7 +160,7 @@ export default function ManualScreen() {
   };
 
   const submit = async (next: boolean) => {
-    if (name.trim() === '') return setNotice({ text: de.manual.nameMissing, tone: 'tomato' });
+    if (name.trim() === '') return setNameError(de.manual.nameMissing);
     const { product, expiry } = buildItem();
 
     if (draftItem) {
@@ -161,14 +172,14 @@ export default function ManualScreen() {
         await updateProduct(savedProduct.id, { ...product, expiry });
         router.back();
       } catch {
-        setNotice({ text: de.common.errorGeneric, tone: 'tomato' });
+        setSaveError(de.common.errorGeneric);
         setSaving(false);
       }
     } else {
       draft.addItem(newReviewItem(product, expiry));
       if (next) {
         resetForm();
-        setNotice({ text: de.manual.savedNext(product.name), tone: 'basil' });
+        setSavedNote(de.manual.savedNext(product.name));
       } else if (params.from === 'review') {
         router.back();
       } else {
@@ -190,7 +201,8 @@ export default function ManualScreen() {
       <Header title={editing ? de.manual.titleEdit : de.manual.titleNew} onBack />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Field label={de.manual.name}>
+          {savedNote && <Notice text={savedNote} tone="basil" icon="check" />}
+          <Field label={de.manual.name} error={nameError}>
             <View style={styles.input}>
               <TextInput
                 value={name}
@@ -277,7 +289,7 @@ export default function ManualScreen() {
             />
           </Field>
 
-          <Field label={de.manual.date} hint={date ? undefined : de.manual.dateHint}>
+          <Field label={de.manual.date} hint={dateNote ?? (date ? undefined : de.manual.dateHint)}>
             <Pressable onPress={() => setPickerOpen(true)} accessibilityRole="button" style={styles.input}>
               <Image source={ICONS.calendar} style={styles.fieldIcon} tintColor={colors.ink} />
               <Text style={[typography.body, styles.inputText, { color: date ? colors.ink : colors.inkMuted }]}>
@@ -315,13 +327,7 @@ export default function ManualScreen() {
           </View>
 
           {spoilsFast && <Notice text={spoilsFast} />}
-          {notice && (
-            <Notice
-              text={notice.text}
-              tone={notice.tone}
-              icon={notice.tone === 'basil' ? 'check' : notice.tone === 'tomato' ? 'alert' : 'info'}
-            />
-          )}
+          {saveError && <Notice text={saveError} tone="tomato" />}
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space[4]) }]}>
