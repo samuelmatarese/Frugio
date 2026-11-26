@@ -132,7 +132,7 @@ interface Product {
   status: ProductStatus; expiry: ExpiryDate;
 }
 interface Purchase { id: string; userId: string; date: string; captureMethod: CaptureMethod; status: PurchaseStatus; retailer?: Retailer }
-interface Recipe { title: string; durationMinutes: number; instructions: string; productIds: string[] }
+interface Recipe { title: string; durationMinutes: number; instructions: string; productIds: string[]; missingIngredients: string[] }
 
 const CRITICAL_CATEGORIES: Category[] = ['meat', 'fish', 'dairy', 'readyMeals'];
 const isCritical = (p: Pick<Product, 'category'>) => CRITICAL_CATEGORIES.includes(p.category);
