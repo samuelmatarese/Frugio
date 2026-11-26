@@ -1,6 +1,6 @@
 import { addDays, daysBetween, formatSwissDate, isIsoDate, parseSwissDate, parseTime } from './dates';
 import { applyExpiry, checkLabelDate } from './expiry';
-import { byStorageLocation, reviewSections, urgency, dueSoon, type ReviewItem } from './inventory';
+import { byStorageLocation, compartmentAlert, dueSoon, reviewSections, urgency, type ReviewItem } from './inventory';
 import { keepRecipesUsingSoon } from './recipes';
 import { planReminders, selectDueProducts } from './reminders';
 import { estimateExpiryFallback, SHELF_LIFE } from './shelfLife';
@@ -132,6 +132,34 @@ describe('inventory', () => {
     expect(urgency(at(2), TODAY)).toEqual({ kind: 'soon', days: 2 });
     expect(urgency(at(1, 'bestBefore'), TODAY)).toEqual({ kind: 'check' });
     expect(urgency(at(5), TODAY)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('compartmentAlert', () => {
+  it('counts items needing attention and reports the most urgent one', () => {
+    const alert = compartmentAlert(
+      [
+        product({ daysLeft: 2 }),
+        product({ daysLeft: 0 }),
+        product({ daysLeft: 10 }),
+        product({ daysLeft: 1, status: 'eaten' }),
+      ],
+      TODAY,
+    );
+    expect(alert).toEqual({ count: 2, mostUrgent: { kind: 'today' } });
+  });
+
+  it('prefers the nearest use-by date', () => {
+    const useBy = (days: number) => ({
+      daysLeft: days,
+      expiry: { date: addDays(TODAY, days), type: 'useBy' as const, source: 'manual' as const },
+    });
+    const alert = compartmentAlert([product(useBy(2)), product(useBy(1))], TODAY);
+    expect(alert).toEqual({ count: 2, mostUrgent: { kind: 'soon', days: 1 } });
+  });
+
+  it('returns null when nothing needs attention', () => {
+    expect(compartmentAlert([product({ daysLeft: 9 })], TODAY)).toBeNull();
   });
 });
 

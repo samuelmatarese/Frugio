@@ -40,8 +40,18 @@ export const SHELF_LIFE: Record<Category, Record<StorageLocation, ShelfLife>> = 
     freezer: { days: 240, type: 'bestBefore' }, // ASSUMPTION
     pantry: { days: 5, type: 'bestBefore' }, // ASSUMPTION
   },
+  sauces: {
+    fridge: { days: 30, type: 'bestBefore' }, // ASSUMPTION: opened sauce, dressing, pesto
+    freezer: { days: 180, type: 'bestBefore' }, // ASSUMPTION
+    pantry: { days: 180, type: 'bestBefore' }, // ASSUMPTION: unopened jar or bottle
+  },
+  drinks: {
+    fridge: { days: 10, type: 'bestBefore' }, // ASSUMPTION: fresh juice, opened bottle
+    freezer: { days: 180, type: 'bestBefore' }, // ASSUMPTION
+    pantry: { days: 365, type: 'bestBefore' }, // ASSUMPTION: mineral water, unopened drinks
+  },
   other: {
-    fridge: { days: 14, type: 'bestBefore' }, // ASSUMPTION: sauces, opened jars
+    fridge: { days: 14, type: 'bestBefore' }, // ASSUMPTION: opened jars, leftovers without category
     freezer: { days: 180, type: 'bestBefore' }, // ASSUMPTION
     pantry: { days: 180, type: 'bestBefore' }, // ASSUMPTION: pasta, rice, canned goods
   },
@@ -64,6 +74,8 @@ export const defaultStorageLocation = (category: Category): StorageLocation => {
     case 'dairy':
     case 'readyMeals':
     case 'vegetables':
+    // ASSUMPTION: sauces sit in the fridge door (Figma); drinks are usually kept in the pantry.
+    case 'sauces':
       return 'fridge';
     default:
       return 'pantry';

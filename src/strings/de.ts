@@ -112,8 +112,24 @@ export const de = {
     title: (location: StorageLocation) =>
       ({ fridge: 'Mein Kühlschrank', freezer: 'Mein Tiefkühler', pantry: 'Mein Vorrat' })[location],
     all: 'Alle Artikel',
-    hint: 'Tippe auf ein Fach, um seine Artikel nach Datum zu sehen.',
+    hint: 'Tippe auf ein Fach, um seine Artikel zu sehen.',
     empty: 'Hier ist noch nichts.',
+    search: 'Alle Artikel durchsuchen',
+    noResults: 'Kein Artikel gefunden.',
+    compartmentA11y: (category: string, count: number) => `${category}, ${count} Artikel`,
+    /** Status pill of a compartment: «1 heute», «2 in 2 Tagen», «1 bald». */
+    alert: (count: number, kind: 'expired' | 'today' | 'soon' | 'check', days = 0) =>
+      `${count} ${
+        kind === 'expired'
+          ? 'abgelaufen'
+          : kind === 'today'
+            ? 'heute'
+            : kind === 'soon'
+              ? days === 1
+                ? 'morgen'
+                : `in ${days} Tagen`
+              : 'bald'
+      }`,
     listSubtitle: (location: string, count: number) => `${location} · ${count} Artikel, nach Datum`,
   },
 
@@ -286,6 +302,8 @@ export const de = {
     readyMeals: 'Reste & Fertiggerichte',
     vegetables: 'Gemüse',
     fruit: 'Früchte',
+    sauces: 'Saucen',
+    drinks: 'Getränke',
     other: 'Sonstiges',
   } satisfies Record<Category, string>,
   storageLocation: {

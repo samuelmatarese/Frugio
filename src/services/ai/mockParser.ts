@@ -31,6 +31,8 @@ const ENTRIES: Entry[] = [
   { words: ['spinat'], name: 'Spinat', category: 'vegetables', storageLocation: 'fridge' },
   { words: ['zwiebel', 'zwiebeln', 'zibele'], name: 'Zwiebeln', category: 'vegetables', storageLocation: 'pantry' },
   { words: ['kartoffeln', 'kartoffel', 'härdöpfel', 'herdöpfel'], name: 'Kartoffeln', category: 'vegetables', storageLocation: 'pantry' },
+  { words: ['ketchup', 'senf', 'mayonnaise', 'mayo', 'pesto', 'sauce', 'sosse', 'dressing'], name: 'Sauce', category: 'sauces', storageLocation: 'fridge' },
+  { words: ['wasser', 'mineral', 'mineralwasser', 'saft', 'orangensaft', 'bier', 'wein', 'cola', 'rivella', 'eistee'], name: 'Getränk', category: 'drinks', storageLocation: 'pantry' },
   { words: ['brot', 'brötli', 'zopf', 'toastbrot'], name: 'Brot', category: 'other', storageLocation: 'pantry' },
   { words: ['spaghetti', 'teigwaren', 'pasta', 'hörnli'], name: 'Teigwaren', category: 'other', storageLocation: 'pantry' },
   { words: ['reis'], name: 'Reis', category: 'other', storageLocation: 'pantry' },

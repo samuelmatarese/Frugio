@@ -16,6 +16,10 @@ export const colors = {
   amberSoft: '#fcefd9',
   tomato: '#b3261e',
   tomatoSoft: '#fbe5e2',
+  // Fridge illustration (Figma «Kühlschrank-Illustration», raw values, no variable in Figma)
+  fridgeHandle: '#9ebfa8',
+  fridgeLight: '#f5d18c',
+  doorShelf: 'rgba(255, 255, 255, 0.4)',
 } as const;
 
 export const space = {

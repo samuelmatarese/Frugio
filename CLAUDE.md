@@ -116,7 +116,7 @@ Handy (Expo-App)                          Supabase (Free Plan)
 
 ```ts
 type StorageLocation = 'fridge' | 'freezer' | 'pantry';
-type Category = 'meat' | 'fish' | 'dairy' | 'readyMeals' | 'vegetables' | 'fruit' | 'other';
+type Category = 'meat' | 'fish' | 'dairy' | 'readyMeals' | 'vegetables' | 'fruit' | 'sauces' | 'drinks' | 'other';
 type ProductStatus = 'inStock' | 'eaten' | 'discarded';
 type DateSource = 'estimate' | 'label' | 'manual';
 type DateType = 'useBy' | 'bestBefore';

@@ -27,6 +27,8 @@ export const countByCategory = (products: readonly Product[]): Record<Category, 
     readyMeals: 0,
     vegetables: 0,
     fruit: 0,
+    sauces: 0,
+    drinks: 0,
     other: 0,
   };
   for (const p of products) counts[p.category] += 1;
@@ -52,6 +54,33 @@ export const urgency = (expiry: ExpiryDate, todayIso: string): Urgency => {
   if (days === 0) return { kind: 'today' };
   if (days >= USE_SOON_DAYS) return { kind: 'none' };
   return expiry.type === 'useBy' ? { kind: 'soon', days } : { kind: 'check' };
+};
+
+/**
+ * Status pill of a compartment in the fridge view (Figma «1 heute», «1 in 2 Tagen», «1 bald»):
+ * how many items need attention, and the most urgent state among them. null = nothing to show.
+ */
+export interface CompartmentAlert {
+  count: number;
+  mostUrgent: Exclude<Urgency, { kind: 'none' }>;
+}
+
+const URGENCY_RANK = { expired: 0, today: 1, soon: 2, check: 3 } as const;
+
+export const compartmentAlert = (products: readonly Product[], todayIso: string): CompartmentAlert | null => {
+  let mostUrgent: CompartmentAlert['mostUrgent'] | null = null;
+  let count = 0;
+  for (const p of inStock(products)) {
+    const u = urgency(p.expiry, todayIso);
+    if (u.kind === 'none') continue;
+    count += 1;
+    const better =
+      mostUrgent === null ||
+      URGENCY_RANK[u.kind] < URGENCY_RANK[mostUrgent.kind] ||
+      (u.kind === 'soon' && mostUrgent.kind === 'soon' && u.days < mostUrgent.days);
+    if (better) mostUrgent = u;
+  }
+  return mostUrgent ? { count, mostUrgent } : null;
 };
 
 /** One line in the review screen (Nr. 10) before it is saved. */

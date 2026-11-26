@@ -15,6 +15,8 @@ const CATEGORY_ICON: Record<Category, ComponentProps<typeof MaterialCommunityIco
   readyMeals: 'food',
   vegetables: 'carrot',
   fruit: 'food-apple',
+  sauces: 'bottle-tonic-outline',
+  drinks: 'bottle-soda-outline',
   other: 'basket',
 };
 
@@ -25,6 +27,8 @@ const CATEGORY_TINT: Record<Category, string> = {
   readyMeals: colors.amberSoft,
   vegetables: colors.basilSoft,
   fruit: colors.tomatoSoft,
+  sauces: colors.amberSoft,
+  drinks: colors.basilSoft,
   other: colors.surface,
 };
 

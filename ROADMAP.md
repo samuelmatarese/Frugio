@@ -178,13 +178,14 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-26 | Ein Nutzer pro Konto, kein geteilter Haushalt | Entscheid des Teams; entspricht Fachmodell und Abnahme Phase 1 («jeder sieht nur seine Daten»). Haushalt-Elemente aus Figma werden nicht gebaut |
 | 2026-11-26 | Schrift Figtree über `@expo-google-fonts/figtree` und `expo-font` | Gratis: Paket MIT, Schrift SIL Open Font License 1.1 (Nutzung in Apps erlaubt, auch mit Testpersonen in der Schweiz); Schrift liegt in der App, kein Netzwerkzugriff zur Laufzeit. `expo-font` ist ein natives Modul: Development Build danach neu bauen |
 | 2026-11-26 | Supabase zuletzt anbinden: Login, Daten und KI zuerst als Mock hinter Schnittstellen in `src/data/` und `src/services/` | Entscheid des Teams; eine andere Person bindet Supabase am Ende an, ohne Screens zu ändern |
-| 2026-11-26 | Kategorien: die 7 Kategorien des Fachmodells bleiben, Anzeige mit den Figma-Namen («Fleisch & Geflügel», «Fisch & Meeresfrüchte», «Milchprodukte & Eier», «Reste & Fertiggerichte», «Gemüse», «Früchte», «Sonstiges»); Saucen und Getränke gehören zu «Sonstiges» | Entscheid des Teams; Regel für heikle Lebensmittel (Nr. 11) bleibt unverändert |
+| 2026-11-26 | Kategorien wie die Fächer in Figma: «Fleisch & Geflügel», «Fisch & Meeresfrüchte», «Milchprodukte & Eier», «Reste & Fertiggerichte», «Gemüse», «Früchte», «Saucen» (`sauces`), «Getränke» (`drinks`), «Sonstiges» | Entscheid des Teams (ersetzt den ersten Entscheid mit 7 Kategorien), damit der Kühlschrank wie in Figma aussieht. Saucen und Getränke sind nicht heikel; Regel für heikle Lebensmittel (Nr. 11) bleibt unverändert |
 | 2026-11-26 | Mock-Daten auf dem Handy mit `@react-native-async-storage/async-storage` | Gratis, MIT; speichert nur lokal, keine Weitergabe an Dritte. Wird auch für die Supabase-Session gebraucht |
 | 2026-11-26 | `expo-camera`, `expo-image-picker`, `expo-image-manipulator`, `expo-file-system` für Foto, Galerie, Verkleinern und Löschen | Gratis, MIT (Expo); laufen nur auf dem Handy, keine Dienste Dritter |
 | 2026-11-26 | `expo-notifications` für die lokale Erinnerung | Gratis, MIT; nur lokal geplante Benachrichtigungen, kein Push-Dienst nötig |
 | 2026-11-26 | `expo-audio` (Variante A) und `expo-speech-recognition` (Variante B, Community-Modul) | Gratis, MIT. Variante B nutzt die Spracherkennung von iOS bzw. Android (Apple bzw. Google verarbeiten die Sprache gemäss Handy-Einstellungen); für Tests mit Personen in der Schweiz im Testskript erwähnen |
 | 2026-11-26 | `@expo/vector-icons` (Feather, Material Community Icons) | Gratis, MIT; Icons liegen in der App |
 | 2026-11-26 | `zod` in der Edge Function (über `npm:zod@4`) | Gratis, MIT; läuft nur in der Edge Function, kommt nicht in die App |
+| 2026-11-26 | `expo-image` für die SVG-Grafiken des Kühlschranks aus Figma (`assets/fridge/`) | Gratis, MIT (Expo); zeigt SVG-Dateien an und kann sie einfärben, keine Dienste Dritter. Natives Modul: Development Build neu bauen |
 | 2026-11-26 | `react-native-web` und `@expo/metro-runtime` (nur Entwicklung, `npm run web`) | Gratis, MIT; nur um die Screens mit den Mocks im Browser anzuschauen. Kamera, Sprache und Erinnerungen gehen im Browser nicht; Abnahmen bleiben auf dem Handy |
 
 ## Offene Fragen
@@ -213,3 +214,6 @@ Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen
 - `Recipe` hat neu `missingIngredients` (für «du brauchst», Phase 6); auch in `CLAUDE.md` nachgeführt. Bitte bestätigen
 - Erinnerung: «nächste 2 Tage» ist als heute bis übermorgen umgesetzt, Abgelaufenes wird nicht jeden Tag wiederholt (`// ASSUMPTION:` in `src/domain/reminders.ts`). Bitte bestätigen
 - Haltbarkeitstabelle in `src/domain/shelfLife.ts` sind grobe Annahmen; jemand mit Fachwissen sollte sie prüfen
+- Kühlschrank (Figma «08 · Kühlschrank»): Das Fach «Milchprodukte & Eier» ist in Figma dunkelgrün. Umgesetzt als Zustand beim Antippen. War etwas anderes gemeint (z. B. das Fach mit den meisten Artikeln hervorheben)?
+- Tiefkühler und Vorrat haben noch kein Design in Figma; die App zeigt dieselben Fächer in einem einfachen Schrank (`// ASSUMPTION:` in `src/components/FridgeView.tsx`)
+- Die Suche «Alle Artikel durchsuchen» steht im Figma, aber in keiner Anforderung. Umgesetzt als einfache Suche über alle Artikel im Vorrat

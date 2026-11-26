@@ -74,7 +74,7 @@ const image = (base64: string, format: 'png' | 'jpeg') => ({
 
 // ---------- Schemas (same shape as src/domain/types.ts) ----------
 
-const Category = z.enum(['meat', 'fish', 'dairy', 'readyMeals', 'vegetables', 'fruit', 'other']);
+const Category = z.enum(['meat', 'fish', 'dairy', 'readyMeals', 'vegetables', 'fruit', 'sauces', 'drinks', 'other']);
 const StorageLocation = z.enum(['fridge', 'freezer', 'pantry']);
 const DateType = z.enum(['useBy', 'bestBefore']);
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -99,14 +99,15 @@ const ProductsInput = z.array(RecognizedProduct.pick({ name: true, quantity: tru
 
 const PRODUCT_RULES = `
 Return only JSON. Each product: {"name": string, "quantity": integer, "category": one of
-"meat","fish","dairy","readyMeals","vegetables","fruit","other", "storageLocation": one of "fridge","freezer","pantry"}.
+"meat","fish","dairy","readyMeals","vegetables","fruit","sauces","drinks","other", "storageLocation": one of "fridge","freezer","pantry"}.
 - Write product names in full German as a shopper would say them (e.g. "Rindshackfleisch 500 g", not "RINDSHACK 500G").
 - Swiss receipt abbreviations: "M-Budget", "Prix Garantie", "Naturaplan", "Bio", "Fr." are brands or prices, not products.
   Common short forms: "Vollm." = Vollmilch, "Joghurt nat." = Joghurt nature, "Rüebli" = Karotten, "Poulet" = chicken (meat).
 - Include only food and drinks. Leave out bags (Tragtasche, Sack), cleaning products, cosmetics, deposit (Depot),
   discounts (Rabatt, Aktion), loyalty points (Cumulus, Supercard), totals and payment lines.
 - If a line appears several times or has a quantity like "2 x", sum it up in "quantity".
-- Eggs and cheese are "dairy". Bread, pasta, rice, sauces and drinks are "other".
+- Eggs and cheese are "dairy". Ketchup, mustard, pesto, dressings are "sauces". Water, juice, soft drinks, beer, wine are "drinks".
+  Bread, pasta, rice and everything else are "other".
 - storageLocation: where the item is usually kept at home after shopping (frozen goods → "freezer").`;
 
 const recognizeImagePrompt = `You read a photo from a Swiss supermarket: either a receipt from Coop, Migros, Denner or

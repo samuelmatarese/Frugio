@@ -44,6 +44,8 @@ const RECIPE_TEMPLATES: Record<Category, { title: (name: string) => string; minu
   readyMeals: { title: (n) => `${n} mit frischem Salat`, minutes: 20, missing: ['Salat'] },
   vegetables: { title: (n) => `${n}-Suppe`, minutes: 35, missing: ['Gemüsebouillon'] },
   fruit: { title: (n) => `${n}-Crumble`, minutes: 35, missing: ['Haferflocken'] },
+  sauces: { title: (n) => `Pasta mit ${n}`, minutes: 15, missing: ['Teigwaren'] },
+  drinks: { title: (n) => `Smoothie mit ${n}`, minutes: 10, missing: ['Banane'] },
   other: { title: (n) => `Resteteller mit ${n}`, minutes: 15, missing: ['Kräuter'] },
 };
 

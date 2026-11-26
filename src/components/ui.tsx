@@ -296,7 +296,8 @@ export const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   muted: { color: colors.inkMuted },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4], paddingVertical: space[2] },
+  // Figma: 20 px side margin for screen titles.
+  header: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: 20, paddingVertical: space[2] },
   headerText: { flex: 1, gap: 2 },
   button: {
     minHeight: 52,
@@ -337,8 +338,9 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: space[1],
+    gap: space[1],
   },
-  segment: { flex: 1, alignItems: 'center', paddingVertical: space[2] + 2, borderRadius: radius.pill },
+  segment: { flex: 1, alignItems: 'center', paddingVertical: space[2], borderRadius: radius.pill },
   segmentSelected: { backgroundColor: colors.basil },
   chip: {
     borderRadius: radius.pill,

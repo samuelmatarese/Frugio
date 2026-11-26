@@ -79,6 +79,10 @@ export function demoProducts(userId: string): Product[] {
     p('Spaghetti 500 g', 'other', 'pantry', 300, 'bestBefore', 'label'),
     p('Erbsen 500 g', 'vegetables', 'freezer', 200, 'bestBefore', 'label'),
     p('Lachsfilet', 'fish', 'freezer', 60, 'bestBefore', 'estimate'),
+    p('Ketchup', 'sauces', 'fridge', 60, 'bestBefore', 'label'),
+    p('Pesto alla Genovese', 'sauces', 'fridge', 4, 'bestBefore', 'estimate'),
+    p('Mineralwasser 1.5 l', 'drinks', 'fridge', 200, 'bestBefore', 'label'),
+    p('Orangensaft 1 l', 'drinks', 'fridge', 6, 'bestBefore', 'label'),
   ];
 }
 

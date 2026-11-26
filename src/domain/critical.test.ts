@@ -6,7 +6,7 @@ describe('isCritical', () => {
     expect(isCritical({ category })).toBe(true);
   });
 
-  it.each<Category>(['vegetables', 'fruit', 'other'])('is false for %s', (category) => {
+  it.each<Category>(['vegetables', 'fruit', 'sauces', 'drinks', 'other'])('is false for %s', (category) => {
     expect(isCritical({ category })).toBe(false);
   });
 

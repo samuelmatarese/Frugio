@@ -5,6 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AvatarButton } from '@/components/AvatarButton';
 import { ProductRow } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
 import { Button, Card, EmptyState, Header, Loading, Screen, SectionTitle } from '@/components/ui';
@@ -33,7 +34,6 @@ export default function HomeScreen() {
   const selected: Product | null = products.find((p) => p.id === selectedId && p.status === 'inStock') ?? null;
   const now = new Date();
   const soon = dueSoon(products, today());
-  const initials = user.name.slice(0, 2).toUpperCase();
 
   const askPermission = async () => {
     setPermission(await requestNotificationPermission());
@@ -45,16 +45,7 @@ export default function HomeScreen() {
       <Header
         title={de.home.title}
         large
-        right={
-          <Pressable
-            onPress={() => router.push('/menu')}
-            style={styles.avatar}
-            accessibilityRole="button"
-            accessibilityLabel={de.home.openMenu}
-          >
-            <Text style={[typography.label, { color: colors.basil }]}>{initials}</Text>
-          </Pressable>
-        }
+        right={<AvatarButton />}
       />
       {!productsLoaded ? (
         <Loading />
@@ -140,14 +131,6 @@ const styles = StyleSheet.create({
   muted: { color: colors.inkMuted },
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.basilSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   list: { paddingVertical: space[2] },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: space[1] },
   recipeCard: { flexDirection: 'row', alignItems: 'center', gap: space[4] - 4 },

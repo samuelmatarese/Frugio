@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -27,7 +27,7 @@ export default function TabLayout() {
         name="inventory"
         options={{
           title: de.tabs.inventory,
-          tabBarIcon: ({ focused }) => <Feather name="archive" size={22} color={focused ? colors.basil : colors.inkMuted} />,
+          tabBarIcon: ({ focused }) => <MaterialCommunityIcons name="fridge-outline" size={24} color={focused ? colors.basil : colors.inkMuted} />,
         }}
       />
       <Tabs.Screen

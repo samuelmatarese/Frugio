@@ -1,7 +1,16 @@
 // Domain model, see glossary and "Fachmodell" in CLAUDE.md.
 
 export type StorageLocation = 'fridge' | 'freezer' | 'pantry';
-export type Category = 'meat' | 'fish' | 'dairy' | 'readyMeals' | 'vegetables' | 'fruit' | 'other';
+export type Category =
+  | 'meat'
+  | 'fish'
+  | 'dairy'
+  | 'readyMeals'
+  | 'vegetables'
+  | 'fruit'
+  | 'sauces'
+  | 'drinks'
+  | 'other';
 export type ProductStatus = 'inStock' | 'eaten' | 'discarded';
 export type DateSource = 'estimate' | 'label' | 'manual';
 export type DateType = 'useBy' | 'bestBefore';
@@ -16,6 +25,8 @@ export const CATEGORIES: readonly Category[] = [
   'readyMeals',
   'vegetables',
   'fruit',
+  'sauces',
+  'drinks',
   'other',
 ];
 

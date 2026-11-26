@@ -26,7 +26,7 @@ create table public.products (
   purchase_id uuid references public.purchases (id) on delete set null,
   name text not null,
   quantity integer not null default 1 check (quantity > 0),
-  category text not null check (category in ('meat', 'fish', 'dairy', 'readyMeals', 'vegetables', 'fruit', 'other')),
+  category text not null check (category in ('meat', 'fish', 'dairy', 'readyMeals', 'vegetables', 'fruit', 'sauces', 'drinks', 'other')),
   storage_location text not null check (storage_location in ('fridge', 'freezer', 'pantry')),
   status text not null default 'inStock' check (status in ('inStock', 'eaten', 'discarded')),
   expiry_date date not null,
