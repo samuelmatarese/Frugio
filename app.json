@@ -34,17 +34,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Damit kannst du Kassenzettel, Einkäufe und Ablaufdaten fotografieren. Jedes Foto wird gleich nach der Auswertung gelöscht.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
+          "cameraPermission": "Damit kannst du Kassenzettel, Einkäufe und Ablaufdaten fotografieren. Jedes Foto wird gleich nach der Auswertung gelöscht."
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "Damit kannst du ein Foto deines Kassenzettels aus der Galerie wählen. Das Foto in der Galerie bleibt, wie es ist.",
-          "cameraPermission": "Damit kannst du deinen Kassenzettel fotografieren.",
-          "microphonePermission": false
+          "cameraPermission": "Damit kannst du deinen Kassenzettel fotografieren."
         }
       ],
       [
