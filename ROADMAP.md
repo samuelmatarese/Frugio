@@ -157,6 +157,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-24 | Jest mit `jest-expo`, ESLint mit `eslint-config-expo` (nur Entwicklung) | Gratis, Open Source (MIT); nur auf dem Entwicklungsrechner, kommt nicht in die App |
 | 2026-11-24 | Supabase CLI als Dev-Abhängigkeit (`npx supabase`) | Gratis, Open Source (MIT); nur zum lokalen Testen und Deployen der Edge Function |
 | 2026-11-24 | Edge Function ruft die KI ohne `supabase-js` mit `fetch` auf; die App ruft die Function vorerst ebenfalls mit `fetch` auf | Keine zusätzliche Bibliothek nötig für Phase 0; `supabase-js` kommt mit dem Login in Phase 1 |
+| 2026-11-26 | Figma-Datei «UCD-Prototype» ist die Vorlage für die Oberfläche; Farben, Abstände, Radien und Schriftgrössen als Konstanten in `src/theme/` | Gleiche Namen wie die Figma-Variablen, damit Design und Code vergleichbar bleiben. Keine neue Bibliothek |
 
 ## Offene Fragen
 
@@ -167,3 +168,16 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 - Versteht Apertus Schweizerdeutsch in Audio besser als die Spracherkennung des Handys?
 - Wer im Team hat einen Mac mit Xcode für den iOS-Development-Build (Nr. 18)? Unter Windows geht nur Android (Android Studio nötig)
 - Liefert das neue Supabase-Projekt noch einen «anon»-Schlüssel im JWT-Format? Die Edge Function prüft standardmässig ein JWT; mit dem neuen «publishable key» (`sb_publishable_…`) schlägt das fehl. Ab Phase 1 schickt die App das Login-JWT, dann ist das gelöst
+
+### Aus dem Figma-Abgleich (2026-11-26)
+
+Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen oder über die Anforderungen 1–18 hinausgehen. Bis zum Entscheid wird nur gebaut, was die Anforderungen verlangen.
+
+- **Datumsbegriffe:** Figma schreibt «Verbrauchen bis» und «Mind. haltbar bis», `CLAUDE.md` verlangt «zu verbrauchen bis» und «mindestens haltbar bis» (LIV, Art. 13). Vorschlag: gesetzliche Begriffe in der App, Figma anpassen
+- **Haushalt:** Figma zeigt einen geteilten Haushalt («Familie Brunner», «Hinzugefügt von Lukas», geteilte Einkaufsliste). Fachmodell und Abnahme Phase 1 gehen von «jeder sieht nur seine Daten» aus. Muss vor den Tabellen in Phase 1 entschieden werden
+- **Kategorien:** Figma teilt den Kühlschrank in Fächer wie «Milchprodukte & Eier», «Fleisch & Geflügel», «Reste & Fertiggerichte», «Saucen», «Getränke», «Sonstiges». Das Fachmodell hat `meat`, `fish`, `dairy`, `readyMeals`, `vegetables`, `fruit`, `other`. Kategorien erweitern oder Fächer darauf abbilden? Die Regel für heikle Lebensmittel (Nr. 11) muss gleich bleiben
+- **Austragen:** Figma bietet zusätzlich «Verschenkt», «Warum? (optional)», «Einfrieren» und den Zustand «Geöffnet» (ändert das Datum). `ProductStatus` kennt nur gegessen und weggeworfen (Nr. 13)
+- **Screens ohne Anforderung:** Einkaufsliste, Meine Bilanz (gerettet, CHF gespart, Abfallquote), Einstellungen, Hilfe, Über Frugio. Vorschlag: nicht im Prototyp, als Idee für später
+- **Login:** «oder» deutet auf Login mit Apple oder Google hin; Nr. 15 verlangt nur E-Mail und Passwort. «Passwort vergessen?» ist ebenfalls nicht verlangt
+- **Rezepte:** Figma zeigt Bild, Portionen und Schwierigkeit; `Recipe` hat diese Felder nicht (Nr. 7)
+- **Schrift:** Figma verwendet «Figtree». Laden braucht ein zusätzliches Paket (z. B. `@expo-google-fonts/figtree`, Open Font License, gratis). Bis zum Entscheid nutzt die App die Systemschrift

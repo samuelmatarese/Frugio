@@ -2,10 +2,11 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { AiStatusBanner } from '@/components/AiStatusBanner';
 import { de } from '@/strings/de';
+import { colors, space, typography } from '@/theme';
 
 export default function HomeScreen() {
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
       <AiStatusBanner />
       <Text style={styles.heading}>{de.home.title}</Text>
     </ScrollView>
@@ -13,6 +14,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 16 },
-  heading: { fontSize: 22, fontWeight: '700' },
+  screen: { backgroundColor: colors.surface },
+  container: { padding: space[4], gap: space[4] },
+  heading: { ...typography.title, color: colors.ink },
 });
