@@ -167,8 +167,11 @@ app/                       Screens (Expo Router)
 src/
   domain/                  types, isCritical, pure logic (tested)
   data/                    Supabase access
-  services/                ai client, speech, notifications
+  data/mock/               mock backend (data on the phone) until Supabase is connected
+  services/                ai client (http + mock), speech, notifications, media
+  state/                   app state (session, inventory) and review draft
   components/
+  theme/                   design tokens from Figma
   strings/de.ts            all visible UI texts (German)
 supabase/
   migrations/              tables users, purchases, products
