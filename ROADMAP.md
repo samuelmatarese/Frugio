@@ -186,6 +186,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-26 | `@expo/vector-icons` (Feather, Material Community Icons) | Gratis, MIT; Icons liegen in der App |
 | 2026-11-26 | `zod` in der Edge Function (über `npm:zod@4`) | Gratis, MIT; läuft nur in der Edge Function, kommt nicht in die App |
 | 2026-11-26 | `expo-image` für die SVG-Grafiken des Kühlschranks aus Figma (`assets/fridge/`) | Gratis, MIT (Expo); zeigt SVG-Dateien an und kann sie einfärben, keine Dienste Dritter. Natives Modul: Development Build neu bauen |
+| 2026-11-26 | Beispielfotos für Demos ohne Kamera (`assets/demo/`: fiktiver Kassenzettel und Etikett, selbst erstellt), geladen mit `expo-asset` | `expo-asset` gratis, MIT (Expo), war schon indirekt dabei. Die Kamera bleibt der normale Weg; «Beispielfoto verwenden» ist eine zusätzliche Möglichkeit. Keine echten Kassenbons im Repository |
 | 2026-11-26 | `react-native-web` und `@expo/metro-runtime` (nur Entwicklung, `npm run web`) | Gratis, MIT; nur um die Screens mit den Mocks im Browser anzuschauen. Kamera, Sprache und Erinnerungen gehen im Browser nicht; Abnahmen bleiben auf dem Handy |
 
 ## Offene Fragen

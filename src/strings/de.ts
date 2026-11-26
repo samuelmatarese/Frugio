@@ -202,6 +202,8 @@ export const de = {
     permissionText: 'Damit kannst du Kassenzettel und Ablaufdaten fotografieren. Jedes Foto wird gleich nach der Auswertung gelöscht.',
     permissionButton: 'Zugriff erlauben',
     wrongFormat: 'Dieses Bildformat geht leider nicht. Wähle ein Foto im Format JPEG oder PNG.',
+    useExample: 'Kein Kassenzettel zur Hand? Beispielfoto verwenden',
+    exampleButton: 'Beispielfoto verwenden',
   },
 
   label: {
@@ -214,6 +216,7 @@ export const de = {
     notFound: 'Frugio hat kein Datum gefunden. Scanne nochmals oder gib es von Hand ein.',
     implausible: 'Dieses Datum kann nicht stimmen. Bitte gib es von Hand ein.',
     enterManually: 'Von Hand eingeben',
+    useExample: 'Beispielfoto verwenden',
   },
 
   voice: {

@@ -14,6 +14,7 @@ import { Button, Notice } from '@/components/ui';
 import { today } from '@/domain';
 import { getAi } from '@/services/ai';
 import { buildReviewItems } from '@/services/capture';
+import { loadDemoImage } from '@/services/demoImages';
 import { isAcceptedImage, prepareImage, withTemporaryFiles } from '@/services/media';
 import { useReviewDraft } from '@/state/ReviewDraft';
 import { de } from '@/strings/de';
@@ -27,9 +28,14 @@ export default function PhotoScreen() {
   const [phase, setPhase] = useState<Phase>({ kind: 'ready' });
   const draft = useReviewDraft();
 
-  const evaluate = async (picture: { uri: string; width: number; height: number }, startedAt: number) => {
+  const evaluate = async (
+    picture: { uri: string; width: number; height: number },
+    startedAt: number,
+    { keepOriginal = false } = {},
+  ) => {
     try {
-      const items = await withTemporaryFiles([picture.uri], async () => {
+      // The bundled example photo must not be deleted; camera and gallery copies always are (Nr. 17).
+      const items = await withTemporaryFiles(keepOriginal ? [] : [picture.uri], async () => {
         const imageBase64 = await prepareImage(picture.uri, picture.width, picture.height);
         const result = await getAi().recognizeProducts({ imageBase64, format: 'jpeg' });
         return { result, items: await buildReviewItems(result, today()) };
@@ -73,6 +79,17 @@ export default function PhotoScreen() {
     await evaluate(asset, startedAt);
   };
 
+  const useExample = async () => {
+    if (phase.kind === 'working') return;
+    const startedAt = Date.now();
+    setPhase({ kind: 'working' });
+    try {
+      await evaluate(await loadDemoImage('receipt'), startedAt, { keepOriginal: true });
+    } catch (error) {
+      setPhase({ kind: 'error', error });
+    }
+  };
+
   if (!permission) return <View style={styles.dark} />;
 
   return (
@@ -92,6 +109,7 @@ export default function PhotoScreen() {
             <Text style={[typography.title, { color: colors.onBasil }]}>{de.photo.permissionTitle}</Text>
             <Text style={[typography.body, { color: colors.onBasil }]}>{de.photo.permissionText}</Text>
             <Button label={de.photo.permissionButton} onPress={requestPermission} />
+            <Button label={de.photo.exampleButton} variant="secondary" onPress={useExample} />
           </View>
         ) : (
           <View style={styles.frameWrap} pointerEvents="none">
@@ -110,6 +128,11 @@ export default function PhotoScreen() {
           {phase.kind === 'wrongFormat' && <Notice text={de.photo.wrongFormat} tone="tomato" icon="alert-circle" />}
           {phase.kind !== 'working' && phase.kind !== 'error' && (
             <Text style={[typography.body, styles.hint]}>{de.photo.hint}</Text>
+          )}
+          {permission.granted && phase.kind !== 'working' && (
+            <Pressable onPress={useExample} accessibilityRole="button" hitSlop={8}>
+              <Text style={[typography.label, styles.exampleLink]}>{de.photo.useExample}</Text>
+            </Pressable>
           )}
           <View style={styles.controls}>
             <ControlButton icon="image" label={de.photo.gallery} onPress={pickFromGallery} disabled={phase.kind === 'working'} />
@@ -165,6 +188,7 @@ const styles = StyleSheet.create({
   frame: { flex: 1, borderWidth: 2, borderColor: 'rgba(255,255,255,0.8)', borderRadius: radius.lg, borderStyle: 'dashed' },
   bottom: { padding: space[4], gap: space[4], backgroundColor: 'rgba(28, 38, 33, 0.85)' },
   hint: { color: colors.onBasil, textAlign: 'center' },
+  exampleLink: { color: colors.onBasil, textAlign: 'center', textDecorationLine: 'underline' },
   working: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space[2] },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
   control: { alignItems: 'center', gap: space[1], width: 72 },

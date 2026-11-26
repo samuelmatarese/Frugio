@@ -13,6 +13,7 @@ import { AiErrorPanel } from '@/components/AiErrorPanel';
 import { Button, Notice } from '@/components/ui';
 import { applyExpiry, checkLabelDate, today, type DateType, type ExpiryDate } from '@/domain';
 import { getAi } from '@/services/ai';
+import { loadDemoImage } from '@/services/demoImages';
 import { prepareImage, withTemporaryFiles } from '@/services/media';
 import { useApp } from '@/state/AppProvider';
 import { useReviewDraft } from '@/state/ReviewDraft';
@@ -35,12 +36,12 @@ export default function LabelScreen() {
   const draft = useReviewDraft();
   const { products, updateProduct } = useApp();
 
-  const shoot = async () => {
-    if (!camera.current) return;
+  const read = async (takePicture: () => Promise<{ uri: string; width: number; height: number }>, keepOriginal: boolean) => {
     setPhase({ kind: 'reading' });
     try {
-      const picture = await camera.current.takePictureAsync({ quality: 0.8, shutterSound: false });
-      const label = await withTemporaryFiles([picture.uri], async () => {
+      const picture = await takePicture();
+      // The bundled example photo must not be deleted; camera photos always are (Nr. 17).
+      const label = await withTemporaryFiles(keepOriginal ? [] : [picture.uri], async () => {
         const imageBase64 = await prepareImage(picture.uri, picture.width, picture.height);
         return getAi().readLabel(imageBase64);
       });
@@ -51,6 +52,13 @@ export default function LabelScreen() {
       setPhase({ kind: 'error', error });
     }
   };
+
+  const shoot = () => {
+    const current = camera.current;
+    if (current) read(() => current.takePictureAsync({ quality: 0.8, shutterSound: false }), false);
+  };
+
+  const useExample = () => read(() => loadDemoImage('label'), true);
 
   const apply = async (date: string, type: DateType) => {
     const expiry: ExpiryDate = { date, type, source: 'label' };
@@ -92,6 +100,7 @@ export default function LabelScreen() {
           <View style={styles.permission}>
             <Text style={[typography.body, { color: colors.onBasil }]}>{de.photo.permissionText}</Text>
             <Button label={de.photo.permissionButton} onPress={requestPermission} />
+            <Button label={de.label.useExample} variant="secondary" onPress={useExample} />
           </View>
         )}
 
@@ -131,6 +140,11 @@ export default function LabelScreen() {
               <View style={styles.shutterInner} />
             </Pressable>
           )}
+          {phase.kind === 'ready' && permission.granted && (
+            <Pressable onPress={useExample} accessibilityRole="button" hitSlop={8}>
+              <Text style={[typography.label, styles.exampleLink]}>{de.label.useExample}</Text>
+            </Pressable>
+          )}
         </View>
       </SafeAreaView>
     </View>
@@ -145,6 +159,7 @@ const styles = StyleSheet.create({
   frameWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[4], padding: space[6] },
   frame: { width: '90%', height: 120, borderWidth: 3, borderColor: colors.onBasil, borderRadius: radius.lg },
   hint: { color: colors.onBasil, textAlign: 'center' },
+  exampleLink: { color: colors.onBasil, textAlign: 'center', textDecorationLine: 'underline' },
   bottom: { padding: space[4], gap: space[4] - 4, alignItems: 'stretch' },
   row: { flexDirection: 'row', gap: space[2], alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },

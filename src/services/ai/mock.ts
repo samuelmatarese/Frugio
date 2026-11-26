@@ -2,7 +2,6 @@
 // «KI offline simulieren» in the menu makes every call fail like a real outage.
 
 import {
-  addDays,
   estimateExpiryFallback,
   recipeInput,
   today,
@@ -98,7 +97,8 @@ export function createMockAiService(): AiService {
 
     async readLabel() {
       await simulate(1200);
-      return { date: addDays(today(), 3), type: 'useBy' };
+      // Same date as printed on the example label (assets/demo/label.jpg), so demos look consistent.
+      return { date: '2027-10-16', type: 'useBy' };
     },
 
     async suggestRecipes(products) {
