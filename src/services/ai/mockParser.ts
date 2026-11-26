@@ -118,8 +118,12 @@ export function parsePurchaseText(text: string, todayIso: string): RecognitionRe
       if (/^\d+$/.test(t)) quantity = Number(t);
       else if (t in NUMBERS) quantity = NUMBERS[t];
     }
+    // Sauces and drinks are broad groups: keep the word that was said («Orangensaft», «Ketchup»).
+    const said = tokens[entryIndex];
+    const name =
+      entry.category === 'sauces' || entry.category === 'drinks' ? said.charAt(0).toUpperCase() + said.slice(1) : entry.name;
     result.products.push({
-      name: entry.name,
+      name,
       quantity,
       category: entry.category,
       storageLocation: entry.storageLocation,

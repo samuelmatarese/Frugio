@@ -218,3 +218,15 @@ Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen
 - Kühlschrank (Figma «08 · Kühlschrank»): Das Fach «Milchprodukte & Eier» ist in Figma dunkelgrün. Umgesetzt als Zustand beim Antippen. War etwas anderes gemeint (z. B. das Fach mit den meisten Artikeln hervorheben)?
 - Tiefkühler und Vorrat haben noch kein Design in Figma; die App zeigt dieselben Fächer in einem einfachen Schrank (`// ASSUMPTION:` in `src/components/FridgeView.tsx`)
 - Die Suche «Alle Artikel durchsuchen» steht im Figma, aber in keiner Anforderung. Umgesetzt als einfache Suche über alle Artikel im Vorrat
+
+### Aus dem Nachbau von Prüfen, Manuell erfassen und Sprechen (2026-11-26)
+
+- Prüfübersicht wie Figma in drei Abschnitten: «Datum scannen» (heikel und geschätztes «zu verbrauchen bis»), «Datum geschätzt» (übrige heikle Schätzungen), «Erkannt» (Rest). Heikle Produkte stehen damit weiterhin zuoberst (Nr. 11). Bitte bestätigen
+- Haltbarkeitstabelle: Milchprodukte im Kühlschrank neu «mindestens haltbar bis» statt «zu verbrauchen bis» (Joghurt, Käse, Butter wie in Figma). Frische Milch hat in der Schweiz teils «zu verbrauchen bis»; die echte KI kann das pro Produkt unterscheiden
+- Hinweis «Du hast davon noch …»: gleiches Produkt = gleiche Kategorie und ein Name enthält den anderen, ohne Mengenangaben (`// ASSUMPTION:` in `src/domain/inventory.ts`)
+- Kategorie-Vorschlag beim manuellen Erfassen über eine feste Wortliste (`src/domain/categorySuggestion.ts`), nicht über die KI
+- «Speichern» beim manuellen Erfassen führt wie alle Erfassungsarten in die Prüfübersicht; erst dort wird gespeichert. In Figma heisst der Knopf «Speichern». Passt das, oder soll manuell direkt gespeichert werden?
+- Sprechen: «Hinzufügen» im Chat speichert direkt (wie Figma). Die Artikel sind vorher sichtbar, «Bearbeiten» öffnet die Prüfübersicht (Nr. 10)
+- Löschen eines Artikels vor dem Speichern: in Figma gibt es dafür kein Symbol auf der Karte. Umgesetzt als «Aus dem Einkauf entfernen» in der Bearbeitungsansicht (Karte antippen)
+- Begrüssung und Antworten von Frugio im Chat («Was hast du eingekauft? …») sind selbst formuliert, nicht aus Figma
+

@@ -55,12 +55,6 @@ export default function TabLayout() {
       <Tabs.Screen
         name="voice"
         options={{ title: de.tabs.voice, tabBarIcon: ({ focused }) => <Feather name="mic" size={22} color={focused ? colors.basil : colors.inkMuted} /> }}
-        listeners={{
-          tabPress: (event) => {
-            event.preventDefault();
-            router.push('/capture/voice');
-          },
-        }}
       />
     </Tabs>
   );

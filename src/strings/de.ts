@@ -250,18 +250,28 @@ export const de = {
 
   voice: {
     title: 'Sprechen',
-    hint: 'Sag zum Beispiel: «Ich ha Milch, zwöi Öpfel und Hackfleisch kauft»',
-    start: 'Zum Sprechen tippen',
-    stop: 'Frugio hört zu … Zum Beenden tippen',
-    transcribing: 'Frugio wertet aus …',
-    transcript: 'Das hat Frugio verstanden',
-    typeInstead: 'Oder tippe deinen Einkauf ein',
-    textPlaceholder: 'Was hast du eingekauft?',
-    evaluate: 'Auswerten',
-    permissionDenied: 'Ohne Zugriff aufs Mikrofon geht das nicht. Du kannst deinen Einkauf aber auch eintippen.',
-    notUnderstood: 'Frugio hat nichts verstanden. Sprich nochmals oder tippe deinen Einkauf ein.',
-    localeMissing: 'Schweizerdeutsch ist auf diesem Handy nicht installiert. Frugio versucht es mit Hochdeutsch.',
-    unavailable: 'Die Spracherkennung geht auf diesem Handy nicht. Bitte tippe deinen Einkauf ein.',
+    greeting: 'Was hast du eingekauft? Sag es mir einfach, gerne auch auf Schweizerdeutsch.',
+    idleCaption: 'Tippe auf Frugio und sag, was du gekauft hast.',
+    listeningCaption: 'Frugio hört zu. Tippe, um zu stoppen.',
+    thinking: 'Frugio wertet aus …',
+    startListening: 'Sprechen starten',
+    stopListening: 'Sprechen beenden',
+    writePlaceholder: 'Oder schreiben …',
+    send: 'Senden',
+    confirm: 'Alles klar! Stimmt das so?',
+    notUnderstoodReply: 'Das habe ich nicht verstanden. Sag es nochmals oder schreib es auf.',
+    edit: 'Bearbeiten',
+    add: 'Hinzufügen',
+    stated: 'Genannt',
+    pleaseCheck: 'bitte prüfen',
+    savedReply: (n: number) =>
+      `Gespeichert! ${n === 1 ? 'Der Artikel ist' : `Die ${n} Artikel sind`} jetzt in deinem Vorrat.`,
+    editingReply: 'Pass die Artikel an und speichere sie dort.',
+    doneReply: 'Erledigt. Was hast du sonst noch gekauft?',
+    permissionDenied: 'Ohne Zugriff aufs Mikrofon geht das nicht. Du kannst deinen Einkauf aber auch aufschreiben.',
+    notUnderstood: 'Ich habe nichts gehört. Sprich nochmals oder schreib deinen Einkauf auf.',
+    localeMissing: 'Schweizerdeutsch ist auf diesem Handy nicht installiert. Ich versuche es mit Hochdeutsch.',
+    unavailable: 'Die Spracherkennung geht auf diesem Handy nicht. Bitte schreib deinen Einkauf auf.',
     useExample: 'Kein Mikrofon zur Hand? Beispielsatz verwenden',
     /** Swiss German example for demos without microphone; includes a stated date («bis morn»). */
     exampleSentence: 'Ich ha Milch, zwöi Öpfel und Hackfleisch bis morn kauft',
@@ -365,9 +375,11 @@ export const de = {
       const { y, m, d, wd } = parts(iso);
       return `${WEEKDAYS_SHORT[wd]}, ${d}.\u00a0${MONTHS_SHORT[m - 1]}\u00a0${y}`;
     },
+    /** "Do, 15. Okt."; with the year if it is not the current one ("Fr, 26. Nov. 2027"). */
     shortDate: (iso: string) => {
-      const { m, d, wd } = parts(iso);
-      return `${WEEKDAYS_SHORT[wd]},\u00a0${d}.\u00a0${MONTHS_SHORT[m - 1]}`;
+      const { y, m, d, wd } = parts(iso);
+      const year = y === new Date().getFullYear() ? '' : `\u00a0${y}`;
+      return `${WEEKDAYS_SHORT[wd]},\u00a0${d}.\u00a0${MONTHS_SHORT[m - 1]}${year}`;
     },
     /** "Donnerstag, 15. Oktober 2026" */
     longDate: (iso: string) => {
