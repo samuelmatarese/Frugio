@@ -183,6 +183,7 @@ testdata/receipts/         own, anonymised receipt photos + expected list per re
 
 ```
 npm run ios / npm run android   Development Build starten
+npm run web                     Screens mit Mocks im Browser ansehen (ohne Kamera, Sprache, Erinnerung)
 npx supabase functions serve ai Edge Function lokal testen
 npm run lint
 npm run typecheck

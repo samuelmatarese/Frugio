@@ -185,6 +185,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-26 | `expo-audio` (Variante A) und `expo-speech-recognition` (Variante B, Community-Modul) | Gratis, MIT. Variante B nutzt die Spracherkennung von iOS bzw. Android (Apple bzw. Google verarbeiten die Sprache gemäss Handy-Einstellungen); für Tests mit Personen in der Schweiz im Testskript erwähnen |
 | 2026-11-26 | `@expo/vector-icons` (Feather, Material Community Icons) | Gratis, MIT; Icons liegen in der App |
 | 2026-11-26 | `zod` in der Edge Function (über `npm:zod@4`) | Gratis, MIT; läuft nur in der Edge Function, kommt nicht in die App |
+| 2026-11-26 | `react-native-web` und `@expo/metro-runtime` (nur Entwicklung, `npm run web`) | Gratis, MIT; nur um die Screens mit den Mocks im Browser anzuschauen. Kamera, Sprache und Erinnerungen gehen im Browser nicht; Abnahmen bleiben auf dem Handy |
 
 ## Offene Fragen
 

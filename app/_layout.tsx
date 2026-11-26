@@ -4,17 +4,18 @@ import {
   Figtree_600SemiBold,
   Figtree_700Bold,
   useFonts,
-} from '@expo-google-fonts/figtree';
-import * as Notifications from 'expo-notifications';
-import { router, Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+} from "@expo-google-fonts/figtree";
+import * as Notifications from "expo-notifications";
+import { router, Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { Platform } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { AppProvider, useApp } from '@/state/AppProvider';
-import { ReviewDraftProvider } from '@/state/ReviewDraft';
-import { colors } from '@/theme';
+import { AppProvider, useApp } from "@/state/AppProvider";
+import { ReviewDraftProvider } from "@/state/ReviewDraft";
+import { colors } from "@/theme";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -43,31 +44,44 @@ export default function RootLayout() {
 function RootNavigator() {
   const { user } = useApp();
   const ready = user !== undefined;
-  const lastResponse = Notifications.useLastNotificationResponse();
-
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
-  // Tapping the daily reminder opens Home (Phase 4).
-  useEffect(() => {
-    if (ready && user && lastResponse) router.navigate('/');
-  }, [ready, user, lastResponse]);
-
   if (!ready) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
-      <Stack.Protected guard={user !== null}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="inventory/[category]" />
-        <Stack.Screen name="recipes/[index]" />
-        <Stack.Screen name="menu" options={{ presentation: 'modal' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={user === null}>
-        <Stack.Screen name="(auth)/login" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      {user && Platform.OS !== "web" && <ReminderTapHandler />}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      >
+        <Stack.Protected guard={user !== null}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="capture"
+            options={{ presentation: "fullScreenModal" }}
+          />
+          <Stack.Screen name="inventory/[category]" />
+          <Stack.Screen name="recipes/[index]" />
+          <Stack.Screen name="menu" options={{ presentation: "modal" }} />
+        </Stack.Protected>
+        <Stack.Protected guard={user === null}>
+          <Stack.Screen name="(auth)/login" />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
+}
+
+/** Tapping the daily reminder opens Home (Phase 4). Not available on web (only used for screenshots). */
+function ReminderTapHandler() {
+  const lastResponse = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (lastResponse) router.navigate("/");
+  }, [lastResponse]);
+  return null;
 }
