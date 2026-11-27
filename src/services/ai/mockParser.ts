@@ -78,9 +78,10 @@ function statedDate(tokens: string[], todayIso: string, category: Category): { d
   const bis = tokens.indexOf('bis');
   if (bis < 0 || bis + 1 >= tokens.length) return null;
   // Said type wins; otherwise critical items (fresh meat, fish, dairy, ready meals) get «zu verbrauchen bis».
+  // ASSUMPTION: a bare «haltbar bis» is everyday speech and names no date type; only «mindestens» does.
   const type: DateType = tokens.some((t) => t.startsWith('verbrauch'))
     ? 'useBy'
-    : tokens.some((t) => t.startsWith('haltbar'))
+    : tokens.includes('mindestens') || tokens.includes('mindestes')
       ? 'bestBefore'
       : isCritical({ category })
         ? 'useBy'

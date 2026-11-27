@@ -307,7 +307,7 @@ export const de = {
     unavailable: 'Die Spracherkennung geht auf diesem Handy nicht. Bitte schreib deinen Einkauf auf.',
     useExample: 'Kein Mikrofon zur Hand? Beispielsatz verwenden',
     /** Swiss German example for demos without microphone; includes a stated date («bis morn»). */
-    exampleSentence: 'Ich ha Milch, zwöi Öpfel und Hackfleisch bis morn kauft',
+    exampleSentence: 'Ich Han zwei Öpfel und Hackfleisch haltbar bis morn kauft',
   },
 
   recipes: {

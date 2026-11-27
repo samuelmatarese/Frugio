@@ -124,8 +124,9 @@ Answer with {"products": [...], "statedExpiry": [...]}. ${PRODUCT_RULES}
 - Translate dialect to Standard German names (Öpfel → Äpfel, Rüebli → Karotten, Härdöpfel → Kartoffeln).
 - If the person says a date for a product ("haltbar bis Freitag", "bis morn"), add
   {"index": position of the product in "products" starting at 0, "date": "YYYY-MM-DD", "type": "useBy" or "bestBefore"}
-  to "statedExpiry". Today is ${todayIso}. "verbrauchen bis" = "useBy", "haltbar bis" = "bestBefore".
-  If the type is not said: "useBy" for meat, fish, dairy and readyMeals, otherwise "bestBefore". Never invent dates.`;
+  to "statedExpiry". Today is ${todayIso}. "verbrauchen bis" = "useBy", "mindestens haltbar bis" = "bestBefore".
+  A bare "haltbar bis" or "bis" does not say the type: then "useBy" for meat, fish, dairy and readyMeals,
+  otherwise "bestBefore". Never invent dates.`;
 
 const estimatePrompt = (purchaseDate: string) => `Estimate when each product expires if bought on ${purchaseDate} and stored
 as given (unopened). Answer {"dates": [{"date": "YYYY-MM-DD", "type": "useBy" | "bestBefore"}, ...]} with exactly
