@@ -192,6 +192,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-26 | Texte von Frugio im Chat (Begrüssung, Antworten) sind selbst formuliert, nicht aus Figma | Vom Team bestätigt |
 | 2026-11-26 | Beispielfotos für Demos ohne Kamera (`assets/demo/`: fiktiver Kassenzettel und Etikett, selbst erstellt), geladen mit `expo-asset` | `expo-asset` gratis, MIT (Expo), war schon indirekt dabei. Die Kamera bleibt der normale Weg; «Beispielfoto verwenden» ist eine zusätzliche Möglichkeit. Keine echten Kassenbons im Repository |
 | 2026-11-26 | `react-native-web` und `@expo/metro-runtime` (nur Entwicklung, `npm run web`) | Gratis, MIT; nur um die Screens mit den Mocks im Browser anzuschauen. Kamera, Sprache und Erinnerungen gehen im Browser nicht; Abnahmen bleiben auf dem Handy |
+| 2026-11-27 | Rezeptbilder: die zwei Fotos aus Figma «12/13» (Poulet-Spinat-Pfanne, Linsensuppe) in `assets/recipes/`. Suppen und Eintöpfe zeigen die Suppe, Poulet-, Pfannen- und Fleischgerichte die Pfanne, alle anderen Rezepte die Topf-Illustration (`recipePhoto` in `src/domain/recipes.ts`) | Keine neue Bibliothek, kein Bilddienst; die KI liefert keine Bilder. Ein unpassendes Foto würde Testpersonen in die Irre führen, darum nur bei passenden Gerichten. Herkunft und Lizenz der Fotos siehe «Offene Fragen» |
 
 ## Offene Fragen
 
@@ -229,4 +230,4 @@ Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen
 - Kategorie-Vorschlag beim manuellen Erfassen über eine feste Wortliste (`src/domain/categorySuggestion.ts`), nicht über die KI
 - Sprechen: «Hinzufügen» im Chat speichert direkt (wie Figma). Die Artikel sind vorher sichtbar, «Bearbeiten» öffnet die Prüfübersicht (Nr. 10)
 - Löschen eines Artikels vor dem Speichern: in Figma gibt es dafür kein Symbol auf der Karte. Umgesetzt als «Aus dem Einkauf entfernen» in der Bearbeitungsansicht (Karte antippen)
-
+- Woher stammen die zwei Rezeptfotos in Figma, und erlaubt ihre Lizenz die Nutzung in der App mit Testpersonen? Falls nicht: durch eigene Fotos oder frei lizenzierte Bilder ersetzen (`assets/recipes/`).

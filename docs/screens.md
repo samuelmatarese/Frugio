@@ -59,7 +59,7 @@ Stand: 26.11.2026 (Commit nach `33b2382`). Alle Bilder sind im Browser in Handyg
 | Vorschläge | Rezept |
 |---|---|
 | ![Rezepte](screenshots/19-recipes.png) | ![Rezept](screenshots/20-recipe.png) |
-| Wie Figma «12»: «Rettet …», Dauer, «Nutzt N deiner Artikel», «Fehlt: …». Statt Fotos eine Illustration. | Wie Figma «13»: «In deiner Küche», «Du brauchst», Zubereitung; «Ich habe das gekocht» trägt die Artikel als gegessen aus. |
+| Wie Figma «12»: «Rettet …», Dauer, «Nutzt N deiner Artikel», «Fehlt: …». Fotos aus Figma bei passenden Gerichten (Suppe, Poulet-Pfanne), sonst die Topf-Illustration. | Wie Figma «13»: «In deiner Küche», «Du brauchst», Zubereitung; «Ich habe das gekocht» trägt die Artikel als gegessen aus. |
 
 ## Menü und Fehlerfall
 
@@ -70,5 +70,5 @@ Stand: 26.11.2026 (Commit nach `33b2382`). Alle Bilder sind im Browser in Handyg
 
 ## Noch nicht wie in Figma
 
-- Rezeptfotos (ersetzt durch eine Illustration), Portionen, Schwierigkeit, Filter
+- Rezeptfotos nur für Suppen und Poulet-/Pfannengerichte (Figma hat nur zwei), Portionen, Schwierigkeit, Filter
 - Bewusst nicht gebaut (keine Anforderung): Einkaufsliste, Meine Bilanz, Familie, Einfrieren, Geöffnet, Verschenkt, «Warum?»

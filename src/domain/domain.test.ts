@@ -12,7 +12,7 @@ import {
   urgency,
   type ReviewItem,
 } from './inventory';
-import { keepRecipesUsingSoon } from './recipes';
+import { keepRecipesUsingSoon, recipePhoto } from './recipes';
 import { planReminders, selectDueProducts } from './reminders';
 import { estimateExpiryFallback, SHELF_LIFE } from './shelfLife';
 import { CATEGORIES, type Category, type ExpiryDate, type Product, type Recipe } from './types';
@@ -175,7 +175,12 @@ describe('compartmentAlert', () => {
 });
 
 describe('reviewSections', () => {
-  const item = (key: string, category: Category, source: ExpiryDate['source'], type: ExpiryDate['type'] = 'bestBefore'): ReviewItem => ({
+  const item = (
+    key: string,
+    category: Category,
+    source: ExpiryDate['source'],
+    type: ExpiryDate['type'] = 'bestBefore',
+  ): ReviewItem => ({
     key,
     product: { name: key, quantity: 1, category, storageLocation: 'fridge' },
     expiry: { date: '2026-10-20', type, source },
@@ -298,5 +303,24 @@ describe('suggestCategory', () => {
     expect(suggestCategory('Xyz')).toBeNull();
     expect(suggestCategory('')).toBeNull();
     expect(suggestCategory('Weizen')).toBeNull();
+  });
+});
+
+describe('recipePhoto', () => {
+  const chicken = product({ id: 'c', category: 'meat', name: 'Rindshackfleisch' });
+  const carrot = product({ id: 'v', category: 'vegetables', name: 'Rüebli' });
+
+  it('uses the soup photo for soups and stews', () => {
+    expect(recipePhoto({ title: 'Rüebli-Linsen-Suppe', productIds: ['v'] }, [carrot])).toBe('lentilSoup');
+    expect(recipePhoto({ title: 'Gemüse-Curry', productIds: ['v'] }, [carrot])).toBe('lentilSoup');
+  });
+
+  it('uses the pan photo for poultry and pan dishes, or when meat is the main product', () => {
+    expect(recipePhoto({ title: 'Pouletbrust-Pfanne mit Reis', productIds: [] }, [])).toBe('chickenPan');
+    expect(recipePhoto({ title: 'Hackbraten', productIds: ['c'] }, [chicken])).toBe('chickenPan');
+  });
+
+  it('returns null when no photo fits', () => {
+    expect(recipePhoto({ title: 'Rüebli-Crumble', productIds: ['v'] }, [carrot])).toBeNull();
   });
 });

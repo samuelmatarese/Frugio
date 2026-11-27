@@ -11,7 +11,7 @@ import { Icon } from '@/components/Icon';
 import { expiryText, UrgencyBadge } from '@/components/product';
 import { RecipeHero } from '@/components/RecipeHero';
 import { Badge, Button, EmptyState, Header, Screen } from '@/components/ui';
-import { today, urgency, type Product } from '@/domain';
+import { recipePhoto, today, urgency, type Product } from '@/domain';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
@@ -54,7 +54,7 @@ export default function RecipeScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: space[6] }}>
-        <RecipeHero height={259} />
+        <RecipeHero height={259} photo={recipePhoto(recipe, products)} />
         <View style={styles.content}>
           <Text style={[typography.display, styles.ink]}>{recipe.title}</Text>
           <View style={styles.meta}>

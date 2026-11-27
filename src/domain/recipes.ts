@@ -24,3 +24,25 @@ export const keepRecipesUsingSoon = (
     .map((r) => ({ ...r, productIds: r.productIds.filter((id) => knownIds.has(id)) }))
     .filter((r) => r.productIds.some((id) => soonIds.has(id)));
 };
+
+/** Recipe photos from Figma (`assets/recipes/`). */
+export type RecipePhoto = 'chickenPan' | 'lentilSoup';
+
+const SOUP_WORDS = /suppe|eintopf|linsen|curry|dal\b|bouillon/i;
+const PAN_WORDS = /poulet|huhn|hähnchen|geflügel|pfanne|geschnetzeltes|spinat/i;
+
+/**
+ * Picks the Figma photo that fits a recipe, or null (the app then shows the pot illustration).
+ * ASSUMPTION: Figma has only two recipe photos, so a photo is used only where it matches the dish:
+ * soups and stews get the lentil soup, poultry and pan dishes get the chicken-spinach pan.
+ * Without a matching word, the category of the first used product decides (meat → pan).
+ */
+export const recipePhoto = (
+  recipe: Pick<Recipe, 'title' | 'productIds'>,
+  products: readonly Product[],
+): RecipePhoto | null => {
+  if (SOUP_WORDS.test(recipe.title)) return 'lentilSoup';
+  if (PAN_WORDS.test(recipe.title)) return 'chickenPan';
+  const main = products.find((p) => p.id === recipe.productIds[0]);
+  return main?.category === 'meat' ? 'chickenPan' : null;
+};

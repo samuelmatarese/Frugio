@@ -9,7 +9,7 @@ import { AvatarButton } from '@/components/AvatarButton';
 import { Icon } from '@/components/Icon';
 import { RecipeHero } from '@/components/RecipeHero';
 import { Badge, Button, Card, EmptyState, Header, Loading, Screen } from '@/components/ui';
-import { keepRecipesUsingSoon, recipeInput, shortProductName, today } from '@/domain';
+import { keepRecipesUsingSoon, recipeInput, recipePhoto, shortProductName, today } from '@/domain';
 import { AiError, getAi } from '@/services/ai';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
@@ -91,7 +91,7 @@ export default function RecipesScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.card, pressed && styles.pressed]}
               >
-                <RecipeHero height={150}>
+                <RecipeHero height={150} photo={recipePhoto(recipe, products)}>
                   {saved.length > 0 && (
                     <View style={styles.heroPill}>
                       <Badge label={de.recipes.saves(saved)} tone="basil" icon="leaf" />
