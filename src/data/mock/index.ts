@@ -23,6 +23,8 @@ const DEFAULT_REMINDER_TIME = '18:00';
 
 export const DEMO_EMAIL = 'demo@frugio.ch';
 export const DEMO_PASSWORD = 'frugio123';
+/** First name that works for any gender. */
+export const DEMO_NAME = 'Robin';
 
 // ASSUMPTION: a short delay makes loading states visible, like a real backend.
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -32,9 +34,15 @@ const isEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 async function loadAccounts(): Promise<StoredAccount[]> {
   const accounts = await readJson<StoredAccount[]>(KEY_ACCOUNTS, []);
+  // Earlier versions called the demo user «Demo»; rename it on phones that still have that account.
+  const legacy = accounts.find((a) => a.user.email === DEMO_EMAIL && a.user.name === 'Demo');
+  if (legacy) {
+    legacy.user = { ...legacy.user, name: DEMO_NAME };
+    await writeJson(KEY_ACCOUNTS, accounts);
+  }
   if (!accounts.some((a) => a.user.email === DEMO_EMAIL)) {
     const demo: StoredAccount = {
-      user: { id: createId(), name: 'Demo', email: DEMO_EMAIL, reminderTime: DEFAULT_REMINDER_TIME },
+      user: { id: createId(), name: DEMO_NAME, email: DEMO_EMAIL, reminderTime: DEFAULT_REMINDER_TIME },
       password: DEMO_PASSWORD,
     };
     accounts.push(demo);

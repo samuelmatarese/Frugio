@@ -31,7 +31,7 @@ Die App läuft vollständig mit einem **Mock-Backend** (Daten nur auf dem Handy)
    - `InventoryRepository`: Spalten snake_case ↔ Felder camelCase umwandeln (`storage_location` ↔ `storageLocation`, `expiry_date/expiry_type/expiry_source` ↔ `expiry.{date,type,source}`). `savePurchase` legt zuerst den Einkauf mit `status: 'saved'` an, dann die Produkte mit `status: 'inStock'`.
    - Session in AsyncStorage speichern (`auth: { storage: AsyncStorage, persistSession: true }`); AsyncStorage ist schon installiert.
 7. In `src/data/index.ts` den Supabase-Zweig aktivieren und in `src/services/ai/index.ts` das Login-JWT an `createHttpAiService` übergeben. Dann `EXPO_PUBLIC_BACKEND=supabase`.
-8. **Demo-Konto anlegen:** `demo@frugio.ch` mit Passwort `frugio123` registrieren. «Mit Apple / Google anmelden» auf dem Login meldet sich bewusst mit diesem Konto an (Platzhalter, kein echtes Apple- oder Google-Login).
+8. **Demo-Konto anlegen:** `demo@frugio.ch` mit Passwort `frugio123` und dem Namen «Robin» registrieren. «Mit Apple / Google anmelden» auf dem Login meldet sich bewusst mit diesem Konto an (Platzhalter, kein echtes Apple- oder Google-Login).
 9. **Abnahme Phase 1 erneut prüfen:** Zwei Konten anlegen, das zweite sieht die Produkte des ersten nicht.
 
 ## Wichtig
