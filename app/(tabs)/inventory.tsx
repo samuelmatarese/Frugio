@@ -1,5 +1,5 @@
 // Inventory by storage location (Nr. 14), Figma «08 · Kühlschrank»:
-// search, switch Kühlschrank / Tiefkühler / Vorrat, and a picture of the storage place with one
+// search, switch Kühlschrank / Tiefkühler / Vorrat (only Kühlschrank can be opened for now), and a picture of the storage place with one
 // compartment per category. Tapping a compartment lists its items sorted by date.
 
 import { Image } from 'expo-image';
@@ -19,6 +19,9 @@ import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 const LOCATIONS: StorageLocation[] = ['fridge', 'freezer', 'pantry'];
+// Figma only designs the fridge, so Tiefkühler and Vorrat are visible but cannot be opened (team decision).
+// Their items stay reachable through the search and on Home.
+const ENABLED_LOCATIONS: StorageLocation[] = ['fridge'];
 
 export default function InventoryScreen() {
   const { products } = useApp();
@@ -40,11 +43,7 @@ export default function InventoryScreen() {
       <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.search}>
-          <Image
-            source={ICONS.search}
-            style={styles.searchIcon}
-            tintColor={colors.inkMuted}
-          />
+          <Image source={ICONS.search} style={styles.searchIcon} tintColor={colors.inkMuted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -73,7 +72,11 @@ export default function InventoryScreen() {
         ) : (
           <>
             <Segmented
-              options={LOCATIONS.map((value) => ({ value, label: de.storageLocation[value] }))}
+              options={LOCATIONS.map((value) => ({
+                value,
+                label: de.storageLocation[value],
+                disabled: !ENABLED_LOCATIONS.includes(value),
+              }))}
               value={location}
               onChange={setLocation}
             />

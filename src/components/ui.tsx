@@ -197,7 +197,8 @@ export function Segmented<T extends string>({
   value,
   onChange,
 }: {
-  options: { value: T; label: string }[];
+  /** `disabled` options stay visible but cannot be chosen. */
+  options: { value: T; label: string; disabled?: boolean }[];
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -205,13 +206,15 @@ export function Segmented<T extends string>({
     <View style={styles.segmented} accessibilityRole="tablist">
       {options.map((option) => {
         const selected = option.value === value;
+        const disabled = option.disabled ?? false;
         return (
           <Pressable
             key={option.value}
             onPress={() => onChange(option.value)}
+            disabled={disabled}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            style={[styles.segment, selected && styles.segmentSelected]}
+            accessibilityState={{ selected, disabled }}
+            style={[styles.segment, selected && styles.segmentSelected, disabled && styles.segmentDisabled]}
           >
             <Text style={[typography.label, { color: selected ? colors.onBasil : colors.ink }]}>{option.label}</Text>
           </Pressable>
@@ -421,6 +424,7 @@ export const styles = StyleSheet.create({
   },
   segment: { flex: 1, alignItems: 'center', paddingVertical: space[2], borderRadius: radius.pill },
   segmentSelected: { backgroundColor: colors.basil },
+  segmentDisabled: { opacity: 0.4 },
   chip: {
     borderRadius: radius.pill,
     borderWidth: 1,

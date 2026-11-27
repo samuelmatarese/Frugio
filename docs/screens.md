@@ -13,10 +13,10 @@ Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 
 ## Vorrat nach Lagerort (Nr. 14)
 
-| Kühlschrank | Tiefkühler | Vorrat |
-|---|---|---|
-| <img src="screenshots/04-fridge.png" alt="Kühlschrank" width="240"> | <img src="screenshots/05-freezer.png" alt="Tiefkühler" width="240"> | <img src="screenshots/06-pantry.png" alt="Vorrat" width="240"> |
-| Wie Figma «08 · Kühlschrank»: Fächer pro Kategorie, Status wie «1 heute» oder «1 in 2 Tagen». | Noch kein Figma-Design; dieselben Fächer als Schubladen. | Noch kein Figma-Design; dieselben Fächer als Regal. |
+| Kühlschrank |
+|---|
+| <img src="screenshots/04-fridge.png" alt="Kühlschrank" width="240"> |
+| Wie Figma «08 · Kühlschrank»: Fächer pro Kategorie, Status wie «1 heute» oder «1 in 2 Tagen». «Tiefkühler» und «Vorrat» sind sichtbar, aber ausgegraut (noch kein Figma-Design). |
 
 | Ein Fach | Suche |
 |---|---|
