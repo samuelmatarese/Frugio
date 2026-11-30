@@ -1,7 +1,16 @@
 // Domain model, see glossary and "Fachmodell" in CLAUDE.md.
 
 export type StorageLocation = 'fridge' | 'freezer' | 'pantry';
-export type Category = 'meat' | 'fish' | 'dairy' | 'readyMeals' | 'vegetables' | 'fruit' | 'other';
+export type Category =
+  | 'meat'
+  | 'fish'
+  | 'dairy'
+  | 'readyMeals'
+  | 'vegetables'
+  | 'fruit'
+  | 'sauces'
+  | 'drinks'
+  | 'other';
 export type ProductStatus = 'inStock' | 'eaten' | 'discarded';
 export type DateSource = 'estimate' | 'label' | 'manual';
 export type DateType = 'useBy' | 'bestBefore';
@@ -16,6 +25,8 @@ export const CATEGORIES: readonly Category[] = [
   'readyMeals',
   'vegetables',
   'fruit',
+  'sauces',
+  'drinks',
   'other',
 ];
 
@@ -58,8 +69,26 @@ export interface Purchase {
 export interface Recipe {
   title: string;
   durationMinutes: number;
+  /** One step per line. */
   instructions: string;
+  /** Inventory products the recipe uses («in deiner Küche»). */
   productIds: string[];
+  /** Ingredients not in the inventory («du brauchst»), Phase 6. */
+  missingIngredients: string[];
 }
 
 export type RecognizedProduct = Pick<Product, 'name' | 'quantity' | 'category' | 'storageLocation'>;
+
+/** Result of AiService.recognizeProducts. */
+export interface RecognitionResult {
+  imageType?: 'receipt' | 'groceries';
+  retailer?: Retailer;
+  products: RecognizedProduct[];
+  /**
+   * Dates said in a voice purchase («Milch, haltbar bis Freitag»), by index in `products`.
+   * Taken over with source 'manual' (Phase 5).
+   */
+  statedExpiry?: { index: number; date: string; type: DateType }[];
+  /** Non-food lines the AI left out on purpose, e.g. «Abwaschmittel», «Tragtasche» (Figma «04 · Prüfen»). */
+  ignoredItems?: string[];
+}

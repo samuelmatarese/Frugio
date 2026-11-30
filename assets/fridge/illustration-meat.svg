@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Illustration/fleisch" clip-path="url(#clip0_0_93)">
+<path id="Vector" d="M12 18L15 21L7.5 28.5L4.5 25.5L12 18Z" fill="#F6EFE2"/>
+<path id="Vector_2" d="M4 29.8C5.5464 29.8 6.8 28.5464 6.8 27C6.8 25.4536 5.5464 24.2 4 24.2C2.4536 24.2 1.2 25.4536 1.2 27C1.2 28.5464 2.4536 29.8 4 29.8Z" fill="#F6EFE2"/>
+<path id="Vector_3" d="M6.5 32.3C8.0464 32.3 9.3 31.0464 9.3 29.5C9.3 27.9536 8.0464 26.7 6.5 26.7C4.9536 26.7 3.7 27.9536 3.7 29.5C3.7 31.0464 4.9536 32.3 6.5 32.3Z" fill="#F6EFE2"/>
+<path id="Vector_4" d="M19 3C25 3 30 7 30 13C30 19 26 22 21 23L15 24L11 20L12 14C13 8 14 3 19 3Z" fill="#C9774A"/>
+<path id="Vector_5" d="M21 7C24 7 26 9 26 12" stroke-width="2" stroke-linecap="round" stroke="#E2A07A"/>
+</g>
+<defs>
+<clipPath id="clip0_0_93">
+<rect width="32" height="32" fill="white"/>
+</clipPath>
+</defs>
+</svg>

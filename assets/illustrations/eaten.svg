@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Illustration/gegessen">
+<circle id="Ellipse" cx="10" cy="12" r="4" fill="#D65947"/>
+<circle id="Ellipse_2" cx="21" cy="12" r="4" fill="#F0A640"/>
+<ellipse id="Ellipse_3" cx="14.9712" cy="9.17004" rx="5.5" ry="3.5" transform="rotate(20 14.9712 9.17004)" fill="#78B06E"/>
+<path id="Ellipse_4" d="M30 15C30 16.7072 29.6379 18.3977 28.9343 19.9749C28.2307 21.5521 27.1995 22.9852 25.8995 24.1924C24.5995 25.3995 23.0561 26.3571 21.3576 27.0104C19.659 27.6637 17.8385 28 16 28C14.1615 28 12.341 27.6637 10.6424 27.0104C8.94387 26.3571 7.40052 25.3995 6.1005 24.1924C4.80048 22.9852 3.76925 21.5521 3.06569 19.9749C2.36212 18.3977 2 16.7072 2 15L16 15H30Z" fill="#5E996B"/>
+<ellipse id="Ellipse_5" cx="16" cy="15" rx="14" ry="3" fill="#9CCC8C"/>
+<rect id="Rectangle" x="11" y="26" width="10" height="3" rx="1.5" fill="#2E6B45"/>
+</g>
+</svg>

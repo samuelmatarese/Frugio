@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="40" viewBox="0 0 44 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Illustration/fruechte" clip-path="url(#clip0_0_117)">
+<path id="Vector" d="M33 3C33.6667 1 34.6667 0 36 0" stroke-width="1.6" stroke-linecap="round" stroke="#8A5A3A"/>
+<path id="Vector_2" d="M33 6C31 6 30 8 30 11C30 14 24 17 24 25C24 32 28 37 33 37C38 37 42 32 42 25C42 17 36 14 36 11C36 8 35 6 33 6Z" fill="#CFD266"/>
+<path id="Vector_3" d="M30 29C31.1046 29 32 27.2091 32 25C32 22.7909 31.1046 21 30 21C28.8954 21 28 22.7909 28 25C28 27.2091 28.8954 29 30 29Z" fill="white" fill-opacity="0.45"/>
+<path id="Vector_4" d="M14 15C7 11 0 16 0 25C0 33 6 39 10 39C12 39 13 38 14 38C15 38 16 39 18 39C22 39 28 33 28 25C28 16 21 11 14 15Z" fill="#D65A48"/>
+<path id="Vector_5" d="M7 28C8.21503 28 9.2 26.2091 9.2 24C9.2 21.7909 8.21503 20 7 20C5.78497 20 4.8 21.7909 4.8 24C4.8 26.2091 5.78497 28 7 28Z" fill="white" fill-opacity="0.4"/>
+<path id="Vector_6" d="M14 15C14 11.6667 14.6667 9.33333 16 8" stroke-width="1.8" stroke-linecap="round" stroke="#8A5A3A"/>
+<path id="Vector_7" d="M16 9C20 6.33333 23 6.66667 25 10C21 12 18 11.6667 16 9Z" fill="#4F8A5E"/>
+</g>
+<defs>
+<clipPath id="clip0_0_117">
+<rect width="44" height="40" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -1,0 +1,17 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="84" height="64" viewBox="0 0 84 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Illustration/milchEier">
+<path id="Vector" d="M64.5 3H53.5C52.6716 3 52 3.67157 52 4.5V7.5C52 8.32843 52.6716 9 53.5 9H64.5C65.3284 9 66 8.32843 66 7.5V4.5C66 3.67157 65.3284 3 64.5 3Z" fill="#E9E4D8"/>
+<path id="Vector_2" d="M44 20L52 8H66L74 20H44Z" fill="white"/>
+<path id="Vector_3" d="M74 20H44V64H74V20Z" fill="#FAF8F3"/>
+<path id="Vector_4" d="M74 20H66V64H74V20Z" fill="#E6E1D4"/>
+<path id="Vector_5" d="M66 8L74 20H66V8Z" fill="#E6E1D4"/>
+<path id="Vector_6" d="M60 32H50C48.3431 32 47 33.3431 47 35V45C47 46.6569 48.3431 48 50 48H60C61.6569 48 63 46.6569 63 45V35C63 33.3431 61.6569 32 60 32Z" fill="#7CC79B"/>
+<path id="Vector_7" d="M51 40C53.6667 36 56.3333 36 59 40C56.3333 44 53.6667 44 51 40Z" fill="white"/>
+<path id="Vector_8" d="M16 60C21.5228 60 26 54.1797 26 47C26 39.8203 21.5228 34 16 34C10.4772 34 6 39.8203 6 47C6 54.1797 10.4772 60 16 60Z" fill="#F3E6CF"/>
+<path id="Vector_9" d="M13 46.5C14.6569 46.5 16 44.4853 16 42C16 39.5147 14.6569 37.5 13 37.5C11.3431 37.5 10 39.5147 10 42C10 44.4853 11.3431 46.5 13 46.5Z" fill="white" fill-opacity="0.6"/>
+<path id="Vector_10" d="M34 61C38.9706 61 43 55.6274 43 49C43 42.3726 38.9706 37 34 37C29.0294 37 25 42.3726 25 49C25 55.6274 29.0294 61 34 61Z" fill="#FFFBF2"/>
+<path id="Vector_11" d="M31.5 48.5C32.9359 48.5 34.1 46.7091 34.1 44.5C34.1 42.2909 32.9359 40.5 31.5 40.5C30.0641 40.5 28.9 42.2909 28.9 44.5C28.9 46.7091 30.0641 48.5 31.5 48.5Z" fill="white" fill-opacity="0.8"/>
+<path id="Vector_12" d="M43 54H5C3.34315 54 2 55.3431 2 57V61C2 62.6569 3.34315 64 5 64H43C44.6569 64 46 62.6569 46 61V57C46 55.3431 44.6569 54 43 54Z" fill="#D8C29E"/>
+<path id="Vector_13" d="M2 57C9.33333 59.6667 16.6667 59.6667 24 57C31.3333 59.6667 38.6667 59.6667 46 57" stroke-width="1.4" stroke="#C4AA80"/>
+</g>
+</svg>

@@ -4,6 +4,8 @@ Acht Phasen (0 bis 7) bis zu einem Prototyp, der sich mit Testpersonen auf zwei 
 
 Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugang zur CSCS Inference API (Swiss AI, Apertus 1.5), alles andere ist gratis.
 
+**Mock zuerst (Entscheid 2026-11-26):** Die Phasen 1–6 laufen mit einem Mock-Backend (Daten nur auf dem Handy) und einer Mock-KI. Supabase und die echte KI bindet eine andere Person in Phase S an (`docs/supabase-handover.md`). Aufgaben mit «(Mock)» sind im Code fertig, aber noch nicht mit Supabase oder der echten KI geprüft. Die Abnahmen auf dem Handy sind überall noch offen.
+
 | Phase | Inhalt | Anforderungen |
 |---|---|---|
 | 0 | Projekt aufsetzen, Swiss AI anbinden | 18 |
@@ -13,6 +15,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 4 | Tägliche Erinnerung | 6, 11 |
 | 5 | Spracheingabe | 2, 9, 17 |
 | 6 | Rezeptvorschläge | 7 |
+| S | Supabase und echte KI anbinden | 4, 5, 8, 12, 15, 16 |
 | 7 | Testlauf vorbereiten | alle |
 
 ---
@@ -23,10 +26,10 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 
 - [x] Expo-Projekt mit TypeScript (strict) und Expo Router; Skripte `lint`, `typecheck`, `test`
 - [ ] Development Build lokal bauen (`npx expo run:ios`, `npx expo run:android`) und auf beiden Handys installieren
-- [ ] Supabase-Projekt im Free Plan; `.env.example` mit `EXPO_PUBLIC_SUPABASE_URL` und `EXPO_PUBLIC_SUPABASE_ANON_KEY` (kein KI-Schlüssel in der App)
+- [ ] Supabase-Projekt im Free Plan → verschoben in Phase S. `.env.example` ist vorbereitet (`EXPO_PUBLIC_BACKEND`, `EXPO_PUBLIC_AI`, Supabase-URL und -Schlüssel; kein KI-Schlüssel in der App)
 - [ ] `GET https://api.inference.cscs.ch/v1/models` mit dem Hochschulschlüssel aufrufen; verfügbare Apertus-Modelle und ob sie Bild und Audio annehmen unter «Entscheide» eintragen
 - [ ] Beim Schlüssel-Verantwortlichen der Hochschule erfragen, ob ein Token-Kontingent gilt; Kontingent unter «Entscheide» notieren
-- [ ] Edge Function `ai` mit Aktion `status`: ruft das Modell mit einer kurzen Frage auf; Schlüssel als Secret (`SWISSAI_API_KEY`, `SWISSAI_BASE_URL`, `SWISSAI_MODEL`)
+- [x] Edge Function `ai` mit Aktion `status`: ruft das Modell mit einer kurzen Frage auf; Schlüssel als Secret (`SWISSAI_API_KEY`, `SWISSAI_BASE_URL`, `SWISSAI_MODEL`). Deployen und Testen → Phase S
 - [x] Fachtypen gemäss Glossar, `isCritical()` und `src/strings/de.ts` in `src/domain/` bzw. `src/strings/`, mit Unit-Tests
 
 **Abnahme**
@@ -38,14 +41,14 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 
 **Ziel:** Der Kernablauf funktioniert ohne KI.
 
-- [ ] Login und Registrierung mit E-Mail und Passwort über Supabase Auth (Nr. 15); Ausloggen im Menü
-- [ ] Tabellen `users`, `purchases`, `products` gemäss Fachmodell (Spalten in snake_case, z. B. `storage_location`), mit Row Level Security (jeder sieht nur seine Daten)
-- [ ] Screen «Manuell erfassen»: Name, Kategorie, Lagerort, Menge, Datum, Datumsart (Nr. 3)
-- [ ] Prüfübersicht (`capture/review.tsx`), die alle Erfassungsarten gemeinsam nutzen: korrigieren, ergänzen, löschen; «X Produkte hinzufügen» speichert (Nr. 10)
-- [ ] Heikle Produkte stehen in der Prüfübersicht zuoberst, mit Warnsymbol und «Bitte das Datum auf der Packung prüfen» (Nr. 11)
-- [ ] Inventar mit Umschalter Kühlschrank / Tiefkühler / Vorrat, nach Datum sortiert (Nr. 14)
-- [ ] Austragen: «Gegessen» oder «Weggeworfen» (Nr. 13)
-- [ ] Home: Liste «Bald verbrauchen» (nächste 3 Tage)
+- [x] Login und Registrierung mit E-Mail und Passwort (Nr. 15); Ausloggen im Menü (Mock; Supabase Auth in Phase S)
+- [x] Tabellen `users`, `purchases`, `products` gemäss Fachmodell (Spalten in snake_case, z. B. `storage_location`), mit Row Level Security (jeder sieht nur seine Daten) – Entwurf in `supabase/migrations/`, ausführen in Phase S; der Mock trennt die Daten pro Konto gleich
+- [x] Screen «Manuell erfassen»: Name, Kategorie, Lagerort, Menge, Datum, Datumsart (Nr. 3); leeres Datum = Schätzung aus der Tabelle
+- [x] Prüfübersicht (`capture/review.tsx`), die alle Erfassungsarten gemeinsam nutzen: korrigieren, ergänzen, löschen; «X Artikel hinzufügen» speichert (Nr. 10)
+- [x] Heikle Produkte stehen in der Prüfübersicht zuoberst, mit Warnsymbol und «Bitte das Datum auf der Packung prüfen» (Nr. 11)
+- [x] Inventar mit Umschalter Kühlschrank / Tiefkühler / Vorrat, nach Datum sortiert (Nr. 14); Fächer pro Kategorie wie in Figma
+- [x] Austragen: «Gegessen» oder «Weggeworfen» (Nr. 13)
+- [x] Home: Liste «Bald verbrauchen» (nächste 3 Tage)
 
 **Abnahme (auf dem Handy)**
 - Registrieren, Produkt manuell erfassen, prüfen, speichern, im richtigen Lagerort finden, als gegessen austragen
@@ -55,15 +58,15 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 
 **Ziel:** Ein Foto des Kassenbons oder des Einkaufs füllt in unter 30 Sekunden die Prüfübersicht.
 
-- [ ] Kamera (`expo-camera`) und Galerie (`expo-image-picker`), nur PNG und JPEG (Nr. 1)
-- [ ] Bild vor dem Senden verkleinern (lange Seite max. 1600 px, JPEG-Qualität 0.7), damit es schnell bleibt
-- [ ] Aktion `recognizeProducts` in der Edge Function: Bild an Apertus, Antwort als JSON nach festem Schema (Bildtyp, Händler, Produkte mit ausgeschriebenem Namen, Kategorie, Lagerort, Menge). Prompt erklärt typische Kassenbon-Abkürzungen und filtert Nicht-Lebensmittel (Tragtasche, Putzmittel, Depot, Rabatte). Antwort mit zod prüfen
-- [ ] Ungültige Antwort oder KI nicht erreichbar: Meldung mit «Nochmals versuchen» oder «Manuell erfassen»
-- [ ] Ergebnis als `Purchase` mit `status: 'inReview'` in die Prüfübersicht aus Phase 1
-- [ ] Löschen (Nr. 17): lokales Foto in einem `finally`-Block; die Edge Function speichert und loggt das Bild nicht
+- [x] Kamera (`expo-camera`) und Galerie (`expo-image-picker`), nur PNG und JPEG (Nr. 1)
+- [x] Bild vor dem Senden verkleinern (lange Seite max. 1600 px, JPEG-Qualität 0.7), damit es schnell bleibt
+- [x] Aktion `recognizeProducts` in der Edge Function: Bild an Apertus, Antwort als JSON nach festem Schema (Bildtyp, Händler, Produkte mit ausgeschriebenem Namen, Kategorie, Lagerort, Menge). Prompt erklärt typische Kassenbon-Abkürzungen und filtert Nicht-Lebensmittel (Tragtasche, Putzmittel, Depot, Rabatte). Antwort mit zod prüfen – geschrieben, **nicht getestet** (Phase S); Mock liefert den Bon aus Figma
+- [x] Ungültige Antwort oder KI nicht erreichbar: Meldung mit «Nochmals versuchen» oder «Manuell erfassen» (im Menü «KI offline simulieren»)
+- [x] Ergebnis als `Purchase` mit `status: 'inReview'` in die Prüfübersicht aus Phase 1
+- [x] Löschen (Nr. 17): lokales Foto in einem `finally`-Block; die Edge Function speichert und loggt das Bild nicht
 - [ ] `testdata/receipts/`: je mind. 5 eigene Bon-Fotos von Coop, Migros und Denner mit von Hand erstellter Soll-Liste
 - [ ] `npm run test:receipts`: Anteil korrekt erkannter Lebensmittel-Zeilen pro Händler, für das 8B- und das 70B-Modell
-- [ ] Dauer vom Auslösen bis zur Prüfübersicht in der App anzeigen (nur im Entwicklungsmodus)
+- [x] Dauer vom Auslösen bis zur Prüfübersicht in der App anzeigen (nur im Entwicklungsmodus)
 
 **Abnahme**
 - Je ein echter Kassenbon von Coop, Migros und Denner sowie ein Foto von Produkten auf dem Tisch landen in der Prüfübersicht
@@ -75,12 +78,12 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 
 **Ziel:** Jedes Produkt hat ein Datum; heikle Produkte werden geprüft.
 
-- [ ] Aktion `estimateExpiry`: Produkt, Kategorie, Lagerort, Kaufdatum → Datum und Datumsart; in der App mit `source: 'estimate'` und Hinweis «Schätzung» (Nr. 5). Für mehrere Produkte eines Einkaufs in einem Aufruf
-- [ ] Ausweg ohne KI: Tabelle mit typischer Haltbarkeit pro Kategorie und Lagerort in `src/domain/`, Werte im Code mit `// ASSUMPTION:` markieren
-- [ ] Bei heiklen Produkten Button «Datum scannen» (Nr. 11)
-- [ ] Etikett-Scanner: Nahaufnahme mit Rahmen; Aktion `readLabel` liefert Datum und Datumsart («zu verbrauchen bis» oder «mindestens haltbar bis»)
-- [ ] In der App prüfen, ob das gelesene Datum plausibel ist (nicht in der Vergangenheit, höchstens 3 Jahre in der Zukunft); sonst manuelle Eingabe
-- [ ] Gelesenes Datum ersetzt die Schätzung, `source: 'label'` (Nr. 12); Foto danach löschen (Nr. 17)
+- [x] Aktion `estimateExpiry`: Produkt, Kategorie, Lagerort, Kaufdatum → Datum und Datumsart; in der App mit `source: 'estimate'` und Hinweis «Schätzung» (Nr. 5). Für mehrere Produkte eines Einkaufs in einem Aufruf (Mock; Edge Function nicht getestet)
+- [x] Ausweg ohne KI: Tabelle mit typischer Haltbarkeit pro Kategorie und Lagerort in `src/domain/shelfLife.ts`, Werte im Code mit `// ASSUMPTION:` markieren
+- [x] Bei heiklen Produkten Button «Datum scannen» (Nr. 11)
+- [x] Etikett-Scanner: Nahaufnahme mit Rahmen; Aktion `readLabel` liefert Datum und Datumsart («zu verbrauchen bis» oder «mindestens haltbar bis») (Mock; Edge Function nicht getestet)
+- [x] In der App prüfen, ob das gelesene Datum plausibel ist (nicht in der Vergangenheit, höchstens 3 Jahre in der Zukunft); sonst manuelle Eingabe
+- [x] Gelesenes Datum ersetzt die Schätzung, `source: 'label'` (Nr. 12); Foto danach löschen (Nr. 17)
 
 **Abnahme**
 - Ein Etikett mit «zu verbrauchen bis 16.10.2026» ersetzt die Schätzung, der Hinweis «Schätzung» verschwindet
@@ -90,12 +93,12 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 
 **Ziel:** Einmal pro Tag kommt eine Benachrichtigung mit allem, was bald abläuft.
 
-- [ ] Berechtigung für Benachrichtigungen mit kurzer Begründung
-- [ ] Einstellung «Erinnerungszeit» (Standard 18:00)
-- [ ] Lokal geplante Benachrichtigung, bei jedem App-Start und nach jeder Änderung am Inventar neu berechnet: Produkte der nächsten 2 Tage; heikle Produkte ab 1 Tag vorher mit «Datum prüfen»
-- [ ] Keine Benachrichtigung an Tagen ohne fällige Produkte
-- [ ] Tippen öffnet den Home-Screen
-- [ ] Bekannte Grenze dokumentieren: Wird die App tagelang nicht geöffnet, kann die Liste veraltet sein. Für den Prototyp genügt das
+- [x] Berechtigung für Benachrichtigungen mit kurzer Begründung (Karte auf Home und im Menü)
+- [x] Einstellung «Erinnerungszeit» (Standard 18:00) im Menü
+- [x] Lokal geplante Benachrichtigung, bei jedem App-Start und nach jeder Änderung am Inventar neu berechnet: Produkte der nächsten 2 Tage; heikle Produkte ab 1 Tag vorher mit «Datum prüfen» (für 7 Tage im Voraus geplant)
+- [x] Keine Benachrichtigung an Tagen ohne fällige Produkte
+- [x] Tippen öffnet den Home-Screen
+- [x] Bekannte Grenze dokumentieren: Wird die App tagelang nicht geöffnet, kann die Liste veraltet sein. Für den Prototyp genügt das (Kommentar in `src/services/notifications.ts`)
 
 **Abnahme**
 - Mit einem Produkt, das morgen abläuft, und Erinnerungszeit «in 2 Minuten» kommt die Benachrichtigung
@@ -105,13 +108,13 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 
 **Ziel:** «Ich ha Milch, zwöi Öpfel und Hackfleisch kauft» füllt die Prüfübersicht.
 
-- [ ] Screen «Sprechen»: Mikrofon-Button, Transkript sichtbar, Texteingabe als Ausweg
-- [ ] Variante A: Aufnahme mit `expo-audio`, Audio an Aktion `transcribe` (Apertus mit Audio-Eingabe)
-- [ ] Variante B: `expo-speech-recognition` mit Sprache `de-CH`; vorher mit `getSupportedLocales()` auf beiden Handys prüfen
+- [x] Screen «Sprechen»: Mikrofon-Button, Transkript sichtbar, Texteingabe als Ausweg
+- [x] Variante A: Aufnahme mit `expo-audio`, Audio an Aktion `transcribe` (Apertus mit Audio-Eingabe) – Mock; Audio-Format der API offen
+- [x] Variante B: `expo-speech-recognition` mit Sprache `de-CH`; vorher mit `getSupportedLocales()` prüfen, sonst `de-DE` mit Hinweis. Umschalten A/B im Menü. Auf beiden Handys noch prüfen
 - [ ] Testset: 10 Sätze, je auf Hochdeutsch und Schweizerdeutsch eingesprochen, mit Soll-Liste. Beide Varianten messen, die bessere als Standard setzen, Ergebnis unter «Entscheide»
-- [ ] Transkript an `recognizeProducts` (Text); ein gesagtes Datum wird mit `source: 'manual'` übernommen
-- [ ] Ergebnis in derselben Prüfübersicht
-- [ ] Audiodatei nach der Auswertung löschen, auch bei Fehlern (Nr. 17)
+- [x] Transkript an `recognizeProducts` (Text); ein gesagtes Datum wird mit `source: 'manual'` übernommen (Mock versteht eine kleine Wortliste auf Hoch- und Schweizerdeutsch)
+- [x] Ergebnis in derselben Prüfübersicht
+- [x] Audiodatei nach der Auswertung löschen, auch bei Fehlern (Nr. 17)
 
 **Abnahme**
 - Erkennungsrate für Hochdeutsch und Schweizerdeutsch getrennt gemessen und dokumentiert (Ziel mind. 80 %, ANNAHME)
@@ -121,13 +124,27 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 
 **Ziel:** Die App schlägt Gerichte vor, die bald Ablaufendes aufbrauchen.
 
-- [ ] Aktion `suggestRecipes`: Produkte der nächsten 3 Tage plus übriges Inventar → 3 Rezepte (Titel, Dauer, Zubereitung, verwendete Produkte)
-- [ ] Rezepte-Screen mit Karten und dem Hinweis, welche bald ablaufenden Produkte verwendet werden
-- [ ] Rezept-Detail: Zutaten «in deiner Küche» und «du brauchst», Schritte
-- [ ] Leerer Zustand und Zustand «KI nicht erreichbar»
+- [x] Aktion `suggestRecipes`: Produkte der nächsten 3 Tage plus übriges Inventar → 3 Rezepte (Titel, Dauer, Zubereitung, verwendete Produkte, fehlende Zutaten) (Mock; Edge Function nicht getestet)
+- [x] Rezepte-Screen mit Karten und dem Hinweis, welche bald ablaufenden Produkte verwendet werden
+- [x] Rezept-Detail: Zutaten «in deiner Küche» und «du brauchst», Schritte
+- [x] Leerer Zustand und Zustand «KI nicht erreichbar»
 
 **Abnahme**
 - Jedes Rezept verwendet mind. ein Produkt, das in den nächsten 3 Tagen abläuft
+
+## Phase S – Supabase und echte KI anbinden (Nr. 4, 5, 8, 12, 15, 16)
+
+**Ziel:** Die App läuft mit Supabase und Apertus statt mit den Mocks, ohne dass Screens geändert werden. Anleitung: `docs/supabase-handover.md`.
+
+- [ ] Supabase-Projekt im Free Plan anlegen, Migration ausführen, Secrets setzen, Edge Function `ai` deployen
+- [ ] Mit `EXPO_PUBLIC_AI=http` alle KI-Aktionen gegen Apertus testen (Prompts in `supabase/functions/ai/index.ts` sind Entwürfe)
+- [ ] `supabase-js` hinzufügen (unter «Entscheide» festhalten) und `src/data/supabase/` gemäss `src/data/types.ts` umsetzen; Login-JWT an den KI-Client geben
+- [ ] Aus Phase 2: `testdata/receipts/` mit je mind. 5 eigenen Bon-Fotos von Coop, Migros und Denner und Soll-Liste; `npm run test:receipts` für das 8B- und 70B-Modell
+- [ ] Aus Phase 5: Testset mit 10 Sätzen auf Hoch- und Schweizerdeutsch, Variante A und B messen
+
+**Abnahme**
+- Abnahmen der Phasen 1–6 auf beiden Handys mit Supabase und echter KI
+- Ein zweites Konto sieht die Produkte des ersten nicht (Row Level Security)
 
 ## Phase 7 – Testlauf vorbereiten (alle)
 
@@ -157,6 +174,26 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-24 | Jest mit `jest-expo`, ESLint mit `eslint-config-expo` (nur Entwicklung) | Gratis, Open Source (MIT); nur auf dem Entwicklungsrechner, kommt nicht in die App |
 | 2026-11-24 | Supabase CLI als Dev-Abhängigkeit (`npx supabase`) | Gratis, Open Source (MIT); nur zum lokalen Testen und Deployen der Edge Function |
 | 2026-11-24 | Edge Function ruft die KI ohne `supabase-js` mit `fetch` auf; die App ruft die Function vorerst ebenfalls mit `fetch` auf | Keine zusätzliche Bibliothek nötig für Phase 0; `supabase-js` kommt mit dem Login in Phase 1 |
+| 2026-11-26 | Figma-Datei «UCD-Prototype» ist die Vorlage für die Oberfläche; Farben, Abstände, Radien und Schriftgrössen als Konstanten in `src/theme/` | Gleiche Namen wie die Figma-Variablen, damit Design und Code vergleichbar bleiben. Keine neue Bibliothek |
+| 2026-11-26 | Ein Nutzer pro Konto, kein geteilter Haushalt | Entscheid des Teams; entspricht Fachmodell und Abnahme Phase 1 («jeder sieht nur seine Daten»). Haushalt-Elemente aus Figma werden nicht gebaut |
+| 2026-11-26 | Schrift Figtree über `@expo-google-fonts/figtree` und `expo-font` | Gratis: Paket MIT, Schrift SIL Open Font License 1.1 (Nutzung in Apps erlaubt, auch mit Testpersonen in der Schweiz); Schrift liegt in der App, kein Netzwerkzugriff zur Laufzeit. `expo-font` ist ein natives Modul: Development Build danach neu bauen |
+| 2026-11-26 | Supabase zuletzt anbinden: Login, Daten und KI zuerst als Mock hinter Schnittstellen in `src/data/` und `src/services/` | Entscheid des Teams; eine andere Person bindet Supabase am Ende an, ohne Screens zu ändern |
+| 2026-11-26 | Kategorien wie die Fächer in Figma: «Fleisch & Geflügel», «Fisch & Meeresfrüchte», «Milchprodukte & Eier», «Reste & Fertiggerichte», «Gemüse», «Früchte», «Saucen» (`sauces`), «Getränke» (`drinks`), «Sonstiges» | Entscheid des Teams (ersetzt den ersten Entscheid mit 7 Kategorien), damit der Kühlschrank wie in Figma aussieht. Saucen und Getränke sind nicht heikel; Regel für heikle Lebensmittel (Nr. 11) bleibt unverändert |
+| 2026-11-26 | Mock-Daten auf dem Handy mit `@react-native-async-storage/async-storage` | Gratis, MIT; speichert nur lokal, keine Weitergabe an Dritte. Wird auch für die Supabase-Session gebraucht |
+| 2026-11-26 | `expo-camera`, `expo-image-picker`, `expo-image-manipulator`, `expo-file-system` für Foto, Galerie, Verkleinern und Löschen | Gratis, MIT (Expo); laufen nur auf dem Handy, keine Dienste Dritter |
+| 2026-11-26 | `expo-notifications` für die lokale Erinnerung | Gratis, MIT; nur lokal geplante Benachrichtigungen, kein Push-Dienst nötig |
+| 2026-11-26 | `expo-audio` (Variante A) und `expo-speech-recognition` (Variante B, Community-Modul) | Gratis, MIT. Variante B nutzt die Spracherkennung von iOS bzw. Android (Apple bzw. Google verarbeiten die Sprache gemäss Handy-Einstellungen); für Tests mit Personen in der Schweiz im Testskript erwähnen |
+| 2026-11-26 | Icons aus dem Figma Design System (46 Linien-Icons in `assets/icons/`, Komponente `Icon`) statt `@expo/vector-icons` | Gleiche Icons wie in Figma; `@expo/vector-icons` wurde wieder entfernt |
+| 2026-11-26 | `zod` in der Edge Function (über `npm:zod@4`) | Gratis, MIT; läuft nur in der Edge Function, kommt nicht in die App |
+| 2026-11-26 | `expo-image` für die SVG-Grafiken des Kühlschranks aus Figma (`assets/fridge/`) | Gratis, MIT (Expo); zeigt SVG-Dateien an und kann sie einfärben, keine Dienste Dritter. Natives Modul: Development Build neu bauen |
+| 2026-11-26 | Prüfübersicht in drei Abschnitten nach Datumsart: «Datum scannen» = heikel mit geschätztem «zu verbrauchen bis»; «Datum geschätzt» = übrige heikle Schätzungen; «Erkannt» = Rest | Entscheid des Teams. Nach «zu verbrauchen bis» kann ein Lebensmittel unsicher sein, darum ist dort eine Schätzung zu riskant; heikle Produkte stehen weiterhin zuoberst (Nr. 11) |
+| 2026-11-26 | Login wie Figma «01»: «Mit Apple anmelden» und «Mit Google anmelden» sind sichtbar, melden aber mit dem Demo-Konto an (kein echtes Apple- oder Google-Login). «Passwort vergessen?» zeigt nur einen Hinweis | Entscheid des Teams; Nr. 15 verlangt nur E-Mail und Passwort, keine zusätzlichen Dienste oder Kosten |
+| 2026-11-26 | Auch manuell erfasste Artikel gehen zuerst in die Prüfübersicht; erst dort wird gespeichert | Entscheid des Teams; alle Erfassungsarten enden gleich (Nr. 10) |
+| 2026-11-26 | Texte von Frugio im Chat (Begrüssung, Antworten) sind selbst formuliert, nicht aus Figma | Vom Team bestätigt |
+| 2026-11-26 | Beispielfotos für Demos ohne Kamera (`assets/demo/`: fiktiver Kassenzettel und Etikett, selbst erstellt), geladen mit `expo-asset` | `expo-asset` gratis, MIT (Expo), war schon indirekt dabei. Die Kamera bleibt der normale Weg; «Beispielfoto verwenden» ist eine zusätzliche Möglichkeit. Keine echten Kassenbons im Repository |
+| 2026-11-26 | `react-native-web` und `@expo/metro-runtime` (nur Entwicklung, `npm run web`) | Gratis, MIT; nur um die Screens mit den Mocks im Browser anzuschauen. Kamera, Sprache und Erinnerungen gehen im Browser nicht; Abnahmen bleiben auf dem Handy |
+| 2026-11-27 | «Tiefkühler» und «Vorrat» sind im Kühlschrank-Tab sichtbar, aber nicht anwählbar; nur «Kühlschrank» lässt sich öffnen | Entscheid des Teams; Figma gestaltet nur den Kühlschrank. Artikel im Tiefkühler und Vorrat bleiben über die Suche und auf Home erreichbar, der Lagerort wird weiterhin erfasst (Nr. 14) |
+| 2026-11-27 | Rezeptbilder: die zwei Fotos aus Figma «12/13» (Poulet-Spinat-Pfanne, Linsensuppe) in `assets/recipes/`. Suppen und Eintöpfe zeigen die Suppe, Poulet-, Pfannen- und Fleischgerichte die Pfanne, alle anderen Rezepte die Topf-Illustration (`recipePhoto` in `src/domain/recipes.ts`) | Keine neue Bibliothek, kein Bilddienst; die KI liefert keine Bilder. Ein unpassendes Foto würde Testpersonen in die Irre führen, darum nur bei passenden Gerichten. Fotos von Unsplash (Angabe des Teams): Unsplash-Lizenz erlaubt die kostenlose Nutzung, auch in Apps und weltweit, ohne Quellenangabe; nicht erlaubt ist nur, die Bilder als Sammlung weiterzuverkaufen oder einen Konkurrenzdienst damit aufzubauen |
 
 ## Offene Fragen
 
@@ -167,3 +204,30 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 - Versteht Apertus Schweizerdeutsch in Audio besser als die Spracherkennung des Handys?
 - Wer im Team hat einen Mac mit Xcode für den iOS-Development-Build (Nr. 18)? Unter Windows geht nur Android (Android Studio nötig)
 - Liefert das neue Supabase-Projekt noch einen «anon»-Schlüssel im JWT-Format? Die Edge Function prüft standardmässig ein JWT; mit dem neuen «publishable key» (`sb_publishable_…`) schlägt das fehl. Ab Phase 1 schickt die App das Login-JWT, dann ist das gelöst
+
+### Aus dem Figma-Abgleich (2026-11-26)
+
+Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen oder über die Anforderungen 1–18 hinausgehen. Bis zum Entscheid wird nur gebaut, was die Anforderungen verlangen.
+
+- **Datumsbegriffe:** Figma schreibt «Verbrauchen bis» und «Mind. haltbar bis», `CLAUDE.md` verlangt «zu verbrauchen bis» und «mindestens haltbar bis» (LIV, Art. 13). Vorschlag: gesetzliche Begriffe in der App, Figma anpassen
+- **Austragen:** Figma bietet zusätzlich «Verschenkt», «Warum? (optional)», «Einfrieren» und den Zustand «Geöffnet» (ändert das Datum). `ProductStatus` kennt nur gegessen und weggeworfen (Nr. 13)
+- **Screens ohne Anforderung:** Einkaufsliste, Meine Bilanz (gerettet, CHF gespart, Abfallquote), Einstellungen, Hilfe, Über Frugio. Vorschlag: nicht im Prototyp, als Idee für später
+- **Rezepte:** Figma zeigt Bild, Portionen und Schwierigkeit; `Recipe` hat diese Felder nicht (Nr. 7)
+
+### Aus der Mock-Umsetzung (2026-11-26)
+
+- Welches Audio-Format nimmt Apertus 1.5 an? Die App nimmt m4a auf; falls die API nur wav oder mp3 nimmt, muss die Aufnahme angepasst werden (`src/services/speech.ts`)
+- `Recipe` hat neu `missingIngredients` (für «du brauchst», Phase 6); auch in `CLAUDE.md` nachgeführt. Bitte bestätigen
+- Erinnerung: «nächste 2 Tage» ist als heute bis übermorgen umgesetzt, Abgelaufenes wird nicht jeden Tag wiederholt (`// ASSUMPTION:` in `src/domain/reminders.ts`). Bitte bestätigen
+- Haltbarkeitstabelle in `src/domain/shelfLife.ts` sind grobe Annahmen; jemand mit Fachwissen sollte sie prüfen
+- Kühlschrank (Figma «08 · Kühlschrank»): Das Fach «Milchprodukte & Eier» ist in Figma dunkelgrün. Umgesetzt als Zustand beim Antippen. War etwas anderes gemeint (z. B. das Fach mit den meisten Artikeln hervorheben)?
+- Tiefkühler und Vorrat haben noch kein Design in Figma; die App zeigt dieselben Fächer in einem einfachen Schrank (`// ASSUMPTION:` in `src/components/FridgeView.tsx`)
+- Die Suche «Alle Artikel durchsuchen» steht im Figma, aber in keiner Anforderung. Umgesetzt als einfache Suche über alle Artikel im Vorrat
+
+### Aus dem Nachbau von Prüfen, Manuell erfassen und Sprechen (2026-11-26)
+
+- Haltbarkeitstabelle: Milchprodukte im Kühlschrank neu «mindestens haltbar bis» statt «zu verbrauchen bis» (Joghurt, Käse, Butter wie in Figma). Frische Milch hat in der Schweiz teils «zu verbrauchen bis»; die echte KI kann das pro Produkt unterscheiden
+- Hinweis «Du hast davon noch …»: gleiches Produkt = gleiche Kategorie und ein Name enthält den anderen, ohne Mengenangaben (`// ASSUMPTION:` in `src/domain/inventory.ts`)
+- Kategorie-Vorschlag beim manuellen Erfassen über eine feste Wortliste (`src/domain/categorySuggestion.ts`), nicht über die KI
+- Sprechen: «Hinzufügen» im Chat speichert direkt (wie Figma). Die Artikel sind vorher sichtbar, «Bearbeiten» öffnet die Prüfübersicht (Nr. 10)
+- Löschen eines Artikels vor dem Speichern: in Figma gibt es dafür kein Symbol auf der Karte. Umgesetzt als «Aus dem Einkauf entfernen» in der Bearbeitungsansicht (Karte antippen)

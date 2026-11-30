@@ -1,11 +1,84 @@
-import { Stack } from 'expo-router';
+import {
+  Figtree_400Regular,
+  Figtree_500Medium,
+  Figtree_600SemiBold,
+  Figtree_700Bold,
+  useFonts,
+} from '@expo-google-fonts/figtree';
+import * as Notifications from 'expo-notifications';
+import { router, Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { AppProvider, useApp } from '@/state/AppProvider';
+import { ReviewDraftProvider } from '@/state/ReviewDraft';
+import { colors } from '@/theme';
+
+SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Figtree_400Regular,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
+  });
+  // A font error must not block the app: fall back to the system font.
+  const fontsReady = fontsLoaded || fontError !== null;
+
+  return (
+    <SafeAreaProvider>
+      <AppProvider>
+        <ReviewDraftProvider>
+          {fontsReady ? <RootNavigator /> : null}
+          <StatusBar style="dark" />
+        </ReviewDraftProvider>
+      </AppProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function RootNavigator() {
+  const { user } = useApp();
+  const ready = user !== undefined;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }} />
-      <StatusBar style="auto" />
+      {user && Platform.OS !== 'web' && <ReminderTapHandler />}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      >
+        <Stack.Protected guard={user !== null}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="inventory/[category]" />
+          <Stack.Screen name="recipes/[index]" />
+          <Stack.Screen name="menu" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={user === null}>
+          <Stack.Screen name="(auth)/login" />
+        </Stack.Protected>
+      </Stack>
     </>
   );
+}
+
+/** Tapping the daily reminder opens Home (Phase 4). Not available on web (only used for screenshots). */
+function ReminderTapHandler() {
+  const lastResponse = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (lastResponse) router.navigate('/');
+  }, [lastResponse]);
+  return null;
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { getAiStatus, type AiStatus } from '@/services/ai';
+import { getAi, type AiStatus } from '@/services/ai';
 import { de } from '@/strings/de';
+import { colors, radius, space, typography } from '@/theme';
 
 export function AiStatusBanner() {
   const [status, setStatus] = useState<AiStatus | null>(null);
@@ -11,7 +12,7 @@ export function AiStatusBanner() {
 
   useEffect(() => {
     let cancelled = false;
-    getAiStatus().then((result) => {
+    getAi().status().then((result) => {
       if (!cancelled) setStatus(result);
     });
     return () => {
@@ -36,8 +37,8 @@ export function AiStatusBanner() {
   if (status.ok) {
     return (
       <View style={[styles.banner, styles.ok]}>
-        <Text style={styles.title}>{de.aiStatus.connected}</Text>
-        <Text style={styles.text}>{de.aiStatus.model(status.model)}</Text>
+        <Text style={styles.title}>{status.mock ? de.aiStatus.mock : de.aiStatus.connected}</Text>
+        {!status.mock && <Text style={styles.text}>{de.aiStatus.model(status.model)}</Text>}
       </View>
     );
   }
@@ -54,12 +55,25 @@ export function AiStatusBanner() {
 }
 
 const styles = StyleSheet.create({
-  banner: { borderRadius: 12, padding: 16, gap: 6 },
-  neutral: { backgroundColor: '#EEF1F4', flexDirection: 'row', alignItems: 'center', gap: 10 },
-  ok: { backgroundColor: '#DFF3E4' },
-  error: { backgroundColor: '#FBE3E1' },
-  title: { fontSize: 17, fontWeight: '600', color: '#1B1F23' },
-  text: { fontSize: 15, color: '#1B1F23' },
-  button: { alignSelf: 'flex-start', marginTop: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8, backgroundColor: '#1B1F23' },
-  buttonText: { color: '#FFFFFF', fontWeight: '600' },
+  banner: { borderRadius: radius.lg, padding: space[4], gap: space[1], borderWidth: 1 },
+  neutral: {
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+  },
+  ok: { backgroundColor: colors.basilSoft, borderColor: colors.basilSoft },
+  error: { backgroundColor: colors.tomatoSoft, borderColor: colors.tomatoSoft },
+  title: { ...typography.bodyStrong, color: colors.ink },
+  text: { ...typography.bodySmall, color: colors.ink },
+  button: {
+    alignSelf: 'flex-start',
+    marginTop: space[2],
+    paddingVertical: space[2],
+    paddingHorizontal: space[4],
+    borderRadius: radius.pill,
+    backgroundColor: colors.basil,
+  },
+  buttonText: { ...typography.label, color: colors.onBasil },
 });

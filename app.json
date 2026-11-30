@@ -30,7 +30,38 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Damit kannst du Kassenzettel, Einkäufe und Ablaufdaten fotografieren. Jedes Foto wird gleich nach der Auswertung gelöscht."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Damit kannst du ein Foto deines Kassenzettels aus der Galerie wählen. Das Foto in der Galerie bleibt, wie es ist.",
+          "cameraPermission": "Damit kannst du deinen Kassenzettel fotografieren."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Damit kannst du deinen Einkauf einfach sagen. Die Aufnahme wird gleich nach der Auswertung gelöscht."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Damit kannst du deinen Einkauf einfach sagen.",
+          "speechRecognitionPermission": "Damit Frugio versteht, was du gekauft hast.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      "expo-notifications",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,

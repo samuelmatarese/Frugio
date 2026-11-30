@@ -116,7 +116,7 @@ Handy (Expo-App)                          Supabase (Free Plan)
 
 ```ts
 type StorageLocation = 'fridge' | 'freezer' | 'pantry';
-type Category = 'meat' | 'fish' | 'dairy' | 'readyMeals' | 'vegetables' | 'fruit' | 'other';
+type Category = 'meat' | 'fish' | 'dairy' | 'readyMeals' | 'vegetables' | 'fruit' | 'sauces' | 'drinks' | 'other';
 type ProductStatus = 'inStock' | 'eaten' | 'discarded';
 type DateSource = 'estimate' | 'label' | 'manual';
 type DateType = 'useBy' | 'bestBefore';
@@ -132,7 +132,7 @@ interface Product {
   status: ProductStatus; expiry: ExpiryDate;
 }
 interface Purchase { id: string; userId: string; date: string; captureMethod: CaptureMethod; status: PurchaseStatus; retailer?: Retailer }
-interface Recipe { title: string; durationMinutes: number; instructions: string; productIds: string[] }
+interface Recipe { title: string; durationMinutes: number; instructions: string; productIds: string[]; missingIngredients: string[] }
 
 const CRITICAL_CATEGORIES: Category[] = ['meat', 'fish', 'dairy', 'readyMeals'];
 const isCritical = (p: Pick<Product, 'category'>) => CRITICAL_CATEGORIES.includes(p.category);
@@ -167,8 +167,11 @@ app/                       Screens (Expo Router)
 src/
   domain/                  types, isCritical, pure logic (tested)
   data/                    Supabase access
-  services/                ai client, speech, notifications
+  data/mock/               mock backend (data on the phone) until Supabase is connected
+  services/                ai client (http + mock), speech, notifications, media
+  state/                   app state (session, inventory) and review draft
   components/
+  theme/                   design tokens from Figma
   strings/de.ts            all visible UI texts (German)
 supabase/
   migrations/              tables users, purchases, products
@@ -180,6 +183,7 @@ testdata/receipts/         own, anonymised receipt photos + expected list per re
 
 ```
 npm run ios / npm run android   Development Build starten
+npm run web                     Screens mit Mocks im Browser ansehen (ohne Kamera, Sprache, Erinnerung)
 npx supabase functions serve ai Edge Function lokal testen
 npm run lint
 npm run typecheck

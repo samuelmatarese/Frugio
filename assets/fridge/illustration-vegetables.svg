@@ -1,0 +1,17 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="40" viewBox="0 0 44 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Illustration/gemuese" clip-path="url(#clip0_0_194)">
+<path id="Vector" d="M29 6C31 2.66667 31.6667 0.666667 31 0M32 7C34.6667 4.33333 36.6667 3.33333 38 4M30 7C29.3333 3.66667 28 1.66667 26 1" stroke-width="2" stroke-linecap="round" stroke="#4F8A5E"/>
+<path id="Vector_2" d="M28 8C32.6667 6.66667 36 7.33333 38 10L30 37C29 38.6667 28 38.6667 27 37L28 8Z" fill="#E8873A"/>
+<path id="Vector_3" d="M30 16H34M29 23H32M29 30H31" stroke-width="1.2" stroke-linecap="round" stroke="#C96E28"/>
+<path id="Vector_4" d="M17 39C24.732 39 31 32.732 31 25C31 17.268 24.732 11 17 11C9.26801 11 3 17.268 3 25C3 32.732 9.26801 39 17 39Z" fill="#9CCB8C"/>
+<path id="Vector_5" d="M3 28C2 19 7 13 13 12C10 18 11 25 16 30L3 28Z" fill="#78B06E"/>
+<path id="Vector_6" d="M31 28C32 19 27 13 21 12C24 18 23 25 18 30L31 28Z" fill="#78B06E"/>
+<path id="Vector_7" d="M15 32C11 24 12 17 17 12C22 17 23 24 19 32" stroke-width="1.5" stroke-linecap="round" stroke="#5F9A5C"/>
+<path id="Vector_8" d="M10 20C12.6667 21.3333 14.3333 23.6667 15 27M24 20C21.3333 21.3333 19.6667 23.6667 19 27" stroke-width="1.2" stroke-linecap="round" stroke="#5F9A5C"/>
+</g>
+<defs>
+<clipPath id="clip0_0_194">
+<rect width="44" height="40" fill="white"/>
+</clipPath>
+</defs>
+</svg>
