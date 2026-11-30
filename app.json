@@ -61,11 +61,15 @@
         }
       ],
       "expo-notifications",
-      "expo-font"
+      "expo-font",
+      "./plugins/withFastAndroidBuild"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "buildCacheProvider": {
+      "plugin": "expo/local-build-cache-provider"
     }
   }
 }
