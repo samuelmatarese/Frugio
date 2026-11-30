@@ -276,25 +276,92 @@ window.FrugioWorld = function (ctx) {
   mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.05, 0.92, -0.05, scene);
   contact(scene, 0.3, 0.3, 1.05, 0.922, -0.05, 0.55);
 
-  // basil plant under the lamp (decussate leaf pairs, like the real thing)
+  // basil plant under the lamp: curved stems, decussate leaf pairs with petioles, quilted veined leaves
+  // and a translucency (subsurface) term so light glows through the blades
   const plant = new T.Group(); plant.position.set(1.52, 0.92, -0.2); scene.add(plant);
-  mk(lathe(smooth([[0, 0], [0.052, 0], [0.056, 0.005], [0.066, 0.1], [0.074, 0.104], [0.075, 0.12], [0.069, 0.122], [0.064, 0.11], [0, 0.104]], 30), 48), std('#ffffff', 1, 0, Object.assign({}, terraSet, { normalScale: new T.Vector2(0.5, 0.5) })), 0, 0, 0, plant);
-  mk(new T.CircleGeometry(0.064, 32), std('#1d140e', 0.95), 0, 0.106, 0, plant).rotation.x = -Math.PI / 2;
+  const potM = std('#ffffff', 1, 0, Object.assign({}, terraSet, { normalScale: new T.Vector2(0.5, 0.5) }));
+  mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]], 30), 64), potM, 0, 0, 0, plant);
+  mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]], 16), 64), potM, 0, 0, 0, plant);
+  const soil = surface(256, 256, (u, v) => { const cl = cells(u, v, 40), n = fbm(u, v, 12, 12, 3); const perl = cl.h > 0.9 && cl.d < 0.25; const grain = 1 - sstep(0.1, 0.45, cl.d); const k = 0.08 + 0.06 * n + 0.04 * grain; return { c: perl ? [0.82, 0.8, 0.74] : [k * 1.25, k * 0.95, k * 0.7], h: grain * 0.7 + n * 0.3 + (perl ? 0.6 : 0), r: perl ? 0.6 : 0.92 }; });
+  mk(new T.CircleGeometry(0.0655, 48), std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) })), 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
   contact(scene, 0.22, 0.22, 1.52, 0.922, -0.2, 0.6);
-  const leafShape = new T.Shape(); leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.028, 0.02, 0.006, 0.062); leafShape.quadraticCurveTo(0, 0.066, -0.006, 0.062); leafShape.quadraticCurveTo(-0.028, 0.02, 0, 0);
-  const leafGeo = displace(new T.ShapeGeometry(leafShape, 10), (p) => { p.z = -Math.pow(Math.abs(p.x) / 0.025, 2) * 0.008 + Math.pow(p.y / 0.062, 2) * 0.01; });
-  const leafMats = ['#2f7a2a', '#3a8a30', '#2a6d26', '#46963a'].map((c) => phys({ color: c, roughness: 0.42, sheen: 0.6, sheenColor: new T.Color('#b8f0a0'), sheenRoughness: 0.5, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.2, 0.2) }));
-  const stemM = std('#4d7a32', 0.6);
-  for (let s = 0; s < 6; s++) {
-    const a = (s / 6) * Math.PI * 2 + rand() * 0.5, lean = 0.12 + rand() * 0.18, hgt = 0.14 + rand() * 0.1;
-    const stem = new T.Group(); stem.position.set(Math.cos(a) * 0.015, 0.105, Math.sin(a) * 0.015); stem.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean); plant.add(stem);
-    mk(new T.CylinderGeometry(0.0022, 0.003, hgt, 6), stemM, 0, hgt / 2, 0, stem);
-    for (let n = 0; n < 4; n++) {
-      const y = hgt * (0.3 + n * 0.23), sz = 1.15 - n * 0.22;
-      for (let side = 0; side < 2; side++) {
-        const l = new T.Mesh(leafGeo, leafMats[Math.floor(rand() * 4)]); l.castShadow = true; l.receiveShadow = true;
-        const holder = new T.Group(); holder.position.y = y; holder.rotation.y = n * Math.PI / 2 + side * Math.PI + rand() * 0.3; stem.add(holder);
-        l.rotation.x = -(0.9 - n * 0.12) - rand() * 0.25; l.scale.setScalar(sz * (0.85 + rand() * 0.3)); holder.add(l);
+
+  // leaf texture: ovate blade with pointed tip, midrib and arching secondary veins, quilted between them
+  const LW = 0.052, LH = 0.064;
+  const halfW = (v) => 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), 0.78)), 0.7) * (1 - 0.1 * v) * (1 - 0.012 * Math.abs(Math.sin(v * 38)));
+  const VEINS = [0.12, 0.28, 0.44, 0.6, 0.75];
+  const veinDist = (u, v) => {
+    const d = Math.abs(u - 0.5);
+    let m = Math.max(0, d - (0.008 * (1 - v) + 0.003));
+    for (const vi of VEINS) { const vv = vi + 0.55 * d + 1.4 * d * d; m = Math.min(m, Math.abs(v - vv) * 0.9 + Math.max(0, d - halfW(v) * 0.92)); }
+    return m;
+  };
+  const leafS = surface(256, 384, (u, v) => {
+    const vd = veinDist(u, v), vein = 1 - sstep(0.0, 0.007, vd), n = fbm(u, v, 6, 9, 3);
+    const edge = Math.abs(u - 0.5) / Math.max(1e-3, halfW(v));
+    let c = mix3([0.13, 0.36, 0.09], [0.2, 0.47, 0.13], clamp(0.5 + (n - 0.5) * 1.2 - edge * 0.25, 0, 1));
+    c = mix3(c, [0.32, 0.56, 0.2], vein * 0.35);
+    const quilt = sstep(0.0, 0.07, vd);
+    return { c, h: quilt * 0.8 - vein * 0.25 + n * 0.12, r: 0.3 + 0.12 * vein + 0.08 * n };
+  });
+  const leafAlpha = grayTex(256, 384, (u, v) => (Math.abs(u - 0.5) < halfW(v) ? 1 : 0));
+  const leafSet = pbr(leafS, 6);
+  [leafAlpha, leafSet.map, leafSet.normalMap, leafSet.roughnessMap].forEach((t2) => { t2.wrapS = t2.wrapT = T.ClampToEdgeWrapping; });
+  const addSSS = (mat, color, strength) => {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.sssColor = { value: new T.Color(color) }; sh.uniforms.sssStrength = { value: strength };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+        uniform vec3 sssColor; uniform float sssStrength;
+        // fast translucency: light that enters the back of the blade and exits towards the viewer
+        void RE_Direct_Leaf(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          RE_Direct_Physical(directLight, geometry, material, reflectedLight);
+          vec3 H = normalize(directLight.direction + geometry.normal * 0.45);
+          float through = pow(saturate(dot(geometry.viewDir, -H)), 3.0);
+          float back = saturate(dot(-geometry.normal, directLight.direction));
+          reflectedLight.directDiffuse += directLight.color * sssColor * material.diffuseColor * (through * 3.0 + back * 1.2) * sssStrength;
+        }
+        #undef RE_Direct
+        #define RE_Direct RE_Direct_Leaf`);
+    };
+    mat.customProgramCacheKey = () => 'leaf-sss';
+    return mat;
+  };
+  const leafMats = ['#e6f2da', '#d4e8c2', '#eef8e2', '#c8deb4'].map((c) => addSSS(phys(Object.assign({ color: c, roughness: 1, alphaMap: leafAlpha, alphaTest: 0.5, side: T.DoubleSide, sheen: 0.35, sheenColor: new T.Color('#c8f0b0'), sheenRoughness: 0.4, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.35 }, leafSet, { normalScale: new T.Vector2(0.5, 0.5) })), '#c8ff7a', 1.0));
+  // blade geometry: domed across, drooping towards the tip, a slight twist and puckering
+  const leafGeo = (seed) => displace(new T.PlaneGeometry(LW, LH, 10, 18).translate(0, LH / 2, 0), (p) => {
+    const x = p.x / (LW / 2), y = p.y / LH;
+    p.z = -0.007 * x * x * (0.4 + y) - 0.013 * y * y + 0.004 * y + 0.0012 * (vn(x * 3 + seed, y * 5, 64, 64) - 0.5);
+    const tw = (seed % 1 - 0.5) * 0.5 * y; const z = p.z; p.z = z * Math.cos(tw) - p.x * Math.sin(tw) * 0.3; p.x = p.x + z * Math.sin(tw) * 0.3;
+  });
+  const leafGeos = [0.13, 0.41, 0.77].map(leafGeo);
+  const stemM = phys({ color: '#5b8a3a', roughness: 0.5, sheen: 0.5, sheenColor: new T.Color('#c8f0b0') });
+  const petGeo = new T.CylinderGeometry(0.0011, 0.0016, 1, 6).translate(0, 0.5, 0);
+  const qUp = new V3(0, 1, 0);
+  for (let s = 0; s < 7; s++) {
+    const a = (s / 7) * Math.PI * 2 + rand() * 0.6, lean = 0.08 + rand() * 0.12, hgt = 0.095 + rand() * 0.075;
+    const base = new V3(Math.cos(a) * 0.018, 0.116, Math.sin(a) * 0.018);
+    const out = new V3(Math.cos(a), 0, Math.sin(a));
+    const curve = new T.CatmullRomCurve3([base, base.clone().add(new V3(0, hgt * 0.35, 0)).addScaledVector(out, lean * 0.15), base.clone().add(new V3(0, hgt * 0.7, 0)).addScaledVector(out, lean * 0.45), base.clone().add(new V3(0, hgt, 0)).addScaledVector(out, lean * 0.6)]);
+    mk(new T.TubeGeometry(curve, 24, 0.0024 - s * 0.0001, 6, false), stemM, 0, 0, 0, plant);
+    const nodes = 3 + (hgt > 0.14 ? 1 : 0);
+    for (let n = 0; n <= nodes; n++) {
+      const tN = n === nodes ? 1 : 0.22 + (n / nodes) * 0.72, top = n === nodes;
+      const P = curve.getPointAt(tN), Tg = curve.getTangentAt(tN);
+      const node = new T.Group(); node.position.copy(P); node.quaternion.setFromUnitVectors(qUp, Tg); node.rotateY(n * Math.PI / 2 + s); plant.add(node);
+      const count = top ? 4 : 2;
+      for (let k = 0; k < count; k++) {
+        const holder = new T.Group(); holder.rotation.y = (k / count) * Math.PI * 2 + (rand() - 0.5) * 0.3; node.add(holder);
+        const tilt = top ? 0.25 + rand() * 0.25 : 0.95 + n * -0.08 + rand() * 0.3;
+        const sz = top ? 0.4 + rand() * 0.15 : (1.35 - (n / nodes) * 0.5) * (0.88 + rand() * 0.24);
+        const pl = top ? 0.003 : 0.012 * sz;
+        const pet = mk(petGeo, stemM, 0, 0, 0, holder); pet.scale.set(1, pl, 1); pet.rotation.x = -tilt * 0.8;
+        const leaf = new T.Mesh(leafGeos[(s + n + k) % 3], leafMats[top ? 2 : (s + k) % 4]);
+        leaf.castShadow = true; leaf.receiveShadow = true;
+        leaf.customDepthMaterial = undefined;
+        const tipDir = new V3(0, Math.cos(tilt * 0.8), -Math.sin(tilt * 0.8));
+        leaf.position.copy(tipDir.multiplyScalar(pl));
+        leaf.rotation.x = -tilt; leaf.scale.setScalar(sz);
+        holder.add(leaf);
       }
     }
   }
@@ -693,6 +760,7 @@ window.FrugioWorld = function (ctx) {
     if (!SNAP) { ftAcc += raw; ftN++; if (ftN >= 90) { const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; if (avg > 0.024 && PR > 1) { PR = Math.max(1, PR - 0.25); resize(); } else if (avg > 0.03 && PR <= 1 && bloom.enabled) { bokeh.enabled = false; C.noDof = true; } } }
     const v = view();
     const g = computeGoal(v);
+    if (SNAP && window.__camOverride) { goal.pos.fromArray(window.__camOverride[0]); goal.tgt.fromArray(window.__camOverride[1]); }
     const k = SNAP ? 50 : reduce ? 6 : 2.1;
     C.pos.x = damp(C.pos.x, goal.pos.x, k, dt); C.pos.y = damp(C.pos.y, goal.pos.y, k, dt); C.pos.z = damp(C.pos.z, goal.pos.z, k, dt);
     C.tgt.x = damp(C.tgt.x, goal.tgt.x, k, dt); C.tgt.y = damp(C.tgt.y, goal.tgt.y, k, dt); C.tgt.z = damp(C.tgt.z, goal.tgt.z, k, dt);
