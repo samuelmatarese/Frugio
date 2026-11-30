@@ -455,6 +455,98 @@ window.FrugioWorld = function (ctx) {
     const alpha = tx(c); alpha.wrapS = alpha.wrapT = T.ClampToEdgeWrapping;
     mk(new T.PlaneGeometry(0.2, 0.05), std('#f4efe4', 0.16, 1, { alphaMap: alpha, transparent: true, normalMap: nrm, normalScale: new T.Vector2(1.2, 1.2), envMapIntensity: 1 }), 0.15, H - 0.17, 0.0712, pivot, false);
   })();
+  // ---- life on the door: mascot magnets, polaroids, a shopping list (door-local, front face at z = 0.07)
+  (() => {
+    const HAND = 'Caveat, cursive';
+    const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+    const ZF = 0.0702;
+    const decal = (parent, w, h, op) => { const m = new T.Mesh(new T.PlaneGeometry(w / 0.7, h / 0.7), shadowMat(rectA, op)); m.position.set(0.0025, -0.004, 0); parent.add(m); return m; };
+    const curled = (w, h, k) => displace(new T.PlaneGeometry(w, h, 6, 8), (p) => { const t = (h / 2 - p.y) / h, xn = p.x / (w / 2); p.z = k * t * t + 0.0015 * xn * xn * t; });
+    const item = (x, y, rot) => { const g = new T.Group(); g.position.set(x, y, ZF); g.rotation.z = rot; pivot.add(g); return g; };
+    // mascot magnet: stacked cut-out layers give it resin thickness, a normal map from the blurred silhouette domes it
+    const magnet = (parent, src, x, y, rot, sz = 0.05, crop = 0.88) => {
+      const g = new T.Group(); g.position.set(x, y, 0.0005); g.rotation.z = rot; parent.add(g);
+      const cw = 256, ch = 300, c = mkCanvas(cw, ch), tex = tx(c, { srgb: true }); tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
+      const geo = new T.PlaneGeometry(sz * (cw / ch), sz);
+      const front = phys({ color: '#ffffff', map: tex, alphaTest: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.6 });
+      const side = std('#8a8f86', 0.5, 0, { map: tex, alphaTest: 0.5 });
+      for (let i = 0; i < 6; i++) mk(geo, side, 0, 0, i * 0.0008, g, i === 0);
+      const f = mk(geo, front, 0, 0, 0.005, g, false);
+      const sh = new T.Mesh(new T.PlaneGeometry(sz * 1.2, sz * 1.25), shadowMat(blobA, 0.5)); sh.position.set(0.002, -0.003, -0.0003); g.add(sh);
+      loadImg(src).then((im) => {
+        if (!im) return;
+        const cx = c.getContext('2d'); cx.clearRect(0, 0, cw, ch);
+        cx.drawImage(im, 0, 0, im.width, im.height * crop, 6, 6, cw - 12, ch - 12);
+        tex.needsUpdate = true;
+        const d = cx.getImageData(0, 0, cw, ch).data, A = new Float32Array(cw * ch);
+        for (let i = 0; i < cw * ch; i++) A[i] = d[i * 4 + 3] / 255;
+        const Bv = new Float32Array(cw * ch);
+        for (let pass = 0; pass < 3; pass++) { const src2 = pass === 0 ? A : Bv.slice(); for (let yy = 0; yy < ch; yy++) for (let xx = 0; xx < cw; xx++) { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const X = pass % 2 ? xx : clamp(xx + k, 0, cw - 1), Y = pass % 2 ? clamp(yy + k, 0, ch - 1) : yy; s += src2[Y * cw + X]; n++; } Bv[yy * cw + xx] = s / n; } }
+        const nt = tx(normalCanvas(Bv, cw, ch, 10)); nt.wrapS = nt.wrapT = T.ClampToEdgeWrapping;
+        front.normalMap = nt; front.normalScale = new T.Vector2(0.8, 0.8); front.clearcoatNormalMap = nt; front.needsUpdate = true; void f;
+      });
+      return g;
+    };
+    const roundMagnet = (parent, x, y, color, z0 = 0) => { const m = mk(new T.CylinderGeometry(0.012, 0.0125, 0.007, 32), phys({ color, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }), x, y, z0 + 0.003, parent); m.rotation.x = Math.PI / 2; const sh = new T.Mesh(new T.PlaneGeometry(0.03, 0.03), shadowMat(blobA, 0.45)); sh.position.set(x + 0.0015, y - 0.002, z0 - 0.0002); parent.add(sh); };
+    // polaroid: paper border, glossy photo, handwritten caption, slight curl away from the door at the bottom
+    const PW2 = 0.088, PH2 = 0.107;
+    const polaroid = (x, y, rot, photo, caption, capRot) => {
+      const g = item(x, y, rot);
+      const cw = 440, ch = 535, c = mkCanvas(cw, ch), rc = mkCanvas(cw, ch);
+      const tex = tx(c, { srgb: true }), rtex = tx(rc); [tex, rtex].forEach((t3) => { t3.wrapS = t3.wrapT = T.ClampToEdgeWrapping; });
+      const paint = (im) => {
+        const cx = c.getContext('2d');
+        cx.fillStyle = '#f4f1ea'; cx.fillRect(0, 0, cw, ch);
+        for (let i = 0; i < 900; i++) { cx.fillStyle = `rgba(0,0,0,${rand() * 0.035})`; cx.fillRect(rand() * cw, rand() * ch, 1.5, 1.5); }
+        const px = 26, py = 26, ps = cw - 52;
+        cx.save(); cx.beginPath(); cx.rect(px, py, ps, ps); cx.clip();
+        if (typeof photo === 'function') photo(cx, px, py, ps);
+        else if (im) { const s = Math.max(ps / im.width, ps / im.height); cx.drawImage(im, px + (ps - im.width * s) / 2, py + (ps - im.height * s) / 2, im.width * s, im.height * s); }
+        cx.globalCompositeOperation = 'multiply'; cx.fillStyle = 'rgba(255,226,190,0.35)'; cx.fillRect(px, py, ps, ps);
+        cx.globalCompositeOperation = 'source-over';
+        const vg = cx.createRadialGradient(px + ps / 2, py + ps / 2, ps * 0.25, px + ps / 2, py + ps / 2, ps * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(20,10,0,0.45)'); cx.fillStyle = vg; cx.fillRect(px, py, ps, ps);
+        cx.restore();
+        cx.save(); cx.translate(cw / 2, py + ps + 62); cx.rotate(capRot); cx.fillStyle = '#23324a'; cx.font = `700 50px ${HAND}`; cx.textAlign = 'center'; cx.fillText(caption, 0, 0); cx.restore();
+        const r2 = rc.getContext('2d'); r2.fillStyle = 'rgb(170,170,170)'; r2.fillRect(0, 0, cw, ch); r2.fillStyle = 'rgb(55,55,55)'; r2.fillRect(px, py, ps, ps);
+        smudges(r2, cw, ch, 3, 0.25);
+        tex.needsUpdate = true; rtex.needsUpdate = true;
+      };
+      paint(null);
+      if (typeof photo === 'string') loadImg(photo).then(paint);
+      mk(curled(PW2, PH2, 0.005), phys({ color: '#ffffff', map: tex, roughness: 1, roughnessMap: rtex, clearcoat: 0.4, clearcoatRoughness: 0.3, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.15, 0.15) }), 0, 0, 0.0004, g);
+      decal(g, PW2, PH2, 0.42);
+      return g;
+    };
+    const alps = (cx, x, y, s) => {
+      const sky = cx.createLinearGradient(0, y, 0, y + s * 0.6); sky.addColorStop(0, '#6f9fd0'); sky.addColorStop(1, '#f3d3a8'); cx.fillStyle = sky; cx.fillRect(x, y, s, s);
+      const ridge = (base, amp, col, snow, seed) => { cx.fillStyle = col; cx.beginPath(); cx.moveTo(x, y + s); for (let i = 0; i <= 40; i++) { const u = i / 40; cx.lineTo(x + u * s, y + base - amp * Math.abs(Math.sin(u * 5.3 + seed)) * (0.6 + 0.4 * Math.sin(u * 13 + seed))); } cx.lineTo(x + s, y + s); cx.fill(); if (snow) { cx.save(); cx.clip(); cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(x, y, s, base - amp * 0.62); cx.restore(); } };
+      ridge(s * 0.5, s * 0.3, '#5b6f86', true, 1.3); ridge(s * 0.6, s * 0.16, '#3d5a4c', false, 4.1);
+      const lake = cx.createLinearGradient(0, y + s * 0.62, 0, y + s); lake.addColorStop(0, '#5f8fb5'); lake.addColorStop(1, '#2c5470'); cx.fillStyle = lake; cx.fillRect(x, y + s * 0.62, s, s * 0.38);
+      cx.strokeStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 18; i++) { const yy = y + s * (0.66 + rand() * 0.3), xx = x + rand() * s; cx.beginPath(); cx.moveTo(xx, yy); cx.lineTo(xx + 20 + rand() * 40, yy); cx.stroke(); }
+      cx.fillStyle = '#2b2620'; cx.fillRect(x + s * 0.7, y + s * 0.6, s * 0.012, s * 0.05); cx.beginPath(); cx.arc(x + s * 0.706, y + s * 0.592, s * 0.012, 0, 7); cx.fill();
+    };
+    const p1 = polaroid(0.17, 1.4, 0.07, 'img/recipe-chicken-spinach.jpg', 'Gerettet!', -0.05);
+    const p2 = polaroid(0.365, 1.455, -0.06, alps, 'Rigi, Juli', 0.03);
+    const p3 = polaroid(0.55, 1.37, 0.1, 'img/recipe-lentil-soup.jpg', 'Linsensuppe', 0.02);
+    // shopping list
+    const note = item(0.25, 1.1, -0.05);
+    const nc = mkCanvas(400, 560), nt = tx(nc, { srgb: true }); nt.wrapS = nt.wrapT = T.ClampToEdgeWrapping;
+    (() => { const cx = nc.getContext('2d'); cx.fillStyle = '#fbf5d8'; cx.fillRect(0, 0, 400, 560); cx.strokeStyle = 'rgba(70,110,170,.35)'; cx.lineWidth = 2; for (let yy = 120; yy < 560; yy += 56) { cx.beginPath(); cx.moveTo(20, yy); cx.lineTo(380, yy); cx.stroke(); } cx.strokeStyle = 'rgba(200,60,60,.4)'; cx.beginPath(); cx.moveTo(60, 0); cx.lineTo(60, 560); cx.stroke();
+      cx.fillStyle = '#1d3a78'; cx.font = `700 54px ${HAND}`; cx.fillText('Einkaufsliste', 74, 84);
+      const items = [['Milch', 1], ['Rüebli', 1], ['Brot', 0], ['Basilikum', 0], ['Joghurt? (hat noch!)', 0]];
+      cx.font = `500 46px ${HAND}`; items.forEach(([t3, done], i) => { const yy = 164 + i * 56; cx.fillText(t3, 80, yy); if (done) { const wd = cx.measureText(t3).width; cx.strokeStyle = '#1d3a78'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(74, yy - 14); cx.lineTo(86 + wd, yy - 18); cx.stroke(); } });
+      nt.needsUpdate = true; })();
+    mk(curled(0.075, 0.105, 0.006), phys({ color: '#ffffff', map: nt, roughness: 0.75, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) }), 0, 0, 0.0004, note);
+    decal(note, 0.075, 0.105, 0.38);
+    // magnets holding things, plus a few loose ones
+    magnet(p1, 'img/mascot.svg', 0.0, PH2 / 2 - 0.006, -0.12);
+    roundMagnet(p2, 0.0, PH2 / 2 - 0.007, '#2e6b46');
+    magnet(p3, 'img/mascot-listening.svg', 0.004, PH2 / 2 - 0.002, 0.18, 0.054, 0.92);
+    magnet(note, 'img/mascot.svg', 0.0, 0.05, 0.1, 0.046);
+    roundMagnet(pivot, 0.47, 1.13, '#eaa53f', ZF);
+    const loose = item(0.45, 0.93, 0.25); magnet(loose, 'img/mascot.svg', 0, 0, 0, 0.058);
+  })();
+
   const binM = glassMat({ color: '#eaf5ee', roughness: 0.6, thickness: 0.004 });
   const BINS = [0.3, 0.9, 1.44];
   BINS.forEach((y) => { mk(RB(W - 0.12, 0.008, 0.11, 0.003), trimM, W / 2, y, -0.085, pivot); mk(new T.BoxGeometry(W - 0.12, 0.085, 0.005), binM, W / 2, y + 0.04, -0.138, pivot, false); });

@@ -475,6 +475,6 @@
     if (ok) three.start();
     setTimeout(() => $('#loader').classList.add('done'), ok ? 300 : 0);
   }
-  const fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px Figtree'), document.fonts.load('600 20px Figtree')]) : Promise.resolve();
+  const fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px Figtree'), document.fonts.load('600 20px Figtree'), document.fonts.load('700 40px Caveat')]) : Promise.resolve();
   Promise.race([fontsReady, wait(2500)]).then(boot, boot);
 })();
