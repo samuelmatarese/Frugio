@@ -469,6 +469,13 @@ window.FrugioWorld = function (ctx) {
   const doorFill = new T.PointLight('#ffeacc', 0, 1.6, 2); doorFill.position.set(W / 2, 1.0, -0.35); pivot.add(doorFill);
   const spill = new T.SpotLight('#ffe7c2', 0, 4.5, 0.95, 1, 1.4); spill.position.set(0, 1.25, 0.28); spill.target.position.set(0.05, 0, 1.9); fridge.add(spill, spill.target);
 
+  // bounce light: soft area lights standing in for light reflected off big lit surfaces (complements the screen-space pass below)
+  const bounce = (color, intensity, wd, ht, pos, look) => { if (!T.RectAreaLight) return null; const l = new T.RectAreaLight(color, intensity, wd, ht); l.position.set(...pos); scene.add(l); l.lookAt(...look); return l; };
+  bounce('#3f8a5c', 1.1, 0.66, 0.9, [W / 2 + 0.004, 1.15, 0.0], [5, 1.15, 0.0]); // lamp-lit green fridge side -> counter and cabinets
+  bounce('#ffe2bf', 0.55, 1.1, 0.5, [lampX, 0.925, -0.1], [lampX, 3, -0.1]); // lamp pool on the counter -> wall, shade, plant
+  bounce('#7d8fb5', 0.35, 0.9, 1.1, [winP.x, 0.01, winP.z], [winP.x, 3, winP.z]); // moonlit floor patch -> fridge door
+  const floorBounce = bounce('#c8925e', 0, 0.9, 1.0, [0.05, 0.01, 1.0], [0.05, 3, 1.0]); // fridge spill on the floor -> door, cabinets
+
   // ------------------------------------------------------------------ products
   const food = [];
   const foodMat = (m) => { food.push({ m, base: m.color.clone() }); return m; };
@@ -685,6 +692,89 @@ window.FrugioWorld = function (ctx) {
   const rt = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples });
   const composer = new T.EffectComposer(R, rt);
   composer.addPass(new T.RenderPass(scene, cam));
+  // ambient occlusion + one-bounce screen-space indirect light (colour bleeding), half resolution, edge-aware blur
+  const aoHide = [];
+  const aogi = (() => {
+    const half = { type: T.HalfFloatType };
+    const nrt = new T.WebGLRenderTarget(2, 2, half); nrt.depthTexture = new T.DepthTexture(); nrt.depthTexture.type = T.UnsignedIntType;
+    const art = new T.WebGLRenderTarget(2, 2, half), brt = new T.WebGLRenderTarget(2, 2, half);
+    const normalMat = new T.MeshNormalMaterial({ side: T.DoubleSide });
+    const common = { tDepth: { value: nrt.depthTexture }, near: { value: cam.near }, far: { value: cam.far }, res: { value: new T.Vector2(2, 2) } };
+    const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
+    const aoMat = new T.ShaderMaterial({
+      uniforms: Object.assign({ tNormal: { value: nrt.texture }, tColor: { value: null }, proj: { value: cam.projectionMatrix }, invProj: { value: cam.projectionMatrixInverse }, radius: { value: 0.28 }, bias: { value: 0.012 }, gi: { value: 2.2 } }, common),
+      vertexShader: vs,
+      fragmentShader: `
+        uniform sampler2D tDepth, tNormal, tColor; uniform mat4 proj, invProj; uniform vec2 res; uniform float radius, bias, gi; varying vec2 vUv;
+        vec3 viewPos(vec2 uv){ float d=texture2D(tDepth,uv).x; vec4 v=invProj*vec4(uv*2.-1.,d*2.-1.,1.); return v.xyz/v.w; }
+        float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+        void main(){
+          float d=texture2D(tDepth,vUv).x; if(d>=.99999){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
+          vec3 P=viewPos(vUv); vec3 N=normalize(texture2D(tNormal,vUv).xyz*2.-1.);
+          float a=hash(vUv*res)*6.2831853; vec3 rv=vec3(cos(a),sin(a),0.);
+          vec3 Tn=normalize(rv-N*dot(rv,N)); vec3 Bn=cross(N,Tn); mat3 TBN=mat3(Tn,Bn,N);
+          float occ=0.; vec3 ind=vec3(0.);
+          for(int i=0;i<16;i++){
+            float fi=float(i); float z=1.-(fi+.5)/16.; float r=sqrt(1.-z*z); float ph=fi*2.3999632+a*.0;
+            float sc=mix(.12,1.,pow((fi+1.)/16.,2.));
+            vec3 S=P+TBN*vec3(cos(ph)*r,sin(ph)*r,z)*radius*sc;
+            vec4 o=proj*vec4(S,1.); vec2 su=o.xy/o.w*.5+.5;
+            if(su.x<0.||su.x>1.||su.y<0.||su.y>1.) continue;
+            vec3 Q=viewPos(su);
+            float rc=smoothstep(0.,1.,radius/max(abs(P.z-Q.z),1e-4));
+            occ+=(Q.z>=S.z+bias?1.:0.)*rc;
+            vec3 dv=Q-P; float dl=length(dv); vec3 dn=dv/max(dl,1e-4);
+            vec3 Nq=normalize(texture2D(tNormal,su).xyz*2.-1.);
+            float wgt=max(dot(N,dn),0.)*max(dot(Nq,-dn),0.)/(1.+dl*dl*30.)*step(dl,radius*2.5);
+            ind+=texture2D(tColor,su).rgb*wgt;
+          }
+          gl_FragColor=vec4(ind/16.*gi, 1.-occ/16.);
+        }`,
+    });
+    const blurMat = new T.ShaderMaterial({
+      uniforms: Object.assign({ tAO: { value: null }, dir: { value: new T.Vector2(1, 0) } }, common),
+      vertexShader: vs,
+      fragmentShader: `
+        #include <packing>
+        uniform sampler2D tAO, tDepth; uniform vec2 dir, res; uniform float near, far; varying vec2 vUv;
+        float vz(vec2 uv){ return perspectiveDepthToViewZ(texture2D(tDepth,uv).x,near,far); }
+        void main(){ float z0=vz(vUv); vec4 s=vec4(0.); float ws=0.;
+          for(int i=-5;i<=5;i++){ vec2 uv=vUv+dir/res*float(i)*1.4; float w=exp(-float(i*i)/12.)*exp(-abs(vz(uv)-z0)*18.); s+=texture2D(tAO,uv)*w; ws+=w; }
+          gl_FragColor=s/max(ws,1e-4); }`,
+    });
+    const compMat = new T.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, tAO: { value: brt.texture }, strength: { value: 0.8 } },
+      vertexShader: vs,
+      fragmentShader: `
+        uniform sampler2D tDiffuse, tAO; uniform float strength; varying vec2 vUv;
+        void main(){ vec4 c=texture2D(tDiffuse,vUv); vec4 a=texture2D(tAO,vUv);
+          float lum=dot(c.rgb,vec3(.2126,.7152,.0722));
+          float ao=mix(1.,a.a,strength*(1.-.45*smoothstep(.6,2.,lum)));
+          gl_FragColor=vec4(c.rgb*ao + a.rgb*(.18+.82*min(lum*1.6,1.)), c.a); }`,
+    });
+    const quad = new T.FullScreenQuad(null);
+    const pass = new T.Pass();
+    pass.needsSwap = true;
+    pass.setSize = (w2, h2) => { const W2 = Math.max(1, Math.floor(w2 / 2)), H2 = Math.max(1, Math.floor(h2 / 2)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
+    pass.render = (r, writeBuffer, readBuffer) => {
+      // 1) view-space normals + depth
+      aoHide.forEach((o) => { o.userData.av = o.visible; o.visible = false; });
+      const bg = scene.background, cc = new T.Color(), ca = r.getClearAlpha(); r.getClearColor(cc);
+      scene.background = null; scene.overrideMaterial = normalMat;
+      r.setRenderTarget(nrt); r.setClearColor(0x7f7fff, 1); r.clear(); r.render(scene, cam);
+      scene.overrideMaterial = null; scene.background = bg; r.setClearColor(cc, ca);
+      aoHide.forEach((o) => { o.visible = o.userData.av; });
+      common.near.value = cam.near; common.far.value = cam.far;
+      // 2) occlusion + indirect, 3) edge-aware blur, 4) composite
+      aoMat.uniforms.tColor.value = readBuffer.texture; quad.material = aoMat; r.setRenderTarget(art); quad.render(r);
+      blurMat.uniforms.tAO.value = art.texture; blurMat.uniforms.dir.value.set(1, 0); quad.material = blurMat; r.setRenderTarget(brt); quad.render(r);
+      blurMat.uniforms.tAO.value = brt.texture; blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(art); quad.render(r);
+      compMat.uniforms.tAO.value = art.texture; compMat.uniforms.tDiffuse.value = readBuffer.texture; quad.material = compMat;
+      r.setRenderTarget(pass.renderToScreen ? null : writeBuffer); quad.render(r);
+    };
+    return pass;
+  })();
+  composer.addPass(aogi);
   const bokeh = new T.BokehPass(scene, cam, { focus: 2.5, aperture: 0, maxblur: 0.007 });
   const bokehRender = bokeh.render.bind(bokeh);
   bokeh.render = (...a) => { fx.forEach((o) => (o.userData.v = o.visible, o.visible = false)); bokehRender(...a); fx.forEach((o) => (o.visible = o.userData.v)); };
@@ -716,6 +806,11 @@ window.FrugioWorld = function (ctx) {
       }`,
   });
   composer.addPass(grade);
+
+  // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
+  fx.forEach((o) => aoHide.push(o));
+  aoHide.push(gobo);
+  scene.traverse((o) => { if (o.isMesh && !fx.includes(o) && o.material && (o.material.alphaTest > 0 || o.material.alphaMap === blobA || o.material.alphaMap === rectA || o.material.transparent)) aoHide.push(o); if ((o.isSprite || o.isPoints) && !fx.includes(o)) aoHide.push(o); });
 
   // ------------------------------------------------------------------ state & loop
   const C = { pos: cam.position.clone(), tgt: new V3(0.2, 1, 0), door: 0, phone: 0, fly: 0, fov: 34, px: 0, py: 0, ap: 0, focus: 3 };
@@ -784,6 +879,7 @@ window.FrugioWorld = function (ctx) {
     const dOpen = ease(clamp(C.door, 0, 1));
     pivot.rotation.y = -dOpen * 1.92;
     if (area) area.intensity = dOpen * 7;
+    if (floorBounce) floorBounce.intensity = dOpen * 0.9;
     inSpot.intensity = dOpen * 0.9; inFill.intensity = dOpen * 0.25; doorFill.intensity = dOpen * 0.5; spill.intensity = dOpen * 1.4;
     liner.emissiveIntensity = dOpen * 0.03;
     lightBar.material.color.setScalar(0.3 + dOpen * 3.2);
@@ -863,6 +959,7 @@ window.FrugioWorld = function (ctx) {
     }
     canvas.style.cursor = hoverId ? 'pointer' : '';
 
+    R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; // shadows once per frame, not per pass
     composer.render(dt);
     updateTags(v, tDay);
     requestAnimationFrame(frame);
