@@ -17,7 +17,7 @@ window.FrugioWorld = function (ctx) {
   R.outputEncoding = T.LinearEncoding; // the grading pass does ACES + sRGB
   R.toneMapping = T.NoToneMapping;
   R.shadowMap.enabled = true;
-  R.shadowMap.type = T.PCFSoftShadowMap;
+  R.shadowMap.type = T.VSMShadowMap; // blurred shadow maps: soft penumbras like real light through a window
   if (T.RectAreaLightUniformsLib) T.RectAreaLightUniformsLib.init();
   const ANISO = Math.min(8, R.capabilities.getMaxAnisotropy());
   const scene = new T.Scene();
@@ -153,7 +153,7 @@ window.FrugioWorld = function (ctx) {
     const gap = Math.min(sstep(0, 0.02, pv), sstep(0, 0.02, 1 - pv), sstep(0, 0.006, pu), sstep(0, 0.006, 1 - pu));
     const g1 = fbm(u + id * 0.37, v, 2, 64, 4);
     const rings = 0.5 + 0.5 * Math.sin(g1 * 46 + id);
-    const fine = vn(u * 512, v * 32, 512, 32);
+    const fine = vn(u * 32, v * 512, 32, 512); // fine pores run along the plank, like the rings
     const tone = hash1(id * 3 + 1);
     let c = mix3([0.13, 0.08, 0.05], [0.33, 0.21, 0.13], clamp(tone * 0.55 + rings * 0.28 + fine * 0.17, 0, 1));
     c = c.map((x) => x * (0.28 + 0.72 * gap));
@@ -304,26 +304,26 @@ window.FrugioWorld = function (ctx) {
   mk(new T.CylinderGeometry(0.004, 0.004, 1.2, 6), std('#111', 0.6), lampX, lampY + 0.68, 0.02, scene, false);
   mk(lathe(smooth([[0.02, 0.2], [0.04, 0.17], [0.13, 0.04], [0.16, 0]], 20), 64), std('#24372c', 0.4, 0.6, { side: T.DoubleSide, roughnessMap: brushed }), lampX, lampY - 0.1, 0.02, scene, false);
   const bulb = mk(new T.SphereGeometry(0.05, 24, 16), new T.MeshBasicMaterial({ color: new T.Color(9, 6.5, 3.8) }), lampX, lampY - 0.07, 0.02, scene, false);
-  const key = new T.SpotLight('#ffcf98', 3.2, 6, 0.75, 0.75, 1.4);
-  key.position.set(lampX, lampY - 0.08, 0.02); key.target.position.set(lampX - 0.2, 0, 0.2);
-  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.01; key.shadow.radius = 5;
+  const key = new T.SpotLight('#ffcf98', 3.4, 6, 0.58, 0.7, 1.4);
+  key.position.set(lampX, lampY - 0.08, 0.02); key.target.position.set(lampX, 0, 0.02); // straight down, same axis as the shade
+  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0002; key.shadow.radius = 6; key.shadow.blurSamples = 16;
   scene.add(key, key.target);
   const beamMat = (color, op) => new T.ShaderMaterial({
-    uniforms: { color: { value: new T.Color(color) }, opacity: { value: op }, len: { value: 1 } },
+    uniforms: { color: { value: new T.Color(color) }, opacity: { value: op }, len: { value: 1 }, axis: { value: new V3(0, 1, 0) } },
     vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP=position; vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
-    fragmentShader: 'uniform vec3 color; uniform float opacity; uniform float len; varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ float t=clamp(vP.y/len+.5,0.,1.); float f=pow(abs(dot(normalize(vN),normalize(vV))),2.); gl_FragColor=vec4(color*opacity*f*mix(.08,1.,t*t),1.); }',
+    fragmentShader: 'uniform vec3 color; uniform vec3 axis; uniform float opacity; uniform float len; varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ float t=clamp(dot(vP,axis)/len+.5,0.,1.); float f=pow(abs(dot(normalize(vN),normalize(vV))),2.); gl_FragColor=vec4(color*opacity*f*mix(.08,1.,t*t),1.); }',
     transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
   });
   const fx = [];
   const coneLen = 1.18;
-  const lampCone = new T.Mesh(new T.CylinderGeometry(0.15, 0.62, coneLen, 48, 1, true), beamMat('#ffcf98', 0.07)); lampCone.material.uniforms.len.value = coneLen;
-  lampCone.position.set(lampX - 0.05, lampY - 0.1 - coneLen / 2, 0.05); scene.add(lampCone); fx.push(lampCone);
+  const lampCone = new T.Mesh(new T.CylinderGeometry(0.15, 0.15 + Math.tan(0.58 * 0.72) * coneLen, coneLen, 64, 1, true), beamMat('#ffcf98', 0.07)); lampCone.material.uniforms.len.value = coneLen;
+  lampCone.position.set(lampX, lampY - 0.1 - coneLen / 2, 0.02); scene.add(lampCone); fx.push(lampCone);
   const moonDir = new V3(-3.5, 4.2, 5).normalize();
   const moon = new T.DirectionalLight('#9fb6ff', 1.25);
   const winP = new V3(-0.25, 0.35, 0.95);
   moon.position.copy(winP).addScaledVector(moonDir, 7); moon.target.position.copy(winP);
   moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
-  Object.assign(moon.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 14 }); moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.02; moon.shadow.radius = 2.5;
+  Object.assign(moon.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 14 }); moon.shadow.bias = -0.0003; moon.shadow.radius = 6; moon.shadow.blurSamples = 20; moon.shadow.mapSize.set(1024, 1024);
   scene.add(moon, moon.target);
   // window gobo: invisible to the camera, but it casts the window-pane shadow pattern
   const gob = new T.Shape(); gob.moveTo(-5, -5); gob.lineTo(5, -5); gob.lineTo(5, 5); gob.lineTo(-5, 5); gob.lineTo(-5, -5);
@@ -333,8 +333,13 @@ window.FrugioWorld = function (ctx) {
   const gobo = new T.Mesh(new T.ShapeGeometry(gob), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }));
   gobo.position.copy(winP).addScaledVector(moonDir, 3.2); gobo.lookAt(winP); gobo.castShadow = true; scene.add(gobo);
   const beamLen = 3.2;
-  const winBeam = new T.Mesh(new T.CylinderGeometry(0.62, 0.62, beamLen, 4, 1, true), beamMat('#9fb6ff', 0.035)); winBeam.material.uniforms.len.value = beamLen;
-  winBeam.position.copy(winP).addScaledVector(moonDir, beamLen / 2); winBeam.quaternion.setFromUnitVectors(new V3(0, 1, 0), moonDir); winBeam.rotateY(Math.PI / 4); scene.add(winBeam); fx.push(winBeam);
+  // soft beam with the window's proportions, from the window down to the floor patch
+  const beamFull = beamLen + winP.y / moonDir.y;
+  const winBeam = new T.Mesh(new T.CylinderGeometry(1, 1, beamFull, 64, 1, true).rotateX(Math.PI / 2), beamMat('#9fb6ff', 0.04));
+  winBeam.material.uniforms.len.value = beamFull; winBeam.material.uniforms.axis.value.set(0, 0, -1);
+  winBeam.scale.set(ww + mu / 2 + 0.02, wh + mu / 2 + 0.02, 1);
+  winBeam.quaternion.copy(gobo.quaternion);
+  winBeam.position.copy(winP).addScaledVector(moonDir, beamLen - beamFull / 2); scene.add(winBeam); fx.push(winBeam);
   scene.add(new T.HemisphereLight('#9fb8aa', '#1a130d', 0.16));
   const rim = new T.DirectionalLight('#d8efe2', 0.3); rim.position.set(2, 3, -3); scene.add(rim);
 
@@ -391,7 +396,7 @@ window.FrugioWorld = function (ctx) {
   if (area) { area.position.set(0, H - t - 0.03, 0.08); fridge.add(area); area.lookAt(0, 0, 0.12); }
   const inSpot = new T.SpotLight('#fff1dc', 0, 2.2, 1.05, 1, 2);
   inSpot.position.set(0, H - t - 0.05, 0.22); inSpot.target.position.set(0, 0.1, -0.12); inSpot.castShadow = true;
-  inSpot.shadow.mapSize.set(1024, 1024); inSpot.shadow.bias = -0.0005; inSpot.shadow.radius = 4; inSpot.shadow.camera.near = 0.05;
+  inSpot.shadow.mapSize.set(1024, 1024); inSpot.shadow.bias = -0.0005; inSpot.shadow.radius = 5; inSpot.shadow.blurSamples = 12; inSpot.shadow.camera.near = 0.05;
   fridge.add(inSpot, inSpot.target);
   const inFill = new T.PointLight('#fff0d6', 0, 1.6, 2); inFill.position.set(0, 0.6, 0.15); fridge.add(inFill);
   const doorFill = new T.PointLight('#ffeacc', 0, 1.6, 2); doorFill.position.set(W / 2, 1.0, -0.35); pivot.add(doorFill);
@@ -468,14 +473,14 @@ window.FrugioWorld = function (ctx) {
       });
       return 0.075;
     },
-    apple(g, n = 2) {
+    apple(g, n = 2, at) {
       const prof = smooth([[0, 0.008], [0.012, 0.001], [0.027, 0.007], [0.035, 0.024], [0.036, 0.042], [0.03, 0.058], [0.017, 0.066], [0.006, 0.06], [0, 0.054]], 36);
-      const pos = [[0, 0], [0.075, 0.02], [0.03, -0.065], [-0.04, 0.05]];
+      const pos = at || [[0, 0, 0], [0.075, 0.02, 0], [0.03, -0.065, 0], [-0.04, 0.05, 0]];
       for (let i = 0; i < n; i++) {
         const geo = displace(lathe(prof, 56), (p) => { const a = Math.atan2(p.z, p.x), k = 1 + 0.035 * Math.sin(a * 5 + i) * Math.sin((p.y / 0.066) * Math.PI) + 0.03 * Math.sin(a + i * 2); p.x *= k; p.z *= k; });
-        const m = mk(geo, foodMat(phys(Object.assign({ color: '#ffffff', clearcoat: 0.45, clearcoatRoughness: 0.35, sheen: 0.3, sheenColor: new T.Color('#ffd0c0') }, appleSet, { normalScale: new T.Vector2(0.35, 0.35) }))), pos[i][0], 0, pos[i][1], g);
-        m.rotation.y = i * 2;
-        mk(new T.CylinderGeometry(0.0018, 0.0014, 0.02, 6), std('#4a3420', 0.85), pos[i][0], 0.066, pos[i][1], g).rotation.z = 0.3;
+        const m = mk(geo, foodMat(phys(Object.assign({ color: '#ffffff', clearcoat: 0.45, clearcoatRoughness: 0.35, sheen: 0.3, sheenColor: new T.Color('#ffd0c0') }, appleSet, { normalScale: new T.Vector2(0.35, 0.35) }))), pos[i][0], pos[i][2] || 0, pos[i][1], g);
+        m.rotation.set(pos[i][3] || 0, i * 2, pos[i][4] || 0);
+        const st = mk(new T.CylinderGeometry(0.0018, 0.0014, 0.02, 6), std('#4a3420', 0.85), 0, 0.066, 0, m); st.rotation.z = 0.3;
       }
       return 0.08;
     },
@@ -566,7 +571,9 @@ window.FrugioWorld = function (ctx) {
   deco(fridge, 0.25, SHELVES[0] + 0.004, -0.2, (g) => B.jar(g, '#b84a1b', '#2a2a2a', 'Sugo', 0.1, 0.034));
   deco(fridge, -0.02, SHELVES[2] + 0.004, -0.22, (g) => B.jar(g, '#e8dcc0', '#2e6b46', '', 0.06, 0.04));
   deco(fridge, 0.2, SHELVES[1] + 0.004, -0.21, (g) => { mk(RB(0.12, 0.05, 0.09, 0.01), plastic({ color: '#f2efe6' }), 0, 0.025, 0, g); mk(RB(0.124, 0.012, 0.094, 0.005), plastic({ color: '#c63b2f' }), 0, 0.054, 0, g); });
-  const bowlG = new T.Group(); bowlG.position.set(1.02, 0.935, -0.06); scene.add(bowlG); B.apple(bowlG, 4); bowlG.scale.setScalar(1.05);
+  // apples share the bowl's axis and sit on its inner floor: three in the hollow, one on top, all clear of the wall
+  const bowlG = new T.Group(); bowlG.position.set(1.05, 0.932, -0.05); scene.add(bowlG);
+  B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
 
   // ------------------------------------------------------------------ atmosphere
   const moteN = 340, mp = new Float32Array(moteN * 3), mv = [];
