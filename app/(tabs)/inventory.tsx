@@ -9,7 +9,7 @@ import { Animated, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 
 import { ICONS } from '@/components/assets';
 import { AvatarButton } from '@/components/AvatarButton';
-import { useCompartmentZoom, type WindowRect } from '@/components/CompartmentZoom';
+import { chromeLayer, useCompartmentZoom, type WindowRect } from '@/components/CompartmentZoom';
 import { InfoHint, StorageView } from '@/components/FridgeView';
 import { ProductRow } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
@@ -36,16 +36,20 @@ export default function InventoryScreen() {
     : [];
   const selected: Product | null = products.find((p) => p.id === selectedId && p.status === 'inStock') ?? null;
 
-  const { ref: zoomRef, style: zoomStyle, open: zoomInto } = useCompartmentZoom();
+  const { ref: zoomRef, cameraStyle, progress, active, open: zoomInto } = useCompartmentZoom<Category>();
   const open = (category: Category, rect: WindowRect | null) =>
-    zoomInto(rect, () => router.push({ pathname: '/inventory/[category]', params: { category, location } }));
+    zoomInto(category, rect, () => router.push({ pathname: '/inventory/[category]', params: { category, location } }));
+  // Title, search, switch and hint are the nearest layer: they leave first while the camera moves in.
+  const chrome = active ? chromeLayer(progress) : null;
 
   return (
-    <Animated.View ref={zoomRef} style={zoomStyle} collapsable={false}>
+    <Animated.View ref={zoomRef} style={cameraStyle} collapsable={false}>
       <Screen>
-        <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
+        <Animated.View style={chrome}>
+          <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
+        </Animated.View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.search}>
+          <Animated.View style={[styles.search, chrome]}>
             <Image source={ICONS.search} style={styles.searchIcon} tintColor={colors.inkMuted} />
             <TextInput
               value={query}
@@ -57,7 +61,7 @@ export default function InventoryScreen() {
               clearButtonMode="while-editing"
               accessibilityLabel={de.inventory.search}
             />
-          </View>
+          </Animated.View>
 
           {searching ? (
             results.length === 0 ? (
@@ -74,17 +78,26 @@ export default function InventoryScreen() {
             )
           ) : (
             <>
-              <Segmented
-                options={LOCATIONS.map((value) => ({
-                  value,
-                  label: de.storageLocation[value],
-                  disabled: !ENABLED_LOCATIONS.includes(value),
-                }))}
-                value={location}
-                onChange={setLocation}
+              <Animated.View style={chrome}>
+                <Segmented
+                  options={LOCATIONS.map((value) => ({
+                    value,
+                    label: de.storageLocation[value],
+                    disabled: !ENABLED_LOCATIONS.includes(value),
+                  }))}
+                  value={location}
+                  onChange={setLocation}
+                />
+              </Animated.View>
+              <StorageView
+                location={location}
+                products={byStorageLocation(products, location)}
+                onOpen={open}
+                zoom={{ progress, active }}
               />
-              <StorageView location={location} products={byStorageLocation(products, location)} onOpen={open} />
-              <InfoHint>{de.inventory.hint}</InfoHint>
+              <Animated.View style={chrome}>
+                <InfoHint>{de.inventory.hint}</InfoHint>
+              </Animated.View>
             </>
           )}
         </ScrollView>
