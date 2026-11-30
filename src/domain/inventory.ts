@@ -123,6 +123,15 @@ export const reviewSections = (items: readonly ReviewItem[]): ReviewSections => 
   };
 };
 
+/**
+ * Critical items whose date is still an estimate (Nr. 11). The purchase can only be saved once this is empty:
+ * every critical item needs a date from the package, scanned (`label`) or typed in (`manual`).
+ */
+// ASSUMPTION: typing the date in by hand counts as checked, so the purchase can still be saved when scanning
+// fails (no readable label, AI not reachable).
+export const uncheckedCriticalItems = (items: readonly ReviewItem[]): ReviewItem[] =>
+  items.filter((item) => isCritical(item.product) && item.expiry.source === 'estimate');
+
 const withName = (item: ReviewItem) => ({ item, name: item.product.name, expiry: item.expiry });
 const unwrap = ({ item }: { item: ReviewItem }) => item;
 
