@@ -266,7 +266,7 @@ window.FrugioWorld = function (ctx) {
   wallShadow(1.15, 2.2, 0, 1.0, -0.417, 0.55);
   wallShadow(2.8, 0.22, 1.73, 0.95, -0.417, 0.4);
   // Swiss type 13 socket above the counter
-  const sock = new T.Group(); sock.position.set(2.05, 1.12, -0.414); scene.add(sock);
+  const sock = new T.Group(); sock.position.set(2.05, 1.025, -0.414); // about 6 cm above the worktop, typical for kitchen sockets scene.add(sock);
   mk(RB(0.085, 0.085, 0.012, 0.01), std('#eeebe3', 0.35), 0, 0, 0, sock);
   const holeM = std('#0a0a0a', 0.8);
   [[-0.011, 0.004], [0.011, 0.004], [0, -0.009]].forEach(([x, y]) => mk(new T.CylinderGeometry(0.0028, 0.0028, 0.004, 12), holeM, x, y, 0.006, sock).rotation.x = Math.PI / 2);
