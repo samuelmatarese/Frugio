@@ -5,10 +5,11 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ICONS } from '@/components/assets';
 import { AvatarButton } from '@/components/AvatarButton';
+import { useCompartmentZoom, type WindowRect } from '@/components/CompartmentZoom';
 import { InfoHint, StorageView } from '@/components/FridgeView';
 import { ProductRow } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
@@ -35,58 +36,61 @@ export default function InventoryScreen() {
     : [];
   const selected: Product | null = products.find((p) => p.id === selectedId && p.status === 'inStock') ?? null;
 
-  const open = (category: Category) =>
-    router.push({ pathname: '/inventory/[category]', params: { category, location } });
+  const { ref: zoomRef, style: zoomStyle, open: zoomInto } = useCompartmentZoom();
+  const open = (category: Category, rect: WindowRect | null) =>
+    zoomInto(rect, () => router.push({ pathname: '/inventory/[category]', params: { category, location } }));
 
   return (
-    <Screen>
-      <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.search}>
-          <Image source={ICONS.search} style={styles.searchIcon} tintColor={colors.inkMuted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={de.inventory.search}
-            placeholderTextColor={colors.inkMuted}
-            style={[typography.body, styles.searchInput]}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-            accessibilityLabel={de.inventory.search}
-          />
-        </View>
-
-        {searching ? (
-          results.length === 0 ? (
-            <EmptyState text={de.inventory.noResults} icon="search" />
-          ) : (
-            <Card style={styles.results}>
-              {results.map((product, index) => (
-                <View key={product.id}>
-                  {index > 0 && <View style={styles.divider} />}
-                  <ProductRow product={product} onPress={() => setSelectedId(product.id)} />
-                </View>
-              ))}
-            </Card>
-          )
-        ) : (
-          <>
-            <Segmented
-              options={LOCATIONS.map((value) => ({
-                value,
-                label: de.storageLocation[value],
-                disabled: !ENABLED_LOCATIONS.includes(value),
-              }))}
-              value={location}
-              onChange={setLocation}
+    <Animated.View ref={zoomRef} style={zoomStyle} collapsable={false}>
+      <Screen>
+        <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.search}>
+            <Image source={ICONS.search} style={styles.searchIcon} tintColor={colors.inkMuted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={de.inventory.search}
+              placeholderTextColor={colors.inkMuted}
+              style={[typography.body, styles.searchInput]}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+              accessibilityLabel={de.inventory.search}
             />
-            <StorageView location={location} products={byStorageLocation(products, location)} onOpen={open} />
-            <InfoHint>{de.inventory.hint}</InfoHint>
-          </>
-        )}
-      </ScrollView>
-      <ProductSheet product={selected} onClose={() => setSelectedId(null)} />
-    </Screen>
+          </View>
+
+          {searching ? (
+            results.length === 0 ? (
+              <EmptyState text={de.inventory.noResults} icon="search" />
+            ) : (
+              <Card style={styles.results}>
+                {results.map((product, index) => (
+                  <View key={product.id}>
+                    {index > 0 && <View style={styles.divider} />}
+                    <ProductRow product={product} onPress={() => setSelectedId(product.id)} />
+                  </View>
+                ))}
+              </Card>
+            )
+          ) : (
+            <>
+              <Segmented
+                options={LOCATIONS.map((value) => ({
+                  value,
+                  label: de.storageLocation[value],
+                  disabled: !ENABLED_LOCATIONS.includes(value),
+                }))}
+                value={location}
+                onChange={setLocation}
+              />
+              <StorageView location={location} products={byStorageLocation(products, location)} onOpen={open} />
+              <InfoHint>{de.inventory.hint}</InfoHint>
+            </>
+          )}
+        </ScrollView>
+        <ProductSheet product={selected} onClose={() => setSelectedId(null)} />
+      </Screen>
+    </Animated.View>
   );
 }
 

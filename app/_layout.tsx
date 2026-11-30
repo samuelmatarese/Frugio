@@ -13,6 +13,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { CompartmentZoomProvider } from '@/components/CompartmentZoom';
 import { AppProvider, useApp } from '@/state/AppProvider';
 import { ReviewDraftProvider } from '@/state/ReviewDraft';
 import { colors } from '@/theme';
@@ -51,7 +52,7 @@ function RootNavigator() {
   if (!ready) return null;
 
   return (
-    <>
+    <CompartmentZoomProvider>
       {user && Platform.OS !== 'web' && <ReminderTapHandler />}
       <Stack
         screenOptions={{
@@ -62,7 +63,8 @@ function RootNavigator() {
         <Stack.Protected guard={user !== null}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="inventory/[category]" />
+          {/* The fridge zooms into the compartment itself (CompartmentZoom), so no slide from the stack. */}
+          <Stack.Screen name="inventory/[category]" options={{ animation: 'none' }} />
           <Stack.Screen name="recipes/[index]" />
           <Stack.Screen name="menu" options={{ presentation: 'transparentModal', animation: 'fade' }} />
         </Stack.Protected>
@@ -70,7 +72,7 @@ function RootNavigator() {
           <Stack.Screen name="(auth)/login" />
         </Stack.Protected>
       </Stack>
-    </>
+    </CompartmentZoomProvider>
   );
 }
 

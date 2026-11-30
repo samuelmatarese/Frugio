@@ -5,6 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Entrance, useCompartmentZoomExit } from '@/components/CompartmentZoom';
 import { Icon } from '@/components/Icon';
 import { CriticalIcon, expiryText } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
@@ -34,25 +35,30 @@ export default function CategoryScreen() {
   const category = isCategory(params.category) ? params.category : null;
   const { products } = useApp();
   const [sheet, setSheet] = useState<{ id: string; remove: boolean } | null>(null);
+  useCompartmentZoomExit();
 
   const items = byStorageLocation(products, location).filter((p) => !category || p.category === category);
   const selected: Product | null = products.find((p) => p.id === sheet?.id && p.status === 'inStock') ?? null;
 
   return (
     <Screen>
-      <Header
-        title={category ? de.category[category] : de.inventory.all}
-        subtitle={de.inventory.listSubtitle(de.storageLocation[location], items.length)}
-        onBack
-      />
+      <Entrance>
+        <Header
+          title={category ? de.category[category] : de.inventory.all}
+          subtitle={de.inventory.listSubtitle(de.storageLocation[location], items.length)}
+          onBack
+        />
+      </Entrance>
       <ScrollView contentContainerStyle={styles.content}>
         {items.length === 0 ? (
-          <EmptyState text={de.inventory.empty} />
+          <Entrance index={1}>
+            <EmptyState text={de.inventory.empty} />
+          </Entrance>
         ) : (
           <>
             <View style={styles.card}>
               {items.map((product, index) => (
-                <View key={product.id}>
+                <Entrance key={product.id} index={index + 1}>
                   {index > 0 && <View style={styles.divider} />}
                   <SwipeRow
                     actionLabel={de.actions.remove}
@@ -61,13 +67,15 @@ export default function CategoryScreen() {
                   >
                     <Row product={product} />
                   </SwipeRow>
-                </View>
+                </Entrance>
               ))}
             </View>
-            <View style={styles.hint}>
-              <Icon name="info" size={14} color={colors.inkMuted} />
-              <Text style={[typography.caption, styles.muted, styles.flex]}>{de.inventory.listHint}</Text>
-            </View>
+            <Entrance index={items.length + 1}>
+              <View style={styles.hint}>
+                <Icon name="info" size={14} color={colors.inkMuted} />
+                <Text style={[typography.caption, styles.muted, styles.flex]}>{de.inventory.listHint}</Text>
+              </View>
+            </Entrance>
           </>
         )}
       </ScrollView>

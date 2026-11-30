@@ -12,7 +12,15 @@ import { ICONS } from '@/components/assets';
 import { expiryText } from '@/components/product';
 import { ProductIllustration } from '@/components/ProductIllustration';
 import { Badge, Button, EmptyState, Header, Notice, Screen } from '@/components/ui';
-import { findInStock, formatSwissDate, isCritical, reviewSections, shortProductName, type ReviewItem } from '@/domain';
+import {
+  findInStock,
+  formatSwissDate,
+  isCritical,
+  reviewSections,
+  shortProductName,
+  uncheckedCriticalItems,
+  type ReviewItem,
+} from '@/domain';
 import { useApp } from '@/state/AppProvider';
 import { useReviewDraft } from '@/state/ReviewDraft';
 import { de } from '@/strings/de';
@@ -36,6 +44,8 @@ export default function ReviewScreen() {
 
   const { purchase, items } = draft;
   const sections = reviewSections(items);
+  // Nr. 11: every critical item needs a date from the package before the purchase can be saved.
+  const unchecked = uncheckedCriticalItems(items);
   const source =
     purchase.captureMethod === 'photo'
       ? de.review.subtitle[draft.imageType ?? 'receipt']
@@ -152,7 +162,15 @@ export default function ReviewScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space[4]) }]}>
-        <Button label={de.review.save(items.length)} onPress={save} loading={saving} disabled={items.length === 0} />
+        {unchecked.length > 0 && (
+          <Notice text={de.review.saveBlocked(unchecked.map((i) => shortProductName(i.product.name)))} />
+        )}
+        <Button
+          label={de.review.save(items.length)}
+          onPress={save}
+          loading={saving}
+          disabled={items.length === 0 || unchecked.length > 0}
+        />
         <Button label={de.review.addMissing} icon="plus" variant="link" small onPress={addMissing} />
       </View>
     </Screen>

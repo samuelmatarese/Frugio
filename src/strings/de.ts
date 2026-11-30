@@ -233,12 +233,14 @@ export const de = {
     sectionScanHint: (names: string[]) =>
       `Bei ${joinAnd(names)} ist eine Schätzung zu unsicher. Scanne das Datum auf der Packung.`,
     sectionCheck: (n: number) => `Datum geschätzt · ${n} Artikel`,
-    sectionCheckHint: 'Passt meistens. Scanne nur, wenn du sicher sein willst.',
+    sectionCheckHint: 'Passt meistens. Scanne das Datum trotzdem kurz oder tippe den Artikel an und trage es ein.',
     sectionRecognized: (n: number) => `Erkannt · ${n} Artikel`,
     scan: 'Scannen',
     inStock: (quantity: number, expiry: string) => `Du hast davon noch ${quantity} Stk. zu Hause, ${expiry}`,
     save: (n: number) => `${n} Artikel hinzufügen`,
     addMissing: 'Fehlenden Artikel hinzufügen',
+    saveBlocked: (names: string[]) =>
+      `Prüfe zuerst das Datum von ${joinAnd(names)}: scannen oder von Hand eintragen.`,
     empty: 'Noch keine Artikel. Füge einen hinzu.',
     discardTitle: 'Einkauf verwerfen?',
     discardMessage: 'Die erkannten Artikel gehen verloren.',

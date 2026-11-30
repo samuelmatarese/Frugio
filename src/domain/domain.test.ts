@@ -8,6 +8,7 @@ import {
   findInStock,
   normalizeProductName,
   reviewSections,
+  uncheckedCriticalItems,
   shortProductName,
   urgency,
   type ReviewItem,
@@ -197,6 +198,18 @@ describe('reviewSections', () => {
     expect(sections.scan.map((i) => i.key)).toEqual(['Hackfleisch']);
     expect(sections.check.map((i) => i.key)).toEqual(['Joghurt']);
     expect(sections.recognized.map((i) => i.key)).toEqual(['Feta', 'Rüebli', 'Spaghetti']);
+  });
+
+  it('lists critical items that still have an estimated date', () => {
+    const items = [
+      item('Rüebli', 'vegetables', 'estimate'),
+      item('Hackfleisch', 'meat', 'estimate', 'useBy'),
+      item('Joghurt', 'dairy', 'estimate'),
+      item('Feta', 'dairy', 'label', 'useBy'),
+      item('Lachs', 'fish', 'manual', 'useBy'),
+    ];
+    expect(uncheckedCriticalItems(items).map((i) => i.key)).toEqual(['Hackfleisch', 'Joghurt']);
+    expect(uncheckedCriticalItems(items.filter((i) => i.key !== 'Hackfleisch' && i.key !== 'Joghurt'))).toEqual([]);
   });
 });
 
