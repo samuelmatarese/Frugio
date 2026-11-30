@@ -5,7 +5,6 @@
 import { router, Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { useTabBarZoomStyle } from '@/components/CompartmentZoom';
 import { Icon, type IconName } from '@/components/Icon';
 import { de } from '@/strings/de';
 import { colors, radius, typography } from '@/theme';
@@ -21,24 +20,19 @@ const tabIcon = (name: IconName) => {
 };
 
 export default function TabLayout() {
-  // Slides away while the fridge zooms into a compartment (CompartmentZoom).
-  const zoomStyle = useTabBarZoomStyle();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.basil,
         tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: [
-          {
-            backgroundColor: colors.surfaceRaised,
-            borderTopColor: colors.border,
-            borderTopWidth: 1,
-            paddingTop: 10,
-            height: 92,
-          },
-          zoomStyle,
-        ],
+        tabBarStyle: {
+          backgroundColor: colors.surfaceRaised,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          paddingTop: 10,
+          height: 92,
+        },
         tabBarLabelStyle: [typography.caption, { marginTop: 4 }],
         sceneStyle: { backgroundColor: colors.surface },
       }}

@@ -11,7 +11,14 @@ import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 import { CATEGORY_ICONS, FRIDGE_ILLUSTRATIONS, ICONS as ICONS_UI } from './assets';
-import { activeIllustrationLayer, activeLabelsLayer, otherCompartmentLayer, type WindowRect } from './CompartmentZoom';
+import {
+  activeIllustrationLayer,
+  activeLabelsLayer,
+  otherCompartmentLayer,
+  tintBorderLayer,
+  tintLayer,
+  type WindowRect,
+} from './CompartmentZoom';
 
 const ICONS = CATEGORY_ICONS;
 
@@ -65,9 +72,10 @@ export function FridgeView({ products, onOpen, zoom }: ViewProps) {
   );
   // Shelves, light and door edge recede with the other compartments while zooming in.
   const fixtures = zoom?.active ? { opacity: otherCompartmentLayer(zoom.progress).opacity } : null;
+  const body = bodyTint(zoom);
 
   return (
-    <View style={styles.body}>
+    <Animated.View style={[styles.body, body]}>
       <Animated.View style={[StyleSheet.absoluteFill, fixtures]} pointerEvents="none">
         <Image source={LIGHT_GLOW} style={styles.glow} contentFit="fill" />
         <View style={styles.innerLight} />
@@ -95,17 +103,18 @@ export function FridgeView({ products, onOpen, zoom }: ViewProps) {
         {compartment('sauces', { height: 200 }, 'door')}
         {compartment('drinks', { height: 208 }, 'door')}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 // ASSUMPTION: no Figma design for freezer and pantry; two compartments per shelf, freezer with drawer handles.
 function CabinetView({ products, onOpen, zoom, drawers }: ViewProps & { drawers: boolean }) {
   const fixtures = zoom?.active ? { opacity: otherCompartmentLayer(zoom.progress).opacity } : null;
+  const body = bodyTint(zoom);
   const rows: Category[][] = [];
   for (let i = 0; i < CATEGORIES.length; i += 2) rows.push(CATEGORIES.slice(i, i + 2));
   return (
-    <View style={[styles.body, styles.cabinet]}>
+    <Animated.View style={[styles.body, styles.cabinet, body]}>
       {rows.map((row, index) => (
         <View key={row.join('-')}>
           {index > 0 && <Shelf fade={fixtures} />}
@@ -124,8 +133,14 @@ function CabinetView({ products, onOpen, zoom, drawers }: ViewProps & { drawers:
           </View>
         </View>
       ))}
-    </View>
+    </Animated.View>
   );
+}
+
+/** Fridge body while zooming into a compartment: white and its border turn into the compartment colour. */
+function bodyTint(zoom: ViewProps['zoom']) {
+  if (!zoom?.active) return null;
+  return [tintLayer(zoom.progress, colors.surfaceRaised), tintBorderLayer(zoom.progress, colors.border)];
 }
 
 function Shelf({ fade }: { fade: { opacity: Animated.AnimatedInterpolation<number> } | null }) {

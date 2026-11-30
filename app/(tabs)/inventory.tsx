@@ -9,7 +9,7 @@ import { Animated, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 
 import { ICONS } from '@/components/assets';
 import { AvatarButton } from '@/components/AvatarButton';
-import { chromeLayer, useCompartmentZoom, type WindowRect } from '@/components/CompartmentZoom';
+import { chromeLayer, tintLayer, useCompartmentZoom, type WindowRect } from '@/components/CompartmentZoom';
 import { InfoHint, StorageView } from '@/components/FridgeView';
 import { ProductRow } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
@@ -41,10 +41,12 @@ export default function InventoryScreen() {
     zoomInto(category, rect, () => router.push({ pathname: '/inventory/[category]', params: { category, location } }));
   // Title, search, switch and hint are the nearest layer: they leave first while the camera moves in.
   const chrome = active ? chromeLayer(progress) : null;
+  // The screen background turns into the compartment colour, so no white shows around the growing compartment.
+  const backdrop = active ? tintLayer(progress, colors.surface) : null;
 
   return (
-    <Animated.View ref={zoomRef} style={cameraStyle} collapsable={false}>
-      <Screen>
+    <Animated.View ref={zoomRef} style={[cameraStyle, styles.camera, backdrop]} collapsable={false}>
+      <Screen style={styles.transparent}>
         <Animated.View style={chrome}>
           <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
         </Animated.View>
@@ -108,6 +110,8 @@ export default function InventoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  camera: { backgroundColor: colors.surface },
+  transparent: { backgroundColor: 'transparent' },
   content: { paddingHorizontal: 20, paddingTop: space[1], gap: space[4], paddingBottom: space[6] * 2 },
   search: {
     flexDirection: 'row',

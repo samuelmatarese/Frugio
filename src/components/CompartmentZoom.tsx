@@ -3,8 +3,10 @@
 // A camera move with parallax: one value `progress` (0 = fridge, 1 = inside the compartment) drives several layers
 // that move at different speeds, so the picture gets depth:
 //   - camera: the whole fridge screen zooms towards the tapped compartment (perceptually even zoom, see ZOOM_CURVE)
-//   - chrome (title, search, switch, hint) and the tab bar: leave fastest and fade out
+//   - chrome (title, search, switch, hint): leaves fastest and fades out
 //   - other compartments: fall back (shrink a little) and fade out
+//   - everything around the compartment (screen, fridge body, tab bar) turns into the compartment colour, so the
+//     compartment never shows white bars while it grows
 //   - tapped compartment: labels fade out, the illustration comes towards the camera faster than its compartment
 //   - cover in the compartment colour: fills the screen at the end; the list is pushed underneath and appears
 // Going back plays the same in reverse.
@@ -13,7 +15,16 @@
 
 import { useFocusEffect, useNavigation, usePreventRemove, type NativeStackNavigationProp } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View, type HostInstance } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Dimensions,
+  Easing,
+  Platform,
+  StyleSheet,
+  View,
+  type HostInstance,
+} from 'react-native';
 
 import { colors } from '@/theme';
 
@@ -39,11 +50,18 @@ const COVER_FAILSAFE_MS = 1200;
  * Share of the zoom reached at a given progress. A linear scale feels like it speeds up at the end; this curve is
  * (S^p − 1) / (S − 1) for S = 4, so every moment adds the same relative zoom, like a real camera.
  */
+/** Part of the zoom in which the surroundings take on the compartment colour. */
+const TINT_RANGE = [0.1, 0.5];
+/** Height of the strip that tints the tab bar (tab bar is 92 px, see app/(tabs)/_layout.tsx). */
+const TAB_BAR_TINT_HEIGHT = 120;
+
 const ZOOM_CURVE = { inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 0.138, 0.333, 0.609, 1] };
 
 interface ZoomApi {
   progress: Animated.Value;
   cover: Animated.Value;
+  /** Strip over the tab bar in the compartment colour; only used while the fridge screen is zooming. */
+  tabBarTint: Animated.Value;
   /** True while the list was opened with the zoom, so leaving it should zoom back out. */
   zoomedInRef: { current: boolean };
   showCover: (onShown?: () => void) => void;
@@ -56,6 +74,7 @@ const ZoomContext = createContext<ZoomApi | null>(null);
 export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [cover] = useState(() => new Animated.Value(0));
+  const [tabBarTint] = useState(() => new Animated.Value(0));
   const zoomedInRef = useRef(false);
   const failsafeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -87,14 +106,15 @@ export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
   );
 
   const api = useMemo(
-    () => ({ progress, cover, zoomedInRef, showCover, hideCover }),
-    [progress, cover, showCover, hideCover],
+    () => ({ progress, cover, tabBarTint, zoomedInRef, showCover, hideCover }),
+    [progress, cover, tabBarTint, showCover, hideCover],
   );
 
   return (
     <ZoomContext.Provider value={api}>
       <View style={styles.root}>
         {children}
+        <Animated.View pointerEvents="none" style={[styles.tabBarTint, { opacity: tabBarTint }]} />
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cover, { opacity: cover }]} />
       </View>
     </ZoomContext.Provider>
@@ -150,21 +170,29 @@ export const activeIllustrationLayer = (progress: Animated.Value) => ({
   ],
 });
 
-/** For `tabBarStyle`: the tab bar slides down and fades while the camera moves in. */
-export function useTabBarZoomStyle() {
-  const { progress } = useZoom();
-  return useMemo(
-    () => ({ opacity: fade(progress, 0.35), transform: [{ translateY: range(progress, 0.5, 60) }] }),
-    [progress],
-  );
-}
+/** Screen background and fridge body: take on the compartment colour, so nothing white is left around it. */
+export const tintLayer = (progress: Animated.Value, from: string) => ({
+  backgroundColor: progress.interpolate({
+    inputRange: TINT_RANGE,
+    outputRange: [from, colors.basilSoft],
+    extrapolate: 'clamp',
+  }),
+});
+
+export const tintBorderLayer = (progress: Animated.Value, from: string) => ({
+  borderColor: progress.interpolate({
+    inputRange: TINT_RANGE,
+    outputRange: [from, colors.basilSoft],
+    extrapolate: 'clamp',
+  }),
+});
 
 /**
  * For the screen with the fridge. Put `ref` and `cameraStyle` on an `Animated.View` around the whole screen, use
  * the layer styles with `progress` and call `open(category, rect, navigate)` with the compartment's position.
  */
 export function useCompartmentZoom<T extends string>() {
-  const { progress, cover, zoomedInRef, hideCover } = useZoom();
+  const { progress, cover, tabBarTint, zoomedInRef, hideCover } = useZoom();
   const reduceMotion = useReduceMotion();
   const ref = useRef<HostInstance>(null);
   const busyRef = useRef(false);
@@ -176,7 +204,7 @@ export function useCompartmentZoom<T extends string>() {
   }));
 
   // With f = share of the zoom, scale = 1 + f·(S − 1) and translation = f·T keep the compartment's centre on a
-  // straight line to the screen centre (T = −S·d, d = offset of the compartment from the screen centre).
+  // straight line to the window centre (T = (w − c) − S·d, see `open`).
   const cameraStyle = useMemo(() => {
     const f = progress.interpolate(ZOOM_CURVE);
     return {
@@ -204,12 +232,17 @@ export function useCompartmentZoom<T extends string>() {
           navigate();
           return;
         }
-        // Grow until the compartment covers the whole screen (capped so the big ones stay calm).
-        const scale = Math.min(Math.max(width / rect.width, height / rect.height, 1.5), 6);
-        const dx = rect.x + rect.width / 2 - (x + width / 2);
-        const dy = rect.y + rect.height / 2 - (y + height / 2);
-        target.translateX.setValue(-scale * dx);
-        target.translateY.setValue(-scale * dy);
+        // Grow until the compartment covers the whole window, tab bar included, with a margin for its rounded
+        // corners. The transform scales around the centre c of this screen; the compartment (offset d from c)
+        // ends on the window centre w.
+        const win = Dimensions.get('window');
+        const scale = Math.min(Math.max(win.width / rect.width, win.height / rect.height) * 1.12, 14);
+        const cx = x + width / 2;
+        const cy = y + height / 2;
+        const dx = rect.x + rect.width / 2 - cx;
+        const dy = rect.y + rect.height / 2 - cy;
+        target.translateX.setValue(win.width / 2 - cx - scale * dx);
+        target.translateY.setValue(win.height / 2 - cy - scale * dy);
         target.scaleMinusOne.setValue(scale - 1);
         progress.setValue(0);
         setActive(category);
@@ -218,6 +251,13 @@ export function useCompartmentZoom<T extends string>() {
         requestAnimationFrame(() => {
           Animated.parallel([
             Animated.timing(progress, { toValue: 1, duration: ZOOM_IN_MS, easing: EASE_ZOOM_IN, useNativeDriver }),
+            Animated.timing(tabBarTint, {
+              toValue: 1,
+              delay: ZOOM_IN_MS * TINT_RANGE[0],
+              duration: ZOOM_IN_MS * (TINT_RANGE[1] - TINT_RANGE[0]),
+              easing: Easing.inOut(Easing.quad),
+              useNativeDriver,
+            }),
             // The compartment colour takes over the screen in the last part of the move.
             Animated.timing(cover, {
               toValue: 1,
@@ -228,6 +268,8 @@ export function useCompartmentZoom<T extends string>() {
             }),
           ]).start(() => {
             zoomedInRef.current = true;
+            // The cover is up: the strip is not needed over the list.
+            tabBarTint.setValue(0);
             navigate();
             // Give the list one frame to draw, then lift the cover while its rows rise (see `Entrance`).
             requestAnimationFrame(() => {
@@ -238,7 +280,7 @@ export function useCompartmentZoom<T extends string>() {
         });
       });
     },
-    [cover, hideCover, progress, reduceMotion, target, zoomedInRef],
+    [cover, hideCover, progress, reduceMotion, tabBarTint, target, zoomedInRef],
   );
 
   // Back on the fridge after the list: lift the cover and pull the camera back out of the compartment.
@@ -246,13 +288,16 @@ export function useCompartmentZoom<T extends string>() {
     useCallback(() => {
       if (!zoomedInRef.current) return;
       zoomedInRef.current = false;
+      tabBarTint.setValue(1);
       hideCover();
-      Animated.timing(progress, { toValue: 0, duration: ZOOM_OUT_MS, easing: EASE_OUT, useNativeDriver }).start(
-        ({ finished }) => {
-          if (finished) setActive(null);
-        },
-      );
-    }, [hideCover, progress, zoomedInRef]),
+      Animated.parallel([
+        Animated.timing(progress, { toValue: 0, duration: ZOOM_OUT_MS, easing: EASE_OUT, useNativeDriver }),
+        // Inverse of the way in: the strip goes while the camera passes the tint range.
+        Animated.timing(tabBarTint, { toValue: 0, duration: ZOOM_OUT_MS * 0.6, easing: EASE_OUT, useNativeDriver }),
+      ]).start(({ finished }) => {
+        if (finished) setActive(null);
+      });
+    }, [hideCover, progress, tabBarTint, zoomedInRef]),
   );
 
   return { ref, cameraStyle, progress, active, open };
@@ -311,4 +356,12 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   // The colour of a compartment: the screen «becomes» the inside of the compartment.
   cover: { backgroundColor: colors.basilSoft },
+  tabBarTint: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: TAB_BAR_TINT_HEIGHT,
+    backgroundColor: colors.basilSoft,
+  },
 });
