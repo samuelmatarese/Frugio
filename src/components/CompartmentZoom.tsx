@@ -1,13 +1,15 @@
 // «Enter the compartment» transition between the fridge (Nr. 14) and the list of one compartment.
 //
-// Opening: the inventory screen zooms into the tapped compartment until it fills the screen, then a cover in the
-// background colour fades in, the list screen is pushed underneath without its own animation and the cover fades
-// out while the list slides in (see `useEntrance`).
-// Going back (button, Android back, iOS swipe): the cover is shown while the list is removed, then the fridge
-// zooms back out of the compartment.
+// A camera move with parallax: one value `progress` (0 = fridge, 1 = inside the compartment) drives several layers
+// that move at different speeds, so the picture gets depth:
+//   - camera: the whole fridge screen zooms towards the tapped compartment (perceptually even zoom, see ZOOM_CURVE)
+//   - chrome (title, search, switch, hint) and the tab bar: leave fastest and fade out
+//   - other compartments: fall back (shrink a little) and fade out
+//   - tapped compartment: labels fade out, the illustration comes towards the camera faster than its compartment
+//   - cover in the compartment colour: fills the screen at the end; the list is pushed underneath and appears
+// Going back plays the same in reverse.
 //
-// Uses React Native's Animated with the native driver (no extra library, no native rebuild). The cover lives at
-// the root, above the tab bar, so the whole screen turns into the compartment.
+// React Native's Animated with the native driver only (no extra library, no native rebuild).
 
 import { useFocusEffect, useNavigation, usePreventRemove, type NativeStackNavigationProp } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -23,26 +25,36 @@ export interface WindowRect {
 }
 
 const useNativeDriver = Platform.OS !== 'web';
-const ZOOM_MS = 420;
-const COVER_IN_MS = 180;
-const COVER_OUT_MS = 200;
-const EASE_IN_OUT = Easing.bezier(0.65, 0, 0.35, 1);
+const ZOOM_IN_MS = 560;
+const ZOOM_OUT_MS = 520;
+const COVER_OUT_MS = 320;
+const COVER_BACK_MS = 200;
+/** Slow start, long soft landing: reads like a camera that accelerates into the fridge. */
+const EASE_ZOOM_IN = Easing.bezier(0.6, 0, 0.15, 1);
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 /** If nobody fades the cover out again (e.g. the list was left in an unexpected way), it fades out by itself. */
-const COVER_FAILSAFE_MS = 900;
+const COVER_FAILSAFE_MS = 1200;
 
-interface CoverApi {
+/**
+ * Share of the zoom reached at a given progress. A linear scale feels like it speeds up at the end; this curve is
+ * (S^p − 1) / (S − 1) for S = 4, so every moment adds the same relative zoom, like a real camera.
+ */
+const ZOOM_CURVE = { inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 0.138, 0.333, 0.609, 1] };
+
+interface ZoomApi {
+  progress: Animated.Value;
   cover: Animated.Value;
   /** True while the list was opened with the zoom, so leaving it should zoom back out. */
   zoomedInRef: { current: boolean };
-  showCover: (animated: boolean, onShown?: () => void) => void;
+  showCover: (onShown?: () => void) => void;
   hideCover: () => void;
 }
 
-const CoverContext = createContext<CoverApi | null>(null);
+const ZoomContext = createContext<ZoomApi | null>(null);
 
 /** Wraps the root stack and draws the cover above it (also above the tab bar). */
 export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
+  const [progress] = useState(() => new Animated.Value(0));
   const [cover] = useState(() => new Animated.Value(0));
   const zoomedInRef = useRef(false);
   const failsafeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -54,17 +66,15 @@ export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
   }, [cover]);
 
   const showCover = useCallback(
-    (animated: boolean, onShown?: () => void) => {
+    (onShown?: () => void) => {
       if (failsafeRef.current) clearTimeout(failsafeRef.current);
-      failsafeRef.current = setTimeout(hideCover, COVER_FAILSAFE_MS + (animated ? COVER_IN_MS : 0));
-      if (!animated) {
-        cover.setValue(1);
-        onShown?.();
-        return;
-      }
-      Animated.timing(cover, { toValue: 1, duration: COVER_IN_MS, easing: Easing.linear, useNativeDriver }).start(() =>
-        onShown?.(),
-      );
+      failsafeRef.current = setTimeout(hideCover, COVER_FAILSAFE_MS);
+      Animated.timing(cover, {
+        toValue: 1,
+        duration: COVER_BACK_MS,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver,
+      }).start(() => onShown?.());
     },
     [cover, hideCover],
   );
@@ -76,20 +86,23 @@ export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const api = useMemo(() => ({ cover, zoomedInRef, showCover, hideCover }), [cover, showCover, hideCover]);
+  const api = useMemo(
+    () => ({ progress, cover, zoomedInRef, showCover, hideCover }),
+    [progress, cover, showCover, hideCover],
+  );
 
   return (
-    <CoverContext.Provider value={api}>
+    <ZoomContext.Provider value={api}>
       <View style={styles.root}>
         {children}
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cover, { opacity: cover }]} />
       </View>
-    </CoverContext.Provider>
+    </ZoomContext.Provider>
   );
 }
 
-function useCover(): CoverApi {
-  const api = useContext(CoverContext);
+function useZoom(): ZoomApi {
+  const api = useContext(ZoomContext);
   if (!api) throw new Error('CompartmentZoomProvider is missing');
   return api;
 }
@@ -104,38 +117,80 @@ function useReduceMotion() {
   return reduce;
 }
 
+// ---- Layer styles (all driven by `progress`) ----
+
+const fade = (progress: Animated.Value, until: number) =>
+  progress.interpolate({ inputRange: [0, until], outputRange: [1, 0], extrapolate: 'clamp' });
+
+const range = (progress: Animated.Value, until: number, to: number, from = 0) =>
+  progress.interpolate({ inputRange: [0, until], outputRange: [from, to], extrapolate: 'clamp' });
+
+/** Title, search, switch and hint: the nearest layer, gone first, drifting up and out. */
+export const chromeLayer = (progress: Animated.Value) => ({
+  opacity: fade(progress, 0.3),
+  transform: [{ translateY: range(progress, 0.4, -28) }],
+});
+
+/** Compartments that were not tapped: fall back behind the tapped one and fade. */
+export const otherCompartmentLayer = (progress: Animated.Value) => ({
+  opacity: fade(progress, 0.45),
+  transform: [{ scale: range(progress, 0.45, 0.86, 1) }],
+});
+
+/** Icon, name, count and pill of the tapped compartment: would look blown up, so they go early. */
+export const activeLabelsLayer = (progress: Animated.Value) => ({ opacity: fade(progress, 0.25) });
+
+/** Illustration of the tapped compartment: foreground layer, comes towards the camera faster than its shelf. */
+export const activeIllustrationLayer = (progress: Animated.Value) => ({
+  opacity: progress.interpolate({ inputRange: [0, 0.55, 0.85], outputRange: [1, 1, 0], extrapolate: 'clamp' }),
+  transform: [
+    { translateX: range(progress, 1, -24) },
+    { translateY: range(progress, 1, -10) },
+    { scale: range(progress, 1, 1.9, 1) },
+  ],
+});
+
+/** For `tabBarStyle`: the tab bar slides down and fades while the camera moves in. */
+export function useTabBarZoomStyle() {
+  const { progress } = useZoom();
+  return useMemo(
+    () => ({ opacity: fade(progress, 0.35), transform: [{ translateY: range(progress, 0.5, 60) }] }),
+    [progress],
+  );
+}
+
 /**
- * For the screen with the fridge. Put `ref` and `style` on an `Animated.View` around the whole screen and call
- * `open(rect, navigate)` with the compartment's position in the window.
+ * For the screen with the fridge. Put `ref` and `cameraStyle` on an `Animated.View` around the whole screen, use
+ * the layer styles with `progress` and call `open(category, rect, navigate)` with the compartment's position.
  */
-export function useCompartmentZoom() {
-  const { zoomedInRef, showCover, hideCover } = useCover();
+export function useCompartmentZoom<T extends string>() {
+  const { progress, cover, zoomedInRef, hideCover } = useZoom();
   const reduceMotion = useReduceMotion();
   const ref = useRef<HostInstance>(null);
   const busyRef = useRef(false);
-  const [values] = useState(() => ({
-    progress: new Animated.Value(0),
+  const [active, setActive] = useState<T | null>(null);
+  const [target] = useState(() => ({
     translateX: new Animated.Value(0),
     translateY: new Animated.Value(0),
-    scale: new Animated.Value(1),
+    scaleMinusOne: new Animated.Value(0),
   }));
 
-  // Interpolating translation and scale linearly moves the compartment's centre in a straight line to the centre
-  // of the screen while it grows: centre(p) = d · (1 − p), see `open`.
-  const style = useMemo(
-    () => ({
+  // With f = share of the zoom, scale = 1 + f·(S − 1) and translation = f·T keep the compartment's centre on a
+  // straight line to the screen centre (T = −S·d, d = offset of the compartment from the screen centre).
+  const cameraStyle = useMemo(() => {
+    const f = progress.interpolate(ZOOM_CURVE);
+    return {
       flex: 1,
       transform: [
-        { translateX: Animated.multiply(values.progress, values.translateX) },
-        { translateY: Animated.multiply(values.progress, values.translateY) },
-        { scale: Animated.add(1, Animated.multiply(values.progress, Animated.add(values.scale, -1))) },
+        { translateX: Animated.multiply(f, target.translateX) },
+        { translateY: Animated.multiply(f, target.translateY) },
+        { scale: Animated.add(1, Animated.multiply(f, target.scaleMinusOne)) },
       ],
-    }),
-    [values],
-  );
+    };
+  }, [progress, target]);
 
   const open = useCallback(
-    (rect: WindowRect | null, navigate: () => void) => {
+    (category: T, rect: WindowRect | null, navigate: () => void) => {
       if (busyRef.current) return;
       const screen = ref.current;
       if (!rect || !screen || reduceMotion) {
@@ -153,61 +208,63 @@ export function useCompartmentZoom() {
         const scale = Math.min(Math.max(width / rect.width, height / rect.height, 1.5), 6);
         const dx = rect.x + rect.width / 2 - (x + width / 2);
         const dy = rect.y + rect.height / 2 - (y + height / 2);
-        values.translateX.setValue(-scale * dx);
-        values.translateY.setValue(-scale * dy);
-        values.scale.setValue(scale);
-        values.progress.setValue(0);
+        target.translateX.setValue(-scale * dx);
+        target.translateY.setValue(-scale * dy);
+        target.scaleMinusOne.setValue(scale - 1);
+        progress.setValue(0);
+        setActive(category);
 
-        Animated.timing(values.progress, {
-          toValue: 1,
-          duration: ZOOM_MS,
-          easing: EASE_IN_OUT,
-          useNativeDriver,
-        }).start();
-        // The cover starts while the zoom is still running, so the compartment dissolves into the list.
-        setTimeout(
-          () =>
-            showCover(true, () => {
-              zoomedInRef.current = true;
-              navigate();
-              // Give the list one frame to draw before the cover fades out.
-              requestAnimationFrame(() => {
-                hideCover();
-                busyRef.current = false;
-              });
+        // Start on the next frame, once the compartments know which one is active.
+        requestAnimationFrame(() => {
+          Animated.parallel([
+            Animated.timing(progress, { toValue: 1, duration: ZOOM_IN_MS, easing: EASE_ZOOM_IN, useNativeDriver }),
+            // The compartment colour takes over the screen in the last part of the move.
+            Animated.timing(cover, {
+              toValue: 1,
+              delay: ZOOM_IN_MS * 0.55,
+              duration: ZOOM_IN_MS * 0.45,
+              easing: Easing.in(Easing.quad),
+              useNativeDriver,
             }),
-          ZOOM_MS - COVER_IN_MS,
-        );
+          ]).start(() => {
+            zoomedInRef.current = true;
+            navigate();
+            // Give the list one frame to draw, then lift the cover while its rows rise (see `Entrance`).
+            requestAnimationFrame(() => {
+              hideCover();
+              busyRef.current = false;
+            });
+          });
+        });
       });
     },
-    [hideCover, reduceMotion, showCover, values, zoomedInRef],
+    [cover, hideCover, progress, reduceMotion, target, zoomedInRef],
   );
 
-  // Back on the fridge after the list: zoom out of the compartment while the cover fades away.
+  // Back on the fridge after the list: lift the cover and pull the camera back out of the compartment.
   useFocusEffect(
     useCallback(() => {
       if (!zoomedInRef.current) return;
       zoomedInRef.current = false;
       hideCover();
-      Animated.timing(values.progress, {
-        toValue: 0,
-        duration: ZOOM_MS,
-        easing: EASE_OUT,
-        useNativeDriver,
-      }).start();
-    }, [hideCover, values, zoomedInRef]),
+      Animated.timing(progress, { toValue: 0, duration: ZOOM_OUT_MS, easing: EASE_OUT, useNativeDriver }).start(
+        ({ finished }) => {
+          if (finished) setActive(null);
+        },
+      );
+    }, [hideCover, progress, zoomedInRef]),
   );
 
-  return { ref, style, open };
+  return { ref, cameraStyle, progress, active, open };
 }
 
 /**
- * For the list screen: when it is left (back button, Android back, iOS swipe), the cover fades in first, then the
- * list is removed and the fridge zooms back out of the compartment under the cover.
+ * For the list screen: when it is left (back button, Android back, iOS swipe), the compartment colour covers the
+ * screen first, then the list is removed and the fridge zooms back out under the cover.
  */
 export function useCompartmentZoomExit() {
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
-  const { zoomedInRef, showCover } = useCover();
+  const { zoomedInRef, showCover } = useZoom();
   type Action = Parameters<typeof navigation.dispatch>[0];
   const [exit, setExit] = useState<{ action: Action } | null>(null);
 
@@ -216,7 +273,7 @@ export function useCompartmentZoomExit() {
       setExit({ action: data.action });
       return;
     }
-    showCover(true, () => setExit({ action: data.action }));
+    showCover(() => setExit({ action: data.action }));
   });
 
   useEffect(() => {
@@ -224,16 +281,14 @@ export function useCompartmentZoomExit() {
   }, [exit, navigation]);
 }
 
-/**
- * Fades and slides content in when the screen appears. `index` staggers rows of a list.
- */
+/** Rows rise out of the compartment one after another when the list appears. `index` staggers them. */
 export function useEntrance(index = 0) {
   const [value] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(value, {
       toValue: 1,
-      duration: 360,
-      delay: 80 + Math.min(index, 8) * 40,
+      duration: 420,
+      delay: 40 + Math.min(index, 8) * 45,
       easing: EASE_OUT,
       useNativeDriver,
     }).start();
@@ -241,8 +296,8 @@ export function useEntrance(index = 0) {
   return {
     opacity: value,
     transform: [
-      { translateY: value.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
-      { scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+      { translateY: value.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) },
+      { scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
     ],
   };
 }
@@ -254,5 +309,6 @@ export function Entrance({ index = 0, children }: { index?: number; children: Re
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  cover: { backgroundColor: colors.surface },
+  // The colour of a compartment: the screen «becomes» the inside of the compartment.
+  cover: { backgroundColor: colors.basilSoft },
 });

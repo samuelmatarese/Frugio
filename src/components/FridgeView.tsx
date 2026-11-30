@@ -4,14 +4,14 @@
 
 import { Image } from 'expo-image';
 import { useRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type HostInstance, type ViewStyle } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View, type HostInstance, type ViewStyle } from 'react-native';
 
 import { CATEGORIES, compartmentAlert, today, type Category, type Product, type StorageLocation } from '@/domain';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 import { CATEGORY_ICONS, FRIDGE_ILLUSTRATIONS, ICONS as ICONS_UI } from './assets';
-import type { WindowRect } from './CompartmentZoom';
+import { activeIllustrationLayer, activeLabelsLayer, otherCompartmentLayer, type WindowRect } from './CompartmentZoom';
 
 const ICONS = CATEGORY_ICONS;
 
@@ -40,17 +40,19 @@ interface ViewProps {
   products: Product[];
   /** `rect` is the compartment's position in the window, for the zoom transition. */
   onOpen: (category: Category, rect: WindowRect | null) => void;
+  /** Zoom transition into a compartment: `active` is the tapped one, `progress` 0 → 1 (CompartmentZoom). */
+  zoom?: { progress: Animated.Value; active: Category | null };
 }
 
-export function StorageView({ location, products, onOpen }: ViewProps & { location: StorageLocation }) {
+export function StorageView({ location, ...props }: ViewProps & { location: StorageLocation }) {
   return location === 'fridge' ? (
-    <FridgeView products={products} onOpen={onOpen} />
+    <FridgeView {...props} />
   ) : (
-    <CabinetView products={products} onOpen={onOpen} drawers={location === 'freezer'} />
+    <CabinetView {...props} drawers={location === 'freezer'} />
   );
 }
 
-export function FridgeView({ products, onOpen }: ViewProps) {
+export function FridgeView({ products, onOpen, zoom }: ViewProps) {
   const compartment = (category: Category, style: ViewStyle, kind: CompartmentKind = 'shelf') => (
     <Compartment
       category={category}
@@ -58,32 +60,37 @@ export function FridgeView({ products, onOpen }: ViewProps) {
       onPress={(rect) => onOpen(category, rect)}
       kind={kind}
       style={style}
+      zoom={zoom}
     />
   );
+  // Shelves, light and door edge recede with the other compartments while zooming in.
+  const fixtures = zoom?.active ? { opacity: otherCompartmentLayer(zoom.progress).opacity } : null;
 
   return (
     <View style={styles.body}>
-      <Image source={LIGHT_GLOW} style={styles.glow} contentFit="fill" />
-      <View style={styles.innerLight} />
+      <Animated.View style={[StyleSheet.absoluteFill, fixtures]} pointerEvents="none">
+        <Image source={LIGHT_GLOW} style={styles.glow} contentFit="fill" />
+        <View style={styles.innerLight} />
+      </Animated.View>
       <View style={styles.mainColumn}>
         <View style={[styles.row, { height: 96 }]}>
           {compartment('readyMeals', { flex: 150 })}
           {compartment('other', { flex: 82 })}
         </View>
-        <Shelf />
+        <Shelf fade={fixtures} />
         <View style={[styles.row, { height: 96 }]}>{compartment('dairy', { flex: 1 })}</View>
-        <Shelf />
+        <Shelf fade={fixtures} />
         <View style={[styles.row, { height: 104 }]}>
           {compartment('meat', { flex: 1 })}
           {compartment('fish', { flex: 1 })}
         </View>
-        <Shelf />
+        <Shelf fade={fixtures} />
         <View style={[styles.row, { height: 96 }]}>
           {compartment('vegetables', { flex: 1 }, 'drawer')}
           {compartment('fruit', { flex: 1 }, 'drawer')}
         </View>
       </View>
-      <View style={styles.doorSeparator} />
+      <Animated.View style={[styles.doorSeparator, fixtures]} />
       <View style={styles.doorColumn}>
         {compartment('sauces', { height: 200 }, 'door')}
         {compartment('drinks', { height: 208 }, 'door')}
@@ -93,14 +100,15 @@ export function FridgeView({ products, onOpen }: ViewProps) {
 }
 
 // ASSUMPTION: no Figma design for freezer and pantry; two compartments per shelf, freezer with drawer handles.
-function CabinetView({ products, onOpen, drawers }: ViewProps & { drawers: boolean }) {
+function CabinetView({ products, onOpen, zoom, drawers }: ViewProps & { drawers: boolean }) {
+  const fixtures = zoom?.active ? { opacity: otherCompartmentLayer(zoom.progress).opacity } : null;
   const rows: Category[][] = [];
   for (let i = 0; i < CATEGORIES.length; i += 2) rows.push(CATEGORIES.slice(i, i + 2));
   return (
     <View style={[styles.body, styles.cabinet]}>
       {rows.map((row, index) => (
         <View key={row.join('-')}>
-          {index > 0 && <Shelf />}
+          {index > 0 && <Shelf fade={fixtures} />}
           <View style={[styles.row, { height: 96 }]}>
             {row.map((category) => (
               <Compartment
@@ -110,6 +118,7 @@ function CabinetView({ products, onOpen, drawers }: ViewProps & { drawers: boole
                 onPress={(rect) => onOpen(category, rect)}
                 kind={drawers ? 'drawer' : 'shelf'}
                 style={{ flex: 1 }}
+                zoom={zoom}
               />
             ))}
           </View>
@@ -119,8 +128,8 @@ function CabinetView({ products, onOpen, drawers }: ViewProps & { drawers: boole
   );
 }
 
-function Shelf() {
-  return <View style={styles.shelf} />;
+function Shelf({ fade }: { fade: { opacity: Animated.AnimatedInterpolation<number> } | null }) {
+  return <Animated.View style={[styles.shelf, fade]} />;
 }
 
 function Compartment({
@@ -129,13 +138,21 @@ function Compartment({
   onPress,
   kind,
   style,
+  zoom,
 }: {
   category: Category;
   products: Product[];
   onPress: (rect: WindowRect | null) => void;
   kind: CompartmentKind;
   style: ViewStyle;
+  zoom: ViewProps['zoom'];
 }) {
+  // During the zoom every part of the fridge is a layer with its own speed (parallax, see CompartmentZoom).
+  const zooming = zoom?.active ?? null;
+  const isActive = zooming === category;
+  const wrapLayer = zooming && !isActive ? otherCompartmentLayer(zoom!.progress) : null;
+  const labelsLayer = isActive ? activeLabelsLayer(zoom!.progress) : null;
+  const illustrationLayer = isActive ? activeIllustrationLayer(zoom!.progress) : null;
   const illustration = ILLUSTRATIONS[category];
   const alert = compartmentAlert(products, today());
   const ref = useRef<HostInstance>(null);
@@ -145,48 +162,53 @@ function Compartment({
     view.measureInWindow((x, y, width, height) => onPress({ x, y, width, height }));
   };
   return (
-    <Pressable
-      ref={ref}
-      onPress={press}
-      accessibilityRole="button"
-      accessibilityLabel={de.inventory.compartmentA11y(de.category[category], products.length)}
-      style={[styles.compartmentWrap, style]}
-    >
-      {({ pressed }) => (
-        <View style={[styles.compartment, pressed && styles.compartmentPressed]}>
-          <Image
-            source={illustration.source}
-            style={[
-              styles.illustration,
-              {
-                width: illustration.width,
-                height: illustration.height,
-                bottom: illustration.bottom,
-                right: illustration.right,
-              },
-            ]}
-            contentFit="contain"
-          />
-          {kind === 'door' && <View style={styles.doorFront} />}
-          {kind === 'drawer' && <View style={styles.drawerHandle} />}
-          <View style={styles.compartmentTop}>
-            <Image
-              source={ICONS[category]}
-              style={styles.icon}
-              tintColor={pressed ? colors.onBasil : colors.basil}
-              contentFit="contain"
-            />
-            <View style={styles.count}>
-              <Text style={[typography.caption, { color: colors.basil }]}>{products.length}</Text>
-            </View>
+    <Animated.View style={[style, wrapLayer]}>
+      <Pressable
+        ref={ref}
+        onPress={press}
+        accessibilityRole="button"
+        accessibilityLabel={de.inventory.compartmentA11y(de.category[category], products.length)}
+        style={styles.compartmentWrap}
+      >
+        {({ pressed }) => (
+          <View style={[styles.compartment, pressed && !isActive && styles.compartmentPressed]}>
+            <Animated.View
+              style={[
+                styles.illustration,
+                {
+                  width: illustration.width,
+                  height: illustration.height,
+                  bottom: illustration.bottom,
+                  right: illustration.right,
+                },
+                illustrationLayer,
+              ]}
+            >
+              <Image source={illustration.source} style={styles.fill} contentFit="contain" />
+            </Animated.View>
+            {kind === 'door' && <View style={styles.doorFront} />}
+            {kind === 'drawer' && <View style={styles.drawerHandle} />}
+            <Animated.View style={[styles.labels, labelsLayer]}>
+              <View style={styles.compartmentTop}>
+                <Image
+                  source={ICONS[category]}
+                  style={styles.icon}
+                  tintColor={pressed ? colors.onBasil : colors.basil}
+                  contentFit="contain"
+                />
+                <View style={styles.count}>
+                  <Text style={[typography.caption, { color: colors.basil }]}>{products.length}</Text>
+                </View>
+              </View>
+              <Text style={[typography.caption, { color: pressed ? colors.onBasil : colors.basil }]}>
+                {de.category[category]}
+              </Text>
+              {alert && <AlertPill alert={alert} />}
+            </Animated.View>
           </View>
-          <Text style={[typography.caption, { color: pressed ? colors.onBasil : colors.basil }]}>
-            {de.category[category]}
-          </Text>
-          {alert && <AlertPill alert={alert} />}
-        </View>
-      )}
-    </Pressable>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -239,7 +261,9 @@ const styles = StyleSheet.create({
   shelf: { height: 4, borderRadius: 2, backgroundColor: colors.border, marginVertical: 2, marginHorizontal: -2 },
   doorSeparator: { width: 2, backgroundColor: colors.border, marginVertical: -12, marginHorizontal: 7 },
   doorColumn: { width: 70, gap: space[2] },
-  compartmentWrap: { borderRadius: radius.sm },
+  compartmentWrap: { flex: 1, borderRadius: radius.sm },
+  labels: { gap: space[1] },
+  fill: { width: '100%', height: '100%' },
   compartment: {
     flex: 1,
     backgroundColor: colors.basilSoft,
