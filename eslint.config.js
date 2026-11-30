@@ -6,6 +6,6 @@ module.exports = defineConfig([
   expoConfig,
   {
     // Edge functions run on Deno and are checked by the Supabase CLI, not by the app tooling.
-    ignores: ['dist/*', 'supabase/functions/*', 'android/*', 'ios/*'],
+    ignores: ['dist/*', 'supabase/functions/*', 'android/*', 'ios/*', 'showcase/*'],
   },
 ]);
