@@ -3,14 +3,15 @@
 // Freezer and pantry have no Figma design yet: same compartments in a simple cabinet.
 
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, type HostInstance, type ViewStyle } from 'react-native';
 
 import { CATEGORIES, compartmentAlert, today, type Category, type Product, type StorageLocation } from '@/domain';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 import { CATEGORY_ICONS, FRIDGE_ILLUSTRATIONS, ICONS as ICONS_UI } from './assets';
+import type { WindowRect } from './CompartmentZoom';
 
 const ICONS = CATEGORY_ICONS;
 
@@ -37,7 +38,8 @@ type CompartmentKind = 'shelf' | 'drawer' | 'door';
 
 interface ViewProps {
   products: Product[];
-  onOpen: (category: Category) => void;
+  /** `rect` is the compartment's position in the window, for the zoom transition. */
+  onOpen: (category: Category, rect: WindowRect | null) => void;
 }
 
 export function StorageView({ location, products, onOpen }: ViewProps & { location: StorageLocation }) {
@@ -53,7 +55,7 @@ export function FridgeView({ products, onOpen }: ViewProps) {
     <Compartment
       category={category}
       products={products.filter((p) => p.category === category)}
-      onPress={() => onOpen(category)}
+      onPress={(rect) => onOpen(category, rect)}
       kind={kind}
       style={style}
     />
@@ -105,7 +107,7 @@ function CabinetView({ products, onOpen, drawers }: ViewProps & { drawers: boole
                 key={category}
                 category={category}
                 products={products.filter((p) => p.category === category)}
-                onPress={() => onOpen(category)}
+                onPress={(rect) => onOpen(category, rect)}
                 kind={drawers ? 'drawer' : 'shelf'}
                 style={{ flex: 1 }}
               />
@@ -130,15 +132,22 @@ function Compartment({
 }: {
   category: Category;
   products: Product[];
-  onPress: () => void;
+  onPress: (rect: WindowRect | null) => void;
   kind: CompartmentKind;
   style: ViewStyle;
 }) {
   const illustration = ILLUSTRATIONS[category];
   const alert = compartmentAlert(products, today());
+  const ref = useRef<HostInstance>(null);
+  const press = () => {
+    const view = ref.current;
+    if (!view) return onPress(null);
+    view.measureInWindow((x, y, width, height) => onPress({ x, y, width, height }));
+  };
   return (
     <Pressable
-      onPress={onPress}
+      ref={ref}
+      onPress={press}
       accessibilityRole="button"
       accessibilityLabel={de.inventory.compartmentA11y(de.category[category], products.length)}
       style={[styles.compartmentWrap, style]}
@@ -198,12 +207,7 @@ function AlertPill({ alert }: { alert: NonNullable<ReturnType<typeof compartment
 export function InfoHint({ children }: { children: ReactNode }) {
   return (
     <View style={styles.hint}>
-      <Image
-        source={ICONS_UI.info}
-        style={styles.clock}
-        tintColor={colors.inkMuted}
-        contentFit="contain"
-      />
+      <Image source={ICONS_UI.info} style={styles.clock} tintColor={colors.inkMuted} contentFit="contain" />
       <Text style={[typography.caption, { color: colors.inkMuted }]}>{children}</Text>
     </View>
   );
