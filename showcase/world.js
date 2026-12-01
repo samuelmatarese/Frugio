@@ -177,7 +177,7 @@ window.FrugioWorld = function (ctx) {
     const glaze = fbm(u, v, 12, 12, 3);
     const k = 0.82 + 0.3 * tone + 0.12 * (glaze - 0.5);
     const c = mix3([0.07, 0.15, 0.11], [0.12, 0.25, 0.19], clamp(k - 0.6 + (1 - pillow) * 0.25, 0, 1));
-    return { c, h: 0.35 + 0.65 * pillow + 0.05 * glaze, r: 0.07 + 0.08 * fbm(u, v, 6, 6, 2) + (1 - pillow) * 0.08 };
+    return { c, h: 0.35 + 0.65 * pillow + 0.05 * glaze, r: 0.13 + 0.08 * fbm(u, v, 6, 6, 2) + (1 - pillow) * 0.1 }; // a touch rougher: avoids sparkling highlights at distance
   });
   const tileSet = pbr(tiles, 7, [18, 7]);
 
@@ -244,7 +244,7 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ room
   const floor = mk(new T.PlaneGeometry(16, 16), std('#ffffff', 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
   floor.rotation.x = -Math.PI / 2;
-  mk(new T.PlaneGeometry(10.8, 4.2), std('#ffffff', 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(0.45, 0.45), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
+  mk(new T.PlaneGeometry(10.8, 4.2), std('#ffffff', 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
 
   const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.2, 0.2), envMapIntensity: 0.14 }));
   const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.2, 0.2), envMapIntensity: 0.16 }));
@@ -346,7 +346,7 @@ window.FrugioWorld = function (ctx) {
     return mat;
   };
   const LEAF = [leafTex(false), leafTex(true)];
-  const leafMat = (t2) => addSSS(phys(Object.assign({ color: '#ffffff', vertexColors: true, roughness: 1, alphaMap: t2.alpha, alphaTest: 0.5, side: T.DoubleSide, sheen: 0.15, sheenColor: new T.Color('#a8dc80'), sheenRoughness: 0.6, envMapIntensity: 0.22 }, t2.set, { normalScale: new T.Vector2(0.35, 0.35) })), '#b4f562', 0.65);
+  const leafMat = (t2) => addSSS(phys(Object.assign({ color: '#ffffff', vertexColors: true, roughness: 1, alphaMap: t2.alpha, alphaTest: 0.5, alphaToCoverage: true, side: T.DoubleSide, sheen: 0.15, sheenColor: new T.Color('#a8dc80'), sheenRoughness: 0.6, envMapIntensity: 0.22 }, t2.set, { normalScale: new T.Vector2(0.35, 0.35) })), '#b4f562', 0.65);
   const leafGeo = (seed) => displace(new T.PlaneGeometry(LW, LH, 12, 20).translate(0, LH / 2, 0), (p) => {
     const x = p.x / (LW / 2), y = p.y / LH;
     p.z = -0.0095 * x * x * (0.5 + y) - 0.012 * y * y + 0.005 * y + 0.0016 * Math.sin(y * 17 + seed * 9) * x * x + 0.001 * (vn(x * 3 + seed * 10, y * 5, 64, 64) - 0.5);
@@ -507,8 +507,8 @@ window.FrugioWorld = function (ctx) {
       const g = new T.Group(); g.position.set(x, y, 0.0005); g.rotation.z = rot; parent.add(g);
       const cw = 256, ch = 300, c = mkCanvas(cw, ch), tex = tx(c, { srgb: true }); tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
       const geo = new T.PlaneGeometry(sz * (cw / ch), sz);
-      const front = phys({ color: '#ffffff', map: tex, alphaTest: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.6 });
-      const side = std('#8a8f86', 0.5, 0, { map: tex, alphaTest: 0.5 });
+      const front = phys({ color: '#ffffff', map: tex, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.6 });
+      const side = std('#8a8f86', 0.5, 0, { map: tex, alphaTest: 0.5, alphaToCoverage: true });
       for (let i = 0; i < 6; i++) mk(geo, side, 0, 0, i * 0.0008, g, i === 0);
       const f = mk(geo, front, 0, 0, 0.005, g, false);
       const sh = new T.Mesh(new T.PlaneGeometry(sz * 1.2, sz * 1.25), shadowMat(blobA, 0.5)); sh.position.set(0.002, -0.003, -0.0003); g.add(sh);
@@ -897,7 +897,8 @@ window.FrugioWorld = function (ctx) {
     const quad = new T.FullScreenQuad(null);
     const pass = new T.Pass();
     pass.needsSwap = true;
-    pass.setSize = (w2, h2) => { const W2 = Math.max(1, Math.floor(w2 / 2)), H2 = Math.max(1, Math.floor(h2 / 2)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
+    // finer occlusion buffers on low-density screens, where stair-steps show most
+    pass.setSize = (w2, h2) => { const sc = PR >= 1.5 ? 0.5 : 0.75; const W2 = Math.max(1, Math.floor(w2 * sc)), H2 = Math.max(1, Math.floor(h2 * sc)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
     pass.render = (r, writeBuffer, readBuffer) => {
       // 1) view-space normals + depth
       aoHide.forEach((o) => { o.userData.av = o.visible; o.visible = false; });
@@ -949,6 +950,9 @@ window.FrugioWorld = function (ctx) {
       }`,
   });
   composer.addPass(grade);
+  // final anti-aliasing on the graded image (MSAA alone misses post-processed and alpha-tested edges)
+  const smaa = T.SMAAPass ? new T.SMAAPass(2, 2) : null;
+  if (smaa) composer.addPass(smaa);
 
   // ------------------------------------------------------------------ planar reflection of the countertop
   // The scene is rendered from a camera mirrored across the worktop (oblique near plane clips everything below it),
