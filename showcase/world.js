@@ -695,6 +695,81 @@ window.FrugioWorld = function (ctx) {
     const mat = phys(Object.assign({ color: wilted ? '#9fb08a' : '#ffffff', roughness: 1, alphaMap: spinachTex.alpha, alphaTest: 0.5, alphaToCoverage: true, side: T.DoubleSide, clearcoat: wilted ? 0.7 : 0.3, clearcoatRoughness: wilted ? 0.15 : 0.3, sheen: 0.2, sheenColor: new T.Color('#8fc070') }, spinachTex.set, { normalScale: new T.Vector2(0.6, 0.6) }));
     return { geo: T.BufferGeometryUtils.mergeBufferGeometries(parts), mat, alpha: spinachTex.alpha };
   };
+
+  // ---- invented product labels for the jars (no real brands), drawn to look printed
+  const SERIF = 'Georgia, "Times New Roman", serif', HAND = 'Caveat, cursive';
+  const centerText = (c, txt, x, y, font, col) => { c.font = font; c.fillStyle = col; c.textAlign = 'center'; c.fillText(txt, x, y); c.textAlign = 'left'; };
+  const gingham = (c, x, y, w, h, s, col) => {
+    c.fillStyle = '#fbf7ef'; c.fillRect(x, y, w, h); c.fillStyle = col;
+    c.globalAlpha = 0.45; for (let i = 0; i * s < w; i += 2) c.fillRect(x + i * s, y, s, h); for (let j = 0; j * s < h; j += 2) c.fillRect(x, y + j * s, w, s);
+    c.globalAlpha = 1;
+  };
+  const strawberry = (c, x, y, s) => {
+    c.fillStyle = '#c4182a'; c.beginPath(); c.moveTo(x, y + s); c.bezierCurveTo(x - s * 0.95, y + s * 0.1, x - s * 0.7, y - s * 0.6, x, y - s * 0.45); c.bezierCurveTo(x + s * 0.7, y - s * 0.6, x + s * 0.95, y + s * 0.1, x, y + s); c.fill();
+    c.fillStyle = '#f6d36b'; for (let i = 0; i < 9; i++) { const a = i * 2.4, rr = (i % 3 + 1) * s * 0.18; c.fillRect(x + Math.cos(a) * rr * 0.9, y + s * 0.1 + Math.sin(a) * rr, s * 0.06, s * 0.09); }
+    c.fillStyle = '#3f7a2c'; for (let i = -2; i <= 2; i++) { c.beginPath(); c.ellipse(x + i * s * 0.17, y - s * 0.5, s * 0.1, s * 0.26, i * 0.5, 0, Math.PI * 2); c.fill(); }
+  };
+  const leaf = (c, x, y, s, a, col) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.75, 0, 0, s); c.quadraticCurveTo(-s * 0.75, 0, 0, -s); c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = s * 0.06; c.beginPath(); c.moveTo(0, -s * 0.8); c.lineTo(0, s * 0.85); c.stroke(); c.restore(); };
+  const JAR_LABELS = {
+    Konfi: {
+      hFrac: 0.5, y: 0.45,
+      draw(c, w, h) {
+        gingham(c, 0, 0, w, h, 14, '#c4182a');
+        const cx = w / 2;
+        c.fillStyle = '#fbf6ea'; c.beginPath(); c.ellipse(cx, h / 2, w * 0.2, h * 0.43, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#a3131f'; c.lineWidth = 4; c.stroke(); c.lineWidth = 1.5; c.beginPath(); c.ellipse(cx, h / 2, w * 0.2 - 9, h * 0.43 - 9, 0, 0, Math.PI * 2); c.stroke();
+        centerText(c, 'Erdbeer', cx, h * 0.47, `italic 700 ${h * 0.25}px ${SERIF}`, '#8c111c');
+        centerText(c, 'KONFITÜRE EXTRA', cx, h * 0.64, `700 ${h * 0.085}px ${FONT}`, '#3d2a1e');
+        centerText(c, 'aus Schweizer Früchten', cx, h * 0.76, `500 ${h * 0.07}px ${FONT}`, '#6b5442');
+        strawberry(c, cx - w * 0.13, h * 0.3, h * 0.1); strawberry(c, cx + w * 0.135, h * 0.33, h * 0.085);
+        centerText(c, '350 g', cx + w * 0.155, h * 0.82, `700 ${h * 0.07}px ${FONT}`, '#3d2a1e');
+      },
+      lid(c, w, h) { gingham(c, 0, 0, w, h, 16, '#c4182a'); },
+    },
+    Senf: {
+      hFrac: 0.56, y: 0.44,
+      draw(c, w, h) {
+        c.fillStyle = '#1e4430'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#e2b62e'; c.fillRect(0, h * 0.08, w, h * 0.035); c.fillRect(0, h * 0.885, w, h * 0.035);
+        const cx = w / 2;
+        // mustard seeds scattered behind the name
+        for (let i = 0; i < 60; i++) { const x = cx + (rand() - 0.5) * w * 0.5, y = h * (0.18 + rand() * 0.64); c.fillStyle = rand() > 0.5 ? '#c99a24' : '#e8c457'; c.beginPath(); c.arc(x, y, 3 + rand() * 3, 0, Math.PI * 2); c.fill(); }
+        c.fillStyle = 'rgba(30,68,48,.82)'; c.fillRect(cx - w * 0.17, h * 0.22, w * 0.34, h * 0.56);
+        centerText(c, 'Senf', cx, h * 0.53, `800 ${h * 0.3}px ${SERIF}`, '#f0c63a');
+        centerText(c, 'mild', cx, h * 0.72, `700 ${h * 0.17}px ${HAND}`, '#ffffff');
+        centerText(c, 'SEIT 1931', cx, h * 0.27, `700 ${h * 0.06}px ${FONT}`, '#e2b62e');
+        centerText(c, '200 g', cx + w * 0.22, h * 0.8, `700 ${h * 0.065}px ${FONT}`, '#e2b62e');
+      },
+    },
+    Pesto: {
+      hFrac: 0.5, y: 0.46,
+      draw(c, w, h) {
+        c.fillStyle = '#f7f3e8'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#2f6b2a'; c.fillRect(0, 0, w, h * 0.16); c.fillRect(0, h * 0.84, w, h * 0.16);
+        const cx = w / 2;
+        leaf(c, cx - w * 0.15, h * 0.48, h * 0.2, -0.6, '#3d8a35'); leaf(c, cx - w * 0.12, h * 0.56, h * 0.15, 0.4, '#2f6b2a');
+        centerText(c, 'Pesto', cx + w * 0.02, h * 0.52, `italic 700 ${h * 0.26}px ${SERIF}`, '#24521f');
+        centerText(c, 'alla Genovese', cx + w * 0.02, h * 0.7, `700 ${h * 0.12}px ${HAND}`, '#7a5a1e');
+        centerText(c, 'mit Basilikum und Pinienkernen', cx, h * 0.115, `600 ${h * 0.06}px ${FONT}`, '#f7f3e8');
+        centerText(c, '190 g', cx + w * 0.17, h * 0.935, `700 ${h * 0.06}px ${FONT}`, '#f7f3e8');
+      },
+    },
+    Sugo: {
+      hFrac: 0.5, y: 0.45,
+      draw(c, w, h) {
+        c.fillStyle = '#b8261b'; c.fillRect(0, 0, w, h);
+        const cx = w / 2;
+        c.fillStyle = '#f6eedd'; c.fillRect(cx - w * 0.2, h * 0.12, w * 0.4, h * 0.76);
+        c.strokeStyle = '#b8261b'; c.lineWidth = 3; c.strokeRect(cx - w * 0.2 + 8, h * 0.12 + 8, w * 0.4 - 16, h * 0.76 - 16);
+        c.fillStyle = '#d7301f'; c.beginPath(); c.arc(cx, h * 0.33, h * 0.12, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(cx - h * 0.04, h * 0.29, h * 0.035, h * 0.02, -0.6, 0, Math.PI * 2); c.fill();
+        leaf(c, cx - h * 0.04, h * 0.21, h * 0.04, 1.1, '#3f7a2c'); leaf(c, cx + h * 0.04, h * 0.21, h * 0.04, -1.1, '#3f7a2c');
+        centerText(c, 'Sugo', cx, h * 0.63, `800 ${h * 0.2}px ${SERIF}`, '#8f1c13');
+        centerText(c, 'al pomodoro', cx, h * 0.78, `700 ${h * 0.1}px ${HAND}`, '#3d2a1e');
+        centerText(c, '400 g', cx + w * 0.27, h * 0.9, `700 ${h * 0.065}px ${FONT}`, '#f6eedd');
+      },
+    },
+  };
   const B = {
     yogurt(g) {
       const lab = label(512, 256, (c, w, h) => { c.fillStyle = '#f6f2e8'; c.fillRect(0, 0, w, h); c.fillStyle = '#2e6b46'; c.fillRect(0, h * 0.2, w, h * 0.2); c.fillStyle = '#e9e1cd'; c.fillRect(0, h * 0.78, w, h * 0.22); c.fillStyle = '#1c2621'; c.font = `800 52px ${FONT}`; for (let i = 0; i < 3; i++) c.fillText('Nature', 20 + i * 180, h * 0.64); c.font = `600 22px ${FONT}`; for (let i = 0; i < 3; i++) c.fillText('Rahmjoghurt · 180 g', 22 + i * 180, h * 0.92); });
@@ -714,8 +789,23 @@ window.FrugioWorld = function (ctx) {
     jar(g, fill, lidCol, txt, h = 0.075, r = 0.032) {
       mk(new T.CylinderGeometry(r - 0.003, r - 0.003, h - 0.014, 32), foodMat(std(fill, 0.65)), 0, (h - 0.014) / 2 + 0.003, 0, g);
       mk(new T.CylinderGeometry(r, r, h, 40, 1), glassMat({ thickness: 0.004, roughness: 1 }), 0, h / 2, 0, g, false);
-      if (txt) { const lab = label(512, 96, (c, w, hh) => { c.fillStyle = '#f4ead3'; c.fillRect(0, 0, w, hh); c.fillStyle = '#7a2e1f'; c.font = `800 52px ${FONT}`; c.fillText(txt, 40, 66); c.fillText(txt, 300, 66); }); mk(new T.CylinderGeometry(r + 0.0005, r + 0.0005, h * 0.42, 40, 1, true), std('#fff', 0.55, 0, { map: lab, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) }), 0, h * 0.47, 0, g); }
-      mk(new T.CylinderGeometry(r + 0.002, r + 0.002, 0.016, 40), std(lidCol, 0.3, 0.8, { roughnessMap: brushed }), 0, h + 0.008, 0, g);
+      const design = JAR_LABELS[txt];
+      let lidTop = null;
+      if (design) {
+        // a printed label wrapped around three quarters of the jar, its centre facing out (theta 0 = +z)
+        const ARC = Math.PI * 1.5, lh = h * design.hFrac, cw = 1024, ch = Math.round(cw * lh / (r * ARC));
+        const lab = label(cw, ch, (c, w2, h2) => design.draw(c, w2, h2));
+        mk(new T.CylinderGeometry(r + 0.0005, r + 0.0005, lh, 48, 1, true, -ARC / 2, ARC), std('#fff', 0.45, 0, { map: lab, normalMap: paperN, normalScale: new T.Vector2(0.2, 0.2), side: T.DoubleSide }), 0, h * design.y, 0, g);
+        if (design.lid) lidTop = label(256, 256, (c, w2, h2) => design.lid(c, w2, h2));
+      }
+      const lidM = std(lidCol, 0.3, 0.8, { roughnessMap: brushed });
+      if (lidTop) {
+        // cloth cover over the lid, gathered over the rim
+        mk(new T.CylinderGeometry(r + 0.002, r + 0.002, 0.016, 40), lidM, 0, h + 0.008, 0, g);
+        const cloth = displace(new T.CylinderGeometry(r + 0.004, r + 0.0075, 0.02, 48, 3), (p) => { const a = Math.atan2(p.z, p.x); const k = (p.y + 0.01) / 0.02; const f = 1 + (1 - k) * 0.06 * Math.sin(a * 14); p.x *= f; p.z *= f; if (k > 0.99) { p.y += 0.0015; } });
+        mk(cloth, [std('#ffffff', 0.9, 0, { map: lidTop, normalMap: paperN, normalScale: new T.Vector2(0.5, 0.5) }), std('#ffffff', 0.9, 0, { map: lidTop }), lidM], 0, h + 0.008, 0, g);
+        mk(new T.TorusGeometry(r + 0.0068, 0.0011, 6, 48).rotateX(Math.PI / 2), std('#c9a46a', 0.8), 0, h + 0.003, 0, g, false); // string tying the cloth
+      } else mk(new T.CylinderGeometry(r + 0.002, r + 0.002, 0.016, 40), lidM, 0, h + 0.008, 0, g);
       return h + 0.02;
     },
     tray(g, kind) {
@@ -1000,8 +1090,8 @@ window.FrugioWorld = function (ctx) {
   });
   // decoration so the fridge looks lived in (not tracked)
   const deco = (parent, x, y, z, fn) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); fn(g); const b = new T.Box3().setFromObject(g); const s = b.getSize(new V3()); contact(g, s.x * 1.3, s.z * 1.3, 0, 0.001, 0, 0.4); return g; };
-  deco(pivot, 0.2, BINS[1] + 0.004, -0.08, (g) => B.jar(g, '#8e1a26', '#d8d2c2', 'Konfi', 0.07, 0.03));
-  deco(pivot, 0.56, BINS[1] + 0.004, -0.08, (g) => B.jar(g, '#d9a521', '#2e6b46', 'Senf', 0.09, 0.026));
+  deco(pivot, 0.2, BINS[1] + 0.004, -0.08, (g) => { g.rotation.y = Math.PI; return B.jar(g, '#8e1a26', '#d8d2c2', 'Konfi', 0.07, 0.03); });
+  deco(pivot, 0.56, BINS[1] + 0.004, -0.08, (g) => { g.rotation.y = Math.PI; return B.jar(g, '#d9a521', '#2e6b46', 'Senf', 0.09, 0.026); });
   deco(pivot, 0.62, BINS[0] + 0.004, -0.08, (g) => { mk(lathe([[0, 0], [0.032, 0], [0.034, 0.008], [0.034, 0.2], [0.02, 0.24], [0.014, 0.27], [0.014, 0.29]], 40), glassMat({ color: '#e3f3fb', thickness: 0.004 }), 0, 0, 0, g, false); mk(new T.CylinderGeometry(0.016, 0.016, 0.02, 24), plastic({ color: '#1b5f8a' }), 0, 0.3, 0, g); });
   deco(fridge, 0.25, SHELVES[0] + 0.004, -0.2, (g) => B.jar(g, '#b84a1b', '#2a2a2a', 'Sugo', 0.1, 0.034));
   deco(fridge, -0.02, SHELVES[2] + 0.004, -0.22, (g) => B.jar(g, '#e8dcc0', '#2e6b46', '', 0.06, 0.04));
