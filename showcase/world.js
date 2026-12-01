@@ -312,6 +312,18 @@ window.FrugioWorld = function (ctx) {
   }
   // flat-topped slab (a low-segment rounded box bends its top normals, which would smear the reflection)
   const counterTop = mk(new T.BoxGeometry(2.64, 0.04, 0.66), stoneM, 1.73, 0.9, -0.1, scene);
+  // silicone joint where the worktop meets the tiled wall: a concave bead, slightly uneven, off-white and a little glossy
+  {
+    const r = 0.0065, len = 2.64, sh = new T.Shape();
+    sh.moveTo(-0.001, -0.001); sh.lineTo(r, -0.001); sh.lineTo(r, 0); sh.quadraticCurveTo(0, 0, 0, r); sh.lineTo(-0.001, r); sh.lineTo(-0.001, -0.001);
+    const geo = new T.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false, steps: 220, curveSegments: 8 });
+    // hand-applied: the bead's width wanders a little along its length
+    const pp = geo.attributes.position;
+    for (let i = 0; i < pp.count; i++) { const w = 1 + 0.12 * Math.sin(pp.getZ(i) * 23) * Math.sin(pp.getZ(i) * 7.3 + 1) ; pp.setX(i, pp.getX(i) * w); pp.setY(i, pp.getY(i) * w); }
+    geo.computeVertexNormals();
+    const caulk = mk(geo, phys({ color: '#e8e5dc', roughness: 0.32, clearcoat: 0.3, clearcoatRoughness: 0.35, sheen: 0.2, sheenColor: new T.Color('#ffffff'), envMapIntensity: 0.5 }), 1.73 + len / 2, 0.92, -0.42, scene, false);
+    caulk.rotation.y = -Math.PI / 2; // shape x -> away from the wall (+z), extrusion -> along the worktop (-x)
+  }
   mk(RB(0.6, 2.1, 0.62, 0.006), cab, -0.73, 1.05, -0.11, scene);
   mk(RB(0.58, 1.3, 0.02, 0.005), front, -0.73, 1.4, 0.2, scene);
   mk(RB(0.58, 0.68, 0.02, 0.005), front, -0.73, 0.38, 0.2, scene);
