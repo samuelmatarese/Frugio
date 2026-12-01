@@ -28,7 +28,9 @@ window.FrugioWorld = function (ctx) {
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
   const ENV = 0.26;
-  let shadowDirty = true; // shadow maps are only re-rendered when something that casts a shadow moved
+  let shadowDirty = true;
+  let photoReady; const photoLoaded = new Promise((r) => (photoReady = r)); // the photo-relief dish is built asynchronously
+  const pending = [photoLoaded]; // shadow maps are only re-rendered when something that casts a shadow moved
 
   // ------------------------------------------------------------------ procedural texture toolkit
   let sd = 11;
@@ -934,6 +936,7 @@ window.FrugioWorld = function (ctx) {
     // whose silhouette, surface detail and (pre-baked) lighting come straight from the photograph.
     const PX = 0.00062, CX = 385, CY = 210; // metres per photo pixel; photo point that lands on the plate centre
     const photoImg = new Image();
+    photoImg.onerror = () => photoReady();
     photoImg.onload = () => {
       const W0 = photoImg.width, H0 = photoImg.height;
       const pc = mkCanvas(W0, H0), g0 = pc.getContext('2d'); g0.drawImage(photoImg, 0, 0);
@@ -990,8 +993,9 @@ window.FrugioWorld = function (ctx) {
       // the sautéed greens: thin relief with stems standing a little proud of the leaves, oily and glossy
       const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 2, minSize: 14, detail: 0.004, inset: 1 });
       mk(greens, foodPhoto({ roughness: 0.42, clearcoat: 0.75, clearcoatRoughness: 0.15, emissiveIntensity: 0.36 }), 0, 0, 0, dishSpin);
-      applyDissolve(dishSpin, dishDis);
+      applyDissolve(dishSpin, dishDis, dishY, dishH);
       shadowDirty = true;
+      photoReady();
     };
     photoImg.src = 'img/recipe-chicken-spinach.jpg';
     const specksTop = [];
@@ -1011,15 +1015,16 @@ window.FrugioWorld = function (ctx) {
   dish.visible = false;
   // ---- dissolve: an organic, height-swept reveal with a very thin warm edge, applied to the two ingredients
   // (dissolving out, top first) and to the dish (building up, bottom first). Uses discard, so it works on every material.
-  const prodDis = { value: 0 }, dishDis = { value: 1 }, disBase = { value: 0 };
+  const prodDis = { value: 0 }, dishDis = { value: 1 };
+  const prodY = { value: 0 }, prodH = { value: 0.1 }, dishY = { value: 0 }, dishH = { value: 0.14 }; // per-object wipe range
   const DIS_GLSL = `
-    uniform float uDis; uniform float uDisY0;
+    uniform float uDis; uniform float uDisY0; uniform float uDisH;
     varying vec3 vDisPos;
     float dHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float dNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(dHash(i), dHash(i + vec3(1, 0, 0)), f.x), mix(dHash(i + vec3(0, 1, 0)), dHash(i + vec3(1, 1, 0)), f.x), f.y),
                  mix(mix(dHash(i + vec3(0, 0, 1)), dHash(i + vec3(1, 0, 1)), f.x), mix(dHash(i + vec3(0, 1, 1)), dHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
-  const applyDissolve = (root, uni) => root.traverse((o) => {
+  const applyDissolve = (root, uni, y0, hh) => root.traverse((o) => {
     if (!o.isMesh) return;
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
       if (!m || m.userData.dis) return;
@@ -1027,23 +1032,23 @@ window.FrugioWorld = function (ctx) {
       const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
       m.onBeforeCompile = (sh, r) => {
         if (prev) prev(sh, r);
-        sh.uniforms.uDis = uni; sh.uniforms.uDisY0 = disBase;
+        sh.uniforms.uDis = uni; sh.uniforms.uDisY0 = y0; sh.uniforms.uDisH = hh;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDisPos;')
           .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ndp = instanceMatrix * dp;\n#endif\nvDisPos = (modelMatrix * dp).xyz; }');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + DIS_GLSL)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-            float disH = clamp((vDisPos.y - uDisY0) / 0.22, 0.0, 1.0);
-            float disKey = 0.5 * (0.65 * dNoise(vDisPos * 45.0) + 0.35 * dNoise(vDisPos * 140.0)) + 0.5 * (1.0 - disH);
+            float disH = clamp((vDisPos.y - uDisY0) / uDisH, 0.0, 1.0);
+            float disKey = 0.35 * (0.7 * dNoise(vDisPos * 30.0) + 0.3 * dNoise(vDisPos * 90.0)) + 0.65 * (1.0 - disH);
             if (uDis > 0.0005 && disKey < uDis * 1.02) discard;
-            float disEdge = (uDis > 0.0005 && uDis < 0.995) ? 1.0 - smoothstep(0.0, 0.025, disKey - uDis * 1.02) : 0.0;`);
+            float disEdge = (uDis > 0.0005 && uDis < 0.995) ? 1.0 - smoothstep(0.0, 0.018, disKey - uDis * 1.02) : 0.0;`);
         if (sh.fragmentShader.includes('#include <emissivemap_fragment>'))
-          sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * disEdge * 1.6;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.74, 0.46) * disEdge * 0.9;');
       };
       m.customProgramCacheKey = () => prevKey() + '|dis';
       m.needsUpdate = true;
     });
   });
-  applyDissolve(dishSpin, dishDis);
+  applyDissolve(dishSpin, dishDis, dishY, dishH);
 
   // steam rising from the plated dish
   const steam = [];
@@ -1087,7 +1092,7 @@ window.FrugioWorld = function (ctx) {
   const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0.025, blending: T.AdditiveBlending, depthWrite: false }));
   halo.scale.set(1.5, 1.9, 1); halo.position.z = -0.12; phone.add(halo); fx.push(halo);
   const loader = new T.TextureLoader();
-  const screenTex = SCREENS.map(([id]) => { const t2 = loader.load(`img/screen-${id}.jpg`); t2.encoding = T.sRGBEncoding; t2.anisotropy = ANISO; return t2; });
+  const screenTex = SCREENS.map(([id]) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loader.load(`img/screen-${id}.jpg`, done, undefined, done); t2.encoding = T.sRGBEncoding; t2.anisotropy = ANISO; return t2; });
   scrMats[0].emissiveMap = screenTex[0]; scrMats[0].needsUpdate = true;
   let shownScreen = 0, fade = 1;
   phone.scale.setScalar(0.001); phone.visible = false;
@@ -1313,7 +1318,7 @@ window.FrugioWorld = function (ctx) {
   scene.traverse((o) => { if (o.isMesh && !fx.includes(o) && !o.userData.leafAlpha && o.material && (o.material.alphaTest > 0 || o.material.alphaMap === blobA || o.material.alphaMap === rectA || o.material.transparent)) aoHide.push(o); if ((o.isSprite || o.isPoints) && !fx.includes(o)) aoHide.push(o); });
 
   const flyPair = PRODUCTS.filter((p) => p.id === 'poulet' || p.id === 'spinat').map((p) => p.g);
-  flyPair.forEach((g) => applyDissolve(g, prodDis));
+  flyPair.forEach((g) => applyDissolve(g, prodDis, prodY, prodH));
 
   // everything inside the fridge (and on the inner side of the door): hidden while the door is shut,
   // which removes it from every pass (main, occlusion, refraction, shadows) with no visible change
@@ -1324,7 +1329,9 @@ window.FrugioWorld = function (ctx) {
 
   // local reflection environment for chrome: one HDR cube capture of the kitchen from in front of the door, roughness-prefiltered
   const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && o.material === chrome) chromeMeshes.push(o); });
+  let envCaptured = false;
   function captureEnv() {
+    envCaptured = true;
     const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
     const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.set(0.3, 1.25, 0.95); scene.add(cc3);
     const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
@@ -1420,10 +1427,10 @@ window.FrugioWorld = function (ctx) {
     const cookT = v.cook || 0;
     C.cook = cookT > C.cook ? Math.min(cookT, C.cook + dt / (reduce ? 0.8 : 3.0)) : Math.max(cookT, C.cook - dt / 1.6);
     if (SNAP) C.cook = window.__cook !== undefined ? window.__cook : cookT; // test hook: hold a frame of the transition
-    const ck = C.cook, conv = ease(sstep(0.0, 0.42, ck)), grow = sstep(0.42, 0.95, ck);
-    prodDis.value = sstep(0.28, 0.66, ck);
-    dishDis.value = 1 - sstep(0.42, 0.95, ck);
-    disBase.value = orbit.y - 0.1;
+    const ck = C.cook, conv = ease(sstep(0.0, 0.42, ck)), grow = sstep(0.36, 0.9, ck);
+    prodDis.value = sstep(0.22, 0.6, ck);
+    dishDis.value = 1 - sstep(0.36, 0.9, ck); // overlaps the ingredients' dissolve: a cross-fade, never an empty frame
+    prodY.value = orbit.y - 0.03; dishY.value = orbit.y - 0.08;
     PRODUCTS.forEach((p, i) => {
       const L = p.days - tDay, n = Math.floor(L + 1e-6);
       p.rotV = damp(p.rotV, clamp(-L / 4, 0, 1), 3, dt);
@@ -1447,7 +1454,7 @@ window.FrugioWorld = function (ctx) {
         // hover side by side like products on a display turntable; slow, constant turn and a gentle float
         const side = p.id === 'poulet' ? -1 : 1;
         p.spinA = (p.spinA || side) + dt * 0.32 * (1 - 0.6 * conv);
-        tmp.set(orbit.x + side * lerp(0.135, 0.045, conv), orbit.y + Math.sin(elapsed * 0.9 + side) * 0.006 * (1 - conv) + lerp(side * 0.012, 0.01, conv), orbit.z + lerp(0, 0.02, conv));
+        tmp.set(orbit.x + side * lerp(0.135, 0.075, conv), orbit.y + Math.sin(elapsed * 0.9 + side) * 0.006 * (1 - conv) + lerp(side * 0.012, 0.01, conv), orbit.z + lerp(0, 0.02, conv));
         p.g.position.lerp(tmp, fk);
         p.g.rotation.set(0.38 * fk, p.spinA * fk, 0.06 * side * fk);
       } else p.g.rotation.set(0, 0, 0);
@@ -1519,7 +1526,7 @@ window.FrugioWorld = function (ctx) {
     frameNo++;
     const skip = !SNAP && frameNo > 4 && C.veilV > 0.97 && frameNo % 3 !== 0;
     if (moved) shadowDirty = true;
-    if (frameNo === 3) captureEnv();
+    if (frameNo === 3 && !envCaptured) captureEnv();
     if (!skip) {
       refl.update(); // mirrored worktop view (reuses the current shadow maps)
       R.shadowMap.needsUpdate = shadowDirty; shadowDirty = false;
@@ -1566,5 +1573,35 @@ window.FrugioWorld = function (ctx) {
       el.style.transform = `translate(${it.x}px, ${it.y}px) translate(-50%, -100%)`;
     }
   }
-  return { start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
+  // ---- prewarm (runs behind the loading screen): compile every shader program, upload every texture and
+  // render one full frame with everything visible, so nothing compiles or uploads mid-presentation.
+  // WebGL only compiles a material's program the first time it is drawn; hidden things (fridge contents, the
+  // dish, the phone, refraction and post passes) would otherwise stall the first time they appear.
+  async function prewarm(onStep = () => {}) {
+    onStep('Bilder werden geladen …');
+    await Promise.race([Promise.all(pending), new Promise((r) => setTimeout(r, 8000))]);
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    onStep('Shader werden vorbereitet …'); await nextFrame();
+    const shown = []; scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } });
+    const saved = { door: pivot.rotation.y, dis: [prodDis.value, dishDis.value] };
+    pivot.rotation.y = -1.92; prodDis.value = 0.5; dishDis.value = 0.5; // states that use every code path
+    R.compile(scene, cam);
+    onStep('Texturen werden hochgeladen …'); await nextFrame();
+    const seen = new Set();
+    scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); R.initTexture(v); } } }); });
+    onStep('Licht und Spiegelungen werden berechnet …'); await nextFrame();
+    captureEnv();
+    // one full offscreen frame from a viewpoint that sees fridge contents, dish and phone: exercises shadows,
+    // refraction, reflection, occlusion, depth of field, bloom, grading and anti-aliasing passes
+    const camSaved = [cam.position.clone(), cam.quaternion.clone()];
+    cam.position.set(0.2, 1.3, 3.2); cam.lookAt(-0.2, 1.0, 0.4); cam.updateMatrixWorld();
+    bokeh.enabled = true; R.shadowMap.needsUpdate = true; refl.update(); R.shadowMap.needsUpdate = true;
+    composer.render(0.016);
+    cam.position.copy(camSaved[0]); cam.quaternion.copy(camSaved[1]);
+    shown.forEach((o) => { o.visible = false; });
+    pivot.rotation.y = saved.door; prodDis.value = saved.dis[0]; dishDis.value = saved.dis[1];
+    shadowDirty = true;
+    await nextFrame();
+  }
+  return { prewarm, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
 };

@@ -472,8 +472,13 @@
     const h = (location.hash || '').slice(1);
     const ci = Math.max(0, CH.findIndex((c) => c.id === h));
     go(ci, 0);
-    if (ok) three.start();
-    setTimeout(() => $('#loader').classList.add('done'), ok ? 300 : 0);
+    const done = () => setTimeout(() => $('#loader').classList.add('done'), 150);
+    if (!ok) return done();
+    // compile shaders and upload textures behind the loading screen, then start: no stutter later on
+    const msg = $('#loadmsg');
+    three.prewarm((t) => { if (msg) msg.textContent = t; })
+      .catch((e) => console.warn('prewarm skipped:', e))
+      .then(() => { three.start(); done(); });
   }
   const fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px Figtree'), document.fonts.load('600 20px Figtree'), document.fonts.load('700 40px Caveat')]) : Promise.resolve();
   Promise.race([fontsReady, wait(2500)]).then(boot, boot);
