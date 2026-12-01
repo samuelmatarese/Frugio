@@ -18,14 +18,15 @@ body{background:var(--night);color:var(--cream);font:17px/1.55 Figtree,system-ui
 button{font:inherit;color:inherit;cursor:pointer}
 #bg{position:fixed;inset:0;background:radial-gradient(120% 90% at 70% 35%,#1b2a21 0%,#0d1511 45%,#070a08 100%)}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
-#veil{position:fixed;inset:0;pointer-events:none;background:rgba(6,10,8,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .9s ease}
+#veil{position:fixed;inset:0;pointer-events:none;background:rgba(6,10,8,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s linear .9s}
+#veil.on{visibility:visible;transition:opacity .9s ease}
 #scrim{position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(7,11,9,.92) 0%,rgba(7,11,9,.72) 30%,rgba(7,11,9,0) 58%);transition:opacity .9s}
 #grain{position:fixed;inset:-50%;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 100% at 60% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
 #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);pointer-events:auto;opacity:0;transition:opacity .35s;white-space:nowrap}
 .tag.show{opacity:1}
-.tag .pill{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 8px;border-radius:999px;background:rgba(12,18,14,.82);border:1px solid var(--line);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:13px;font-weight:600;line-height:1.2;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tag .pill{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 8px;border-radius:999px;background:rgba(12,18,14,.92);border:1px solid var(--line);font-size:13px;font-weight:600;line-height:1.2;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .tag .pill i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--basil));box-shadow:0 0 10px var(--c,var(--basil))}
 .tag .pill em{font-style:normal;color:var(--c,var(--muted));font-weight:700}
 .tag .stem{width:1px;height:16px;margin:0 auto;background:linear-gradient(var(--line),transparent)}
@@ -173,7 +174,7 @@ kbd{font:600 12px/1 'JetBrains Mono',monospace;padding:5px 7px;border-radius:6px
 .liv .bb b{color:var(--basil)}
 
 /* Time machine */
-.tm{position:absolute;left:var(--gut);right:var(--gutr);bottom:calc(92px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px 18px;border-radius:20px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:980px}
+.tm{position:absolute;left:var(--gut);right:var(--gutr);bottom:calc(92px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px 18px;border-radius:20px;background:rgba(14,21,17,.93);border:1px solid var(--line);max-width:980px}
 .tm .day{font-weight:800;font-size:20px;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:8.6em}
 .tm .day span{display:block;font-size:13px;color:var(--muted);font-weight:600}
 .play{width:46px;height:46px;border-radius:50%;border:0;background:var(--basil);color:#08130d;display:grid;place-items:center}
@@ -187,7 +188,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .score{display:flex;gap:16px;font-size:13px;color:var(--muted);white-space:nowrap}
 .score b{display:block;font-size:22px;color:var(--cream);font-variant-numeric:tabular-nums}
 .score .bad b{color:var(--tomato)}
-.notif{position:fixed;top:calc(env(safe-area-inset-top,0px) + 22px);right:var(--gutr);width:min(360px,calc(100vw - 40px));padding:12px 14px;border-radius:20px;background:rgba(236,240,235,.88);color:#1c2621;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 20px 50px rgba(0,0,0,.45);transform:translateY(-140%);transition:transform .7s cubic-bezier(.2,.9,.2,1.1);display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;pointer-events:none;z-index:5}
+.notif{position:fixed;top:calc(env(safe-area-inset-top,0px) + 22px);right:var(--gutr);width:min(360px,calc(100vw - 40px));padding:12px 14px;border-radius:20px;background:rgba(236,240,235,.97);color:#1c2621;box-shadow:0 20px 50px rgba(0,0,0,.45);transform:translateY(-140%);transition:transform .7s cubic-bezier(.2,.9,.2,1.1);display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;pointer-events:none;z-index:5}
 .notif.show{transform:none}
 .notif img{width:38px;height:38px;border-radius:10px;background:#2e6b46;padding:4px}
 .notif .t{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
@@ -293,8 +294,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
   .ch{justify-content:flex-start;overflow-y:auto;pointer-events:auto;padding-top:calc(env(safe-area-inset-top,0px) + 24px)}
   .ch:not(.html)>:first-child{margin-top:auto}
   .ch.timech>:first-child{margin-top:0}
-  .ch:not(.html) .copy{background:rgba(7,11,9,.74);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:20px;padding:18px 16px 4px}
-  .ch[data-id=start] .copy,.ch[data-id=ende] .copy{background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0}
+  .ch:not(.html) .copy{background:rgba(7,11,9,.9);border:1px solid var(--line);border-radius:20px;padding:18px 16px 4px}
+  .ch[data-id=start] .copy,.ch[data-id=ende] .copy{background:none;border:0;padding:0}
   #hud{padding-top:26px;background:linear-gradient(rgba(7,11,9,0),rgba(7,11,9,.94) 45%)}
   h1{font-size:clamp(60px,20vw,110px)}
   .modes{grid-template-columns:minmax(0,1fr)}

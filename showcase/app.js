@@ -115,6 +115,8 @@
     $('#notest').textContent = c.notes;
     const v = view();
     $('#veil').style.opacity = v.veil;
+    // the veil blurs the 3D behind it; hidden entirely when clear, so the browser stops re-blurring every frame
+    $('#veil').classList.toggle('on', v.veil > 0);
     $('#scrim').style.opacity = v.scrim;
     try { history.replaceState(null, '', `#${c.id}`); } catch (e) { /* sandboxed */ }
     const h = HOOKS[c.id];
