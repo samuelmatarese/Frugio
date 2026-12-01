@@ -1034,20 +1034,22 @@ window.FrugioWorld = function (ctx) {
   const rr = (w, h, r) => { const s = new T.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; };
   const flat = (w, h, r) => { const geo = new T.ShapeGeometry(rr(w, h, r), 12); const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, (p.getY(i) + h / 2) / h); return geo; };
   const PW = 0.358, PHh = 0.75, SW = 0.318, SH = SW / (780 / 1688), SY = -0.016;
-  mk(RB(PW, PHh, 0.04, 0.052, 10), phys({ color: '#5a5f5c', metalness: 0.92, roughness: 1, roughnessMap: brushed, clearcoat: 0.3, clearcoatRoughness: 0.4, envMapIntensity: 0.7 }), 0, 0, 0, phone);
+  const phoneBody = mk(RB(PW, PHh, 0.04, 0.052, 10), phys({ color: '#5a5f5c', metalness: 0.92, roughness: 1, roughnessMap: brushed, clearcoat: 0.3, clearcoatRoughness: 0.4, envMapIntensity: 0.7 }), 0, 0, 0, phone);
   mk(flat(PW - 0.008, PHh - 0.008, 0.048), std('#030404', 0.2), 0, 0, 0.0202, phone, false);
-  const scrMats = [0, 1].map(() => new T.MeshBasicMaterial({ color: new T.Color(0.98, 0.98, 0.98), transparent: true, opacity: 1 }));
+  // the display: black glass that reflects the room, emitting light only where pixels are lit (emissive map),
+  // so dark text and dark UI stay dark instead of the whole panel glowing
+  const scrMats = [0, 1].map(() => new T.MeshStandardMaterial({ color: '#020303', roughness: 0.12, metalness: 0, emissive: '#ffffff', emissiveIntensity: 0.72, transparent: true, opacity: 1, envMapIntensity: 0.12 }));
   mk(flat(SW, SH, 0.036), scrMats[0], 0, SY, 0.0206, phone, false);
   mk(flat(SW, SH, 0.036), scrMats[1], 0, SY, 0.0208, phone, false);
   scrMats[1].opacity = 0;
   mk(flat(0.085, 0.022, 0.011), new T.MeshBasicMaterial({ color: '#000' }), 0, 0.35, 0.021, phone, false);
-  mk(flat(PW - 0.008, PHh - 0.008, 0.048), phys({ color: '#ffffff', roughness: 1, roughnessMap: smudgeR, metalness: 0, transparent: true, opacity: 0.09, clearcoat: 1, clearcoatRoughness: 0.4, clearcoatRoughnessMap: smudgeR, envMapIntensity: 1.4, depthWrite: false }), 0, 0, 0.0212, phone, false);
+  mk(flat(PW - 0.008, PHh - 0.008, 0.048), phys({ color: '#ffffff', roughness: 1, roughnessMap: smudgeR, metalness: 0, transparent: true, opacity: 0.04, clearcoat: 1, clearcoatRoughness: 0.4, clearcoatRoughnessMap: smudgeR, envMapIntensity: 0.6, depthWrite: false }), 0, 0, 0.0212, phone, false);
   [[0.13, 0.05], [0.05, 0.08], [-0.04, 0.08]].forEach(([y, l], i) => mk(RB(0.006, l, 0.012, 0.003), chrome, i ? -PW / 2 - 0.002 : PW / 2 + 0.002, y + 0.05, 0, phone));
-  const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0.1, blending: T.AdditiveBlending, depthWrite: false }));
+  const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0.025, blending: T.AdditiveBlending, depthWrite: false }));
   halo.scale.set(1.5, 1.9, 1); halo.position.z = -0.12; phone.add(halo); fx.push(halo);
   const loader = new T.TextureLoader();
   const screenTex = SCREENS.map(([id]) => { const t2 = loader.load(`img/screen-${id}.jpg`); t2.encoding = T.sRGBEncoding; t2.anisotropy = ANISO; return t2; });
-  scrMats[0].map = screenTex[0]; scrMats[0].needsUpdate = true;
+  scrMats[0].emissiveMap = screenTex[0]; scrMats[0].needsUpdate = true;
   let shownScreen = 0, fade = 1;
   phone.scale.setScalar(0.001); phone.visible = false;
 
@@ -1270,6 +1272,8 @@ window.FrugioWorld = function (ctx) {
     R.shadowMap.needsUpdate = true; cc3.update(R, scene);
     hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
     chrome.envMap = pm.fromCubemap(rt3.texture).texture; chrome.needsUpdate = true;
+    // the phone frame reflects the same dark kitchen instead of the bright studio environment
+    phoneBody.material.envMap = chrome.envMap; phoneBody.material.envMapIntensity = 1; phoneBody.material.needsUpdate = true;
   }
 
   // ------------------------------------------------------------------ state & loop
@@ -1412,10 +1416,10 @@ window.FrugioWorld = function (ctx) {
       phone.scale.setScalar(Math.max(0.001, pk));
       phone.position.set(PH[0], PH[1] + (1 - pk) * -0.25 + Math.sin(elapsed * 0.9) * 0.008, PH[2]);
       phone.rotation.set(-0.04 - C.py * 0.12, Math.sin(elapsed * 0.4) * 0.12 + C.px * 0.28 - 0.08, Math.sin(elapsed * 0.5) * 0.015);
-      if (S.screen !== shownScreen && fade >= 1) { scrMats[1].map = screenTex[S.screen]; scrMats[1].needsUpdate = true; fade = 0; }
+      if (S.screen !== shownScreen && fade >= 1) { scrMats[1].emissiveMap = screenTex[S.screen]; scrMats[1].needsUpdate = true; fade = 0; }
       if (fade < 1) {
         fade = Math.min(1, fade + dt * 2.2); scrMats[1].opacity = ease(fade);
-        if (fade >= 1) { const target = scrMats[1].map; scrMats[0].map = target; scrMats[0].needsUpdate = true; scrMats[1].opacity = 0; shownScreen = screenTex.indexOf(target); }
+        if (fade >= 1) { const target = scrMats[1].emissiveMap; scrMats[0].emissiveMap = target; scrMats[0].needsUpdate = true; scrMats[1].opacity = 0; shownScreen = screenTex.indexOf(target); }
       }
     }
 
