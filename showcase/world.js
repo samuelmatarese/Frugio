@@ -654,7 +654,8 @@ window.FrugioWorld = function (ctx) {
   const spill = new T.SpotLight('#ffe7c2', 0, 4.5, 0.95, 1, 1.4); spill.position.set(0, 1.25, 0.28); spill.target.position.set(0.05, 0, 1.9); fridge.add(spill, spill.target);
 
   // bounce light: soft area lights standing in for light reflected off big lit surfaces (complements the screen-space pass below)
-  const bounce = (color, intensity, wd, ht, pos, look) => { if (!T.RectAreaLight) return null; const l = new T.RectAreaLight(color, intensity, wd, ht); l.position.set(...pos); scene.add(l); l.lookAt(...look); return l; };
+  const bounceLights = [];
+  const bounce = (color, intensity, wd, ht, pos, look) => { if (!T.RectAreaLight) return null; const l = new T.RectAreaLight(color, intensity, wd, ht); l.position.set(...pos); scene.add(l); l.lookAt(...look); bounceLights.push(l); return l; };
   bounce('#3f8a5c', 1.1, 0.66, 0.9, [W / 2 + 0.004, 1.15, 0.0], [5, 1.15, 0.0]); // lamp-lit green fridge side -> counter and cabinets
   bounce('#ffe2bf', 0.55, 1.1, 0.5, [lampX, 0.925, -0.1], [lampX, 3, -0.1]); // lamp pool on the counter -> wall, shade, plant
   bounce('#7d8fb5', 0.35, 0.9, 1.1, [winP.x, 0.01, winP.z], [winP.x, 3, winP.z]); // moonlit floor patch -> fridge door
@@ -1136,6 +1137,7 @@ window.FrugioWorld = function (ctx) {
     const common = { tDepth: { value: nrt.depthTexture }, near: { value: cam.near }, far: { value: cam.far }, res: { value: new T.Vector2(2, 2) } };
     const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
     const aoMat = new T.ShaderMaterial({
+      defines: { SAMPLES: 16 },
       uniforms: Object.assign({ tNormal: { value: nrt.texture }, tColor: { value: null }, proj: { value: cam.projectionMatrix }, invProj: { value: cam.projectionMatrixInverse }, radius: { value: 0.28 }, bias: { value: 0.012 }, gi: { value: 2.2 } }, common),
       vertexShader: vs,
       fragmentShader: `
@@ -1148,9 +1150,9 @@ window.FrugioWorld = function (ctx) {
           float a=hash(vUv*res)*6.2831853; vec3 rv=vec3(cos(a),sin(a),0.);
           vec3 Tn=normalize(rv-N*dot(rv,N)); vec3 Bn=cross(N,Tn); mat3 TBN=mat3(Tn,Bn,N);
           float occ=0.; vec3 ind=vec3(0.);
-          for(int i=0;i<16;i++){
-            float fi=float(i); float z=1.-(fi+.5)/16.; float r=sqrt(1.-z*z); float ph=fi*2.3999632+a*.0;
-            float sc=mix(.12,1.,pow((fi+1.)/16.,2.));
+          for(int i=0;i<SAMPLES;i++){
+            float fi=float(i); float z=1.-(fi+.5)/float(SAMPLES); float r=sqrt(1.-z*z); float ph=fi*2.3999632+a*.0;
+            float sc=mix(.12,1.,pow((fi+1.)/float(SAMPLES),2.));
             vec3 S=P+TBN*vec3(cos(ph)*r,sin(ph)*r,z)*radius*sc;
             vec4 o=proj*vec4(S,1.); vec2 su=o.xy/o.w*.5+.5;
             if(su.x<0.||su.x>1.||su.y<0.||su.y>1.) continue;
@@ -1162,7 +1164,7 @@ window.FrugioWorld = function (ctx) {
             float wgt=max(dot(N,dn),0.)*max(dot(Nq,-dn),0.)/(1.+dl*dl*30.)*step(dl,radius*2.5);
             ind+=texture2D(tColor,su).rgb*wgt;
           }
-          gl_FragColor=vec4(ind/16.*gi, 1.-occ/16.);
+          gl_FragColor=vec4(ind/float(SAMPLES)*gi, 1.-occ/float(SAMPLES));
         }`,
     });
     const blurMat = new T.ShaderMaterial({
@@ -1191,7 +1193,9 @@ window.FrugioWorld = function (ctx) {
     pass.needsSwap = true;
     pass.depthTexture = nrt.depthTexture;
     // finer occlusion buffers on low-density screens, where stair-steps show most
-    pass.setSize = (w2, h2) => { const sc = PR >= 1.5 ? 0.5 : 0.75; const W2 = Math.max(1, Math.floor(w2 * sc)), H2 = Math.max(1, Math.floor(h2 * sc)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
+    let lastW = 2, lastH = 2, scaleOverride = null;
+    pass.setQuality = (samples, scale) => { aoMat.defines.SAMPLES = samples; aoMat.needsUpdate = true; scaleOverride = scale; pass.setSize(lastW, lastH); };
+    pass.setSize = (w2, h2) => { lastW = w2; lastH = h2; const sc = scaleOverride || (PR >= 1.5 ? 0.5 : 0.75); const W2 = Math.max(1, Math.floor(w2 * sc)), H2 = Math.max(1, Math.floor(h2 * sc)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
     pass.render = (r, writeBuffer, readBuffer) => {
       // 1) view-space normals + depth
       const transient = prodDis.value > 0.001 || dishDis.value < 0.999 ? [dish, ...flyPair] : [];
@@ -1224,6 +1228,8 @@ window.FrugioWorld = function (ctx) {
   };
   composer.addPass(bokeh);
   const bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.5, 0.6, 1.1);
+  let bloomScale = 1; const bloomSetSize = bloom.setSize.bind(bloom);
+  bloom.setSize = (w2, h2) => bloomSetSize(Math.max(2, Math.round(w2 * bloomScale)), Math.max(2, Math.round(h2 * bloomScale)));
   composer.addPass(bloom);
   const grade = new T.ShaderPass({
     uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 } },
@@ -1297,8 +1303,11 @@ window.FrugioWorld = function (ctx) {
     };
     stoneM.customProgramCacheKey = () => 'stone-planar-refl';
     const setSize = (w2, h2) => rt.setSize(Math.max(2, Math.floor(w2 / 3)), Math.max(2, Math.floor(h2 / 3))); // blurred in the shader anyway
+    let every = 1, tick = 0;
+    const setQuality = (e) => { every = e; uniforms.reflStrength.value = e > 0 ? 1.4 : 0; };
     let reflHide = null;
     const update = () => {
+      if (every === 0 || (every > 1 && ++tick % every !== 0)) return; // quality level: off, or every n-th frame
       // skip when the worktop is off screen
       pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
       box.setFromObject(counterTop); if (!frustum.intersectsBox(box)) return;
@@ -1323,7 +1332,7 @@ window.FrugioWorld = function (ctx) {
       R.setRenderTarget(rt); R.clear(); R.render(scene, rCam); R.setRenderTarget(null);
       counterTop.visible = true; fx.concat(reflHide).forEach((o) => { o.visible = o.userData.rv; });
     };
-    return { update, setSize };
+    return { update, setSize, setQuality };
   })();
 
   // ---- static mesh merging: meshes that never move relative to each other and share a material become one mesh.
@@ -1466,12 +1475,14 @@ window.FrugioWorld = function (ctx) {
   let frameNo = 0;
   const tagRects = [];
   function frame(now) {
-    if (SNAP) { window.__info = { calls: R.info.render.calls, tris: R.info.render.triangles, programs: R.info.programs.length, geometries: R.info.memory.geometries, textures: R.info.memory.textures }; R.info.reset(); }
+    const cpuStart = performance.now();
+    if (SNAP || prof.on) { prof.info = { calls: R.info.render.calls, tris: R.info.render.triangles, programs: R.info.programs.length, geometries: R.info.memory.geometries, textures: R.info.memory.textures }; if (SNAP) window.__info = prof.info; R.info.reset(); }
+    if (prof.on) { profPoll(); const fr = (now - last) / 1000; if (fr > 0) prof.fps = prof.fps ? prof.fps * 0.92 + (1 / fr) * 0.08 : 1 / fr; }
     if (SNAP) window.__frames = (window.__frames || 0) + 1, window.__dbg = { cam: cam.position.toArray().map((x) => +x.toFixed(2)), goal: goal.pos.toArray().map((x) => +x.toFixed(2)), ch: S.ch, step: S.step };
     const raw = (now - last) / 1000;
     const dt = Math.min(SNAP ? 3 : 0.05, raw); last = now; elapsed += dt;
     // adaptive resolution: keep the frame rate smooth on weaker GPUs
-    if (!SNAP) { ftAcc += raw; ftN++; if (ftN >= 90) { const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; if (avg > 0.024 && PR > 1) { PR = Math.max(1, PR - 0.25); resize(); } else if (avg > 0.03 && PR <= 1 && bloom.enabled) { bokeh.enabled = false; C.noDof = true; } } }
+    if (!SNAP && Q.auto && !document.hidden) { ftAcc += raw; ftN++; if (ftN >= 90) { const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; C.slowWin = avg > 0.028 ? (C.slowWin || 0) + 1 : 0; if (C.slowWin >= 2) { C.slowWin = 0; if (Q.name !== 'low') applyTier(Q.name === 'high' ? 'medium' : 'low', 'auto'); else if (PR > 0.75) { PR = Math.max(0.75, PR - 0.25); resize(); } } } }
     const v = view();
     const g = computeGoal(v);
     if (SNAP && window.__camOverride) { goal.pos.fromArray(window.__camOverride[0]); goal.tgt.fromArray(window.__camOverride[1]); }
@@ -1620,6 +1631,7 @@ window.FrugioWorld = function (ctx) {
       composer.render(dt);
     }
     updateTags(v, tDay);
+    if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
   }
 
@@ -1660,6 +1672,84 @@ window.FrugioWorld = function (ctx) {
       const tr = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px) translate(-50%, -100%)`; if (el._tr !== tr) { el._tr = tr; el.style.transform = tr; }
     }
   }
+  // ---- quality levels: chosen per device on the loading screen (timed frames), stepped down at runtime if needed,
+  // or forced with ?q=high|medium|low. The image gets simpler, never broken.
+  const TIERS = {
+    high: { label: 'hoch', pr: 1.75, msaa: 4, ao: 16, aoScale: null, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
+    medium: { label: 'mittel', pr: 1.25, msaa: 0, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
+    low: { label: 'niedrig', pr: 1, msaa: 0, ao: 8, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
+  };
+  const qParam = (/[?&]q=(high|medium|low)/.exec(location.search) || [])[1];
+  const Q = { name: 'high', auto: !qParam, source: qParam ? 'URL' : 'auto' };
+  let glassMats = null;
+  const blurDefaults = new Map(shadowLights.map((l) => [l, l.shadow.blurSamples]));
+  function applyTier(name, source) {
+    const t = TIERS[name]; Q.name = name; if (source) Q.source = source;
+    PR = Math.min(devicePixelRatio || 1, t.pr);
+    [composer.renderTarget1, composer.renderTarget2].forEach((r) => { const s = R.capabilities.isWebGL2 ? t.msaa : 0; if (r.samples !== s) { r.samples = s; r.dispose(); } });
+    aogi.setQuality(t.ao, t.aoScale);
+    bloomScale = t.bloom;
+    C.noDof = !t.dof;
+    refl.setQuality(t.refl);
+    bounceLights.forEach((l) => { l.visible = t.bounce; });
+    if (!glassMats) { glassMats = new Map(); scene.traverse((o) => [].concat(o.material || []).forEach((m) => { if (m.transmission > 0 && !glassMats.has(m)) glassMats.set(m, { transmission: m.transmission, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite }); })); }
+    glassMats.forEach((o, m) => { if (t.glass) Object.assign(m, o); else Object.assign(m, { transmission: 0, transparent: true, opacity: 1 - o.transmission * 0.75, depthWrite: false }); m.needsUpdate = true; });
+    shadowLights.forEach((l) => { l.shadow.blurSamples = Math.max(4, Math.round(blurDefaults.get(l) * t.shadowBlur)); });
+    resize(); markAllShadows(); shadowDirty = true;
+  }
+
+  // ---- profiler overlay (key P): frame rate, CPU time, draw calls, and GPU time per render step
+  const gl = R.getContext();
+  const gpuName = (() => { try { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return 'unbekannt'; } })();
+  const prof = { on: false, ext: gl.getExtension('EXT_disjoint_timer_query_webgl2'), pending: [], ms: {}, fps: 0, cpu: 0, info: { calls: 0, tris: 0 }, el: null, shown: 0 };
+  const profAdd = (label, v) => { prof.ms[label] = prof.ms[label] === undefined ? v : prof.ms[label] * 0.9 + v * 0.1; };
+  const timed = (label, fn) => (...a) => {
+    if (!prof.on) return fn(...a);
+    let rec;
+    if (prof.ext) { rec = { label, q: gl.createQuery() }; gl.beginQuery(prof.ext.TIME_ELAPSED_EXT, rec.q); } else { gl.finish(); rec = { label, t: performance.now() }; }
+    const r = fn(...a);
+    if (prof.ext) { gl.endQuery(prof.ext.TIME_ELAPSED_EXT); prof.pending.push(rec); } else { gl.finish(); profAdd(label, performance.now() - rec.t); }
+    return r;
+  };
+  const passNames = new Map([[composer.passes[0], 'Szene, Schatten, Glas'], [aogi, 'Verdeckung, indirektes Licht'], [bokeh, 'Tiefenunschärfe'], [bloom, 'Bloom'], [grade, 'Farbe, Körnung'], [smaa, 'Kantenglättung']]);
+  passNames.forEach((label, p) => { if (p) p.render = timed(label, p.render.bind(p)); });
+  refl.update = timed('Spiegelung Arbeitsplatte', refl.update);
+  function profPoll() {
+    if (!prof.ext || !prof.pending.length) return;
+    const disjoint = gl.getParameter(prof.ext.GPU_DISJOINT_EXT);
+    prof.pending = prof.pending.filter((r) => { if (!gl.getQueryParameter(r.q, gl.QUERY_RESULT_AVAILABLE)) return true; if (!disjoint) profAdd(r.label, gl.getQueryParameter(r.q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(r.q); return false; });
+  }
+  function profDraw() {
+    if (!prof.el) return;
+    const now = performance.now(); if (now - prof.shown < 250) return; prof.shown = now;
+    const order = ['Spiegelung Arbeitsplatte', ...passNames.values()];
+    const rows = order.filter((l) => prof.ms[l] !== undefined).map((l) => `  ${l.padEnd(30)} ${prof.ms[l].toFixed(2).padStart(6)}`);
+    const sum = order.reduce((s, l) => s + (prof.ms[l] || 0), 0);
+    const W2 = Math.round(innerWidth * PR), H2 = Math.round(innerHeight * PR);
+    prof.el.textContent = [
+      'Frugio · Leistung                       P schliesst',
+      `FPS ${prof.fps.toFixed(0).padStart(3)}   Frame ${(1000 / Math.max(prof.fps, 1)).toFixed(1)} ms   JS ${prof.cpu.toFixed(1)} ms`,
+      `GPU: ${gpuName}`,
+      `Qualität: ${TIERS[Q.name].label} (${Q.auto ? 'automatisch' : Q.source})   1 hoch · 2 mittel · 3 niedrig · 0 auto`,
+      `Auflösung ${PR.toFixed(2)}× = ${W2}×${H2}   MSAA ${TIERS[Q.name].msaa ? TIERS[Q.name].msaa + '×' : 'aus'}`,
+      `Draw Calls ${prof.info.calls}   Dreiecke ${(prof.info.tris / 1e6).toFixed(2)} M`,
+      `GPU-Zeit pro Schritt (ms)${prof.ext ? '' : ', angenähert (Browser ohne Timer-Queries)'}:`,
+      ...rows,
+      `  ${'Summe'.padEnd(30)} ${sum.toFixed(2).padStart(6)}`,
+    ].join('\n');
+  }
+  function profToggle() {
+    prof.on = !prof.on; R.info.autoReset = !(prof.on || SNAP); R.info.reset(); prof.ms = {};
+    if (prof.on && !prof.el) { prof.el = document.createElement('pre'); prof.el.id = 'profiler'; Object.assign(prof.el.style, { position: 'fixed', top: '12px', right: '12px', zIndex: 60, margin: 0, padding: '10px 12px', borderRadius: '10px', background: 'rgba(4,8,6,.82)', color: '#d6efe0', font: '12px/1.45 "JetBrains Mono", ui-monospace, monospace', pointerEvents: 'none', whiteSpace: 'pre', maxWidth: 'calc(100vw - 24px)', overflow: 'hidden' }); document.body.appendChild(prof.el); }
+    if (prof.el) prof.el.style.display = prof.on ? 'block' : 'none';
+  }
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target && (e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)))) return;
+    if (e.key === 'p' || e.key === 'P') profToggle();
+    else if (prof.on && e.key >= '1' && e.key <= '3') { Q.auto = false; applyTier(['high', 'medium', 'low'][+e.key - 1], 'manuell'); }
+    else if (prof.on && e.key === '0') { Q.auto = true; Q.source = 'auto'; }
+  });
+
   // ---- prewarm (runs behind the loading screen): compile every shader program, upload every texture and
   // render one full frame with everything visible, so nothing compiles or uploads mid-presentation.
   // WebGL only compiles a material's program the first time it is drawn; hidden things (fridge contents, the
@@ -1684,11 +1774,27 @@ window.FrugioWorld = function (ctx) {
     cam.position.set(0.2, 1.3, 3.2); cam.lookAt(-0.2, 1.0, 0.4); cam.updateMatrixWorld();
     scene.updateMatrixWorld(); bokeh.enabled = true; markAllShadows(); refl.update(); markAllShadows();
     composer.render(0.016);
+    // choose the quality level: time full frames of this heavy view (everything visible) and step down until it fits
+    if (Q.auto && !SNAP) {
+      let stored = null; try { stored = localStorage.getItem('frugio-quality:' + gpuName); } catch (e) { /* storage blocked */ }
+      if (stored && TIERS[stored]) { if (stored !== Q.name) applyTier(stored, 'auto'); composer.render(0.016); }
+      else {
+        const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        const bench = () => { R.shadowMap.needsUpdate = false; composer.render(0.016); sync(); const t0 = performance.now(); for (let i = 0; i < 4; i++) { refl.update(); composer.render(0.016); } sync(); return (performance.now() - t0) / 4; };
+        onStep('Leistung wird gemessen …'); await nextFrame();
+        for (const name of ['high', 'medium', 'low']) {
+          if (name !== Q.name) { applyTier(name, 'auto'); markAllShadows(); composer.render(0.016); } // compiles the programs this level needs
+          const ms = bench();
+          if (ms <= (name === 'high' ? 22 : 24) || name === 'low') { try { localStorage.setItem('frugio-quality:' + gpuName, name); } catch (e) { /* storage blocked */ } break; }
+        }
+      }
+    }
     cam.position.copy(camSaved[0]); cam.quaternion.copy(camSaved[1]);
     shown.forEach((o) => { o.visible = false; });
     pivot.rotation.y = saved.door; prodDis.value = saved.dis[0]; dishDis.value = saved.dis[1];
     shadowDirty = true;
     await nextFrame();
   }
+  if (qParam) applyTier(qParam, 'URL');
   return { prewarm, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
 };
