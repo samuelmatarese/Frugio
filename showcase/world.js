@@ -28,6 +28,7 @@ window.FrugioWorld = function (ctx) {
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
   const ENV = 0.26;
+  let shadowDirty = true; // shadow maps are only re-rendered when something that casts a shadow moved
 
   // ------------------------------------------------------------------ procedural texture toolkit
   let sd = 11;
@@ -926,66 +927,73 @@ window.FrugioWorld = function (ctx) {
     // dark speckled stoneware plate, like the reference photo
     const glaze = surface(256, 256, (u, v) => { const n = fbm(u, v, 6, 6, 3), sp = vn(u * 220, v * 220, 220, 220) > 0.9 ? 1 : 0; const k = 0.16 + 0.03 * n; return { c: sp ? [0.27, 0.27, 0.26] : [k * 0.92, k, k * 1.1], h: n * 0.3 + sp * 0.2, r: 0.42 + 0.1 * n }; });
     const plateM = phys(Object.assign({ color: '#ffffff', roughness: 1, clearcoat: 0.35, clearcoatRoughness: 0.35, side: T.DoubleSide }, pbr(glaze, 1.5, [3, 3]), { normalScale: new T.Vector2(0.3, 0.3) }));
-    mk(lathe(smooth([[0, 0], [0.085, 0], [0.09, 0.003], [0.112, 0.014], [0.125, 0.026], [0.127, 0.028], [0.123, 0.029], [0.108, 0.018], [0.088, 0.008], [0, 0.007]], 40), 96), plateM, 0, 0, 0, dishSpin);
+    mk(lathe(smooth([[0, 0], [0.085, 0], [0.09, 0.003], [0.112, 0.014], [0.125, 0.026], [0.127, 0.028], [0.123, 0.029], [0.108, 0.018], [0.088, 0.008], [0, 0.007]].map(([r, y]) => [r * 1.28, y]), 40), 96), plateM, 0, 0, 0, dishSpin); // 32 cm plate
     const Y0 = 0.007; // plate surface
-    // chicken medallions: rounded cut chunks, pale and moist with one deeply caramelised seared face.
-    // Colour, sear and ambient occlusion are baked into vertex colours.
-    const fibres = surface(256, 256, (u, v) => ({ h: fbm(u, v, 48, 3, 3) * 0.7 + fbm(u, v, 6, 6, 2) * 0.3 + Math.abs(fbm(u, v, 10, 10, 3) - 0.5) * 0.6, r: 0.4 }));
-    const fibN = tx(normalCanvas(fibres.H, 256, 256, 5));
-    const chickenM = phys({ color: '#ffffff', vertexColors: true, roughness: 0.5, normalMap: fibN, normalScale: new T.Vector2(0.7, 0.7), clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.2, sheenColor: new T.Color('#fff0dc'), sheenRoughness: 0.5 });
-    const specksTop = [];
-    const chunk = (seed, sx, sy, sz, searDir) => {
-      const geo = new T.SphereGeometry(1, 48, 32);
-      const p = geo.attributes.position, nrm = new V3(), col = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) {
-        nrm.fromBufferAttribute(p, i).normalize();
-        const r0 = 1 / Math.pow(Math.abs(nrm.x) ** 3.2 + Math.abs(nrm.y) ** 3.2 + Math.abs(nrm.z) ** 3.2, 1 / 3.2); // rounded "cut" block
-        const n = vn(nrm.x * 2.5 + seed * 7, nrm.y * 2.5 + nrm.z * 2, 64, 64) - 0.5;
-        const v = nrm.clone().multiplyScalar(r0 * (1 + n * 0.22));
-        v.y = Math.max(v.y, -0.62);
-        p.setXYZ(i, v.x * sx, v.y * sy, v.z * sz);
-        // seared face on one side (+x) and a little browning on top edges
-        const sd = nrm.dot(searDir) + n * 0.5;
-        const sear = sstep(0.2, 0.7, sd), edge = sstep(0.4, 0.95, nrm.y) * 0.25 * (0.5 + n);
-        const meat = mix3([0.88, 0.79, 0.64], [0.8, 0.66, 0.48], 0.5 + n);
-        let c = mix3(meat, [0.74, 0.48, 0.22], sstep(-0.1, 0.3, sd) * 0.65 + edge);
-        c = mix3(c, mix3([0.5, 0.26, 0.1], [0.24, 0.11, 0.04], sstep(0.5, 1.1, sd)), sear);
-        const ao = 0.62 + 0.38 * sstep(-0.62, 0.1, v.y); // baked contact occlusion towards the plate
-        col.set(c.map((x) => x * ao), i * 3);
-        if (nrm.y > 0.6 && rand() < 0.05) specksTop.push(new V3(v.x * sx, v.y * sy + 0.0005, v.z * sz));
-      }
-      geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.computeVertexNormals();
-      return geo;
+    // ---- photo relief: the reference photo's real chicken and greens, lifted into 3D.
+    // The photo is shot top-down, so every food item is cut out by colour and turned into a height-field mesh
+    // whose silhouette, surface detail and (pre-baked) lighting come straight from the photograph.
+    const PX = 0.00062, CX = 385, CY = 210; // metres per photo pixel; photo point that lands on the plate centre
+    const photoImg = new Image();
+    photoImg.onload = () => {
+      const W0 = photoImg.width, H0 = photoImg.height;
+      const pc = mkCanvas(W0, H0), g0 = pc.getContext('2d'); g0.drawImage(photoImg, 0, 0);
+      const D = g0.getImageData(0, 0, W0, H0).data;
+      const rgb = (x, y) => { const k = (y * W0 + x) * 4; return [D[k] / 255, D[k + 1] / 255, D[k + 2] / 255]; };
+      const isChicken = (x, y) => { const [r, g, b] = rgb(x, y), l = 0.3 * r + 0.59 * g + 0.11 * b; return (l > 0.45 && !(g > r + 0.02 && g > b + 0.02)) || (r > g + 0.09 && r > 0.22 && r > b + 0.1); };
+      const isPlate = (x, y) => { const [r, g, b] = rgb(x, y); return b >= g - 0.012 && 0.3 * r + 0.59 * g + 0.11 * b < 0.33; };
+      const onPlate = (x, y) => Math.hypot((x - CX) * PX, (y - CY) * PX) < 0.1; // keep food inside the plate's flat well
+      const isGreen = (x, y) => { const [r, g, b] = rgb(x, y); return onPlate(x, y) && !isPlate(x, y) && !isChicken(x, y) && 0.3 * r + 0.59 * g + 0.11 * b > 0.1; };
+      const photoTex = new T.CanvasTexture(pc); photoTex.encoding = T.sRGBEncoding; photoTex.anisotropy = ANISO; photoTex.wrapS = photoTex.wrapT = T.ClampToEdgeWrapping;
+      const LUM = new Float32Array(W0 * H0); for (let i = 0; i < W0 * H0; i++) LUM[i] = (0.3 * D[i * 4] + 0.59 * D[i * 4 + 1] + 0.11 * D[i * 4 + 2]) / 255;
+      const photoN = tx(normalCanvas(LUM, W0, H0, 2.5)); photoN.wrapS = photoN.wrapT = T.ClampToEdgeWrapping;
+      const relief = (x0, y0, x1, y1, maskFn, hMax, dMax, opts) => {
+        const st = opts.stride || 1, w = Math.floor((x1 - x0) / st) + 1, h = Math.floor((y1 - y0) / st) + 1, M = new Uint8Array(w * h);
+        const X = (i) => x0 + i * st, Y = (j) => y0 + j * st;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) M[j * w + i] = X(i) > 3 && Y(j) > 3 && X(i) < W0 - 4 && Y(j) < H0 - 4 && maskFn(X(i), Y(j)) ? 1 : 0;
+        // connected components: keep the largest (one chicken piece) or drop specks (salt flakes)
+        const lab = new Int32Array(w * h).fill(-1), sizes = [];
+        for (let s = 0; s < w * h; s++) { if (!M[s] || lab[s] >= 0) continue; const id = sizes.length, q = [s]; lab[s] = id; let n = 0; while (q.length) { const c = q.pop(); n++; const ci = c % w, cj = (c - ci) / w; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue; const nk = nj * w + ni; if (M[nk] && lab[nk] < 0) { lab[nk] = id; q.push(nk); } } } sizes.push(n); }
+        const big = sizes.indexOf(Math.max(...sizes));
+        for (let s = 0; s < w * h; s++) if (M[s]) M[s] = opts.largest ? (lab[s] === big ? 1 : 0) : sizes[lab[s]] >= (opts.minSize || 20) ? 1 : 0;
+        // smooth the silhouette (two box blurs + threshold) so outlines are clean instead of pixel-ragged
+        for (let pass = 0; pass < 2; pass++) { const F = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s2 = 0, n2 = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h) { s2 += M[nj * w + ni]; n2++; } } F[j * w + i] = s2 / n2; } for (let s2 = 0; s2 < w * h; s2++) M[s2] = F[s2] > 0.5 ? 1 : 0; }
+        let cxs = 0, cys = 0, cn = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (M[j * w + i]) { cxs += i; cys += j; cn++; }
+        const ccx = cn ? cxs / cn : w / 2, ccy = cn ? cys / cn : h / 2;
+        // chamfer distance to the outside (in photo pixels)
+        const Dt = new Float32Array(w * h); for (let s = 0; s < w * h; s++) Dt[s] = M[s] ? 1e6 : 0;
+        for (let pass = 0; pass < 2; pass++) for (let jj = 0; jj < h; jj++) for (let ii = 0; ii < w; ii++) {
+          const j = pass ? h - 1 - jj : jj, i = pass ? w - 1 - ii : ii, s = j * w + i; if (!M[s]) continue;
+          const dj = pass ? 1 : -1, di = pass ? 1 : -1;
+          const cand = [[i + di, j, 1], [i, j + dj, 1], [i + di, j + dj, 1.414], [i - di, j + dj, 1.414]];
+          for (const [ni, nj, c] of cand) { const v = ni < 0 || nj < 0 || ni >= w || nj >= h ? 0 : Dt[nj * w + ni]; if (v + c * st < Dt[s]) Dt[s] = v + c * st; }
+        }
+        // geometry: a vertex per grid point; cells touching the mask are kept so the edges slope down to the plate
+        const pos = new Float32Array(w * h * 3), uv = new Float32Array(w * h * 2), idx = [];
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const s = j * w + i; let ui = i, uj = j;
+          if (!M[s]) { for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h && M[nj * w + ni]) { ui = ni; uj = nj; break; } } }
+          { const dd = Math.hypot(ccx - ui, ccy - uj) || 1, inset = Math.max(0, (opts.inset || 0) - (M[s] ? Dt[s] / st : 0)); ui = Math.round(ui + (ccx - ui) / dd * inset); uj = Math.round(uj + (ccy - uj) / dd * inset); ui = Math.max(0, Math.min(w - 1, ui)); uj = Math.max(0, Math.min(h - 1, uj)); }
+          const t2 = Math.min(1, Dt[s] / dMax), lum = LUM[Y(uj) * W0 + X(ui)];
+          const hh = M[s] ? hMax * Math.sqrt(1 - (1 - t2) ** 2) + (opts.detail || 0) * (lum - 0.4) * t2 : 0;
+          pos.set([(X(i) - CX) * PX, Y0 + 0.0004 + Math.max(0, hh), (Y(j) - CY) * PX], s * 3);
+          uv.set([(X(ui) + 0.5) / W0, 1 - (Y(uj) + 0.5) / H0], s * 2);
+        }
+        for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; if (M[a] || M[b] || M[c] || M[d]) idx.push(a, c, b, b, c, d); }
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+        return geo;
+      };
+      const foodPhoto = (o) => phys(Object.assign({ color: '#b8b8b8', map: photoTex, emissive: '#ffffff', emissiveMap: photoTex, emissiveIntensity: 0.42, roughness: 0.5, normalMap: photoN, normalScale: new T.Vector2(0.7, 0.7), clearcoat: 0.45, clearcoatRoughness: 0.3 }, o));
+      // the seven whole chicken pieces in the photo (crop rectangles in photo pixels)
+      const crops = [[330, 30, 438, 110, 0.013], [438, 46, 548, 150, 0.014], [236, 80, 382, 160, 0.012], [180, 146, 268, 276, 0.013], [360, 143, 454, 242, 0.014], [464, 202, 574, 296, 0.013], [310, 290, 426, 374, 0.011]];
+      const chickenGeos = crops.map(([x0, y0, x1, y1, hm]) => relief(x0, y0, x1, y1, isChicken, hm * 0.85, 30, { largest: true, detail: 0.0015, inset: 3 })); // gentle domes: the photo already carries the rounded shading
+      mk(T.BufferGeometryUtils.mergeBufferGeometries(chickenGeos), foodPhoto({}), 0, 0, 0, dishSpin);
+      // the sautéed greens: thin relief with stems standing a little proud of the leaves, oily and glossy
+      const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 2, minSize: 14, detail: 0.004, inset: 1 });
+      mk(greens, foodPhoto({ roughness: 0.42, clearcoat: 0.75, clearcoatRoughness: 0.15, emissiveIntensity: 0.36 }), 0, 0, 0, dishSpin);
+      shadowDirty = true;
     };
-    const pieces = [[-0.045, 0.045, 0.4, 1], [0.0, 0.07, -0.3, -1], [0.05, 0.035, 0.9, 1], [0.065, -0.02, 1.6, -1], [0.025, -0.06, -0.6, 1], [-0.04, -0.045, 2.2, -1], [-0.07, 0.0, 0.1, 1]];
-    const chickenGeos = [];
-    const searDirs = [new V3(0, 1, 0), new V3(0.3, 0.9, 0.3).normalize(), new V3(1, 0.4, 0).normalize(), new V3(0, 1, 0), new V3(-0.2, 0.9, 0.4).normalize(), new V3(0, 0.5, 1).normalize(), new V3(0, 1, 0)];
-    pieces.forEach(([x, z, ry], i) => {
-      const sx = 0.019 + rand() * 0.005, sy = 0.012 + rand() * 0.003, sz = 0.014 + rand() * 0.003;
-      const geo = chunk(i * 1.7, sx, sy, sz, searDirs[i]);
-      const before = specksTop.length;
-      const m = new T.Matrix4().compose(new V3(x, Y0 + sy * 0.62 + 0.004, z), new T.Quaternion().setFromEuler(new T.Euler((rand() - 0.5) * 0.25, ry, (rand() - 0.5) * 0.2)), new V3(1, 1, 1));
-      chickenGeos.push(geo.applyMatrix4(m));
-      for (let k = before; k < specksTop.length; k++) specksTop[k].applyMatrix4(m);
-    });
-    mk(T.BufferGeometryUtils.mergeBufferGeometries(chickenGeos), chickenM, 0, 0, 0, dishSpin);
-    // sautéed spinach: glossy stems and wilted leaves tangled through the middle, oiled
-    const stemGeos = [];
-    for (let i = 0; i < 14; i++) {
-      const a = rand() * 6.28, r = rand() * 0.04, L = 0.025 + rand() * 0.03, d = rand() * 6.28;
-      const p0 = new V3(Math.cos(a) * r, Y0 + 0.004 + rand() * 0.01, Math.sin(a) * r);
-      let dd = d; const pts = [p0.clone()]; for (let k = 1; k < 6; k++) { dd += (rand() - 0.5) * 1.1; pts.push(pts[k - 1].clone().add(new V3(Math.cos(dd) * L / 5, (rand() - 0.4) * 0.003, Math.sin(dd) * L / 5))); }
-      const tg = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 24, 0.0014 + rand() * 0.001, 7, false);
-      const n = tg.attributes.position.count, col = new Float32Array(n * 3), base = mix3([0.22, 0.44, 0.12], [0.13, 0.3, 0.07], rand());
-      for (let k = 0; k < n; k++) col.set(base.map((x) => x * (0.8 + 0.3 * rand())), k * 3);
-      tg.setAttribute('color', new T.BufferAttribute(col, 3)); stemGeos.push(tg);
-    }
-    mk(T.BufferGeometryUtils.mergeBufferGeometries(stemGeos), phys({ color: '#ffffff', vertexColors: true, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.12, sheen: 0.3, sheenColor: new T.Color('#c8f0a0') }), 0, 0, 0, dishSpin);
-    const wil = spinachLeaves(40, () => { const a = rand() * 6.28, r = rand() * 0.058; return new T.Matrix4().compose(new V3(Math.cos(a) * r, Y0 + 0.004 + rand() * 0.012, Math.sin(a) * r), new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2 + (rand() - 0.5) * 1.0, rand() * 6.28, (rand() - 0.5) * 0.8, 'YXZ')), new V3(1, 1, 1).multiplyScalar(0.6 + rand() * 0.4)); }, true);
-    mk(wil.geo, wil.mat, 0, 0, 0, dishSpin).userData.leafAlpha = wil.alpha;
-    // olive oil and pan juices glistening on the plate
-    const oilT = draw(256, 256, (c, w2, h2) => { c.clearRect(0, 0, w2, h2); for (let i = 0; i < 55; i++) { const x = w2 * (0.15 + rand() * 0.7), y = h2 * (0.15 + rand() * 0.7), r = 4 + rand() * 16; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${140 + rand() * 30},${105 + rand() * 25},40,0.3)`); gr.addColorStop(1, 'rgba(120,80,20,0)'); c.fillStyle = gr; c.beginPath(); c.ellipse(x, y, r, r * (0.5 + rand() * 0.5), rand() * 3, 0, 7); c.fill(); } }, { srgb: true });
-    const oil = mk(new T.CircleGeometry(0.09, 48), phys({ map: oilT, transparent: true, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false, envMapIntensity: 1.2 }), 0, Y0 + 0.0006, 0, dishSpin, false); oil.rotation.x = -Math.PI / 2;
+    photoImg.src = 'img/recipe-chicken-spinach.jpg';
+    const specksTop = [];
     // sea-salt flakes and cracked pepper on the food and plate
     const salt = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), phys({ color: '#ffffff', roughness: 0.15, transmission: 0.4, thickness: 0.001, clearcoat: 1 }), 70);
     const pepper = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), std('#1a1410', 0.7), 90);
@@ -1131,6 +1139,7 @@ window.FrugioWorld = function (ctx) {
     const quad = new T.FullScreenQuad(null);
     const pass = new T.Pass();
     pass.needsSwap = true;
+    pass.depthTexture = nrt.depthTexture;
     // finer occlusion buffers on low-density screens, where stair-steps show most
     pass.setSize = (w2, h2) => { const sc = PR >= 1.5 ? 0.5 : 0.75; const W2 = Math.max(1, Math.floor(w2 * sc)), H2 = Math.max(1, Math.floor(h2 * sc)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
     pass.render = (r, writeBuffer, readBuffer) => {
@@ -1154,8 +1163,14 @@ window.FrugioWorld = function (ctx) {
   })();
   composer.addPass(aogi);
   const bokeh = new T.BokehPass(scene, cam, { focus: 2.5, aperture: 0, maxblur: 0.007 });
-  const bokehRender = bokeh.render.bind(bokeh);
-  bokeh.render = (...a) => { fx.forEach((o) => (o.userData.v = o.visible, o.visible = false)); bokehRender(...a); fx.forEach((o) => (o.visible = o.userData.v)); };
+  // depth of field reuses the depth buffer the occlusion pass already rendered (saves a full scene render per frame)
+  bokeh.materialBokeh.defines.DEPTH_PACKING = 0; bokeh.materialBokeh.needsUpdate = true;
+  bokeh.render = (r, writeBuffer, readBuffer) => {
+    bokeh.uniforms.tColor.value = readBuffer.texture; bokeh.uniforms.tDepth.value = aogi.depthTexture;
+    bokeh.uniforms.nearClip.value = cam.near; bokeh.uniforms.farClip.value = cam.far;
+    r.setRenderTarget(bokeh.renderToScreen ? null : writeBuffer); if (!bokeh.renderToScreen && bokeh.clear) r.clear();
+    bokeh.fsQuad.render(r);
+  };
   composer.addPass(bokeh);
   const bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.5, 0.6, 1.1);
   composer.addPass(bloom);
@@ -1230,7 +1245,8 @@ window.FrugioWorld = function (ctx) {
           #include <output_fragment>`);
     };
     stoneM.customProgramCacheKey = () => 'stone-planar-refl';
-    const setSize = (w2, h2) => rt.setSize(Math.max(2, Math.floor(w2 / 2)), Math.max(2, Math.floor(h2 / 2)));
+    const setSize = (w2, h2) => rt.setSize(Math.max(2, Math.floor(w2 / 3)), Math.max(2, Math.floor(h2 / 3))); // blurred in the shader anyway
+    let reflHide = null;
     const update = () => {
       // skip when the worktop is off screen
       pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
@@ -1250,10 +1266,11 @@ window.FrugioWorld = function (ctx) {
       q.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
       clip.multiplyScalar(2 / clip.dot(q));
       e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - 0.003; e[14] = clip.w;
-      counterTop.visible = false; fx.forEach((o) => { o.userData.rv = o.visible; o.visible = false; });
+      if (!reflHide) { reflHide = []; scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.transmission > 0) reflHide.push(o); }); }
+      counterTop.visible = false; fx.concat(reflHide).forEach((o) => { o.userData.rv = o.visible; o.visible = false; });
       R.shadowMap.needsUpdate = false;
       R.setRenderTarget(rt); R.clear(); R.render(scene, rCam); R.setRenderTarget(null);
-      counterTop.visible = true; fx.forEach((o) => { o.visible = o.userData.rv; });
+      counterTop.visible = true; fx.concat(reflHide).forEach((o) => { o.visible = o.userData.rv; });
     };
     return { update, setSize };
   })();
@@ -1262,6 +1279,13 @@ window.FrugioWorld = function (ctx) {
   fx.forEach((o) => aoHide.push(o));
   aoHide.push(gobo);
   scene.traverse((o) => { if (o.isMesh && !fx.includes(o) && !o.userData.leafAlpha && o.material && (o.material.alphaTest > 0 || o.material.alphaMap === blobA || o.material.alphaMap === rectA || o.material.transparent)) aoHide.push(o); if ((o.isSprite || o.isPoints) && !fx.includes(o)) aoHide.push(o); });
+
+  // everything inside the fridge (and on the inner side of the door): hidden while the door is shut,
+  // which removes it from every pass (main, occlusion, refraction, shadows) with no visible change
+  const interior = [];
+  { const bb = new T.Box3(), cc = new V3(); fridge.updateMatrixWorld(true); fridge.traverse((o) => { if (!(o.isMesh || o.isSprite)) return; bb.setFromObject(o); bb.getCenter(cc); if (cc.x > -0.345 && cc.x < 0.345 && cc.y > 0.1 && cc.y < 1.79 && cc.z > -0.33 && cc.z < 0.356) interior.push(o); }); }
+  let interiorHidden = false;
+  const setInterior = (hide) => { interiorHidden = hide; interior.forEach((o) => { if (hide) { o.userData.ih = o.visible; o.visible = false; } else if (o.userData.ih !== undefined) o.visible = o.userData.ih; }); shadowDirty = true; };
 
   // local reflection environment for chrome: one HDR cube capture of the kitchen from in front of the door, roughness-prefiltered
   const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && o.material === chrome) chromeMeshes.push(o); });
@@ -1348,6 +1372,8 @@ window.FrugioWorld = function (ctx) {
     if (floorBounce) floorBounce.intensity = dOpen * 0.9;
     inSpot.intensity = dOpen * 0.9; inFill.intensity = dOpen * 0.25; doorFill.intensity = dOpen * 0.5; spill.intensity = dOpen * 1.4;
     liner.emissiveIntensity = dOpen * 0.03;
+    const wantHide = v.door === 0 && dOpen < 0.002 && C.fly < 0.001;
+    if (wantHide !== interiorHidden) setInterior(wantHide);
     lightBar.material.color.setScalar(0.3 + dOpen * 3.2);
 
     // time & products
@@ -1396,7 +1422,7 @@ window.FrugioWorld = function (ctx) {
     dish.visible = grow > 0.001;
     if (dish.visible) {
       const s = grow < 1 ? 1 + 2.70158 * (grow - 1) ** 3 + 1.70158 * (grow - 1) ** 2 : 1; // back-out overshoot
-      dish.scale.setScalar(Math.max(0.001, s * 1.55)); dish.position.copy(orbit); dish.rotation.set(0.72, 0.25, 0); // tipped towards the camera
+      dish.scale.setScalar(Math.max(0.001, s * 1.3)); dish.position.copy(orbit); dish.rotation.set(0.72, 0.25, 0); // tipped towards the camera
       dishSpin.rotation.y += dt * 0.25;
     }
     dishKey.intensity = 1.7 * grow; dishRim.intensity = 3.0 * grow;
@@ -1450,10 +1476,19 @@ window.FrugioWorld = function (ctx) {
     canvas.style.cursor = hoverId ? 'pointer' : '';
 
     R.shadowMap.autoUpdate = false;
-    refl.update(); // mirrored worktop view (reuses last frame's shadow maps)
-    R.shadowMap.needsUpdate = true; // shadows once per frame, not per pass
-    if (++frameNo === 3) captureEnv();
-    composer.render(dt);
+    const moved = Math.abs(dOpen - (C.lastDoor === undefined ? -1 : C.lastDoor)) > 1e-4 || C.fly > 0.001 || dish.visible || phone.visible || PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
+    C.lastDoor = dOpen;
+    // under a fully opaque, blurred veil (HTML chapters) the 3D only needs a third of the frames
+    C.veilV = damp(C.veilV || 0, v.veil, 2.5, dt);
+    frameNo++;
+    const skip = !SNAP && frameNo > 4 && C.veilV > 0.97 && frameNo % 3 !== 0;
+    if (moved) shadowDirty = true;
+    if (frameNo === 3) captureEnv();
+    if (!skip) {
+      refl.update(); // mirrored worktop view (reuses the current shadow maps)
+      R.shadowMap.needsUpdate = shadowDirty; shadowDirty = false;
+      composer.render(dt);
+    }
     updateTags(v, tDay);
     requestAnimationFrame(frame);
   }
@@ -1485,9 +1520,9 @@ window.FrugioWorld = function (ctx) {
       el.style.pointerEvents = 'auto';
       el.style.setProperty('--c', it.col);
       const nEl = el.querySelector('.n'), eEl = el.querySelector('em');
-      if (nEl.textContent !== it.p.name) nEl.textContent = it.p.name;
-      if (eEl.textContent !== it.txt) eEl.textContent = it.txt;
-      const w = el.offsetWidth || 150, h = 32;
+      if (nEl.textContent !== it.p.name) { nEl.textContent = it.p.name; el._w = 0; }
+      if (eEl.textContent !== it.txt) { eEl.textContent = it.txt; el._w = 0; }
+      const w = el._w || (el._w = el.offsetWidth || 150), h = 32;
       let lift = 0;
       for (let tries = 0; tries < 6; tries++) { if (!tagRects.some((r) => Math.abs(r.x - it.x) < (r.w + w) / 2 + 6 && Math.abs(r.y - (it.y - lift)) < h)) break; lift += h + 2; }
       tagRects.push({ x: it.x, y: it.y - lift, w });
