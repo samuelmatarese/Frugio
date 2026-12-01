@@ -990,6 +990,7 @@ window.FrugioWorld = function (ctx) {
       // the sautéed greens: thin relief with stems standing a little proud of the leaves, oily and glossy
       const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 2, minSize: 14, detail: 0.004, inset: 1 });
       mk(greens, foodPhoto({ roughness: 0.42, clearcoat: 0.75, clearcoatRoughness: 0.15, emissiveIntensity: 0.36 }), 0, 0, 0, dishSpin);
+      applyDissolve(dishSpin, dishDis);
       shadowDirty = true;
     };
     photoImg.src = 'img/recipe-chicken-spinach.jpg';
@@ -1008,15 +1009,45 @@ window.FrugioWorld = function (ctx) {
   const dishRim = new T.SpotLight('#ffd8a8', 0, 1.6, 0.45, 1, 1.2);
   scene.add(dishKey, dishKey.target, dishRim, dishRim.target);
   dish.visible = false;
-  // steam and a little burst of sparks for the transformation
+  // ---- dissolve: an organic, height-swept reveal with a very thin warm edge, applied to the two ingredients
+  // (dissolving out, top first) and to the dish (building up, bottom first). Uses discard, so it works on every material.
+  const prodDis = { value: 0 }, dishDis = { value: 1 }, disBase = { value: 0 };
+  const DIS_GLSL = `
+    uniform float uDis; uniform float uDisY0;
+    varying vec3 vDisPos;
+    float dHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float dNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(dHash(i), dHash(i + vec3(1, 0, 0)), f.x), mix(dHash(i + vec3(0, 1, 0)), dHash(i + vec3(1, 1, 0)), f.x), f.y),
+                 mix(mix(dHash(i + vec3(0, 0, 1)), dHash(i + vec3(1, 0, 1)), f.x), mix(dHash(i + vec3(0, 1, 1)), dHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+  const applyDissolve = (root, uni) => root.traverse((o) => {
+    if (!o.isMesh) return;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+      if (!m || m.userData.dis) return;
+      m.userData.dis = true;
+      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+      m.onBeforeCompile = (sh, r) => {
+        if (prev) prev(sh, r);
+        sh.uniforms.uDis = uni; sh.uniforms.uDisY0 = disBase;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDisPos;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ndp = instanceMatrix * dp;\n#endif\nvDisPos = (modelMatrix * dp).xyz; }');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + DIS_GLSL)
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+            float disH = clamp((vDisPos.y - uDisY0) / 0.22, 0.0, 1.0);
+            float disKey = 0.5 * (0.65 * dNoise(vDisPos * 45.0) + 0.35 * dNoise(vDisPos * 140.0)) + 0.5 * (1.0 - disH);
+            if (uDis > 0.0005 && disKey < uDis * 1.02) discard;
+            float disEdge = (uDis > 0.0005 && uDis < 0.995) ? 1.0 - smoothstep(0.0, 0.025, disKey - uDis * 1.02) : 0.0;`);
+        if (sh.fragmentShader.includes('#include <emissivemap_fragment>'))
+          sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * disEdge * 1.6;');
+      };
+      m.customProgramCacheKey = () => prevKey() + '|dis';
+      m.needsUpdate = true;
+    });
+  });
+  applyDissolve(dishSpin, dishDis);
+
+  // steam rising from the plated dish
   const steam = [];
   for (let i = 0; i < 12; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: mistTexEarly(), color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); scene.add(s); fx.push(s); steam.push({ s, ph: rand(), x: (rand() - 0.5) * 0.08, z: (rand() - 0.5) * 0.08 }); }
-  const sparkN = 90, sparkPos = new Float32Array(sparkN * 3), sparkDir = [];
-  for (let i = 0; i < sparkN; i++) { const d = new V3(rand() - 0.5, rand() - 0.3, rand() - 0.5).normalize(); sparkDir.push(d.multiplyScalar(0.08 + rand() * 0.2)); }
-  const sparkGeo = new T.BufferGeometry(); sparkGeo.setAttribute('position', new T.BufferAttribute(sparkPos, 3));
-  const sparks = new T.Points(sparkGeo, new T.PointsMaterial({ size: 0.012, map: glowTex, color: new T.Color(3, 2.2, 1.1), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
-  scene.add(sparks); fx.push(sparks);
-  const poof = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: new T.Color(2.4, 2.0, 1.2), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); scene.add(poof); fx.push(poof);
 
   const bowlG = new T.Group(); bowlG.position.set(1.05, 0.932, -0.05); scene.add(bowlG);
   B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
@@ -1144,13 +1175,14 @@ window.FrugioWorld = function (ctx) {
     pass.setSize = (w2, h2) => { const sc = PR >= 1.5 ? 0.5 : 0.75; const W2 = Math.max(1, Math.floor(w2 * sc)), H2 = Math.max(1, Math.floor(h2 * sc)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
     pass.render = (r, writeBuffer, readBuffer) => {
       // 1) view-space normals + depth
-      aoHide.forEach((o) => { o.userData.av = o.visible; o.visible = false; });
+      const transient = prodDis.value > 0.001 || dishDis.value < 0.999 ? [dish, ...flyPair] : [];
+      aoHide.concat(transient).forEach((o) => { o.userData.av = o.visible; o.visible = false; });
       const bg = scene.background, cc = new T.Color(), ca = r.getClearAlpha(); r.getClearColor(cc);
       if (!swap) buildSwap();
       scene.background = null; swap.forEach(([o, m]) => { o.userData.sm = o.material; o.material = m; });
       r.setRenderTarget(nrt); r.setClearColor(0x7f7fff, 1); r.clear(); r.render(scene, cam);
       swap.forEach(([o]) => { o.material = o.userData.sm; }); scene.background = bg; r.setClearColor(cc, ca);
-      aoHide.forEach((o) => { o.visible = o.userData.av; });
+      aoHide.concat(transient).forEach((o) => { o.visible = o.userData.av; });
       common.near.value = cam.near; common.far.value = cam.far;
       // 2) occlusion + indirect, 3) edge-aware blur, 4) composite
       aoMat.uniforms.tColor.value = readBuffer.texture; quad.material = aoMat; r.setRenderTarget(art); quad.render(r);
@@ -1280,6 +1312,9 @@ window.FrugioWorld = function (ctx) {
   aoHide.push(gobo);
   scene.traverse((o) => { if (o.isMesh && !fx.includes(o) && !o.userData.leafAlpha && o.material && (o.material.alphaTest > 0 || o.material.alphaMap === blobA || o.material.alphaMap === rectA || o.material.transparent)) aoHide.push(o); if ((o.isSprite || o.isPoints) && !fx.includes(o)) aoHide.push(o); });
 
+  const flyPair = PRODUCTS.filter((p) => p.id === 'poulet' || p.id === 'spinat').map((p) => p.g);
+  flyPair.forEach((g) => applyDissolve(g, prodDis));
+
   // everything inside the fridge (and on the inner side of the door): hidden while the door is shut,
   // which removes it from every pass (main, occlusion, refraction, shadows) with no visible change
   const interior = [];
@@ -1380,11 +1415,15 @@ window.FrugioWorld = function (ctx) {
     if (S.playing && S.ch === 7) { S.day = Math.min(10, S.day + dt * 0.75); if (S.day >= 10) { S.playing = false; playIcon(); } timeUI(); }
     const tDay = S.ch === 7 ? S.day : 0;
     C.fly = damp(C.fly, v.fly, 1.8, dt);
-    // cooking transformation: ingredients spin up and spiral in, a warm burst, then the plated dish
+    // transformation, ~3 s on smooth curves: the two ingredients glide together and settle, dissolve from the top
+    // with a hairline warm edge, and the plated dish builds up from the plate, rising gently into place
     const cookT = v.cook || 0;
-    C.cook = cookT > C.cook ? Math.min(cookT, C.cook + dt / (reduce ? 0.6 : 2.4)) : Math.max(cookT, C.cook - dt / 0.8);
-    if (SNAP) C.cook = cookT;
-    const ck = C.cook, conv = sstep(0.0, 0.5, ck), vanish = sstep(0.38, 0.58, ck), grow = sstep(0.5, 1.0, ck);
+    C.cook = cookT > C.cook ? Math.min(cookT, C.cook + dt / (reduce ? 0.8 : 3.0)) : Math.max(cookT, C.cook - dt / 1.6);
+    if (SNAP) C.cook = window.__cook !== undefined ? window.__cook : cookT; // test hook: hold a frame of the transition
+    const ck = C.cook, conv = ease(sstep(0.0, 0.42, ck)), grow = sstep(0.42, 0.95, ck);
+    prodDis.value = sstep(0.28, 0.66, ck);
+    dishDis.value = 1 - sstep(0.42, 0.95, ck);
+    disBase.value = orbit.y - 0.1;
     PRODUCTS.forEach((p, i) => {
       const L = p.days - tDay, n = Math.floor(L + 1e-6);
       p.rotV = damp(p.rotV, clamp(-L / 4, 0, 1), 3, dt);
@@ -1393,7 +1432,7 @@ window.FrugioWorld = function (ctx) {
       if (v.tags === 'urgent' || v.tags === 'time') a = n <= 3 ? 1 : 0.35;
       if (v.tags === 'forgot') a = p.id === 'alt' ? 1 : 0;
       if (v.tags === 'rule') { const hit = S.ruleCat === 'crit' ? isCritical(p.cat) : p.cat === S.ruleCat; a = hit ? 1 : 0; col = isCritical(p.cat) ? '#eaa53f' : '#5fae7d'; }
-      if (v.fly && (p.id === 'poulet' || p.id === 'spinat')) a = 0.6;
+      if (v.fly && (p.id === 'poulet' || p.id === 'spinat')) a = 0; // no halos in the recipe sequence: the products speak for themselves
       if (p.out) a = 0;
       p.auraV = damp(p.auraV, a, 4, dt);
       const pulse = n <= 1 && !reduce ? 0.75 + 0.25 * Math.sin(elapsed * 4 + i) : 1;
@@ -1405,34 +1444,31 @@ window.FrugioWorld = function (ctx) {
       const fk = flying ? ease(clamp(C.fly, 0, 1)) : 0;
       p.g.position.copy(p.home);
       if (fk > 0.001) {
-        p.spinA = (p.spinA || 0) + dt * (0.6 + 16 * conv * conv);
-        p.orbA = (p.orbA || (p.id === 'poulet' ? 0 : Math.PI)) + dt * (0.45 + 7 * conv * conv);
-        const rad = 1 - conv;
-        tmp.set(orbit.x + Math.cos(p.orbA) * 0.13 * rad, orbit.y + (Math.sin(elapsed * 1.3 + i) * 0.02 + (p.id === 'poulet' ? 0.04 : -0.04)) * rad, orbit.z + Math.sin(p.orbA) * 0.1 * rad);
+        // hover side by side like products on a display turntable; slow, constant turn and a gentle float
+        const side = p.id === 'poulet' ? -1 : 1;
+        p.spinA = (p.spinA || side) + dt * 0.32 * (1 - 0.6 * conv);
+        tmp.set(orbit.x + side * lerp(0.135, 0.045, conv), orbit.y + Math.sin(elapsed * 0.9 + side) * 0.006 * (1 - conv) + lerp(side * 0.012, 0.01, conv), orbit.z + lerp(0, 0.02, conv));
         p.g.position.lerp(tmp, fk);
-        p.g.rotation.set((Math.sin(elapsed * 0.7 + i) * 0.35 + conv * p.spinA * 0.3) * fk, p.spinA * fk, 0.25 * fk);
+        p.g.rotation.set(0.38 * fk, p.spinA * fk, 0.06 * side * fk);
       } else p.g.rotation.set(0, 0, 0);
-      p.g.scale.setScalar(Math.max(0.0001, (1 + 0.45 * fk) * (1 - p.outT) * (flying ? 1 - vanish : 1)));
+      p.g.scale.setScalar(Math.max(0.0001, (1 + 0.2 * fk) * (1 - p.outT)));
       if ((fk > 0.05) !== !!p.flyOff) { p.flyOff = fk > 0.05; p.g.traverse((o) => { if (o.isMesh && o.material.alphaMap === blobA) o.visible = !p.flyOff; }); }
       p.g.position.y += p.out === 'eaten' ? p.outT * 0.12 : p.out === 'discarded' ? -p.outT * 0.05 : 0;
-      p.g.visible = p.outT < 0.99;
+      p.g.visible = p.outT < 0.99 && !(flying && prodDis.value > 0.995);
     });
 
-    // dish, burst, steam
-    dish.visible = grow > 0.001;
+    // dish: builds up while rising a centimetre and settling from 96 % to full size; lights fade in with it
+    dish.visible = dishDis.value < 0.999;
     if (dish.visible) {
-      const s = grow < 1 ? 1 + 2.70158 * (grow - 1) ** 3 + 1.70158 * (grow - 1) ** 2 : 1; // back-out overshoot
-      dish.scale.setScalar(Math.max(0.001, s * 1.3)); dish.position.copy(orbit); dish.rotation.set(0.72, 0.25, 0); // tipped towards the camera
-      dishSpin.rotation.y += dt * 0.25;
+      const ge = 1 - (1 - grow) ** 3; // ease-out, no overshoot
+      dish.scale.setScalar(1.3 * (0.96 + 0.04 * ge)); dish.position.set(orbit.x, orbit.y - 0.012 * (1 - ge), orbit.z); dish.rotation.set(0.72, 0.25, 0);
+      dishSpin.rotation.y += dt * 0.12;
     }
-    dishKey.intensity = 1.7 * grow; dishRim.intensity = 3.0 * grow;
+    const light = sstep(0.35, 1, ck);
+    dishKey.intensity = 1.7 * light; dishRim.intensity = 3.0 * light;
     dishKey.position.set(orbit.x - 0.28, orbit.y + 0.5, orbit.z + 0.42); dishKey.target.position.copy(orbit);
     dishRim.position.set(orbit.x + 0.15, orbit.y + 0.38, orbit.z - 0.4); dishRim.target.position.copy(orbit);
-    const burst = sstep(0.36, 0.85, ck), bw = Math.sin(Math.PI * burst);
-    poof.position.copy(orbit); poof.scale.setScalar(0.04 + 0.5 * burst); poof.material.opacity = bw * 0.55;
-    sparks.material.opacity = bw;
-    if (bw > 0.001) { for (let i = 0; i < sparkN; i++) { const d = sparkDir[i]; sparkPos[i * 3] = orbit.x + d.x * burst * 1.4; sparkPos[i * 3 + 1] = orbit.y + d.y * burst * 1.4 - burst * burst * 0.05; sparkPos[i * 3 + 2] = orbit.z + d.z * burst * 1.4; } sparkGeo.attributes.position.needsUpdate = true; }
-    steam.forEach((st, i) => { const t3 = (elapsed * 0.25 + st.ph) % 1; st.s.position.set(orbit.x + st.x + Math.sin(elapsed + i) * 0.01, orbit.y + 0.03 + t3 * 0.22, orbit.z + st.z); st.s.scale.setScalar(0.04 + t3 * 0.12); st.s.material.opacity = Math.sin(Math.PI * t3) * 0.16 * grow; });
+    steam.forEach((st, i) => { const t3 = (elapsed * 0.25 + st.ph) % 1; st.s.position.set(orbit.x + st.x + Math.sin(elapsed + i) * 0.01, orbit.y + 0.03 + t3 * 0.22, orbit.z + st.z); st.s.scale.setScalar(0.04 + t3 * 0.12); st.s.material.opacity = Math.sin(Math.PI * t3) * 0.14 * sstep(0.8, 1, ck); });
 
     // phone
     C.phone = damp(C.phone, v.phone, 2.6, dt);
