@@ -135,7 +135,10 @@ window.FrugioWorld = function (ctx) {
   const enamel = phys({ color: '#1a4d33', roughness: 1, roughnessMap: enamelR, normalMap: peelN, normalScale: new T.Vector2(0.1, 0.1), metalness: 0, clearcoat: 1, clearcoatRoughness: 0.55, clearcoatRoughnessMap: enamelR, clearcoatNormalMap: peelN, clearcoatNormalScale: new T.Vector2(0.18, 0.18), envMapIntensity: 0.2 });
 
   const brushed = (() => { const sf = surface(256, 256, (u, v) => ({ r: 0.1 + 0.16 * fbm(u, v, 128, 2, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 256, 256, 8, 0.25); return tx(sf.rough); })();
-  const chrome = std('#f2f2f0', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.9 });
+  // polished chrome: very low roughness with faint polishing marks and smudges; its reflections come from a
+  // cube-map capture of this kitchen (see captureEnv), so it mirrors the lamp, tiles and floor instead of a white studio
+  const chromeR = (() => { const sf = surface(256, 256, (u, v) => ({ r: 0.05 + 0.05 * fbm(u, v, 96, 2, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 256, 256, 6, 0.3); for (let k = 0; k < 3; k++) fingerprint(g, rand() * 256, rand() * 256, 30, rand() * 3, 0.5); scratches(g, 256, 256, 25, 0.25); return tx(sf.rough); })();
+  const chrome = std('#fbfbfa', 1, 1, { roughnessMap: chromeR, envMapIntensity: 1.0 });
 
   const smudgeR = (() => { const sf = surface(512, 512, (u, v) => ({ r: 0.03 + 0.03 * fbm(u, v, 6, 6, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 512, 512, 12, 0.18); for (let k = 0; k < 6; k++) fingerprint(g, rand() * 512, rand() * 512, 30, rand() * 3, 0.35); scratches(g, 512, 512, 30, 0.2); return tx(sf.rough); })();
   const glassMat = (o = {}) => phys(Object.assign({ color: '#ffffff', metalness: 0, roughness: 1, roughnessMap: smudgeR, transmission: 1, thickness: 0.006, ior: 1.5, envMapIntensity: 0.7, specularIntensity: 1 }, o));
@@ -289,9 +292,10 @@ window.FrugioWorld = function (ctx) {
   mk(new T.CircleGeometry(0.0655, 48), std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) })), 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
   contact(scene, 0.22, 0.22, 1.52, 0.922, -0.2, 0.6);
 
-  // leaf texture: ovate blade with pointed tip, midrib and arching secondary veins, quilted between them
+  // ---- basil leaves: ovate, strongly domed blades with wavy margins, midrib and arching veins.
+  // All leaves (and all stems) are merged into one mesh each; per-leaf age tints live in vertex colours.
   const LW = 0.052, LH = 0.064;
-  const halfW = (v) => 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), 0.78)), 0.7) * (1 - 0.1 * v) * (1 - 0.012 * Math.abs(Math.sin(v * 38)));
+  const halfW = (v) => 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), 0.78)), 0.7) * (1 - 0.1 * v) * (1 - 0.025 * Math.pow(Math.sin(v * 22), 2));
   const VEINS = [0.12, 0.28, 0.44, 0.6, 0.75];
   const veinDist = (u, v) => {
     const d = Math.abs(u - 0.5);
@@ -299,21 +303,33 @@ window.FrugioWorld = function (ctx) {
     for (const vi of VEINS) { const vv = vi + 0.55 * d + 1.4 * d * d; m = Math.min(m, Math.abs(v - vv) * 0.9 + Math.max(0, d - halfW(v) * 0.92)); }
     return m;
   };
-  const leafS = surface(256, 384, (u, v) => {
-    const vd = veinDist(u, v), vein = 1 - sstep(0.0, 0.007, vd), n = fbm(u, v, 6, 9, 3);
-    const edge = Math.abs(u - 0.5) / Math.max(1e-3, halfW(v));
-    let c = mix3([0.13, 0.36, 0.09], [0.2, 0.47, 0.13], clamp(0.5 + (n - 0.5) * 1.2 - edge * 0.25, 0, 1));
-    c = mix3(c, [0.32, 0.56, 0.2], vein * 0.35);
-    const quilt = sstep(0.0, 0.07, vd);
-    return { c, h: quilt * 0.8 - vein * 0.25 + n * 0.12, r: 0.3 + 0.12 * vein + 0.08 * n };
-  });
-  const leafAlpha = grayTex(256, 384, (u, v) => (Math.abs(u - 0.5) < halfW(v) ? 1 : 0));
-  const leafSet = pbr(leafS, 6);
-  [leafAlpha, leafSet.map, leafSet.normalMap, leafSet.roughnessMap].forEach((t2) => { t2.wrapS = t2.wrapT = T.ClampToEdgeWrapping; });
+  const leafTex = (damaged) => {
+    const spots = []; if (damaged) for (let i = 0; i < 4; i++) spots.push([0.32 + rand() * 0.36, 0.25 + rand() * 0.5, 0.012 + rand() * 0.022]);
+    const hole = damaged ? [0.66, 0.52, 0.05] : null;
+    const sf = surface(384, 576, (u, v) => {
+      const vd = veinDist(u, v), vein = 1 - sstep(0.0, 0.005, vd), n = fbm(u, v, 6, 9, 3), fine = fbm(u, v, 24, 36, 2);
+      const edge = Math.abs(u - 0.5) / Math.max(1e-3, halfW(v));
+      let c = mix3([0.1, 0.29, 0.07], [0.2, 0.45, 0.12], clamp(0.55 + (n - 0.5) * 1.3 + (fine - 0.5) * 0.4 - Math.pow(edge, 3) * 0.35, 0, 1));
+      c = mix3(c, [0.34, 0.58, 0.22], vein * 0.25);
+      let spot = 0;
+      for (const [sx, sy, sr] of spots) { const d = Math.hypot(u - sx, (v - sy) * 0.67); if (d < sr * 1.8) { const core = 1 - sstep(sr * 0.55, sr, d), halo = (1 - sstep(sr, sr * 1.8, d)) * (1 - core); c = mix3(c, [0.62, 0.6, 0.18], halo * 0.6); c = mix3(c, [0.36, 0.25, 0.1], core); spot = Math.max(spot, core); } }
+      if (hole) { const d = Math.hypot(u - hole[0], (v - hole[1]) * 0.67); const rim = (1 - sstep(hole[2], hole[2] * 1.5, d)); c = mix3(c, [0.45, 0.4, 0.15], rim * 0.7); }
+      const quilt = sstep(0.0, 0.07, vd);
+      return { c, h: quilt * 0.55 - vein * 0.18 + n * 0.1 + fine * 0.05, r: 0.36 + 0.1 * vein + 0.1 * n + spot * 0.35 };
+    });
+    const alpha = grayTex(384, 576, (u, v) => (Math.abs(u - 0.5) < halfW(v) && !(hole && Math.hypot(u - hole[0], (v - hole[1]) * 0.67) < hole[2] * (0.75 + 0.5 * vn(u * 40, v * 40, 40, 40))) ? 1 : 0));
+    const set = pbr(sf, 4);
+    [alpha, set.map, set.normalMap, set.roughnessMap].forEach((t2) => { t2.wrapS = t2.wrapT = T.ClampToEdgeWrapping; });
+    return { set, alpha };
+  };
   const addSSS = (mat, color, strength) => {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.sssColor = { value: new T.Color(color) }; sh.uniforms.sssStrength = { value: strength };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+      sh.fragmentShader = sh.fragmentShader
+        // underside of the blade: paler, bluish and matt, like real basil
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = diffuseColor.rgb * vec3(1.32, 1.25, 1.12) + vec3(0.02, 0.03, 0.03);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (!gl_FrontFacing) roughnessFactor = min(1.0, roughnessFactor + 0.3);')
+        .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         uniform vec3 sssColor; uniform float sssStrength;
         // fast translucency: light that enters the back of the blade and exits towards the viewer
         void RE_Direct_Leaf(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
@@ -326,48 +342,66 @@ window.FrugioWorld = function (ctx) {
         #undef RE_Direct
         #define RE_Direct RE_Direct_Leaf`);
     };
-    mat.customProgramCacheKey = () => 'leaf-sss';
+    mat.customProgramCacheKey = () => 'leaf-sss-2';
     return mat;
   };
-  const leafMats = ['#e6f2da', '#d4e8c2', '#eef8e2', '#c8deb4'].map((c) => addSSS(phys(Object.assign({ color: c, roughness: 1, alphaMap: leafAlpha, alphaTest: 0.5, side: T.DoubleSide, sheen: 0.35, sheenColor: new T.Color('#c8f0b0'), sheenRoughness: 0.4, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.35 }, leafSet, { normalScale: new T.Vector2(0.5, 0.5) })), '#c8ff7a', 1.0));
-  // blade geometry: domed across, drooping towards the tip, a slight twist and puckering
-  const leafGeo = (seed) => displace(new T.PlaneGeometry(LW, LH, 10, 18).translate(0, LH / 2, 0), (p) => {
+  const LEAF = [leafTex(false), leafTex(true)];
+  const leafMat = (t2) => addSSS(phys(Object.assign({ color: '#ffffff', vertexColors: true, roughness: 1, alphaMap: t2.alpha, alphaTest: 0.5, side: T.DoubleSide, sheen: 0.15, sheenColor: new T.Color('#a8dc80'), sheenRoughness: 0.6, envMapIntensity: 0.22 }, t2.set, { normalScale: new T.Vector2(0.35, 0.35) })), '#b4f562', 0.65);
+  const leafGeo = (seed) => displace(new T.PlaneGeometry(LW, LH, 12, 20).translate(0, LH / 2, 0), (p) => {
     const x = p.x / (LW / 2), y = p.y / LH;
-    p.z = -0.007 * x * x * (0.4 + y) - 0.013 * y * y + 0.004 * y + 0.0012 * (vn(x * 3 + seed, y * 5, 64, 64) - 0.5);
-    const tw = (seed % 1 - 0.5) * 0.5 * y; const z = p.z; p.z = z * Math.cos(tw) - p.x * Math.sin(tw) * 0.3; p.x = p.x + z * Math.sin(tw) * 0.3;
+    p.z = -0.0095 * x * x * (0.5 + y) - 0.012 * y * y + 0.005 * y + 0.0016 * Math.sin(y * 17 + seed * 9) * x * x + 0.001 * (vn(x * 3 + seed * 10, y * 5, 64, 64) - 0.5);
+    const tw = (seed % 1 - 0.5) * 0.6 * y; const z = p.z; p.z = z * Math.cos(tw) - p.x * Math.sin(tw) * 0.3; p.x = p.x + z * Math.sin(tw) * 0.3;
   });
-  const leafGeos = [0.13, 0.41, 0.77].map(leafGeo);
-  const stemM = phys({ color: '#5b8a3a', roughness: 0.5, sheen: 0.5, sheenColor: new T.Color('#c8f0b0') });
+  const leafGeos = [0.13, 0.41, 0.77, 0.29, 0.58].map(leafGeo);
+  const stemM = phys({ color: '#4a7a2e', roughness: 0.5, sheen: 0.15, sheenColor: new T.Color('#9fd07a') });
   const petGeo = new T.CylinderGeometry(0.0011, 0.0016, 1, 6).translate(0, 0.5, 0);
   const qUp = new V3(0, 1, 0);
-  for (let s = 0; s < 7; s++) {
-    const a = (s / 7) * Math.PI * 2 + rand() * 0.6, lean = 0.08 + rand() * 0.12, hgt = 0.095 + rand() * 0.075;
+  const tmpRoot = new T.Group();
+  const leafParts = [[], []], stemParts = [];
+  const addLeaf = (holder, tilt, sz, age, pl, damaged) => {
+    const pet = new T.Mesh(petGeo); pet.scale.set(1, Math.max(pl, 0.0015), 1); pet.rotation.x = -tilt * 0.8; holder.add(pet); stemParts.push(pet);
+    const leaf = new T.Mesh(leafGeos[Math.floor(rand() * leafGeos.length)]);
+    leaf.position.copy(new V3(0, Math.cos(tilt * 0.8), -Math.sin(tilt * 0.8)).multiplyScalar(pl));
+    leaf.rotation.set(-tilt, 0, (rand() - 0.5) * 0.5); leaf.scale.setScalar(sz);
+    holder.add(leaf);
+    // age tint: old leaves deeper and greyer, young ones brighter and more yellow-green
+    const j = (rand() - 0.5) * 0.1;
+    leaf.userData.tint = age < 0.33 ? [0.72 + j, 0.78 + j, 0.7 + j] : age < 0.75 ? [0.92 + j, 0.96 + j, 0.88 + j] : [1.12 + j, 1.18 + j, 0.82 + j];
+    (damaged ? leafParts[1] : leafParts[0]).push(leaf);
+  };
+  for (let s = 0; s < 8; s++) {
+    const a = (s / 8) * Math.PI * 2 + rand() * 0.6, lean = 0.08 + rand() * 0.12, hgt = 0.09 + rand() * 0.08;
     const base = new V3(Math.cos(a) * 0.018, 0.116, Math.sin(a) * 0.018);
     const out = new V3(Math.cos(a), 0, Math.sin(a));
     const curve = new T.CatmullRomCurve3([base, base.clone().add(new V3(0, hgt * 0.35, 0)).addScaledVector(out, lean * 0.15), base.clone().add(new V3(0, hgt * 0.7, 0)).addScaledVector(out, lean * 0.45), base.clone().add(new V3(0, hgt, 0)).addScaledVector(out, lean * 0.6)]);
-    mk(new T.TubeGeometry(curve, 24, 0.0024 - s * 0.0001, 6, false), stemM, 0, 0, 0, plant);
+    const tube = new T.Mesh(new T.TubeGeometry(curve, 24, 0.0024 - s * 0.0001, 6, false)); tmpRoot.add(tube); stemParts.push(tube);
     const nodes = 3 + (hgt > 0.14 ? 1 : 0);
     for (let n = 0; n <= nodes; n++) {
       const tN = n === nodes ? 1 : 0.22 + (n / nodes) * 0.72, top = n === nodes;
       const P = curve.getPointAt(tN), Tg = curve.getTangentAt(tN);
-      const node = new T.Group(); node.position.copy(P); node.quaternion.setFromUnitVectors(qUp, Tg); node.rotateY(n * Math.PI / 2 + s); plant.add(node);
-      const count = top ? 4 : 2;
-      for (let k = 0; k < count; k++) {
-        const holder = new T.Group(); holder.rotation.y = (k / count) * Math.PI * 2 + (rand() - 0.5) * 0.3; node.add(holder);
-        const tilt = top ? 0.25 + rand() * 0.25 : 0.95 + n * -0.08 + rand() * 0.3;
-        const sz = top ? 0.4 + rand() * 0.15 : (1.35 - (n / nodes) * 0.5) * (0.88 + rand() * 0.24);
-        const pl = top ? 0.003 : 0.012 * sz;
-        const pet = mk(petGeo, stemM, 0, 0, 0, holder); pet.scale.set(1, pl, 1); pet.rotation.x = -tilt * 0.8;
-        const leaf = new T.Mesh(leafGeos[(s + n + k) % 3], leafMats[top ? 2 : (s + k) % 4]);
-        leaf.castShadow = true; leaf.receiveShadow = true;
-        leaf.customDepthMaterial = undefined;
-        const tipDir = new V3(0, Math.cos(tilt * 0.8), -Math.sin(tilt * 0.8));
-        leaf.position.copy(tipDir.multiplyScalar(pl));
-        leaf.rotation.x = -tilt; leaf.scale.setScalar(sz);
-        holder.add(leaf);
+      const node = new T.Group(); node.position.copy(P); node.quaternion.setFromUnitVectors(qUp, Tg); node.rotateY(n * Math.PI / 2 + s); tmpRoot.add(node);
+      if (top) {
+        // growing tip: a tight cluster of young, upward-cupped leaves
+        for (let k = 0; k < 6; k++) { const h2 = new T.Group(); h2.rotation.y = (k / 6) * Math.PI * 2 + rand() * 0.4; node.add(h2); addLeaf(h2, k < 4 ? 0.3 + rand() * 0.2 : 0.08 + rand() * 0.1, k < 4 ? 0.38 + rand() * 0.12 : 0.22 + rand() * 0.06, 1, 0.002, false); }
+        continue;
       }
+      for (let k = 0; k < 2; k++) {
+        const holder = new T.Group(); holder.rotation.y = k * Math.PI + (rand() - 0.5) * 0.3; node.add(holder);
+        const age = n / nodes;
+        addLeaf(holder, 0.95 - n * 0.08 + rand() * 0.3, (1.38 - age * 0.5) * (0.86 + rand() * 0.26), age, 0.012 * (1.3 - age * 0.5), n === 0 && rand() < 0.4);
+      }
+      // side shoots in the leaf axils
+      if (n < nodes - 1) for (let k = 0; k < 2; k++) { const h2 = new T.Group(); h2.rotation.y = k * Math.PI + Math.PI / 2 + (rand() - 0.5) * 0.4; node.add(h2); addLeaf(h2, 0.55 + rand() * 0.2, 0.34 + rand() * 0.1, 1, 0.003, false); }
     }
   }
+  tmpRoot.updateMatrixWorld(true);
+  const bake = (meshes, withTint) => T.BufferGeometryUtils.mergeBufferGeometries(meshes.map((m) => {
+    const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    if (withTint) { const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set(m.userData.tint, i * 3); g.setAttribute('color', new T.BufferAttribute(col, 3)); }
+    return g;
+  }));
+  LEAF.forEach((t2, i) => { if (!leafParts[i].length) return; const m = mk(bake(leafParts[i], true), leafMat(t2), 0, 0, 0, plant); m.userData.leafAlpha = t2.alpha; });
+  mk(bake(stemParts, false), stemM, 0, 0, 0, plant);
 
   // pendant lamp, light cone, moon through a window
   const lampX = 1.25, lampY = 2.2;
@@ -443,8 +477,11 @@ window.FrugioWorld = function (ctx) {
   const gasketM = std('#26292a', 0.75, 0, { normalMap: peelN, normalScale: new T.Vector2(0.3, 0.3) });
   [[W / 2, 0.035, W - 0.05, 0.02], [W / 2, H - 0.05, W - 0.05, 0.02]].forEach(([x, y, w, h]) => mk(RB(w, h, 0.02, 0.008), gasketM, x, y, -0.006, pivot));
   [[0.025], [W - 0.025]].forEach(([x]) => mk(RB(0.02, H - 0.06, 0.02, 0.008), gasketM, x, H / 2, -0.006, pivot));
-  mk(new T.CylinderGeometry(0.013, 0.013, 0.62, 24), chrome, W - 0.055, 1.25, 0.115, pivot);
-  [0.98, 1.52].forEach((y) => mk(new T.CylinderGeometry(0.009, 0.011, 0.05, 16), chrome, W - 0.055, y, 0.09, pivot).rotation.x = Math.PI / 2);
+  // retro handle: a thick chrome bar with rounded ends on two flanged posts
+  mk(new T.CapsuleGeometry(0.0155, 0.58, 12, 32), chrome, W - 0.055, 1.25, 0.124, pivot);
+  [0.98, 1.52].forEach((y) => {
+    mk(lathe(smooth([[0, 0], [0.021, 0], [0.022, 0.003], [0.016, 0.008], [0.0105, 0.014], [0.0095, 0.054], [0, 0.054]], 20), 40), chrome, W - 0.055, y, 0.07, pivot).rotation.x = Math.PI / 2;
+  });
   // embossed chrome emblem
   (() => {
     const w = 512, h = 128, c = mkCanvas(w, h), g = c.getContext('2d');
@@ -794,6 +831,16 @@ window.FrugioWorld = function (ctx) {
     const nrt = new T.WebGLRenderTarget(2, 2, half); nrt.depthTexture = new T.DepthTexture(); nrt.depthTexture.type = T.UnsignedIntType;
     const art = new T.WebGLRenderTarget(2, 2, half), brt = new T.WebGLRenderTarget(2, 2, half);
     const normalMat = new T.MeshNormalMaterial({ side: T.DoubleSide });
+    // alpha-tested foliage writes its real silhouette into the normal/depth buffer
+    const leafNMs = new Map();
+    const leafNormal = (alpha) => {
+      if (!leafNMs.has(alpha)) leafNMs.set(alpha, new T.ShaderMaterial({ uniforms: { aMap: { value: alpha } }, side: T.DoubleSide,
+        vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv=uv; vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: 'uniform sampler2D aMap; varying vec2 vUv; varying vec3 vN; void main(){ if(texture2D(aMap,vUv).g<.5) discard; vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.); gl_FragColor=vec4(n*.5+.5,1.); }' }));
+      return leafNMs.get(alpha);
+    };
+    let swap = null;
+    const buildSwap = () => { swap = []; scene.traverse((o) => { if (!o.isMesh || aoHide.includes(o)) return; const m = o.material; swap.push([o, Array.isArray(m) ? m.map((x) => (x.visible === false ? x : normalMat)) : o.userData.leafAlpha ? leafNormal(o.userData.leafAlpha) : normalMat]); }); };
     const common = { tDepth: { value: nrt.depthTexture }, near: { value: cam.near }, far: { value: cam.far }, res: { value: new T.Vector2(2, 2) } };
     const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
     const aoMat = new T.ShaderMaterial({
@@ -855,9 +902,10 @@ window.FrugioWorld = function (ctx) {
       // 1) view-space normals + depth
       aoHide.forEach((o) => { o.userData.av = o.visible; o.visible = false; });
       const bg = scene.background, cc = new T.Color(), ca = r.getClearAlpha(); r.getClearColor(cc);
-      scene.background = null; scene.overrideMaterial = normalMat;
+      if (!swap) buildSwap();
+      scene.background = null; swap.forEach(([o, m]) => { o.userData.sm = o.material; o.material = m; });
       r.setRenderTarget(nrt); r.setClearColor(0x7f7fff, 1); r.clear(); r.render(scene, cam);
-      scene.overrideMaterial = null; scene.background = bg; r.setClearColor(cc, ca);
+      swap.forEach(([o]) => { o.material = o.userData.sm; }); scene.background = bg; r.setClearColor(cc, ca);
       aoHide.forEach((o) => { o.visible = o.userData.av; });
       common.near.value = cam.near; common.far.value = cam.far;
       // 2) occlusion + indirect, 3) edge-aware blur, 4) composite
@@ -975,7 +1023,18 @@ window.FrugioWorld = function (ctx) {
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
   fx.forEach((o) => aoHide.push(o));
   aoHide.push(gobo);
-  scene.traverse((o) => { if (o.isMesh && !fx.includes(o) && o.material && (o.material.alphaTest > 0 || o.material.alphaMap === blobA || o.material.alphaMap === rectA || o.material.transparent)) aoHide.push(o); if ((o.isSprite || o.isPoints) && !fx.includes(o)) aoHide.push(o); });
+  scene.traverse((o) => { if (o.isMesh && !fx.includes(o) && !o.userData.leafAlpha && o.material && (o.material.alphaTest > 0 || o.material.alphaMap === blobA || o.material.alphaMap === rectA || o.material.transparent)) aoHide.push(o); if ((o.isSprite || o.isPoints) && !fx.includes(o)) aoHide.push(o); });
+
+  // local reflection environment for chrome: one HDR cube capture of the kitchen from in front of the door, roughness-prefiltered
+  const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && o.material === chrome) chromeMeshes.push(o); });
+  function captureEnv() {
+    const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.set(0.3, 1.25, 0.95); scene.add(cc3);
+    const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
+    R.shadowMap.needsUpdate = true; cc3.update(R, scene);
+    hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
+    chrome.envMap = pm.fromCubemap(rt3.texture).texture; chrome.needsUpdate = true;
+  }
 
   // ------------------------------------------------------------------ state & loop
   const C = { pos: cam.position.clone(), tgt: new V3(0.2, 1, 0), door: 0, phone: 0, fly: 0, fov: 34, px: 0, py: 0, ap: 0, focus: 3 };
@@ -1012,6 +1071,7 @@ window.FrugioWorld = function (ctx) {
   const orbit = new V3(0.42, 1.12, 0.92);
   const ROT = new T.Color('#6b5d45');
   let last = performance.now(), elapsed = 0, ftAcc = 0, ftN = 0;
+  let frameNo = 0;
   const tagRects = [];
   function frame(now) {
     if (SNAP) window.__frames = (window.__frames || 0) + 1, window.__dbg = { cam: cam.position.toArray().map((x) => +x.toFixed(2)), goal: goal.pos.toArray().map((x) => +x.toFixed(2)), ch: S.ch, step: S.step };
@@ -1128,6 +1188,7 @@ window.FrugioWorld = function (ctx) {
     R.shadowMap.autoUpdate = false;
     refl.update(); // mirrored worktop view (reuses last frame's shadow maps)
     R.shadowMap.needsUpdate = true; // shadows once per frame, not per pass
+    if (++frameNo === 3) captureEnv();
     composer.render(dt);
     updateTags(v, tDay);
     requestAnimationFrame(frame);
