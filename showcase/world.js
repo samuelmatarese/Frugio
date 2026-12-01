@@ -670,6 +670,7 @@ window.FrugioWorld = function (ctx) {
   const foil = (color) => std(color, 1, 0.85, { roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.8 });
   // spinach leaves: spoon-shaped blades with a long stalk, blistered (savoy) surface, glossy dark green
   let spinachTex = null;
+  let padTex = null, padSet = null;
   const spinachLeaves = (count, place, wilted = false) => {
     if (!spinachTex) {
       const half = (v) => (v < 0.22 ? 0.035 + v * 0.1 : 0.5 * Math.pow(Math.sin(Math.PI * clamp((v - 0.2) / 0.8, 0, 1) ** 0.75), 0.55));
@@ -718,22 +719,104 @@ window.FrugioWorld = function (ctx) {
       return h + 0.02;
     },
     tray(g, kind) {
-      const w = kind === 'lachs' ? 0.16 : 0.19, d = kind === 'lachs' ? 0.11 : 0.13;
-      mk(RB(w, 0.03, d, 0.008), plastic({ color: kind === 'lachs' ? '#f1eee6' : '#1d201d', roughness: 0.4 }), 0, 0.015, 0, g);
-      if (kind === 'lachs') {
-        const st = label(256, 128, (c, w2, h2) => { c.fillStyle = '#ee8648'; c.fillRect(0, 0, w2, h2); c.strokeStyle = 'rgba(255,238,222,.8)'; c.lineWidth = 5; for (let i = -10; i < 20; i++) { c.beginPath(); c.moveTo(i * 22, 0); c.quadraticCurveTo(i * 22 + 20, h2 / 2, i * 22 + 8, h2); c.stroke(); } });
-        mk(RB(w - 0.035, 0.02, d - 0.035, 0.008), foodMat(phys({ color: '#ffffff', map: st, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25, normalMap: meatSet.normalMap, normalScale: new T.Vector2(0.4, 0.4) })), 0, 0.032, 0, g);
-      } else {
-        [-1, 1].forEach((s) => {
-          const geo = displace(new T.SphereGeometry(0.04, 40, 24), (p) => { const n = vn(p.x * 60 + 10, p.z * 60 + s * 5, 256, 256) - 0.5; p.multiplyScalar(1 + n * 0.18); });
-          const m = mk(geo, foodMat(phys(Object.assign({ color: '#ffffff', clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: new T.Color('#ffd8cc') }, meatSet, { normalScale: new T.Vector2(0.7, 0.7) }))), s * 0.042, 0.03, s * 0.01, g);
-          m.scale.set(1.15, 0.32, 0.72); m.rotation.y = s * 0.3;
+      // a deep-drawn (thermoformed) meat tray: rounded-rectangle tub with sloped walls and a sealing flange,
+      // an absorbent pad, the meat lying inside, a lidding film sealed onto the flange and a scale-printed label
+      const fish = kind === 'lachs';
+      const A0 = fish ? 0.06 : 0.071, B0 = fish ? 0.037 : 0.043, RC = 0.011, DEP = 0.027;
+      // profile across the tray wall: [offset from the bottom outline (or scale to the centre if k), height]
+      const prof = [{ k: 0, y: 0.0012 }, { k: 0.85, y: 0.0012 }, { o: -0.002, y: 0.0012 }, { o: 0.0015, y: 0.0028 }, { o: 0.0105, y: DEP - 0.004 }, { o: 0.0125, y: DEP - 0.0005 },
+        { o: 0.0145, y: DEP }, { o: 0.0215, y: DEP }, { o: 0.0228, y: DEP - 0.0012 }, { o: 0.0232, y: DEP - 0.0035 }];
+      const PER = 96; // samples around the rounded rectangle
+      const rim = (t, o, out) => {
+        // point on the rounded rectangle (half sizes A0, B0, corner radius RC) grown by o, plus its outward normal
+        const a = A0 - RC, b = B0 - RC, L = 4 * a + 4 * b + 2 * Math.PI * RC; let d = t * L;
+        const seg = [[2 * b, (q) => [a, -b + q, 1, 0]], [Math.PI * RC / 2, (q) => { const ang = q / RC; return [a, b, Math.cos(ang), Math.sin(ang)]; }], [2 * a, (q) => [a - q, b, 0, 1]], [Math.PI * RC / 2, (q) => { const ang = Math.PI / 2 + q / RC; return [-a, b, Math.cos(ang), Math.sin(ang)]; }],
+          [2 * b, (q) => [-a, b - q, -1, 0]], [Math.PI * RC / 2, (q) => { const ang = Math.PI + q / RC; return [-a, -b, Math.cos(ang), Math.sin(ang)]; }], [2 * a, (q) => [-a + q, -b, 0, -1]], [Math.PI * RC / 2, (q) => { const ang = 1.5 * Math.PI + q / RC; return [a, -b, Math.cos(ang), Math.sin(ang)]; }]];
+        for (const [len, f] of seg) { if (d <= len + 1e-9) { const [cx, cz, nx, nz] = f(Math.min(d, len)); return out.set(cx + nx * (RC + o), 0, cz + nz * (RC + o)); } d -= len; }
+        return out.set(a + RC + o, 0, -b);
+      };
+      const pos = [], uvs = [], idx = [], tmpP = new V3();
+      for (let i = 0; i <= PER; i++) {
+        const t = i / PER;
+        prof.forEach((pp, j) => {
+          if (pp.k !== undefined) { rim(t, 0, tmpP); tmpP.multiplyScalar(pp.k); } else rim(t, pp.o, tmpP);
+          let y = pp.y;
+          // stiffening ribs pressed into the floor of the tray
+          if (pp.k !== undefined && pp.k > 0) y += 0.0006 * Math.sin(tmpP.x * 260);
+          pos.push(tmpP.x, y, tmpP.z); uvs.push(t * 6, j / (prof.length - 1));
         });
       }
-      mk(new T.BoxGeometry(w - 0.002, 0.0015, d - 0.002), filmMat(), 0, 0.047, 0, g, false);
-      const st = label(256, 160, (c, w2, h2) => { c.fillStyle = '#fbf8f0'; c.fillRect(0, 0, w2, h2); c.fillStyle = kind === 'lachs' ? '#1b5f8a' : '#b3261e'; c.fillRect(0, 0, w2, 40); c.fillStyle = '#1c2621'; c.font = `800 44px ${FONT}`; c.fillText(kind === 'lachs' ? 'Lachs' : 'Poulet', 18, 100); c.font = `600 24px ${FONT}`; c.fillText('zu verbrauchen bis', 18, 138); for (let i = 0; i < 26; i++) c.fillRect(150 + i * 3.6, 60, rand() > 0.5 ? 2 : 1, 26); });
-      const s = mk(new T.PlaneGeometry(0.062, 0.039), std('#fff', 0.5, 0, { map: st, normalMap: paperN, normalScale: new T.Vector2(0.2, 0.2) }), w / 2 - 0.045, 0.0485, d / 2 - 0.03, g, false); s.rotation.x = -Math.PI / 2;
-      return 0.05;
+      const NP = prof.length;
+      for (let i = 0; i < PER; i++) for (let j = 0; j < NP - 1; j++) { const a = i * NP + j, b = a + NP; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      const trayGeo = new T.BufferGeometry();
+      trayGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); trayGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); trayGeo.setIndex(idx); trayGeo.computeVertexNormals();
+      const trayM = phys({ color: fish ? '#e9ece8' : '#121513', roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.12, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.03, 0.03) });
+      mk(trayGeo, trayM, 0, 0, 0, g);
+      // absorbent pad: quilted white fleece under the meat, slightly soaked pink at the edges of the fillets
+      if (!padTex) {
+        padTex = surface(256, 256, (u, v) => {
+          const q = Math.abs(((u * 10 + v * 10) % 1) - 0.5) < 0.04 || Math.abs(((u * 10 - v * 10 + 50) % 1) - 0.5) < 0.04 ? 1 : 0;
+          const n = fbm(u, v, 24, 24, 3), soak = sstep(0.55, 0.8, fbm(u, v, 3, 3, 3));
+          return { c: mix3([0.95 - n * 0.04, 0.94 - n * 0.04, 0.92 - n * 0.04], [0.93, 0.78, 0.76], soak * 0.55), h: n * 0.4 - q * 0.8, r: 0.85 };
+        });
+        padSet = pbr(padTex, 4);
+      }
+      mk(RB(A0 * 2 - 0.018, 0.003, B0 * 2 - 0.012, 0.0014), std('#ffffff', 1, 0, Object.assign({}, padSet, { normalScale: new T.Vector2(0.6, 0.6) })), 0, 0.0028, 0, g, false);
+      if (fish) {
+        const st = label(256, 128, (c, w2, h2) => { c.fillStyle = '#ee8648'; c.fillRect(0, 0, w2, h2); c.strokeStyle = 'rgba(255,238,222,.8)'; c.lineWidth = 5; for (let i = -10; i < 20; i++) { c.beginPath(); c.moveTo(i * 22, 0); c.quadraticCurveTo(i * 22 + 20, h2 / 2, i * 22 + 8, h2); c.stroke(); } });
+        mk(RB(A0 * 2 - 0.04, 0.016, B0 * 2 - 0.03, 0.007), foodMat(phys({ color: '#ffffff', map: st, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25, normalMap: meatSet.normalMap, normalScale: new T.Vector2(0.4, 0.4) })), 0, 0.0125, 0, g);
+      } else {
+        // two raw breast fillets: teardrop shaped, thick at the round end, thin and pointed at the other,
+        // flat where they rest on the pad, the grain (texture v) running along their length
+        const filletM = foodMat(phys(Object.assign({}, meatSet, { color: '#ffd9cf', roughness: 1, clearcoat: 0.75, clearcoatRoughness: 0.32, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new T.Color('#ffd2c4'), normalScale: new T.Vector2(0.55, 0.55) })));
+        [[-1, 0.124, 0.047], [1, 0.118, 0.044]].forEach(([sd, len, wid]) => {
+          const geo = displace(new T.SphereGeometry(1, 56, 32).rotateZ(Math.PI / 2), (p) => {
+            const x = clamp(p.x, -1, 1), sx = (x + 1) / 2; // 0 at the pointed end, 1 at the round end
+            let y = p.y * (0.25 + 0.75 * Math.pow(sx, 0.6)) * (p.y < 0 ? 0.25 : 1);
+            const z = p.z * (0.35 + 0.65 * Math.pow(sx, 0.45));
+            const n = vn(p.x * 3 + sd * 7 + 20, p.z * 3 + 20, 64, 64) - 0.5;
+            p.set(x * len / 2, (y * 0.0148 + 0.0148 * 0.25) * (1 + n * 0.18), z * wid / 2 * (1 + n * 0.1) - 0.004 * x * x);
+          });
+          const m = mk(geo, filletM, sd * 0.002, 0.0042, sd * 0.0195, g);
+          m.rotation.y = sd > 0 ? Math.PI + 0.12 : -0.1; // laid head to tail, the way they are packed
+        });
+      }
+      // lidding film: sealed flat on the flange, sagging a little over the opening, with fine creases near the seal
+      // built on the tray's own outline (rings shrinking to the centre), so its corners follow the rounded flange
+      const RINGS = [1, 0.97, 0.94, 0.9, 0.84, 0.75, 0.62, 0.46, 0.28, 0.1, 0];
+      const fp = [], fu = [], fi = [];
+      for (let i = 0; i <= PER; i++) RINGS.forEach((k) => {
+        rim(i / PER, 0.0215, tmpP); tmpP.multiplyScalar(k);
+        const edge = Math.min(A0 + 0.0125 - Math.abs(tmpP.x), B0 + 0.0125 - Math.abs(tmpP.z));
+        const sag = edge > 0 ? Math.min(1, edge / 0.02) * 0.0016 : 0;
+        const crease = edge > 0 ? Math.exp(-edge / 0.006) * 0.0004 * Math.sin(tmpP.x * 900 + tmpP.z * 340) : 0;
+        fp.push(tmpP.x, DEP + 0.0004 - sag + crease, tmpP.z); fu.push(0.5 + tmpP.x / 0.2, 0.5 + tmpP.z / 0.2);
+      });
+      for (let i = 0; i < PER; i++) for (let j = 0; j < RINGS.length - 1; j++) { const a = i * RINGS.length + j, b = a + RINGS.length; fi.push(a, a + 1, b, b, a + 1, b + 1); }
+      const film = new T.BufferGeometry();
+      film.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); film.setAttribute('uv', new T.Float32BufferAttribute(fu, 2)); film.setIndex(fi); film.computeVertexNormals();
+      // fresh from the shop: only a light mist of condensation, not the heavy drops of the spinach bag
+      const lid = filmMat(); lid.normalScale.set(0.03, 0.03); lid.side = T.DoubleSide; lid.envMapIntensity = 0.45;
+      mk(film, lid, 0, 0, 0, g, false);
+      // the shop's scale label, stuck on the film
+      const days = fish ? 2 : 1;
+      const lab = label(512, 320, (c, w2, h2) => {
+        c.fillStyle = '#fbfaf5'; c.fillRect(0, 0, w2, h2);
+        c.fillStyle = fish ? '#1b5f8a' : '#b3261e'; c.fillRect(0, 0, w2, 58);
+        c.fillStyle = '#fff'; c.font = `800 34px ${FONT}`; c.fillText(fish ? 'Frischer Fisch' : 'Frisches Geflügel', 20, 41);
+        c.fillStyle = '#1c2621'; c.font = `800 52px ${FONT}`; c.fillText(fish ? 'Lachsfilet' : 'Pouletbrust', 20, 116);
+        c.font = `500 24px ${FONT}`; c.fillText(fish ? 'Norwegen · 1 Stück · gekühlt' : 'Schweiz · 2 Stück · gekühlt', 20, 150);
+        c.fillStyle = '#5c655f'; c.font = `500 20px ${FONT}`;
+        c.fillText('Gewicht', 20, 196); c.fillText('Fr./kg', 160, 196); c.fillText('zu verbrauchen bis', 290, 196);
+        c.fillStyle = '#1c2621'; c.font = `700 28px ${FONT}`;
+        c.fillText(fish ? '0.248 kg' : '0.352 kg', 20, 230); c.fillText(fish ? '39.00' : '32.50', 160, 230); c.fillText(`0${days}.12.`, 290, 230);
+        c.fillStyle = '#f1d23a'; c.fillRect(290, 250, 202, 54); c.fillStyle = '#1c2621'; c.font = `500 20px ${FONT}`; c.fillText('Preis Fr.', 302, 284); c.font = `800 34px ${FONT}`; c.fillText(fish ? '9.65' : '11.45', 395, 287);
+        for (let i = 0, x = 20; x < 260; i++) { const bw = 1 + Math.floor(rand() * 3); if (i % 2 === 0) c.fillRect(x, 252, bw, 42); x += bw + 1; }
+        c.font = `500 14px 'JetBrains Mono', ui-monospace, monospace`; c.fillText('7 612345 004127', 40, 312);
+      });
+      const st = mk(new T.PlaneGeometry(0.074, 0.046), std('#fff', 0.55, 0, { map: lab, normalMap: paperN, normalScale: new T.Vector2(0.15, 0.15) }), A0 - 0.022, DEP + 0.0009, B0 - 0.012, g, false);
+      st.rotation.x = -Math.PI / 2; st.rotation.z = 0.04;
+      return 0.04;
     },
     lasagne(g) {
       // a cut portion in a glass box: layered sides (ragù with mince, pasta, béchamel), a browned bubbly cheese top
