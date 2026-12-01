@@ -671,6 +671,7 @@ window.FrugioWorld = function (ctx) {
   // spinach leaves: spoon-shaped blades with a long stalk, blistered (savoy) surface, glossy dark green
   let spinachTex = null;
   let padTex = null, padSet = null;
+  let eggBase = null, eggN = null, eggR = null;
   const spinachLeaves = (count, place, wilted = false) => {
     if (!spinachTex) {
       const half = (v) => (v < 0.22 ? 0.035 + v * 0.1 : 0.5 * Math.pow(Math.sin(Math.PI * clamp((v - 0.2) / 0.8, 0, 1) ** 0.75), 0.55));
@@ -1039,10 +1040,38 @@ window.FrugioWorld = function (ctx) {
       return 0.24;
     },
     eggs(g) {
-      const prof = []; for (let i = 0; i <= 28; i++) { const a = (i / 28) * Math.PI; prof.push([Math.sin(a) * 0.021 * (1 + 0.13 * Math.cos(a)), (1 - Math.cos(a)) * 0.028]); }
-      const geo = lathe(prof, 32);
-      for (let i = 0; i < 6; i++) mk(geo, foodMat(std('#ffffff', 1, 0, Object.assign({}, eggSet, { normalScale: new T.Vector2(0.3, 0.3) }))), (i - 2.5) * 0.05, 0, 0, g).rotation.y = i;
-      return 0.06;
+      // a moulded egg holder from the door, six eggs standing pointed end down, each a little different:
+      // brown shades and one white egg, fine pores and freckles, a faded ink stamp on some
+      const holderM = plastic({ color: '#f3f1ea', roughness: 0.35, clearcoat: 0.3, side: T.DoubleSide });
+      const cupGeo = lathe([[0.0, 0.003], [0.012, 0.0035], [0.017, 0.0068], [0.0205, 0.0105], [0.0222, 0.0118], [0.0245, 0.0114], [0.029, 0.003], [0.029, 0.0005], [0.028, 0]], 40);
+      mk(RB(0.31, 0.004, 0.056, 0.002), holderM, 0, 0.002, 0, g);
+      if (!eggBase) {
+        eggBase = surface(256, 256, (u, v) => {
+          const pores = vn(u * 170, v * 75, 170, 75), fine = fbm(u, v, 40, 18, 3);
+          const freckle = vn(u * 110, v * 48, 110, 48) > 0.9 ? 1 : 0, mottle = fbm(u, v, 5, 3, 3);
+          const k = 0.93 + 0.07 * mottle - freckle * 0.1 - (pores > 0.9 ? 0.05 : 0);
+          return { c: [k, k * 0.985, k * 0.97], h: fine * 0.35 + (pores > 0.88 ? -0.6 : 0), r: 0.5 + 0.22 * fine + (mottle > 0.6 ? -0.12 : 0) };
+        });
+        eggN = tx(normalCanvas(eggBase.H, 256, 256, 1.6)); eggR = tx(eggBase.rough);
+      }
+      const tints = ['#c98d5d', '#d6a073', '#b87a4b', '#f2ede3', '#cf9566', '#c08353'];
+      for (let i = 0; i < 6; i++) {
+        const x = (i - 2.5) * 0.051;
+        mk(cupGeo, holderM, x, 0.002, 0, g);
+        // egg profile: narrow (pointed) at the bottom, broad at the top, slightly flattened sides
+        const H2 = 0.057 * (0.96 + rand() * 0.08), R2 = 0.0215 * (0.97 + rand() * 0.06), prof = [];
+        for (let j = 0; j <= 32; j++) { const a = (j / 32) * Math.PI; prof.push([Math.sin(a) * R2 * (1 - 0.12 * Math.cos(a)), (1 - Math.cos(a)) * H2 / 2]); }
+        // own colour map per egg: the shared detail plus, on some, a faded red stamp around the equator
+        const cv = mkCanvas(256, 256), c = cv.getContext('2d'); c.drawImage(eggBase.col, 0, 0);
+        if (i % 3 !== 1) {
+          c.save(); c.translate(128 + (rand() - 0.5) * 40, 150); c.scale(0.3, 0.75); c.rotate((rand() - 0.5) * 0.25); // u spans the full circumference: squeeze the print
+          c.globalAlpha = 0.4 + rand() * 0.25; c.fillStyle = '#b3242b'; c.font = `700 30px 'JetBrains Mono', ui-monospace, monospace`; c.textAlign = 'center';
+          c.fillText(`0-CH ${1200 + Math.floor(rand() * 7000)}`, 0, 0); c.font = `600 22px ${FONT}`; c.fillText('12.11.', 0, 28); c.restore();
+        }
+        const m = mk(lathe(prof, 40), foodMat(phys({ color: tints[i], map: tx(cv, { srgb: true }), roughnessMap: eggR, roughness: 1, normalMap: eggN, normalScale: new T.Vector2(0.35, 0.35), sheen: 0.25, sheenRoughness: 0.8, sheenColor: new T.Color(tints[i]) })), x, 0.0042, 0, g);
+        m.rotation.set((rand() - 0.5) * 0.08, (rand() - 0.5) * 1.2, (rand() - 0.5) * 0.08);
+      }
+      return 0.065;
     },
     butter(g) {
       const lab = label(256, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#e6c45a'); gr.addColorStop(1, '#b8902f'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = '#2e4a37'; c.font = `800 44px ${FONT}`; c.fillText('Butter', 50, 80); });
