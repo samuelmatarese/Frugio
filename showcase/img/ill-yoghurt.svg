@@ -1,0 +1,17 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="23.8333" height="26" viewBox="0 0 23.8333 26" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Illustration/joghurt">
+<g id="Rectangle">
+<use xlink:href="#stroke0_0_104" fill="white"/>
+<mask id="stroke1_0_104" fill="white">
+<use xlink:href="#stroke0_0_104"/>
+</mask>
+<path d="M7.58333 26H16.25C19.2415 26 21.6667 23.5749 21.6667 20.5833V4.33333C21.6667 3.73502 21.1816 3.25 20.5833 3.25H3.25C2.65169 3.25 2.16667 3.73503 2.16667 4.33333V20.5833C2.16667 23.5749 4.59179 26 7.58333 26Z" stroke-width="2.16667" stroke="#D9D1C2" mask="url(#stroke1_0_104)"/>
+</g>
+<rect id="Rectangle_2" x="2.16667" y="10.8333" width="19.5" height="8.66667" fill="#9CCC8C"/>
+<circle id="Ellipse" cx="11.9167" cy="15.1667" r="3.25" fill="white"/>
+<rect id="Rectangle_3" width="23.8333" height="4.33333" rx="2.16667" fill="#70AD6B"/>
+</g>
+<defs>
+<path id="stroke0_0_104" d="M2.16667 4.33333C2.16667 3.73503 2.65169 3.25 3.25 3.25H20.5833C21.1816 3.25 21.6667 3.73502 21.6667 4.33333V20.5833C21.6667 23.5749 19.2415 26 16.25 26H7.58333C4.59179 26 2.16667 23.5749 2.16667 20.5833V4.33333Z"/>
+</defs>
+</svg>

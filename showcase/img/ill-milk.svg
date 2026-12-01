@@ -1,0 +1,22 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="28" viewBox="0 0 16 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Illustration/milch">
+<path id="Rectangle" d="M5 1C5 0.447715 5.44772 0 6 0H10C10.5523 0 11 0.447715 11 1V3H5V1Z" fill="#D9D1C2"/>
+<g id="Rectangle_2">
+<path d="M2 5C2 3.89543 2.89543 3 4 3H12C13.1046 3 14 3.89543 14 5V9H2V5Z" fill="#E6E0D4"/>
+<mask id="stroke0_0_97" fill="white">
+<path d="M2 5C2 3.89543 2.89543 3 4 3H12C13.1046 3 14 3.89543 14 5V9H2V5Z"/>
+</mask>
+<path d="M14 9V5C14 3.89543 13.1046 3 12 3H4C2.89543 3 2 3.89543 2 5V9H14Z" stroke-width="2" stroke="#D1C9BA" mask="url(#stroke0_0_97)"/>
+</g>
+<g id="Rectangle_3">
+<path d="M2 8H14V26C14 27.1046 13.1046 28 12 28H4C2.89543 28 2 27.1046 2 26V8Z" fill="#FAF7F2"/>
+<mask id="stroke1_0_97" fill="white">
+<path d="M2 8H14V26C14 27.1046 13.1046 28 12 28H4C2.89543 28 2 27.1046 2 26V8Z"/>
+</mask>
+<path d="M2 8H14V26C14 27.1046 13.1046 28 12 28H4C2.89543 28 2 27.1046 2 26V8Z" stroke-width="2" stroke="#D1C9BA" mask="url(#stroke1_0_97)"/>
+</g>
+<path id="Rectangle_4" d="M10 8H14V26C14 27.1046 13.1046 28 12 28H10V8Z" fill="#E6E0D4"/>
+<rect id="Rectangle_5" x="4" y="13" width="6" height="7" rx="1.5" fill="#7DC79C"/>
+<circle id="Ellipse" cx="7" cy="16.5" r="1.5" fill="white"/>
+</g>
+</svg>

@@ -1,0 +1,485 @@
+// Frugio showcase: chapters, interactions and the real-time 3D kitchen.
+// Plain script (no build step). three.js r147 is loaded as UMD before this file.
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SNAP = /snap/.test(location.search); // test hook: settle animations fast on slow renderers
+
+  // ---------------------------------------------------------------- domain (mirrors src/domain)
+  const CRIT = ['meat', 'fish', 'dairy', 'readyMeals'];
+  const isCritical = (c) => CRIT.includes(c);
+  const CAT_DE = { meat: 'Fleisch & Geflügel', fish: 'Fisch', dairy: 'Milchprodukte & Eier', readyMeals: 'Fertiggerichte', vegetables: 'Gemüse', fruit: 'Früchte', sauces: 'Saucen', drinks: 'Getränke', other: 'Sonstiges' };
+  const LOC_DE = { fridge: 'Kühlschrank', freezer: 'Tiefkühler', pantry: 'Vorrat' };
+  // Subset of SHELF_LIFE in src/domain/shelfLife.ts
+  const SHELF = { meat: { fridge: [2, 'useBy'] }, dairy: { fridge: [7, 'bestBefore'], pantry: [90, 'bestBefore'] }, vegetables: { fridge: [7, 'bestBefore'] }, fruit: { pantry: [5, 'bestBefore'] }, other: { pantry: [180, 'bestBefore'] } };
+  const DAY0 = Date.UTC(2026, 10, 30, 12); // Monday, 30 Nov 2026
+  const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  const MO = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
+  const fmtDay = (d) => { const x = new Date(DAY0 + d * 864e5); return `${WD[x.getUTCDay()]}, ${x.getUTCDate()}. ${MO[x.getUTCMonth()]}`; };
+  const rel = (n) => (n < 0 ? (n === -1 ? 'seit gestern abgelaufen' : `seit ${-n} Tagen abgelaufen`) : n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`);
+  const freshColor = (n) => (n <= 1 ? '#f06b5c' : n <= 3 ? '#eaa53f' : '#5fae7d');
+
+  const PRODUCTS = [
+    { id: 'poulet', name: 'Pouletbrust', cat: 'meat', days: 1 },
+    { id: 'lachs', name: 'Lachsfilet', cat: 'fish', days: 2 },
+    { id: 'reste', name: 'Lasagne-Reste', cat: 'readyMeals', days: 2 },
+    { id: 'joghurt', name: 'Rahmjoghurt', cat: 'dairy', days: 4 },
+    { id: 'alt', name: 'Joghurt', cat: 'dairy', days: -3 },
+    { id: 'kaese', name: 'Gruyère', cat: 'dairy', days: 12 },
+    { id: 'pesto', name: 'Pesto', cat: 'sauces', days: 20 },
+    { id: 'spinat', name: 'Blattspinat', cat: 'vegetables', days: 1 },
+    { id: 'tomaten', name: 'Tomaten', cat: 'vegetables', days: 5 },
+    { id: 'aepfel', name: 'Äpfel', cat: 'fruit', days: 9 },
+    { id: 'rueebli', name: 'Rüebli', cat: 'vegetables', days: 8 },
+    { id: 'milch', name: 'Vollmilch', cat: 'dairy', days: 3 },
+    { id: 'saft', name: 'Orangensaft', cat: 'drinks', days: 6 },
+    { id: 'eier', name: 'Eier', cat: 'dairy', days: 14 },
+    { id: 'butter', name: 'Butter', cat: 'dairy', days: 18 },
+  ];
+  const P = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+
+  // ---------------------------------------------------------------- global presentation state
+  const S = {
+    ch: 0, step: 0,
+    day: 0, playing: false, eaten: 0, binned: 0,
+    ruleCat: 'crit', hover: null, open: null,
+    screen: 0, pointer: { x: 0, y: 0 },
+  };
+
+  // ---------------------------------------------------------------- chapters
+  const PH = [-1.25, 1.12, 0.95]; // phone position in the 3D kitchen
+  const fr = (o) => Object.assign({ f: [0, 1, 0.1], d: 2.5, yaw: 0.25, pitch: 0.06, shift: 0.32, door: 1, veil: 0, scrim: 1, tags: 'none', fly: 0, phone: 0, cook: 0, dof: 0.25 }, o);
+  const CH = [
+    { id: 'start', title: 'Start', views: [fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
+      notes: 'Kurz begrüssen. Frugio ist ein Prototyp: Er soll unsere Anforderungen mit echten Nutzenden testen, nicht in den App Store.' },
+    { id: 'problem', title: 'Problem', views: [
+        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0 }),
+        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3 }),
+        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1 })],
+      notes: '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick.' },
+    { id: 'idee', title: 'Idee', views: [
+        fr({ tags: 'urgent' }), fr({ tags: 'urgent', yaw: 0.34 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6 })],
+      notes: 'Drei Wege zu erfassen, ein gemeinsamer Ablauf: erfassen, prüfen, im Inventar sehen. Die Farbe zeigt, wie bald etwas abläuft.' },
+    { id: 'foto', title: 'Foto', html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: -0.5, pitch: 0.08, shift: 0, door: 0, veil: 1, scrim: 0 })),
+      notes: 'Die Edge Function schickt das Bild an Apertus und prüft die JSON-Antwort mit zod. Nicht-Lebensmittel wie Tragtasche oder Abwaschmittel fallen weg. Der Ablauf hier ist mit der Mock-KI nachgestellt.' },
+    { id: 'sprache', title: 'Sprache', html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, door: 0, veil: 1, scrim: 0 })),
+      notes: 'Schweizerdeutsch ist eine Qualitätsanforderung (Nr. 9). In Phase 5 vergleichen wir Audio direkt an Apertus mit der Spracherkennung des Handys.' },
+    { id: 'pruefen', title: 'Prüfen', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.2, yaw: 0.1, pitch: 0.06, shift: 0, veil: 1, scrim: 0 })),
+      notes: 'Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst.' },
+    { id: 'regel', title: 'Regel', views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, tags: 'rule' })],
+      notes: 'Sicherheit gehört nicht in ein Sprachmodell. isCritical() ist eine Zeile Code und mit Jest getestet. Die Datumsbegriffe folgen der LIV.' },
+    { id: 'zeit', title: 'Zeit', views: [fr({ d: 2.55, yaw: 0.3, pitch: 0.07, shift: 0.3, tags: 'time' })],
+      notes: 'Regler ziehen oder abspielen. Die Erinnerung kommt lokal über expo-notifications, ohne Server. Ein Schild antippen und austragen (Nr. 13).' },
+    { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
+      notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
+    { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, door: 0, phone: 1, dof: 1.4 })),
+      notes: 'Das sind Screenshots aus dem laufenden Prototyp (Development Build, Mock-Backend). Abnahmen auf den zwei Handys stehen noch aus.' },
+    { id: 'technik', title: 'Technik', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
+      notes: 'Keine kostenpflichtigen KI-APIs. Apertus über den Hochschulzugang zum CSCS, Supabase im Free Plan. Der Schlüssel liegt nur als Secret in der Edge Function.' },
+    { id: 'stand', title: 'Stand', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
+      notes: 'Ehrlich bleiben: vieles läuft mit Mock. Phase S bindet Supabase und die echte KI an, danach Testlauf (Phase 7).' },
+    { id: 'ende', title: 'Ende', views: [fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 })],
+      notes: 'Danke. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
+  ];
+  CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
+  const view = () => CH[S.ch].views[Math.min(S.step, CH[S.ch].views.length - 1)];
+
+  // ---------------------------------------------------------------- HUD & navigation
+  const prog = $('#prog');
+  prog.innerHTML = CH.map((c, i) => `<button data-i="${i}" aria-label="${esc(c.title)}"><i></i><span>${esc(c.title)}</span></button>`).join('');
+  prog.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(+b.dataset.i, 0); });
+  $('#next').onclick = () => next();
+  $('#prev').onclick = () => prev();
+
+  let hooksLeave = null;
+  function go(ci, si, dir = 1) {
+    ci = clamp(ci, 0, CH.length - 1);
+    const c = CH[ci];
+    si = clamp(si, 0, c.views.length - 1);
+    const changed = ci !== S.ch || !go.did;
+    if (changed && hooksLeave) { hooksLeave(); hooksLeave = null; }
+    const prevStep = changed ? -1 : S.step;
+    S.ch = ci; S.step = si; go.did = true;
+    c.el.dataset.step = si;
+    CH.forEach((x, i) => x.el.classList.toggle('on', i === ci));
+    $$('[data-s]', c.el).forEach((el) => el.classList.toggle('vis', +el.dataset.s <= si));
+    $$('#prog button').forEach((b, i) => { b.querySelector('i').style.width = i < ci ? '100%' : i === ci ? `${((si + 1) / c.views.length) * 100}%` : '0%'; });
+    $('#lbl').textContent = `${ci + 1} / ${CH.length} · ${c.title}`;
+    $('#notest').textContent = c.notes;
+    const v = view();
+    $('#veil').style.opacity = v.veil;
+    $('#scrim').style.opacity = v.scrim;
+    try { history.replaceState(null, '', `#${c.id}`); } catch (e) { /* sandboxed */ }
+    const h = HOOKS[c.id];
+    if (h) {
+      if (changed && h.enter) h.enter();
+      if (h.step) h.step(si, prevStep, dir);
+      if (changed && h.leave) hooksLeave = h.leave;
+    }
+  }
+  const next = () => { const c = CH[S.ch]; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < CH.length - 1) go(S.ch + 1, 0); };
+  const prev = () => { if (S.step > 0) go(S.ch, S.step - 1, -1); else if (S.ch > 0) go(S.ch - 1, CH[S.ch - 1].views.length - 1, -1); };
+
+  const typing = (t) => t && (t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName));
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (typing(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
+    const k = e.key;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(k)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k)) { e.preventDefault(); prev(); }
+    else if (k === 'Home') go(0, 0);
+    else if (k === 'End') go(CH.length - 1, 0);
+    else if (k === 'n' || k === 'N') $('#notes').classList.toggle('show');
+    else if (k === 'f' || k === 'F') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (er) { /* not allowed */ } }
+  });
+  let wheelAcc = 0, wheelLock = 0;
+  addEventListener('wheel', (e) => {
+    if (innerWidth <= 820) return;
+    for (let n = e.target; n && n !== document.body; n = n.parentElement) {
+      if (n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY)) {
+        if ((e.deltaY > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) || (e.deltaY < 0 && n.scrollTop > 0)) return;
+      }
+    }
+    const now = performance.now();
+    if (now < wheelLock) return;
+    wheelAcc += e.deltaY;
+    if (Math.abs(wheelAcc) > 70) { wheelAcc > 0 ? next() : prev(); wheelAcc = 0; wheelLock = now + 850; }
+  }, { passive: true });
+  let tx = 0, ty = 0;
+  addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchend', (e) => {
+    if (e.target.closest('input[type=range]')) return;
+    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) dx < 0 ? next() : prev();
+  }, { passive: true });
+  addEventListener('pointermove', (e) => { S.pointer.x = (e.clientX / innerWidth) * 2 - 1; S.pointer.y = (e.clientY / innerHeight) * 2 - 1; });
+
+  // ---------------------------------------------------------------- chapter hooks
+  let runId = 0;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const HOOKS = {};
+
+  // Problem: count up
+  HOOKS.problem = {
+    enter() {
+      const el = $('#cnt1'), t0 = performance.now();
+      const tick = (t) => { const k = ease(clamp((t - t0) / 1600, 0, 1)); el.textContent = (2.8 * k).toFixed(1).replace('.', ','); if (k < 1 && S.ch === 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    },
+  };
+
+  // Photo: receipt scan with streamed JSON
+  const RECEIPT = [
+    ['RINDSHACKFL. 500G', '7.95', { name: 'Rindshackfleisch 500 g', quantity: 1, category: 'meat', storageLocation: 'fridge' }],
+    ['RAHMJOG. NAT. 180G 2x1.40', '2.80', { name: 'Rahmjoghurt Nature', quantity: 2, category: 'dairy', storageLocation: 'fridge' }],
+    ['VOLLMILCH UHT 1L', '1.65', { name: 'Vollmilch UHT 1 l', quantity: 1, category: 'dairy', storageLocation: 'pantry' }],
+    ['RUEBLI 1KG', '2.20', { name: 'Rüebli 1 kg', quantity: 1, category: 'vegetables', storageLocation: 'fridge' }],
+    ['AKT. -20% RUEBLI', '-0.44', null],
+    ['GALA AEPFEL 4ST', '3.90', { name: 'Gala-Äpfel', quantity: 4, category: 'fruit', storageLocation: 'pantry' }],
+    ['SPAGHETTI 500G', '1.85', { name: 'Spaghetti 500 g', quantity: 1, category: 'other', storageLocation: 'pantry' }],
+    ['ABWASCHMITTEL 500ML', '2.95', null],
+    ['TRAGTASCHE', '0.50', null],
+  ];
+  const ILL = { meat: 'ill-minced-meat', dairy: 'ill-yoghurt', vegetables: 'ill-carrots', fruit: 'ill-apple', other: 'ill-box' };
+  const illFor = (p) => `img/${/milch/i.test(p.name) ? 'ill-milk' : /spinat/i.test(p.name) ? 'ill-spinach' : /toast/i.test(p.name) ? 'ill-toast' : /poulet/i.test(p.name) ? 'ill-chicken' : ILL[p.category] || 'ill-box'}.svg`;
+  const jsonHead = '{\n  "imageType": "receipt",\n  "retailer": "other",\n  "products": [\n';
+  const jsonTail = '  ],\n  "ignoredItems": ["Abwaschmittel", "Tragtasche"]\n}';
+  const jsonItem = (o) => `    { "name": "${o.name}", "quantity": ${o.quantity}, "category": "${o.category}", "storageLocation": "${o.storageLocation}" },\n`;
+  const hlJson = (s) => esc(s).replace(/(&quot;[^&]*?&quot;)(\s*:)?|(-?\d+(?:\.\d+)?)/g, (m, str, colon, num) => (str ? (colon ? `<span class="k">${str}</span>${colon}` : `<span class="s">${str}</span>`) : `<span class="n">${num}</span>`)).replace(/([{}\[\],])/g, '<span class="p">$1</span>');
+  const foto = { target: '', shown: 0, t0: 0, done: false };
+  function fotoReset() {
+    $('#rlines').innerHTML = RECEIPT.map((r, i) => `<div class="rl" data-i="${i}"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('');
+    $('#json').innerHTML = '<span class="caret"></span>';
+    $('#pcards').innerHTML = '';
+    $('#rtimer').textContent = '0.0 s';
+    $('#st-time').textContent = '0.0 s';
+    $('#beam').style.cssText = 'opacity:0;top:0;transition:none';
+    $('#rcpt').classList.remove('flat');
+    $('#aip').classList.remove('busy');
+    Object.assign(foto, { target: '', shown: 0, done: false });
+  }
+  function fotoType() {
+    if (S.ch !== 3) return;
+    if (foto.shown < foto.target.length) {
+      foto.shown = Math.min(foto.target.length, foto.shown + 4);
+      const pre = $('#json');
+      pre.innerHTML = hlJson(foto.target.slice(0, foto.shown)) + (foto.done && foto.shown >= foto.target.length ? '' : '<span class="caret"></span>');
+      pre.scrollTop = pre.scrollHeight;
+    }
+    if (!foto.done) { const s = ((performance.now() - foto.t0) / 1000).toFixed(1) + ' s'; $('#rtimer').textContent = s; $('#st-time').textContent = s; }
+    if (!foto.done || foto.shown < foto.target.length) requestAnimationFrame(fotoType);
+    else $('#json').innerHTML = hlJson(foto.target);
+  }
+  async function fotoScan() {
+    const id = ++runId;
+    fotoReset();
+    $('#rcpt').classList.add('flat');
+    $('#aip').classList.add('busy');
+    foto.t0 = performance.now();
+    foto.target = jsonHead;
+    requestAnimationFrame(fotoType);
+    await wait(500);
+    const rc = $('#rcpt'), beam = $('#beam');
+    const lines = $$('.rl[data-i]', rc);
+    const dur = reduce ? 1200 : 4200;
+    beam.style.cssText = `opacity:1;top:-30px;transition:top ${dur}ms linear`;
+    requestAnimationFrame(() => (beam.style.top = rc.clientHeight + 'px'));
+    const tStart = performance.now();
+    for (const ln of lines) {
+      const at = ((ln.offsetTop + 10) / rc.clientHeight) * dur;
+      await wait(Math.max(0, at - (performance.now() - tStart)));
+      if (id !== runId) return;
+      const r = RECEIPT[+ln.dataset.i];
+      if (r[2]) { ln.classList.add('hit'); foto.target += jsonItem(r[2]); } else ln.classList.add('skip');
+    }
+    await wait(500);
+    if (id !== runId) return;
+    foto.target = foto.target.replace(/,\n$/, '\n') + jsonTail;
+    foto.done = true;
+    beam.style.opacity = 0;
+    $('#aip').classList.remove('busy');
+    if (S.step < 2) setTimeout(() => { if (id === runId && S.ch === 3 && S.step === 1) go(3, 2); }, 900);
+  }
+  function fotoCards() {
+    $('#pcards').innerHTML = RECEIPT.filter((r) => r[2]).map((r) => r[2]).sort((a, b) => isCritical(b.category) - isCritical(a.category))
+      .map((p) => `<div class="pc ${isCritical(p.category) ? 'crit' : ''}"><img src="${illFor(p)}" alt=""><div><b>${esc(p.name)}${p.quantity > 1 ? `, ${p.quantity} Stk.` : ''}</b><span>${CAT_DE[p.category]} · ${LOC_DE[p.storageLocation]}</span></div>${isCritical(p.category) ? '<span class="warn" title="Heikles Lebensmittel">⚠</span>' : ''}</div>`).join('');
+  }
+  function fotoFinish() {
+    runId++;
+    $('#rcpt').classList.add('flat');
+    $$('.rl[data-i]').forEach((ln) => ln.classList.add(RECEIPT[+ln.dataset.i][2] ? 'hit' : 'skip'));
+    if (!foto.done) {
+      const t = foto.t0 ? ((performance.now() - foto.t0) / 1000).toFixed(1) : '4.7';
+      $('#rtimer').textContent = $('#st-time').textContent = t + ' s';
+    }
+    foto.target = jsonHead + RECEIPT.filter((r) => r[2]).map((r) => jsonItem(r[2])).join('').replace(/,\n$/, '\n') + jsonTail;
+    foto.shown = foto.target.length; foto.done = true;
+    $('#json').innerHTML = hlJson(foto.target);
+    $('#beam').style.opacity = 0;
+    $('#aip').classList.remove('busy');
+  }
+  HOOKS.foto = {
+    enter: fotoReset,
+    step(s, p) {
+      if (s === 1 && p !== 2) fotoScan();
+      if (s === 1 && p === 2) { /* keep finished state */ }
+      if (s === 2) { if (!foto.done) fotoFinish(); fotoCards(); }
+    },
+    leave() { runId++; },
+  };
+
+  // Voice: Swiss German sentence, waveform, entity mapping
+  const SENT = [['Ich'], ['ha'], ['grad'], ['zwöi', 'c'], ['Joghurt,', 'c'], ['es', 'c'], ['Pouletbrüstli,', 'c'], ['es', 'n'], ['Kilo', 'n'], ['Rüebli', 'n'], ['und'], ['vier', 'n'], ['Öpfel', 'n'], ['poschtet.', 'v']];
+  const VMAP = [
+    ['zwöi Joghurt', 'Rahmjoghurt, 2 Stk.', 'Milchprodukte · Kühlschrank · heikel'],
+    ['es Pouletbrüstli', 'Pouletbrust, 1 Stk.', 'Fleisch & Geflügel · Kühlschrank · heikel'],
+    ['es Kilo Rüebli', 'Rüebli 1 kg', 'Gemüse · Kühlschrank'],
+    ['vier Öpfel', 'Äpfel, 4 Stk.', 'Früchte · Vorrat'],
+  ];
+  const voice = { t0: 0, times: [], end: 0, raf: 0 };
+  function voiceSetup() {
+    let t = 0.5;
+    voice.times = SENT.map(([w]) => { const s = t; t += 0.2 + w.length * 0.045; return [s, t]; });
+    voice.end = t;
+    $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${esc(w)}</span>`).join(' ');
+    $('#vmap').innerHTML = VMAP.map(([q, n, m]) => `<div class="mp"><q>${esc(q)}</q><span class="ar">→</span><div><b>${esc(n)}</b><span>${esc(m)}</span></div></div>`).join('') + '<p class="small" style="margin:4px 2px 0">«poschtet» heisst «eingekauft». Gelernt hat das niemand von Hand, das Sprachmodell kennt es.</p>';
+  }
+  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => w.classList.remove('said', 'ent', 'crit')); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
+  function voiceLoop(now) {
+    if (S.ch !== 4) return;
+    const t = (now - voice.t0) / 1000;
+    const words = $$('#trans .w');
+    let active = -1;
+    voice.times.forEach(([a, b], i) => { if (t >= a) words[i].classList.add('said'); if (t >= a && t < b) active = i; });
+    if (S.step >= 1 || t > voice.end + 0.4) words.forEach((w) => { if (w.dataset.e === 'c' || w.dataset.e === 'n') w.classList.add('ent', ...(w.dataset.e === 'c' ? ['crit'] : [])); });
+    drawWave(t, active >= 0 ? active : null);
+    voice.raf = requestAnimationFrame(voiceLoop);
+  }
+  function drawWave(t, active) {
+    const c = $('#wave'), dpr = Math.min(2, devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight;
+    if (!W) return;
+    if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const N = Math.max(24, Math.floor(W / 9)), bw = W / N;
+    const speaking = active !== null;
+    for (let i = 0; i < N; i++) {
+      const x = i / (N - 1), center = Math.exp(-((x - 0.5) ** 2) / 0.08);
+      const syl = speaking ? 0.35 + 0.65 * Math.abs(Math.sin(t * 13 + i * 0.55 + active * 1.7)) * (0.6 + 0.4 * Math.sin(t * 7.3 + i * 1.31)) : 0.04 + 0.03 * Math.sin(t * 2 + i);
+      const a = Math.max(0.03, syl * center);
+      const h = a * H * 0.82;
+      const gr = g.createLinearGradient(0, H / 2 - h / 2, 0, H / 2 + h / 2);
+      gr.addColorStop(0, 'rgba(95,174,125,0.15)'); gr.addColorStop(0.5, speaking ? '#8fe0ad' : '#5fae7d'); gr.addColorStop(1, 'rgba(95,174,125,0.15)');
+      g.fillStyle = gr;
+      const r = Math.min(bw * 0.3, 4);
+      const x0 = i * bw + bw * 0.22, w0 = bw * 0.56;
+      g.beginPath(); g.roundRect ? g.roundRect(x0, H / 2 - h / 2, w0, h, r) : g.rect(x0, H / 2 - h / 2, w0, h); g.fill();
+    }
+  }
+  HOOKS.sprache = {
+    enter() { voiceSetup(); voicePlay(); },
+    step(s) { if (s >= 1) $$('#trans .w').forEach((w) => w.classList.add('said')); },
+    leave() { cancelAnimationFrame(voice.raf); },
+  };
+  $('#replay').onclick = () => { if (S.step > 0) go(4, 0); voicePlay(); };
+
+  // Review: the app's review screen, interactive
+  const shelf = (cat, loc) => (SHELF[cat] && SHELF[cat][loc]) || [7, 'bestBefore'];
+  const REVIEW = RECEIPT.filter((r) => r[2]).map((r, i) => ({ ...r[2], key: 'r' + i }));
+  const EXTRA = [{ name: 'Eier, 6 Stk.', quantity: 1, category: 'dairy', storageLocation: 'fridge' }, { name: 'Blattspinat 200 g', quantity: 1, category: 'vegetables', storageLocation: 'fridge' }, { name: 'Toastbrot', quantity: 1, category: 'other', storageLocation: 'pantry', days: 4 }];
+  let review = [], extraI = 0;
+  function itemHtml(p) {
+    const [d0, type] = p.days ? [p.days, 'bestBefore'] : shelf(p.category, p.storageLocation);
+    const crit = isCritical(p.category);
+    const name = p.name + (p.quantity > 1 ? `, ${p.quantity} Stk.` : '');
+    return `<div class="it ${crit ? 'crit' : ''}" data-k="${p.key}"><img src="${illFor(p)}" alt=""><div><div class="nm" contenteditable="true" spellcheck="false">${esc(name)}</div><div class="mt">${CAT_DE[p.category]} · ${LOC_DE[p.storageLocation]}</div><div class="dt">${type === 'useBy' ? 'Zu verbrauchen bis' : 'Mindestens haltbar bis'} ${fmtDay(d0)} <span class="chip">Schätzung</span></div>${crit ? '<div class="chk">⚠ Bitte das Datum auf der Packung prüfen.</div>' : ''}</div><button class="del" aria-label="Löschen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>`;
+  }
+  function reviewRender() {
+    const crit = review.filter((p) => isCritical(p.category)), rest = review.filter((p) => !isCritical(p.category));
+    $('#rlist').innerHTML = `<div class="app-sec w">⚠ Datum prüfen · ${crit.length} Artikel</div>${crit.map(itemHtml).join('')}<div class="app-sec">Datum geschätzt · ${rest.length} Artikel</div>${rest.map(itemHtml).join('')}`;
+    reviewCount();
+  }
+  const reviewCount = () => ($('#rsave').textContent = `${review.length} Artikel hinzufügen`);
+  $('#rlist').addEventListener('click', (e) => {
+    const b = e.target.closest('.del'); if (!b) return;
+    const it = b.closest('.it'); it.classList.add('gone');
+    review = review.filter((p) => p.key !== it.dataset.k);
+    reviewCount();
+    setTimeout(reviewRender, 420);
+  });
+  $('#radd').onclick = () => { const x = EXTRA[extraI++ % EXTRA.length]; review.push({ ...x, key: 'x' + extraI }); reviewRender(); const el = $(`[data-k="x${extraI}"]`); if (el) { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.animate([{ background: '#e2efe6' }, { background: '#fff' }], 1200); } };
+  $('#rsave').onclick = () => { const t = $('#rtoast'); t.textContent = `${review.length} Artikel im Kühlschrank gespeichert.`; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); };
+  review = REVIEW.slice(); reviewRender();
+
+  // Rule: category chips drive the 3D highlight
+  const CATS = ['meat', 'fish', 'dairy', 'readyMeals', 'vegetables', 'fruit', 'sauces', 'drinks', 'other'];
+  $('#cats').innerHTML = CATS.map((c) => `<button class="cat ${isCritical(c) ? 'crit' : ''}" data-c="${c}">${CAT_DE[c]}</button>`).join('');
+  function ruleSet(c) {
+    S.ruleCat = c;
+    $$('#cats .cat').forEach((b) => b.classList.toggle('sel', c !== 'crit' && b.dataset.c === c));
+    $('#verdict').innerHTML = c === 'crit' ? 'heikel: Fleisch, Fisch, Milchprodukte, Fertiggerichte' : `isCritical({ category: '${c}' }) → <b class="${isCritical(c) ? '' : 'no'}">${isCritical(c)}</b>`;
+  }
+  $('#cats').addEventListener('click', (e) => { const b = e.target.closest('.cat'); if (b) ruleSet(S.ruleCat === b.dataset.c ? 'crit' : b.dataset.c); });
+  HOOKS.regel = { enter() { ruleSet('crit'); } };
+
+  // Time machine
+  const tr = $('#trange');
+  const left = (p) => p.days - Math.floor(S.day + 1e-6);
+  function timeUI() {
+    const d = Math.floor(S.day + 1e-6);
+    $('#tday').innerHTML = `${fmtDay(d)}<span>${d === 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${d} Tagen`}</span>`;
+    tr.value = S.day; tr.style.setProperty('--p', (S.day / 10) * 100 + '%');
+    $('#seaten').textContent = S.eaten; $('#sbin').textContent = S.binned;
+    $('#sleft').textContent = PRODUCTS.filter((p) => !p.out).length;
+    if (d !== timeUI.last) { timeUI.last = d; notify(); }
+  }
+  let notifT = 0;
+  function notify() {
+    if (S.ch !== 7) return;
+    const today = PRODUCTS.filter((p) => !p.out && left(p) === 0), tom = PRODUCTS.filter((p) => !p.out && left(p) === 1);
+    if (!today.length && !tom.length) return;
+    const parts = [];
+    if (today.length) parts.push(`Heute: ${today.map((p) => p.name).join(', ')}`);
+    if (tom.length) parts.push(`Morgen: ${tom.map((p) => p.name).join(', ')}`);
+    $('#notift').textContent = parts.join('. ') + '.';
+    const n = $('#notif'); n.classList.add('show');
+    clearTimeout(notifT); notifT = setTimeout(() => n.classList.remove('show'), 3400);
+  }
+  tr.addEventListener('input', () => { S.day = +tr.value; S.playing = false; playIcon(); timeUI(); });
+  const playIcon = () => ($('#tplayi').innerHTML = S.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>');
+  $('#tplay').onclick = () => { if (S.day >= 10) S.day = 0; S.playing = !S.playing; playIcon(); };
+  function resetTime() { S.day = 0; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -1; playIcon(); }
+  HOOKS.zeit = { enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); $('#notif').classList.remove('show'); } };
+
+  // Prototype screens
+  const SCREENS = [['home', 'Home', 'Bald verbrauchen, mit Austragen direkt in der Liste.'], ['fridge', 'Kühlschrank', 'Nach Lagerort und Fächern geordnet. Nr. 14'], ['review', 'Prüfen', 'Heikles zuoberst, Schätzungen markiert.'], ['voice', 'Sprechen', 'Ein Gespräch statt ein Formular.'], ['recipes', 'Rezepte', 'Was gerettet wird, steht auf dem Bild.']];
+  $('#screens').innerHTML = SCREENS.map(([, t, d], i) => `<div class="sc" data-i="${i}"><i>0${i + 1}</i><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('');
+  HOOKS.prototyp = { step(s) { S.screen = s; $$('#screens .sc').forEach((el, i) => el.classList.toggle('cur', i === s)); } };
+  $('#screens').addEventListener('click', (e) => { const sc = e.target.closest('.sc'); if (sc) go(9, +sc.dataset.i); });
+
+  // Technik: the photo that dissolves (Nr. 17)
+  let burnRaf = 0;
+  function burnStart() {
+    const c = $('#burn'), dpr = Math.min(2, devicePixelRatio || 1);
+    const W = c.clientWidth, H = c.clientHeight; if (!W) return;
+    c.width = W * dpr; c.height = H * dpr;
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pw = 64, ph = 96, ox = W / 2 - pw / 2, oy = H / 2 - ph / 2 + 4;
+    const pts = [];
+    for (let y = 0; y < ph; y += 3) for (let x = 0; x < pw; x += 3) {
+      const line = y > 10 && y < ph - 10 && (y % 9 < 3) && x > 6 && x < pw - 6 && ((x * 7 + y * 3) % 11) > 2;
+      pts.push({ x: ox + x, y: oy + y, c: line ? '#3b3a35' : '#f2efe6', vx: 0, vy: 0, k: (pw - x) / pw * 0.5 + (y / ph) * 0.5 + Math.random() * 0.25 });
+    }
+    const t0 = performance.now();
+    const loop = (now) => {
+      if (S.ch !== 10) return;
+      const t = ((now - t0) / 1000) % 4.6;
+      g.clearRect(0, 0, W, H);
+      const prog = clamp((t - 1.3) / 2.2, 0, 1.4);
+      for (const p of pts) {
+        const k = clamp((prog - p.k * 0.9) * 3, 0, 1);
+        const dx = k * k * (40 + p.k * 50), dy = -k * k * (34 + p.k * 30);
+        g.globalAlpha = 1 - k;
+        g.fillStyle = k > 0.05 ? (k < 0.5 ? '#eaa53f' : '#5fae7d') : p.c;
+        g.fillRect(p.x + dx, p.y + dy, 2.4 - k * 1.4, 2.4 - k * 1.4);
+      }
+      g.globalAlpha = 1;
+      burnRaf = requestAnimationFrame(loop);
+    };
+    cancelAnimationFrame(burnRaf); burnRaf = requestAnimationFrame(loop);
+  }
+  HOOKS.technik = { step(s) { if (s === 1) setTimeout(burnStart, 50); }, leave() { cancelAnimationFrame(burnRaf); } };
+
+  // Status
+  const PHASES = [['0', 'Setup', 3, 4], ['1', 'Kernablauf', 8, 0], ['2', 'Foto', 7, 2], ['3', 'Ablaufdaten', 6, 0], ['4', 'Erinnerung', 6, 0], ['5', 'Sprache', 6, 1], ['6', 'Rezepte', 4, 0], ['S', 'Supabase und KI', 0, 5, 1], ['7', 'Testlauf', 0, 5]];
+  $('#phases').innerHTML = PHASES.map(([n, t, d, o, nx]) => `<div class="ph ${nx ? 'next' : ''}"><b>${n === 'S' ? 'Phase S' : 'Phase ' + n}</b>${esc(t)}<div class="bar"><i style="width:${nx ? 8 : (d / (d + o)) * 100}%"></i></div><div style="margin-top:6px;font-size:12px">${nx ? 'als Nächstes' : `${d} von ${d + o} Aufgaben`}</div></div>`).join('');
+  const REQS = [[1, 'Einkauf per Foto', 'm'], [2, 'Einkauf per Sprache', 'm'], [3, 'Manuell erfassen', 'y'], [4, 'KI liest Produkte', 'm'], [5, 'KI schätzt Ablaufdaten', 'm'], [6, 'Tägliche Erinnerung', 'y'], [7, 'Rezeptvorschläge', 'm'], [8, 'Coop, Migros, Denner', 'o'], [9, 'Schweizerdeutsch', 'o'], [10, 'Prüfübersicht', 'y'], [11, 'Heikles markieren', 'y'], [12, 'Datum vom Etikett', 'm'], [13, 'Gegessen oder weggeworfen', 'y'], [14, 'Nach Lagerort', 'y'], [15, 'Login', 'm'], [16, 'Foto unter 30 s', 'o'], [17, 'Fotos löschen', 'y'], [18, 'iOS und Android', 'o']];
+  const RC = { y: 'var(--basil)', m: '#7fb0d8', o: 'var(--amber)' };
+  $('#reqs').innerHTML = REQS.map(([n, t, s]) => `<div class="rq" style="--c:${RC[s]}"><b><span>Nr. ${n}</span><span>${s === 'y' ? '✓' : s === 'm' ? 'Mock' : 'offen'}</span></b>${esc(t)}</div>`).join('');
+
+  // ---------------------------------------------------------------- tags (HTML labels anchored in 3D)
+  const tagsEl = $('#tags');
+  PRODUCTS.forEach((p) => {
+    const el = document.createElement('div');
+    el.className = 'tag';
+    el.innerHTML = '<div class="pill"><i></i><span class="n"></span><em></em></div><div class="acts"><button class="eat">Gegessen</button><button class="bin">Weggeworfen</button></div><div class="stem"></div>';
+    tagsEl.appendChild(el);
+    p.tag = el;
+    el.querySelector('.pill').onclick = () => { if (S.ch === 7) { S.open = S.open === p.id ? null : p.id; } };
+    el.querySelector('.eat').onclick = () => { p.out = 'eaten'; S.eaten++; S.open = null; timeUI(); };
+    el.querySelector('.bin').onclick = () => { p.out = 'discarded'; S.binned++; S.open = null; timeUI(); };
+  });
+
+  // ---------------------------------------------------------------- 3D (see world.js)
+  let three = null;
+  function init3D() {
+    if (!window.THREE || !THREE.RoomEnvironment || !THREE.RoundedBoxGeometry || !THREE.EffectComposer || !window.FrugioWorld) throw new Error('three.js not loaded');
+    three = window.FrugioWorld({ S, PRODUCTS, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH });
+  }
+
+  // ---------------------------------------------------------------- boot
+  function boot() {
+    let ok = true;
+    try { init3D(); } catch (e) { ok = false; console.warn('3D disabled:', e); document.body.classList.add('no3d'); }
+    const h = (location.hash || '').slice(1);
+    const ci = Math.max(0, CH.findIndex((c) => c.id === h));
+    go(ci, 0);
+    const done = () => setTimeout(() => $('#loader').classList.add('done'), 150);
+    if (!ok) return done();
+    // compile shaders and upload textures behind the loading screen, then start: no stutter later on
+    const msg = $('#loadmsg');
+    three.prewarm((t) => { if (msg) msg.textContent = t; })
+      .catch((e) => console.warn('prewarm skipped:', e))
+      .then(() => { three.start(); done(); });
+  }
+  const fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px Figtree'), document.fonts.load('600 20px Figtree'), document.fonts.load('700 40px Caveat')]) : Promise.resolve();
+  Promise.race([fontsReady, wait(2500)]).then(boot, boot);
+})();

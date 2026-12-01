@@ -48,3 +48,6 @@ yarn-error.*
 !.env.example
 supabase/.temp/
 supabase/.branches/
+
+# GitHub Pages build output
+dist-pages/
