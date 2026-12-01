@@ -1259,7 +1259,7 @@ window.FrugioWorld = function (ctx) {
   const steam = [];
   for (let i = 0; i < 12; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: mistTexEarly(), color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); scene.add(s); fx.push(s); steam.push({ s, ph: rand(), x: (rand() - 0.5) * 0.08, z: (rand() - 0.5) * 0.08 }); }
 
-  const bowlG = new T.Group(); bowlG.position.set(1.05, 0.932, -0.05); scene.add(bowlG);
+  const bowlG = new T.Group(); bowlG.position.set(1.14, 0.932, -0.05); scene.add(bowlG);
   B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
 
   // ------------------------------------------------------------------ atmosphere
@@ -1300,7 +1300,7 @@ window.FrugioWorld = function (ctx) {
   // the display: black glass that reflects the room, emitting light only where pixels are lit (emissive map),
   // so dark text and dark UI stay dark instead of the whole panel glowing
   const scrMats = [0, 1].map(() => new T.MeshStandardMaterial({ color: '#020303', roughness: 0.12, metalness: 0, emissive: '#ffffff', emissiveIntensity: 0.72, transparent: true, opacity: 1, envMapIntensity: 0.12 }));
-  mk(flat(SW, SH, 0.036), scrMats[0], 0, SY, 0.0206, phone, false);
+  const scrMesh = mk(flat(SW, SH, 0.036), scrMats[0], 0, SY, 0.0206, phone, false);
   mk(flat(SW, SH, 0.036), scrMats[1], 0, SY, 0.0208, phone, false);
   scrMats[1].opacity = 0;
   mk(flat(0.085, 0.022, 0.011), new T.MeshBasicMaterial({ color: '#000' }), 0, 0.35, 0.021, phone, false);
@@ -1313,6 +1313,186 @@ window.FrugioWorld = function (ctx) {
   scrMats[0].emissiveMap = screenTex[0]; scrMats[0].needsUpdate = true;
   let shownScreen = 0, fade = 1;
   phone.scale.setScalar(0.001); phone.visible = false;
+
+
+
+  // ---- the live prototype on the phone. Where the web build of the app sits next to this page (GitHub Pages:
+  // /Frugio/ and /Frugio/app/), the phone shows the real app in an iframe laid exactly over its screen with a CSS 3D
+  // transform (CSS3DRenderer), so it stays fully interactive. A browser cannot paint a live page into a WebGL
+  // texture, so this layer sits on top of the canvas; it only appears in the prototype chapter while the phone holds
+  // still, and crossfades with the screenshots. Elsewhere (e.g. the claude.ai preview) the screenshots remain.
+  const PROTO_CH = (ctx.CH || []).findIndex((c) => c.id === 'prototyp');
+  const LIVE_PATHS = { home: '/', fridge: '/inventory', review: '/capture/photo', voice: '/voice', recipes: '/recipes' };
+  const LIVE_W = 390, LIVE_H = Math.round(LIVE_W * SH / SW);
+  const live = { state: 'off', k: 0, el: null, box: null, frame: null, css: null, obj: null, scene: null, sent: -1, m: new T.Matrix4().makeScale(SW / LIVE_W, SW / LIVE_W, 1).setPosition(0, 0, 0.0004) };
+  const liveBase = (() => { try { return new URL('app/', location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '')); } catch (e) { return null; } })();
+  if (liveBase && T.CSS3DRenderer && PROTO_CH >= 0 && /^https?:$/.test(location.protocol) && !/[?&]live=0/.test(location.search) && (!SNAP || /[?&]live=1/.test(location.search))) {
+    fetch(liveBase.href, { method: 'HEAD', cache: 'no-store' }).then((r) => { if (r.ok && /html/.test(r.headers.get('content-type') || '')) live.state = 'available'; }).catch(() => { /* no app next to this page */ });
+  }
+  function buildLive() {
+    live.state = 'loading';
+    live.css = new T.CSS3DRenderer(); live.el = live.css.domElement; live.el.id = 'live';
+    Object.assign(live.el.style, { position: 'fixed', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', display: 'none' });
+    document.body.appendChild(live.el); live.css.setSize(innerWidth, innerHeight);
+    const box = live.box = document.createElement('div');
+    Object.assign(box.style, { width: LIVE_W + 'px', height: LIVE_H + 'px', borderRadius: Math.round((0.036 / SW) * LIVE_W) + 'px', overflow: 'hidden', background: '#f7f5ef', opacity: 0 });
+    const frame = live.frame = document.createElement('iframe');
+    frame.src = liveBase.href + '?embed=1'; frame.title = 'Frugio Prototyp (live)'; frame.setAttribute('allow', 'microphone; camera; autoplay');
+    Object.assign(frame.style, { width: '100%', height: '100%', border: 0, display: 'block', background: '#f7f5ef' });
+    // a touch of dimming, like the screen in the scene, so the live app does not glow brighter than its surroundings
+    const dim = document.createElement('div'); Object.assign(dim.style, { position: 'absolute', inset: 0, background: 'rgba(0,0,0,.06)', pointerEvents: 'none' });
+    box.append(frame, dim);
+    live.obj = new T.CSS3DObject(box); live.obj.matrixAutoUpdate = false;
+    live.scene = new T.Scene(); live.scene.matrixWorldAutoUpdate = false; live.scene.add(live.obj);
+    live.css.render(live.scene, cam); // puts the iframe into the page (hidden), so the app starts loading now
+    addEventListener('resize', () => live.css.setSize(innerWidth, innerHeight));
+  }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !live.frame || e.source !== live.frame.contentWindow) return;
+    const d = e.data || {};
+    if (d.type === 'frugio:ready' && live.state !== 'ready') { live.state = 'ready'; live.sent = -1; document.body.classList.add('live-ok'); }
+    // keys pressed inside the app still step through the presentation
+    else if (d.type === 'frugio:key' && typeof d.key === 'string') document.dispatchEvent(new KeyboardEvent('keydown', { key: d.key, bubbles: true }));
+  });
+  function updateLive(dt) {
+    if (live.state === 'available' && S.ch >= PROTO_CH - 2 && S.ch <= PROTO_CH + 1) buildLive(); // load shortly before it is needed
+    if (!live.el) return;
+    // ask until the app answers (it answers once the demo account is signed in)
+    if (live.state === 'loading' && performance.now() - (live.pinged || 0) > 1000) { live.pinged = performance.now(); try { live.frame.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (e) { /* not loaded yet */ } }
+    const want = live.state === 'ready' && S.ch === PROTO_CH && C.phone > 0.97 && (C.veilV || 0) < 0.05;
+    live.k = damp(live.k, want ? 1 : 0, want ? 3 : 8, dt); if (!want && live.k < 0.01) live.k = 0;
+    if (want && live.sent !== S.screen) {
+      const id = (SCREENS[S.screen] || [])[0];
+      if (LIVE_PATHS[id]) live.frame.contentWindow.postMessage({ type: 'frugio:navigate', path: LIVE_PATHS[id] }, location.origin);
+      live.sent = S.screen;
+    }
+    live.el.style.display = live.k > 0 ? '' : 'none';
+    if (!live.k) return;
+    live.box.style.opacity = live.k.toFixed(3);
+    live.box.style.pointerEvents = live.k > 0.9 ? 'auto' : 'none';
+    live.obj.matrixWorld.multiplyMatrices(scrMesh.matrixWorld, live.m);
+    live.css.render(live.scene, cam);
+  }
+
+  // ------------------------------------------------------------------ QR code made of coffee beans (anamorphic)
+  // A tiny QR encoder (byte mode, error correction M, versions 1 to 6), no library. Follows ISO/IEC 18004.
+  function qrMatrix(text, ecl = 'M') {
+    const EC = { L: [1, [7, 10, 15, 20, 26, 18], [1, 1, 1, 1, 1, 2]], M: [0, [10, 16, 26, 18, 24, 16], [1, 1, 1, 2, 2, 4]], Q: [3, [13, 22, 18, 26, 18, 24], [1, 1, 2, 2, 4, 4]], H: [2, [17, 28, 22, 16, 22, 28], [1, 1, 2, 4, 4, 4]] }[ecl];
+    const bytes = Array.from(new TextEncoder().encode(text));
+    const rawModules = (v) => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; } return r; };
+    let ver = 0;
+    for (let v = 1; v <= 6; v++) { const cap = Math.floor(rawModules(v) / 8) - EC[1][v - 1] * EC[2][v - 1]; if (4 + 8 + 8 * bytes.length <= cap * 8) { ver = v; break; } }
+    if (!ver) throw new Error('QR: text too long');
+    const eccLen = EC[1][ver - 1], nBlocks = EC[2][ver - 1], rawCw = Math.floor(rawModules(ver) / 8), dataCw = rawCw - eccLen * nBlocks;
+    // data bits: mode 0100, 8-bit length, bytes, terminator, byte align, pad bytes
+    const bits = []; const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, 8); bytes.forEach((b) => put(b, 8));
+    put(0, Math.min(4, dataCw * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+    for (let pad = 0xec; bits.length < dataCw * 8; pad ^= 0xec ^ 0x11) put(pad, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+    // Reed-Solomon over GF(256), polynomial 0x11D
+    const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 0xff; };
+    const div = new Array(eccLen).fill(0); div[eccLen - 1] = 1;
+    for (let i = 0, root = 1; i < eccLen; i++) { for (let j = 0; j < eccLen; j++) { div[j] = mul(div[j], root); if (j + 1 < eccLen) div[j] ^= div[j + 1]; } root = mul(root, 2); }
+    const rem = (dat) => { const r = new Array(eccLen).fill(0); dat.forEach((b) => { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); }); return r; };
+    const nShort = nBlocks - (rawCw % nBlocks), shortLen = Math.floor(rawCw / nBlocks), blocks = [];
+    for (let i = 0, k = 0; i < nBlocks; i++) { const dat = data.slice(k, k + shortLen - eccLen + (i < nShort ? 0 : 1)); k += dat.length; const e = rem(dat); if (i < nShort) dat.push(0); blocks.push(dat.concat(e)); }
+    const cw = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - eccLen || j >= nShort) cw.push(b[i]); });
+    // function patterns
+    const N = ver * 4 + 17, mod = [...Array(N)].map(() => new Array(N).fill(false)), fn = [...Array(N)].map(() => new Array(N).fill(false));
+    const set = (x, y, d) => { mod[y][x] = d; fn[y][x] = true; };
+    for (let i = 0; i < N; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    [[3, 3], [N - 4, 3], [3, N - 4]].forEach(([cx, cy]) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (x >= 0 && x < N && y >= 0 && y < N) set(x, y, d !== 2 && d !== 4); } });
+    if (ver > 1) { const p = [6, N - 7]; p.forEach((ax, i) => p.forEach((ay, j) => { if ((i === 0 && j === 0) || (i === 0 && j === 1) || (i === 1 && j === 0)) return; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); })); }
+    const drawFormat = (mask) => {
+      const d = (EC[0] << 3) | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412, bit = (i) => ((b >>> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i)); set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8)); for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(N - 1 - i, 8, bit(i)); for (let i = 8; i < 15; i++) set(8, N - 15 + i, bit(i)); set(8, N - 8, true);
+    };
+    drawFormat(0);
+    // codewords in the zigzag order
+    let bi = 0;
+    for (let right = N - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (let vert = 0; vert < N; vert++) for (let j = 0; j < 2; j++) { const x = right - j, y = ((right + 1) & 2) === 0 ? N - 1 - vert : vert; if (!fn[y][x] && bi < cw.length * 8) { mod[y][x] = ((cw[bi >>> 3] >>> (7 - (bi & 7))) & 1) === 1; bi++; } } }
+    // pick the mask with the lowest penalty (runs and blocks; enough for a clean code)
+    const MASKS = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0, (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0];
+    const apply = (m) => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!fn[y][x] && MASKS[m](x, y)) mod[y][x] = !mod[y][x]; };
+    const penalty = () => {
+      let p = 0, dark = 0;
+      for (let a = 0; a < N; a++) { let rx = 1, ry = 1; for (let b = 1; b < N; b++) { if (mod[a][b] === mod[a][b - 1]) { rx++; if (rx === 5) p += 3; else if (rx > 5) p++; } else rx = 1; if (mod[b][a] === mod[b - 1][a]) { ry++; if (ry === 5) p += 3; else if (ry > 5) p++; } else ry = 1; } }
+      for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) if (mod[y][x] === mod[y][x + 1] && mod[y][x] === mod[y + 1][x] && mod[y][x] === mod[y + 1][x + 1]) p += 3;
+      mod.forEach((row) => row.forEach((d) => { dark += d; }));
+      return p + Math.floor(Math.abs(dark * 20 - N * N * 10) / (N * N)) * 10;
+    };
+    let best = 0, bestP = Infinity;
+    for (let m = 0; m < 8; m++) { apply(m); drawFormat(m); const pp = penalty(); if (pp < bestP) { bestP = pp; best = m; } apply(m); }
+    apply(best); drawFormat(best);
+    return mod;
+  }
+  // The code lies on the worktop, module by module. Each dark module is one roasted bean placed somewhere on the
+  // line from the viewpoint of the last chapter to that module: lying on the stone or floating at any height.
+  // From that one point every bean covers its module and the code reads; from anywhere else it is a cloud of beans.
+  const QR_URL = 'https://samuelmatarese.github.io/Frugio/app/';
+  // a folded linen tea towel on the worktop: a calm, light ground for the code (the stone's chips would add noise)
+  const QR_TOP = 0.92 + 0.0055;
+  {
+    const linen = surface(512, 512, (u, v) => {
+      const wx = Math.sin(u * 512 * Math.PI) * 0.5 + 0.5, wy = Math.sin(v * 512 * Math.PI) * 0.5 + 0.5, slub = fbm(u, v, 6, 60, 2);
+      const e = Math.min(u, 1 - u, v, 1 - v), stripe = e > 0.03 && e < 0.045 ? 1 : 0; // a woven red stripe near the hem
+      const k = 0.9 + 0.05 * slub - 0.035 * (wx * wy);
+      return { c: stripe ? [0.62, 0.16, 0.14] : [k, k * 0.975, k * 0.93], h: wx * 0.4 + wy * 0.4 + slub * 0.3 - (e < 0.012 ? 0.6 : 0), r: 0.92 };
+    });
+    const towel = mk(RB(0.46, 0.005, 0.46, 0.002), std('#ffffff', 1, 0, Object.assign(pbr(linen, 1.2), { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.2 })), 0.7, QR_TOP - 0.0025, -0.1, scene, false);
+    towel.rotation.y = 0.015;
+  }
+  const QR_C = new V3(0.7, QR_TOP, -0.1), QR_M = 0.0105;
+  const qr = qrMatrix(QR_URL);
+  const beanGeo = (() => {
+    const geo = displace(new T.SphereGeometry(0.5, 28, 18), (p) => {
+      // roasted bean: oval, flat on one side with the centre cut, domed on the other
+      p.x *= 1.0; p.z *= 0.78; p.y *= p.y > 0 ? 0.55 : 0.28;
+      const groove = Math.exp(-((p.z / 0.03) ** 2)) * (p.y < 0 ? 1 : 0) * (1 - (p.x / 0.5) ** 2);
+      p.y += groove * 0.06 + Math.sin(p.x * 9) * 0.006;
+    });
+    return geo;
+  })();
+  const beanMat = phys({ color: '#2a170c', roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.15, normalMap: peelN, normalScale: new T.Vector2(0.15, 0.15) });
+  const beanCells = []; qr.forEach((row, y) => row.forEach((d, x) => { if (d) beanCells.push([x, y]); }));
+  const beans = new T.InstancedMesh(beanGeo, beanMat, beanCells.length);
+  beans.frustumCulled = false; beans.visible = false; beans.castShadow = false; beans.receiveShadow = false;
+  beans.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(beans); fx.push(beans); // fx: kept out of the worktop reflection, the occlusion pass and the reflection probe
+  const QN = qr.length, qrHalf = (QN * QR_M) / 2;
+  const beanData = beanCells.map(([x, y]) => {
+    const onStone = rand() < 0.4;
+    return {
+      P: new V3(QR_C.x - qrHalf + (x + 0.5) * QR_M, QR_C.y + 0.0001, QR_C.z - qrHalf + (y + 0.5) * QR_M), // module centre on the stone
+      t: onStone ? 1 : 0.42 + rand() * 0.5, onStone, ph: rand() * 6.28, roll: (rand() - 0.5) * 0.5, sz: 0.95 + rand() * 0.12,
+      from: new V3(QR_C.x + (rand() - 0.5) * 1.6, QR_C.y + 0.05 + rand() * 0.9, QR_C.z + (rand() - 0.5) * 0.9 + 0.2), spin: new V3(rand() * 6, rand() * 6, rand() * 6), delay: rand() * 0.45,
+    };
+  });
+  const qrEye = new V3(), bM = new T.Matrix4(), bQ = new T.Quaternion(), bS = new V3(), bP = new V3(), bE = new T.Euler(), bLook = new T.Matrix4(), bUp = new V3(0, 1, 0), bTmp = new V3();
+  const qrFlat = new T.Quaternion(), qrFace = new T.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), bQ2 = new T.Quaternion();
+  function updateBeans(k, eye, time) {
+    // k: 0 = scattered and hidden, 1 = assembled; eye: the camera position the code is aligned to
+    beans.visible = k > 0.001;
+    if (!beans.visible) return;
+    beanData.forEach((b, i) => {
+      const a = clamp((k * 1.45 - b.delay) / 1, 0, 1), e = a * a * (3 - 2 * a);
+      // along its own ray the bean can drift without breaking the code
+      const t = b.onStone ? 1 : clamp(b.t + Math.sin(time * 0.6 + b.ph) * 0.035, 0.3, 0.97);
+      bTmp.copy(b.P).sub(eye).multiplyScalar(t).add(eye);
+      bP.copy(b.from).lerp(bTmp, e);
+      // orientation: lying flat on the stone, or turned to face the viewpoint so it covers its module
+      if (b.onStone) bQ.copy(qrFlat); else { bLook.lookAt(eye, bTmp, bUp); bQ.setFromRotationMatrix(bLook).multiply(qrFace); } // local +y (the domed side) -> viewpoint
+      bE.set(b.spin.x * (1 - e), b.roll + b.spin.y * (1 - e), b.spin.z * (1 - e)); bQ.multiply(bQ2.setFromEuler(bE));
+      // a little larger than the module (overlapping neighbours) so dark areas close up for the scanner
+      const sc = QR_M * t * b.sz;
+      bS.set(sc * 1.35, sc * 1.25, sc * 1.45);
+      bM.compose(bP, bQ, bS); beans.setMatrixAt(i, bM);
+    });
+    beans.instanceMatrix.needsUpdate = true;
+  }
 
   // ------------------------------------------------------------------ camera pipeline: HDR, bloom, depth of field, grade
   const samples = R.capabilities.isWebGL2 ? 4 : 0;
@@ -1875,14 +2055,24 @@ window.FrugioWorld = function (ctx) {
     C.px = damp(C.px, S.pointer.x, 2, dt); C.py = damp(C.py, S.pointer.y, 2, dt);
     C.fov = damp(C.fov, g.portrait ? 44 : 34, 3, dt);
     if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); }
-    const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03;
+    // the bean code only reads from one exact point: no breathing or pointer parallax while it is shown
+    C.qr = damp(C.qr || 0, v.qr || 0, SNAP ? 50 : 1.1, dt);
+    if (v.qr) qrEye.copy(goal.pos);
+    const still = 1 - clamp(C.qr * 1.5, 0, 1);
+    const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
-    cam.position.x += C.px * 0.07 + breathe; cam.position.y += -C.py * 0.04;
+    cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
+    updateBeans(C.qr, qrEye, elapsed);
+    bloom.enabled = C.qr < 0.3; grade.uniforms.uExp.value = 1 - 0.22 * C.qr; // the glow of the lit towel would grey out the beans
+    lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr); winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr); // no haze over the code
+    aogi.enabled = aoTier && C.qr < 0.3; // the occlusion pass does not see the floating beans and would light them like the towel
+    // and a clean image for the scanner: no grain, colour fringes or heavy vignette
+    grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
     cam.lookAt(C.tgt);
     // depth of field follows the subject
     C.ap = damp(C.ap, C.noDof ? 0 : (v.dof || 0), 2, dt);
     C.focus = damp(C.focus, g.focus, 3, dt);
-    bokeh.enabled = C.ap > 0.02 && !C.noDof;
+    bokeh.enabled = C.ap > 0.02 && !C.noDof && aogi.enabled; // depth comes from the occlusion pass
     bokeh.uniforms.aperture.value = C.ap * 0.0045;
     bokeh.uniforms.focus.value = C.focus;
     grade.uniforms.uTime.value = elapsed;
@@ -1965,7 +2155,8 @@ window.FrugioWorld = function (ctx) {
       const pk = ease(clamp(C.phone, 0, 1));
       phone.scale.setScalar(Math.max(0.001, pk));
       phone.position.set(PH[0], PH[1] + (1 - pk) * -0.25 + Math.sin(elapsed * 0.9) * 0.008, PH[2]);
-      phone.rotation.set(-0.04 - C.py * 0.12, Math.sin(elapsed * 0.4) * 0.12 + C.px * 0.28 - 0.08, Math.sin(elapsed * 0.5) * 0.015);
+      const calm = 1 - 0.8 * live.k; // a live app is easier to use on a phone that holds (almost) still
+      phone.rotation.set(-0.04 - C.py * 0.12 * calm, (Math.sin(elapsed * 0.4) * 0.12 + C.px * 0.28) * calm - 0.08, Math.sin(elapsed * 0.5) * 0.015 * calm);
       if (S.screen !== shownScreen && fade >= 1) { scrMats[1].emissiveMap = screenTex[S.screen]; scrMats[1].needsUpdate = true; fade = 0; }
       if (fade < 1) {
         fade = Math.min(1, fade + dt * 2.2); scrMats[1].opacity = ease(fade);
@@ -2014,6 +2205,7 @@ window.FrugioWorld = function (ctx) {
       composer.render(dt);
     }
     updateTags(v, tDay);
+    updateLive(dt);
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
   }
@@ -2071,13 +2263,13 @@ window.FrugioWorld = function (ctx) {
   };
   const qParam = (/[?&]q=(high|medium|low)/.exec(location.search) || [])[1];
   const Q = { name: 'high', auto: !qParam, source: qParam ? 'URL' : 'auto' };
-  let glassMats = null;
+  let glassMats = null, aoTier = true;
   const blurDefaults = new Map(shadowLights.map((l) => [l, l.shadow.blurSamples]));
   function applyTier(name, source) {
     const t = TIERS[name]; Q.name = name; if (source) Q.source = source;
     PR = Math.min(devicePixelRatio || 1, t.pr);
     [composer.renderTarget1, composer.renderTarget2].forEach((r) => { const s = R.capabilities.isWebGL2 ? t.msaa : 0; if (r.samples !== s) { r.samples = s; r.dispose(); } });
-    aogi.enabled = t.ao > 0; if (t.ao) aogi.setQuality(t.ao, t.aoScale);
+    aoTier = t.ao > 0; aogi.enabled = aoTier; if (t.ao) aogi.setQuality(t.ao, t.aoScale);
     bloomScale = t.bloom;
     C.noDof = !t.dof;
     refl.setQuality(t.refl);

@@ -80,13 +80,16 @@
     { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
       notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
     { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, door: 0, phone: 1, dof: 1.4 })),
-      notes: 'Das sind Screenshots aus dem laufenden Prototyp (Development Build, Mock-Backend). Abnahmen auf den zwei Handys stehen noch aus.' },
+      notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App (Mock-Backend, Demo-Konto): antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Sonst sind es Screenshots aus dem Development Build. Abnahmen auf den zwei Handys stehen noch aus.' },
     { id: 'technik', title: 'Technik', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
       notes: 'Keine kostenpflichtigen KI-APIs. Apertus über den Hochschulzugang zum CSCS, Supabase im Free Plan. Der Schlüssel liegt nur als Secret in der Edge Function.' },
     { id: 'stand', title: 'Stand', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
       notes: 'Ehrlich bleiben: vieles läuft mit Mock. Phase S bindet Supabase und die echte KI an, danach Testlauf (Phase 7).' },
-    { id: 'ende', title: 'Ende', views: [fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 })],
-      notes: 'Danke. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
+    { id: 'ende', title: 'Ende', views: [
+        fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 }),
+        // looking down onto the worktop: from exactly here the floating coffee beans line up into a QR code
+        fr({ f: [0.7, 0.925, -0.1], d: 1.22, yaw: 0, pitch: 0.92, shift: 0.2, door: 0, qr: 1, dof: 0, scrim: 0.6 })],
+      notes: 'Danke. Im zweiten Schritt fliegen Kaffeebohnen zusammen: von genau diesem Blickwinkel aus sind sie ein QR-Code zum Web-Prototyp (Mock-Daten). Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
   const view = () => CH[S.ch].views[Math.min(S.step, CH[S.ch].views.length - 1)];
