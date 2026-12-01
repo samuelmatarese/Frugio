@@ -243,6 +243,53 @@ window.FrugioWorld = function (ctx) {
 
   // ------------------------------------------------------------------ room
   const floor = mk(new T.PlaneGeometry(16, 16), std('#ffffff', 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
+  // lived-in floor: one non-repeating grime map over the kitchen area (R dust, G scuffs, B worn varnish),
+  // applied in world space so nothing tiles. Dust gathers along the wall, toe kicks and around the fridge.
+  {
+    const GX0 = -2.2, GX1 = 3.6, GZ0 = -0.42, GZ1 = 3.2, GS = 1024;
+    const gc = mkCanvas(GS, GS), g2 = gc.getContext('2d'), im = g2.createImageData(GS, GS);
+    const wx = (u) => GX0 + u * (GX1 - GX0), wz = (v) => GZ0 + v * (GZ1 - GZ0);
+    const distBox = (x, z, x0, x1, z0, z1) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+    for (let y = 0; y < GS; y++) for (let x = 0; x < GS; x++) {
+      const u = x / GS, v = y / GS, X = wx(u), Z = wz(v);
+      const n = fbm(u, v, 12, 8, 4), fine = vn(u * 400, v * 400, 400, 400);
+      const edge = Math.min(distBox(X, Z, -0.39, 0.39, -0.37, 0.37), distBox(X, Z, 0.43, 3.03, -0.42, 0.18), distBox(X, Z, -1.03, -0.43, -0.42, 0.2), Z - GZ0);
+      let dust = Math.exp(-edge / 0.05) * (0.55 + 0.6 * n) + 0.07 * n;
+      dust += fine > 0.975 ? 0.18 : 0; // sparse fine specks
+      dust += Math.exp(-edge / 0.12) * 0.25 * fbm(u, v, 40, 40, 2); // fluffy film creeping out from the edges
+      const traffic = Math.exp(-((X - 0.9) ** 2) / 1.6 - ((Z - 0.75) ** 2) / 0.25);
+      const wear = traffic * (0.5 + 0.6 * fbm(u, v, 6, 4, 3));
+      const k = (y * GS + x) * 4;
+      im.data[k] = clamp(dust, 0, 1) * 255; im.data[k + 1] = 0; im.data[k + 2] = clamp(wear, 0, 1) * 255; im.data[k + 3] = 255;
+    }
+    g2.putImageData(im, 0, 0);
+    // rubber scuffs from shoes and a chair, mostly in the walking area in front of fridge and counter
+    g2.globalCompositeOperation = 'lighter'; g2.lineCap = 'round';
+    for (let i = 0; i < 70; i++) {
+      const cx = ((0.9 + (rand() - 0.5) * 2.6) - GX0) / (GX1 - GX0) * GS, cz = ((0.75 + (rand() - 0.5) * 1.3) - GZ0) / (GZ1 - GZ0) * GS;
+      const r0 = 8 + rand() * 40, a0 = rand() * 6.28, sweep = 0.3 + rand() * 1.4;
+      g2.strokeStyle = `rgba(0,${Math.floor(90 + rand() * 120)},0,1)`; g2.lineWidth = 1 + rand() * 3.5;
+      g2.beginPath(); g2.ellipse(cx, cz, r0, r0 * (0.3 + rand() * 0.7), rand() * 3, a0, a0 + sweep); g2.stroke();
+    }
+    for (let i = 0; i < 40; i++) { const cx = rand() * GS, cz = (0.15 + rand() * 0.5) * GS; g2.strokeStyle = `rgba(0,${Math.floor(50 + rand() * 80)},0,1)`; g2.lineWidth = 0.8; g2.beginPath(); g2.moveTo(cx, cz); g2.lineTo(cx + (rand() - 0.5) * 50, cz + (rand() - 0.5) * 12); g2.stroke(); }
+    const grime = tx(gc); grime.wrapS = grime.wrapT = T.ClampToEdgeWrapping;
+    floor.material.onBeforeCompile = (sh) => {
+      sh.uniforms.grimeMap = { value: grime };
+      sh.uniforms.grimeBox = { value: new T.Vector4(GX0, GZ0, GX1 - GX0, GZ1 - GZ0) };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrimeXZ;').replace('#include <project_vertex>', '#include <project_vertex>\nvGrimeXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D grimeMap; uniform vec4 grimeBox; varying vec2 vGrimeXZ;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec2 guv = (vGrimeXZ - grimeBox.xy) / grimeBox.zw; guv.y = 1.0 - guv.y;
+          float gIn = step(0.0, guv.x) * step(guv.x, 1.0) * step(0.0, guv.y) * step(guv.y, 1.0);
+          vec3 gr = texture2D(grimeMap, guv).rgb * gIn;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.27, 0.24), gr.r * 0.6);          // grey dust
+          diffuseColor.rgb *= 1.0 - gr.g * 0.6;                                                  // dark rubber scuffs
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.18 + 0.015, gr.b * 0.5); // worn, sun-bleached varnish`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + gr.r * 0.5 + gr.b * 0.22 - gr.g * 0.08, 0.0, 1.0);');
+    };
+    floor.material.customProgramCacheKey = () => 'floor-grime';
+  }
   floor.rotation.x = -Math.PI / 2;
   mk(new T.PlaneGeometry(10.8, 4.2), std('#ffffff', 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
 
@@ -657,10 +704,52 @@ window.FrugioWorld = function (ctx) {
       return 0.05;
     },
     lasagne(g) {
-      const lay = label(256, 128, (c, w, h) => { const cs = ['#e2b866', '#c9452d', '#f0dfb9', '#b8361f', '#e8c77a']; for (let i = 0; i < 5; i++) { c.fillStyle = cs[i]; c.beginPath(); c.moveTo(0, (i * h) / 5); for (let x = 0; x <= w; x += 8) c.lineTo(x, (i * h) / 5 + Math.sin(x / 13 + i) * 3); c.lineTo(w, h); c.lineTo(0, h); c.fill(); } });
-      mk(new T.BoxGeometry(0.148, 0.044, 0.104), foodMat(std('#ffffff', 0.55, 0, { map: lay })), 0, 0.026, 0, g);
+      // a cut portion in a glass box: layered sides (ragù with mince, pasta, béchamel), a browned bubbly cheese top
+      const side = surface(256, 256, (u, v) => {
+        const wob = (fbm(u, v, 6, 2, 3) - 0.5) * 0.12 + (vn(u * 40, v * 6, 40, 6) - 0.5) * 0.03;
+        const y = v + wob;
+        // bottom -> top: ragù, thin pasta, béchamel, ragù, thin pasta, béchamel, cheese crust
+        const bands = [[0.0, 'r'], [0.24, 'p'], [0.28, 'b'], [0.33, 'r'], [0.6, 'p'], [0.64, 'b'], [0.7, 'r'], [0.8, 'c']];
+        let kind = 'r'; for (const [b, k] of bands) if (y >= b) kind = k;
+        const n = fbm(u, v, 8, 8, 3), cl = cells(u, v, 30);
+        let c, h = 0.5, r = 0.5;
+        const drip = sstep(0.6, 0.9, vn(u * 22, v * 2, 22, 2)) * sstep(0.3, 0.8, v) * (kind === 'r' ? 0 : 1);
+        if (kind !== 'r' && drip > 0.2) kind = 'r';
+        if (kind === 'r') { const cl2 = cells(u + 0.37, v, 52), mince = (cl.d < 0.22 + 0.25 * n && cl.h > 0.25) || (cl2.d < 0.3 && cl2.h > 0.55) ? 1 : 0; c = mince ? mix3([0.3, 0.14, 0.08], [0.5, 0.26, 0.14], (cl.h + cl2.r) / 2) : mix3([0.5, 0.1, 0.05], [0.7, 0.22, 0.09], n); h = 0.4 + mince * 0.4 + n * 0.2; r = mince ? 0.55 : 0.22; }
+        else if (kind === 'p') { c = mix3([0.86, 0.72, 0.42], [0.92, 0.8, 0.5], n); h = 0.75; r = 0.45; }
+        else if (kind === 'b') { c = mix3([0.88, 0.8, 0.64], [0.94, 0.86, 0.72], n); c = mix3(c, [0.75, 0.35, 0.18], 0.25 * fbm(u, v, 10, 4, 2)); h = 0.6 + n * 0.1; r = 0.35; }
+        else { const burn = sstep(0.45, 0.72, fbm(u, v, 5, 5, 4)); c = mix3(mix3([0.8, 0.52, 0.2], [0.88, 0.64, 0.27], n), [0.36, 0.18, 0.07], burn); h = 0.85 + n * 0.15; r = 0.32; }
+        return { c, h, r };
+      });
+      const top = surface(256, 256, (u, v) => {
+        const n = fbm(u, v, 6, 6, 4), cl = cells(u, v, 14);
+        const burn = sstep(0.42, 0.7, fbm(u + 0.3, v, 4, 4, 4)), bubble = cl.h > 0.5 && cl.d < 0.35 ? 1 - cl.d / 0.35 : 0;
+        const sauce = sstep(0.58, 0.7, fbm(u, v + 0.5, 3, 3, 3));
+        let c = mix3([0.8, 0.54, 0.2], [0.9, 0.67, 0.29], n);
+        c = mix3(c, [0.4, 0.2, 0.07], burn * 0.9 + bubble * 0.3);
+        c = mix3(c, [0.6, 0.14, 0.07], sauce * 0.8);
+        return { c, h: n * 0.5 + bubble * 0.5 - burn * 0.2, r: 0.28 + burn * 0.25 - bubble * 0.08 };
+      });
+      const sideSet = pbr(side, 4), topSet = pbr(top, 5);
+      const sideM = foodMat(std('#ffffff', 1, 0, Object.assign({}, sideSet, { normalScale: new T.Vector2(0.6, 0.6) })));
+      const topM = foodMat(phys(Object.assign({ color: '#ffffff', roughness: 1, clearcoat: 0.35, clearcoatRoughness: 0.25 }, topSet, { normalScale: new T.Vector2(0.8, 0.8) })));
+      const geo = displace(new T.BoxGeometry(0.11, 0.042, 0.084, 14, 6, 10), (p) => {
+        const top2 = p.y > 0.0205, ny = (p.y + 0.021) / 0.042;
+        if (top2) p.y += (vn(p.x * 90 + 3, p.z * 90, 256, 256) - 0.5) * 0.007 + 0.002 - 0.004 * ((p.x / 0.055) ** 4 + (p.z / 0.042) ** 4);
+        p.x += (vn(p.y * 120, p.z * 60, 256, 256) - 0.5) * 0.003 * ny; p.z += (vn(p.x * 60, p.y * 120 + 7, 256, 256) - 0.5) * 0.003 * ny;
+      });
+      mk(geo, [sideM, sideM, topM, sideM, sideM, sideM], -0.016, 0.0255, 0, g);
+      // sauce smeared on the container floor
+      const sm = draw(256, 256, (c, w2, h2) => { c.clearRect(0, 0, w2, h2); for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${130 + rand() * 40},${25 + rand() * 20},12,${0.25 + rand() * 0.5})`; c.beginPath(); c.ellipse(w2 * (0.55 + rand() * 0.4), h2 * (0.1 + rand() * 0.8), 6 + rand() * 22, 4 + rand() * 12, rand() * 3, 0, 7); c.fill(); } }, { srgb: true });
+      const smear = mk(new T.PlaneGeometry(0.146, 0.1), phys({ map: sm, transparent: true, roughness: 0.2, clearcoat: 0.6, depthWrite: false }), 0, 0.0045, 0, g, false); smear.rotation.x = -Math.PI / 2;
       mk(RB(0.16, 0.064, 0.116, 0.012), glassMat({ thickness: 0.004 }), 0, 0.032, 0, g, false);
-      mk(RB(0.166, 0.014, 0.122, 0.006), plastic({ color: '#2f6f8f', roughness: 0.45 }), 0, 0.07, 0, g);
+      // glass lid with a blue silicone seal and four clip tabs
+      mk(RB(0.164, 0.006, 0.12, 0.003), glassMat({ thickness: 0.004, roughness: 1 }), 0, 0.067, 0, g, false);
+      const seal = plastic({ color: '#2f6f8f', roughness: 0.5 });
+      [[0, 0.059, 0.166, 0.006], [0, -0.059, 0.166, 0.006]].forEach(([x, z, w2, d]) => mk(new T.BoxGeometry(w2, 0.005, d), seal, x, 0.0635, z, g));
+      [[0.082, 0, 0.006, 0.124], [-0.082, 0, 0.006, 0.124]].forEach(([x, z, w2, d]) => mk(new T.BoxGeometry(w2, 0.005, d), seal, x, 0.0635, z, g));
+      [[0, 0.0615], [0, -0.0615]].forEach(([x, z]) => mk(RB(0.026, 0.013, 0.003, 0.0012), seal, x, 0.0605, z, g));
+      [[0.0835, 0], [-0.0835, 0]].forEach(([x, z]) => mk(RB(0.003, 0.013, 0.022, 0.0012), seal, x, 0.0605, z, g));
       return 0.08;
     },
     spinach(g) {
