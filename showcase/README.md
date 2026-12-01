@@ -2,8 +2,9 @@
 
 Interaktive Präsentation des Prototyps: eine Küche bei Nacht in Echtzeit-3D (three.js), dazu Kapitel zu Foto, Sprache, Prüfübersicht, heiklen Lebensmitteln, Zeitmaschine, Rezepten, Architektur und Stand.
 
+- Online: https://samuelmatarese.github.io/Frugio/ (die App im Browser: https://samuelmatarese.github.io/Frugio/app/), veröffentlicht über GitHub Pages.
 - Bedienung: `→` / Leertaste / Mausrad / Wischen, `N` zeigt Notizen für die Vortragenden, `F` Vollbild.
-- Lokal ansehen: `npx serve showcase` (die Seite lädt three.js r147 samt Postprocessing von jsDelivr und Figtree von Google Fonts).
+- Lokal ansehen: `bash scripts/build-pages.sh` und dann `npx serve dist-pages` (die Seite lädt three.js r147 samt Postprocessing von jsDelivr und Figtree von Google Fonts).
 - `world.js` baut die 3D-Küche: alle Modelle und PBR-Texturen (Farbe, Normalen, Rauheit) entstehen prozedural beim Laden; danach HDR-Rendering mit Bloom, Tiefenunschärfe und ACES-Farbabstimmung. Bei schwacher GPU senkt die Seite die Auflösung automatisch.
 - `index.html` enthält nur den Seiteninhalt ohne `<!doctype>`-Gerüst, weil sie auch als claude.ai-Artifact veröffentlicht wird.
 - Der Kassenbon ist frei erfunden; Abläufe mit KI sind mit der Mock-KI nachgestellt.
