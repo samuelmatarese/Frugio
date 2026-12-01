@@ -662,6 +662,32 @@ window.FrugioWorld = function (ctx) {
   const plastic = (o) => phys(Object.assign({ roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.2, normalMap: peelN, normalScale: new T.Vector2(0.06, 0.06) }, o));
   const filmMat = () => phys({ color: '#ffffff', metalness: 0, roughness: 1, roughnessMap: filmR, normalMap: filmN, normalScale: new T.Vector2(0.6, 0.6), transmission: 1, thickness: 0.001, ior: 1.4, envMapIntensity: 0.9 });
   const foil = (color) => std(color, 1, 0.85, { roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.8 });
+  // spinach leaves: spoon-shaped blades with a long stalk, blistered (savoy) surface, glossy dark green
+  let spinachTex = null;
+  const spinachLeaves = (count, place, wilted = false) => {
+    if (!spinachTex) {
+      const half = (v) => (v < 0.22 ? 0.035 + v * 0.1 : 0.5 * Math.pow(Math.sin(Math.PI * clamp((v - 0.2) / 0.8, 0, 1) ** 0.75), 0.55));
+      const sf = surface(192, 288, (u, v) => {
+        const d = Math.abs(u - 0.5), mid = 1 - sstep(0.004, 0.012 + 0.02 * (1 - v), d), cl = cells(u, v * 1.5, 12), n = fbm(u, v, 5, 8, 3);
+        const vein = 1 - sstep(0, 0.012, Math.abs(((v - 0.25) * 6 + d * 7) % 1 - 0.5) * 0.15 + d * 0.02);
+        const c = v < 0.22 ? [0.36, 0.55, 0.22] : mix3(mix3([0.07, 0.22, 0.05], [0.13, 0.33, 0.08], n), [0.34, 0.55, 0.24], Math.max(mid, vein * 0.25));
+        return { c, h: (1 - cl.d) * 0.6 - mid * 0.4 + n * 0.2, r: 0.26 + 0.1 * n + mid * 0.1 };
+      });
+      const alpha = grayTex(192, 288, (u, v) => (Math.abs(u - 0.5) < half(v) ? 1 : 0));
+      const set = pbr(sf, 5);
+      [alpha, set.map, set.normalMap, set.roughnessMap].forEach((t2) => { t2.wrapS = t2.wrapT = T.ClampToEdgeWrapping; });
+      const geos = [0.2, 0.5, 0.8].map((seed) => displace(new T.PlaneGeometry(0.03, 0.048, 6, 10).translate(0, 0.024, 0), (p) => { const x = p.x / 0.015, y = p.y / 0.048; p.z = -0.004 * x * x * y + 0.006 * Math.sin(y * 3 + seed * 5) * y + 0.0015 * (vn(x * 4 + seed * 9, y * 6, 64, 64) - 0.5); }));
+      spinachTex = { set, alpha, geos };
+    }
+    const parts = [];
+    for (let i = 0; i < count; i++) {
+      const gg = spinachTex.geos[i % 3].clone();
+      if (wilted) displace(gg, (p) => { p.z += (vn(p.x * 300 + i, p.y * 300, 256, 256) - 0.5) * 0.008; p.y *= 0.85; });
+      parts.push(gg.applyMatrix4(place(i)));
+    }
+    const mat = phys(Object.assign({ color: wilted ? '#9fb08a' : '#ffffff', roughness: 1, alphaMap: spinachTex.alpha, alphaTest: 0.5, alphaToCoverage: true, side: T.DoubleSide, clearcoat: wilted ? 0.7 : 0.3, clearcoatRoughness: wilted ? 0.15 : 0.3, sheen: 0.2, sheenColor: new T.Color('#8fc070') }, spinachTex.set, { normalScale: new T.Vector2(0.6, 0.6) }));
+    return { geo: T.BufferGeometryUtils.mergeBufferGeometries(parts), mat, alpha: spinachTex.alpha };
+  };
   const B = {
     yogurt(g) {
       const lab = label(512, 256, (c, w, h) => { c.fillStyle = '#f6f2e8'; c.fillRect(0, 0, w, h); c.fillStyle = '#2e6b46'; c.fillRect(0, h * 0.2, w, h * 0.2); c.fillStyle = '#e9e1cd'; c.fillRect(0, h * 0.78, w, h * 0.22); c.fillStyle = '#1c2621'; c.font = `800 52px ${FONT}`; for (let i = 0; i < 3; i++) c.fillText('Nature', 20 + i * 180, h * 0.64); c.font = `600 22px ${FONT}`; for (let i = 0; i < 3; i++) c.fillText('Rahmjoghurt · 180 g', 22 + i * 180, h * 0.92); });
@@ -753,10 +779,35 @@ window.FrugioWorld = function (ctx) {
       return 0.08;
     },
     spinach(g) {
-      const lv = label(512, 512, (c, w, h) => { c.fillStyle = '#1f4a22'; c.fillRect(0, 0, w, h); for (let i = 0; i < 110; i++) { c.save(); c.translate(rand() * w, rand() * h); c.rotate(rand() * 6.3); const s = 28 + rand() * 40; const gg = c.createLinearGradient(-s, 0, s, 0); gg.addColorStop(0, '#2f7a32'); gg.addColorStop(1, '#5aa84a'); c.fillStyle = gg; c.beginPath(); c.ellipse(0, 0, s, s * 0.55, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(200,240,180,.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-s, 0); c.lineTo(s, 0); c.stroke(); c.restore(); } c.fillStyle = 'rgba(250,248,240,.95)'; c.fillRect(0, h * 0.62, w, h * 0.2); c.fillStyle = '#2e6b46'; c.font = `800 62px ${FONT}`; c.fillText('Blattspinat', 40, h * 0.75); });
-      const geo = displace(RB(0.15, 0.042, 0.2, 0.019, 5), (p) => { p.y += (vn(p.x * 40 + 3, p.z * 40, 256, 256) - 0.5) * 0.008 * (p.y > 0 ? 1 : 0.2); });
-      const m = mk(geo, foodMat(phys({ color: '#ffffff', map: lv, roughness: 1, roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.25, 0.25), clearcoat: 0.9, clearcoatRoughness: 0.12 })), 0, 0.021, 0, g);
-      m.rotation.y = 0.15;
+      // a clear, crinkled pillow bag with crimped seals and a paper label; real spinach leaves inside
+      // leaves are packed in layers and kept inside the bag: centres stay clear of the seams, and each leaf
+      // sits below the film's actual height at that spot (same pillow profile as the bag below)
+      const bagTop = (x, z) => { const tt = Math.max(0, (1 - (x / 0.075) ** 4) * (1 - (z / 0.1) ** 8)); return 0.044 * (0.06 + 0.94 * Math.sqrt(tt)); };
+      const leaves = spinachLeaves(72, (i) => {
+        const sc = 0.55 + rand() * 0.35, reach = 0.024 * sc;
+        const x = (rand() - 0.5) * 2 * (0.06 - reach), z = (rand() - 0.5) * 2 * (0.082 - reach);
+        const lift = Math.min(bagTop(x, z), bagTop(x + reach * 0.7, z), bagTop(x - reach * 0.7, z), bagTop(x, z + reach), bagTop(x, z - reach));
+        const layer = (i % 6) / 6;
+        const y = 0.003 + layer * Math.max(0.002, lift - 0.012) + rand() * 0.002;
+        const q = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2 + (rand() - 0.5) * 0.35, rand() * 6.28, (rand() - 0.5) * 0.3, 'YXZ'));
+        return new T.Matrix4().compose(new V3(x, y, z), q, new V3(sc, sc, sc));
+      });
+      mk(leaves.geo, foodMat(leaves.mat), 0, 0, 0, g).userData.leafAlpha = leaves.alpha;
+      const pillow = displace(new T.BoxGeometry(0.15, 0.044, 0.2, 24, 4, 30), (p) => {
+        const nx = p.x / 0.075, nz = p.z / 0.1, tt = Math.max(0, (1 - nx ** 4) * (1 - nz ** 8));
+        p.y = p.y * (0.06 + 0.94 * Math.sqrt(tt)) + 0.022 * (0.06 + 0.94 * Math.sqrt(tt));
+        p.y += (vn(p.x * 70 + 5, p.z * 70, 256, 256) - 0.5) * 0.004 * tt * (p.y > 0.022 ? 1 : 0.3);
+        p.x *= 1 + 0.03 * Math.sqrt(tt); p.z *= 1 - 0.02 * (1 - tt);
+      });
+      const film = phys({ color: '#ffffff', metalness: 0, roughness: 1, roughnessMap: filmR, normalMap: crinkleN, normalScale: new T.Vector2(0.35, 0.35), transmission: 1, thickness: 0.0006, ior: 1.45, clearcoat: 0.6, clearcoatRoughness: 0.15, clearcoatNormalMap: crinkleN, envMapIntensity: 0.9, side: T.DoubleSide });
+      mk(pillow, film, 0, 0, 0, g, false);
+      const crimp = draw(128, 32, (c, w2, h2) => { c.fillStyle = '#777'; c.fillRect(0, 0, w2, h2); for (let x = 0; x < w2; x += 4) { c.fillStyle = x % 8 ? '#bbb' : '#444'; c.fillRect(x, 0, 2, h2); } });
+      const crN = tx(normalCanvas((() => { const H2 = new Float32Array(128 * 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 128; x++) H2[y * 128 + x] = 0.5 + 0.5 * Math.sin(x * 1.57); return H2; })(), 128, 32, 3));
+      [-1, 1].forEach((s) => mk(new T.BoxGeometry(0.156, 0.0016, 0.014), phys({ color: '#f4f7f2', roughness: 0.3, transmission: 0.85, thickness: 0.001, normalMap: crN, normalScale: new T.Vector2(1, 1), map: crimp }), 0, 0.0028, s * 0.104, g, false));
+      const lab = label(512, 256, (c, w2, h2) => { c.fillStyle = '#fbf8f0'; c.fillRect(0, 0, w2, h2); c.fillStyle = '#2e6b46'; c.fillRect(0, 0, w2, 58); c.fillStyle = '#fff'; c.font = `700 34px ${FONT}`; c.fillText('Frisch vom Feld', 24, 40); c.fillStyle = '#1c2621'; c.font = `800 74px ${FONT}`; c.fillText('Blattspinat', 24, 150); c.font = `600 34px ${FONT}`; c.fillText('200 g · gewaschen', 24, 205); for (let i = 0; i < 30; i++) c.fillRect(380 + i * 4, 170, rand() > 0.5 ? 3 : 1.5, 60); });
+      const lg = displace(new T.PlaneGeometry(0.085, 0.045, 8, 4), (p) => { p.z = -((p.x / 0.0425) ** 2) * 0.0035; });
+      const lm = mk(lg, std('#ffffff', 0.55, 0, { map: lab, normalMap: paperN, normalScale: new T.Vector2(0.2, 0.2) }), 0, 0.0447, 0.01, g, false); lm.rotation.x = -Math.PI / 2;
+      g.rotation.y = 0.15;
       return 0.05;
     },
     tomato(g) {
@@ -867,6 +918,98 @@ window.FrugioWorld = function (ctx) {
   deco(fridge, -0.02, SHELVES[2] + 0.004, -0.22, (g) => B.jar(g, '#e8dcc0', '#2e6b46', '', 0.06, 0.04));
   deco(fridge, 0.2, SHELVES[1] + 0.004, -0.21, (g) => { mk(RB(0.12, 0.05, 0.09, 0.01), plastic({ color: '#f2efe6' }), 0, 0.025, 0, g); mk(RB(0.124, 0.012, 0.094, 0.005), plastic({ color: '#c63b2f' }), 0, 0.054, 0, g); });
   // apples share the bowl's axis and sit on its inner floor: three in the hollow, one on top, all clear of the wall
+  let mistCache = null;
+  const mistTexEarly = () => mistCache || (mistCache = draw(128, 128, (g, w2) => { const gr = g.createRadialGradient(w2 / 2, w2 / 2, 0, w2 / 2, w2 / 2, w2 / 2); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w2, w2); }));
+  // ---- the cooked recipe the two ingredients turn into: Pouletbrust-Pfanne mit Spinat on rice
+  const dish = new T.Group(), dishSpin = new T.Group(); dish.add(dishSpin); scene.add(dish);
+  {
+    // dark speckled stoneware plate, like the reference photo
+    const glaze = surface(256, 256, (u, v) => { const n = fbm(u, v, 6, 6, 3), sp = vn(u * 220, v * 220, 220, 220) > 0.9 ? 1 : 0; const k = 0.16 + 0.03 * n; return { c: sp ? [0.27, 0.27, 0.26] : [k * 0.92, k, k * 1.1], h: n * 0.3 + sp * 0.2, r: 0.42 + 0.1 * n }; });
+    const plateM = phys(Object.assign({ color: '#ffffff', roughness: 1, clearcoat: 0.35, clearcoatRoughness: 0.35, side: T.DoubleSide }, pbr(glaze, 1.5, [3, 3]), { normalScale: new T.Vector2(0.3, 0.3) }));
+    mk(lathe(smooth([[0, 0], [0.085, 0], [0.09, 0.003], [0.112, 0.014], [0.125, 0.026], [0.127, 0.028], [0.123, 0.029], [0.108, 0.018], [0.088, 0.008], [0, 0.007]], 40), 96), plateM, 0, 0, 0, dishSpin);
+    const Y0 = 0.007; // plate surface
+    // chicken medallions: rounded cut chunks, pale and moist with one deeply caramelised seared face.
+    // Colour, sear and ambient occlusion are baked into vertex colours.
+    const fibres = surface(256, 256, (u, v) => ({ h: fbm(u, v, 48, 3, 3) * 0.7 + fbm(u, v, 6, 6, 2) * 0.3 + Math.abs(fbm(u, v, 10, 10, 3) - 0.5) * 0.6, r: 0.4 }));
+    const fibN = tx(normalCanvas(fibres.H, 256, 256, 5));
+    const chickenM = phys({ color: '#ffffff', vertexColors: true, roughness: 0.5, normalMap: fibN, normalScale: new T.Vector2(0.7, 0.7), clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.2, sheenColor: new T.Color('#fff0dc'), sheenRoughness: 0.5 });
+    const specksTop = [];
+    const chunk = (seed, sx, sy, sz, searDir) => {
+      const geo = new T.SphereGeometry(1, 48, 32);
+      const p = geo.attributes.position, nrm = new V3(), col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        nrm.fromBufferAttribute(p, i).normalize();
+        const r0 = 1 / Math.pow(Math.abs(nrm.x) ** 3.2 + Math.abs(nrm.y) ** 3.2 + Math.abs(nrm.z) ** 3.2, 1 / 3.2); // rounded "cut" block
+        const n = vn(nrm.x * 2.5 + seed * 7, nrm.y * 2.5 + nrm.z * 2, 64, 64) - 0.5;
+        const v = nrm.clone().multiplyScalar(r0 * (1 + n * 0.22));
+        v.y = Math.max(v.y, -0.62);
+        p.setXYZ(i, v.x * sx, v.y * sy, v.z * sz);
+        // seared face on one side (+x) and a little browning on top edges
+        const sd = nrm.dot(searDir) + n * 0.5;
+        const sear = sstep(0.2, 0.7, sd), edge = sstep(0.4, 0.95, nrm.y) * 0.25 * (0.5 + n);
+        const meat = mix3([0.88, 0.79, 0.64], [0.8, 0.66, 0.48], 0.5 + n);
+        let c = mix3(meat, [0.74, 0.48, 0.22], sstep(-0.1, 0.3, sd) * 0.65 + edge);
+        c = mix3(c, mix3([0.5, 0.26, 0.1], [0.24, 0.11, 0.04], sstep(0.5, 1.1, sd)), sear);
+        const ao = 0.62 + 0.38 * sstep(-0.62, 0.1, v.y); // baked contact occlusion towards the plate
+        col.set(c.map((x) => x * ao), i * 3);
+        if (nrm.y > 0.6 && rand() < 0.05) specksTop.push(new V3(v.x * sx, v.y * sy + 0.0005, v.z * sz));
+      }
+      geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.computeVertexNormals();
+      return geo;
+    };
+    const pieces = [[-0.045, 0.045, 0.4, 1], [0.0, 0.07, -0.3, -1], [0.05, 0.035, 0.9, 1], [0.065, -0.02, 1.6, -1], [0.025, -0.06, -0.6, 1], [-0.04, -0.045, 2.2, -1], [-0.07, 0.0, 0.1, 1]];
+    const chickenGeos = [];
+    const searDirs = [new V3(0, 1, 0), new V3(0.3, 0.9, 0.3).normalize(), new V3(1, 0.4, 0).normalize(), new V3(0, 1, 0), new V3(-0.2, 0.9, 0.4).normalize(), new V3(0, 0.5, 1).normalize(), new V3(0, 1, 0)];
+    pieces.forEach(([x, z, ry], i) => {
+      const sx = 0.019 + rand() * 0.005, sy = 0.012 + rand() * 0.003, sz = 0.014 + rand() * 0.003;
+      const geo = chunk(i * 1.7, sx, sy, sz, searDirs[i]);
+      const before = specksTop.length;
+      const m = new T.Matrix4().compose(new V3(x, Y0 + sy * 0.62 + 0.004, z), new T.Quaternion().setFromEuler(new T.Euler((rand() - 0.5) * 0.25, ry, (rand() - 0.5) * 0.2)), new V3(1, 1, 1));
+      chickenGeos.push(geo.applyMatrix4(m));
+      for (let k = before; k < specksTop.length; k++) specksTop[k].applyMatrix4(m);
+    });
+    mk(T.BufferGeometryUtils.mergeBufferGeometries(chickenGeos), chickenM, 0, 0, 0, dishSpin);
+    // sautéed spinach: glossy stems and wilted leaves tangled through the middle, oiled
+    const stemGeos = [];
+    for (let i = 0; i < 14; i++) {
+      const a = rand() * 6.28, r = rand() * 0.04, L = 0.025 + rand() * 0.03, d = rand() * 6.28;
+      const p0 = new V3(Math.cos(a) * r, Y0 + 0.004 + rand() * 0.01, Math.sin(a) * r);
+      let dd = d; const pts = [p0.clone()]; for (let k = 1; k < 6; k++) { dd += (rand() - 0.5) * 1.1; pts.push(pts[k - 1].clone().add(new V3(Math.cos(dd) * L / 5, (rand() - 0.4) * 0.003, Math.sin(dd) * L / 5))); }
+      const tg = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 24, 0.0014 + rand() * 0.001, 7, false);
+      const n = tg.attributes.position.count, col = new Float32Array(n * 3), base = mix3([0.22, 0.44, 0.12], [0.13, 0.3, 0.07], rand());
+      for (let k = 0; k < n; k++) col.set(base.map((x) => x * (0.8 + 0.3 * rand())), k * 3);
+      tg.setAttribute('color', new T.BufferAttribute(col, 3)); stemGeos.push(tg);
+    }
+    mk(T.BufferGeometryUtils.mergeBufferGeometries(stemGeos), phys({ color: '#ffffff', vertexColors: true, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.12, sheen: 0.3, sheenColor: new T.Color('#c8f0a0') }), 0, 0, 0, dishSpin);
+    const wil = spinachLeaves(40, () => { const a = rand() * 6.28, r = rand() * 0.058; return new T.Matrix4().compose(new V3(Math.cos(a) * r, Y0 + 0.004 + rand() * 0.012, Math.sin(a) * r), new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2 + (rand() - 0.5) * 1.0, rand() * 6.28, (rand() - 0.5) * 0.8, 'YXZ')), new V3(1, 1, 1).multiplyScalar(0.6 + rand() * 0.4)); }, true);
+    mk(wil.geo, wil.mat, 0, 0, 0, dishSpin).userData.leafAlpha = wil.alpha;
+    // olive oil and pan juices glistening on the plate
+    const oilT = draw(256, 256, (c, w2, h2) => { c.clearRect(0, 0, w2, h2); for (let i = 0; i < 55; i++) { const x = w2 * (0.15 + rand() * 0.7), y = h2 * (0.15 + rand() * 0.7), r = 4 + rand() * 16; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${140 + rand() * 30},${105 + rand() * 25},40,0.3)`); gr.addColorStop(1, 'rgba(120,80,20,0)'); c.fillStyle = gr; c.beginPath(); c.ellipse(x, y, r, r * (0.5 + rand() * 0.5), rand() * 3, 0, 7); c.fill(); } }, { srgb: true });
+    const oil = mk(new T.CircleGeometry(0.09, 48), phys({ map: oilT, transparent: true, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false, envMapIntensity: 1.2 }), 0, Y0 + 0.0006, 0, dishSpin, false); oil.rotation.x = -Math.PI / 2;
+    // sea-salt flakes and cracked pepper on the food and plate
+    const salt = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), phys({ color: '#ffffff', roughness: 0.15, transmission: 0.4, thickness: 0.001, clearcoat: 1 }), 70);
+    const pepper = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), std('#1a1410', 0.7), 90);
+    const mm = new T.Matrix4(), qq = new T.Quaternion(), ee = new T.Euler();
+    const spot = (i) => (i < specksTop.length ? specksTop[i].clone() : (() => { const a = rand() * 6.28, r = 0.03 + rand() * 0.08; return new V3(Math.cos(a) * r, Y0 + 0.0008, Math.sin(a) * r); })());
+    for (let i = 0; i < 70; i++) { qq.setFromEuler(ee.set(rand() * 3, rand() * 3, rand() * 3)); mm.compose(spot(Math.floor(rand() * (specksTop.length + 40))), qq, new V3(0.0012 + rand() * 0.0016, 0.0005, 0.001 + rand() * 0.0014)); salt.setMatrixAt(i, mm); }
+    for (let i = 0; i < 90; i++) { qq.setFromEuler(ee.set(rand() * 3, rand() * 3, rand() * 3)); const s = 0.0005 + rand() * 0.0007; mm.compose(spot(Math.floor(rand() * (specksTop.length + 30))), qq, new V3(s, s, s)); pepper.setMatrixAt(i, mm); }
+    dishSpin.add(salt, pepper);
+  }
+  // food-photography lighting for the dish: a soft warm key with shadows and a back rim that makes the oil glisten
+  const dishKey = new T.SpotLight('#fff2de', 0, 1.6, 0.38, 0.95, 1.2); dishKey.castShadow = true; dishKey.shadow.mapSize.set(1024, 1024); dishKey.shadow.radius = 4; dishKey.shadow.blurSamples = 12; dishKey.shadow.bias = -0.0004; dishKey.shadow.camera.near = 0.1; dishKey.shadow.camera.far = 1.6;
+  const dishRim = new T.SpotLight('#ffd8a8', 0, 1.6, 0.45, 1, 1.2);
+  scene.add(dishKey, dishKey.target, dishRim, dishRim.target);
+  dish.visible = false;
+  // steam and a little burst of sparks for the transformation
+  const steam = [];
+  for (let i = 0; i < 12; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: mistTexEarly(), color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); scene.add(s); fx.push(s); steam.push({ s, ph: rand(), x: (rand() - 0.5) * 0.08, z: (rand() - 0.5) * 0.08 }); }
+  const sparkN = 90, sparkPos = new Float32Array(sparkN * 3), sparkDir = [];
+  for (let i = 0; i < sparkN; i++) { const d = new V3(rand() - 0.5, rand() - 0.3, rand() - 0.5).normalize(); sparkDir.push(d.multiplyScalar(0.08 + rand() * 0.2)); }
+  const sparkGeo = new T.BufferGeometry(); sparkGeo.setAttribute('position', new T.BufferAttribute(sparkPos, 3));
+  const sparks = new T.Points(sparkGeo, new T.PointsMaterial({ size: 0.012, map: glowTex, color: new T.Color(3, 2.2, 1.1), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+  scene.add(sparks); fx.push(sparks);
+  const poof = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: new T.Color(2.4, 2.0, 1.2), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); scene.add(poof); fx.push(poof);
+
   const bowlG = new T.Group(); bowlG.position.set(1.05, 0.932, -0.05); scene.add(bowlG);
   B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
 
@@ -1130,7 +1273,7 @@ window.FrugioWorld = function (ctx) {
   }
 
   // ------------------------------------------------------------------ state & loop
-  const C = { pos: cam.position.clone(), tgt: new V3(0.2, 1, 0), door: 0, phone: 0, fly: 0, fov: 34, px: 0, py: 0, ap: 0, focus: 3 };
+  const C = { pos: cam.position.clone(), tgt: new V3(0.2, 1, 0), door: 0, phone: 0, fly: 0, cook: 0, fov: 34, px: 0, py: 0, ap: 0, focus: 3 };
   const goal = { pos: new V3(), tgt: new V3() };
   const ray = new T.Raycaster(), ndc = new T.Vector2(-9, -9);
   let hoverId = null;
@@ -1207,6 +1350,11 @@ window.FrugioWorld = function (ctx) {
     if (S.playing && S.ch === 7) { S.day = Math.min(10, S.day + dt * 0.75); if (S.day >= 10) { S.playing = false; playIcon(); } timeUI(); }
     const tDay = S.ch === 7 ? S.day : 0;
     C.fly = damp(C.fly, v.fly, 1.8, dt);
+    // cooking transformation: ingredients spin up and spiral in, a warm burst, then the plated dish
+    const cookT = v.cook || 0;
+    C.cook = cookT > C.cook ? Math.min(cookT, C.cook + dt / (reduce ? 0.6 : 2.4)) : Math.max(cookT, C.cook - dt / 0.8);
+    if (SNAP) C.cook = cookT;
+    const ck = C.cook, conv = sstep(0.0, 0.5, ck), vanish = sstep(0.38, 0.58, ck), grow = sstep(0.5, 1.0, ck);
     PRODUCTS.forEach((p, i) => {
       const L = p.days - tDay, n = Math.floor(L + 1e-6);
       p.rotV = damp(p.rotV, clamp(-L / 4, 0, 1), 3, dt);
@@ -1223,19 +1371,38 @@ window.FrugioWorld = function (ctx) {
       p.aura.material.opacity = p.auraV * 0.85 * pulse;
       p.glow.material.opacity = p.auraV * 0.25 * pulse;
       p.outT = damp(p.outT, p.out ? 1 : 0, 3, dt);
-      const fk = p.id === 'poulet' || p.id === 'spinat' ? ease(clamp(C.fly, 0, 1)) : 0;
+      const flying = p.id === 'poulet' || p.id === 'spinat';
+      const fk = flying ? ease(clamp(C.fly, 0, 1)) : 0;
       p.g.position.copy(p.home);
       if (fk > 0.001) {
-        const ang = elapsed * 0.45 + (p.id === 'poulet' ? 0 : Math.PI);
-        tmp.set(orbit.x + Math.cos(ang) * 0.13, orbit.y + Math.sin(elapsed * 1.3 + i) * 0.02 + (p.id === 'poulet' ? 0.04 : -0.04), orbit.z + Math.sin(ang) * 0.1);
+        p.spinA = (p.spinA || 0) + dt * (0.6 + 16 * conv * conv);
+        p.orbA = (p.orbA || (p.id === 'poulet' ? 0 : Math.PI)) + dt * (0.45 + 7 * conv * conv);
+        const rad = 1 - conv;
+        tmp.set(orbit.x + Math.cos(p.orbA) * 0.13 * rad, orbit.y + (Math.sin(elapsed * 1.3 + i) * 0.02 + (p.id === 'poulet' ? 0.04 : -0.04)) * rad, orbit.z + Math.sin(p.orbA) * 0.1 * rad);
         p.g.position.lerp(tmp, fk);
-        p.g.rotation.set(Math.sin(elapsed * 0.7 + i) * 0.35 * fk, elapsed * 0.6 * fk, 0.25 * fk);
+        p.g.rotation.set((Math.sin(elapsed * 0.7 + i) * 0.35 + conv * p.spinA * 0.3) * fk, p.spinA * fk, 0.25 * fk);
       } else p.g.rotation.set(0, 0, 0);
-      p.g.scale.setScalar(Math.max(0.0001, (1 + 0.45 * fk) * (1 - p.outT)));
+      p.g.scale.setScalar(Math.max(0.0001, (1 + 0.45 * fk) * (1 - p.outT) * (flying ? 1 - vanish : 1)));
       if ((fk > 0.05) !== !!p.flyOff) { p.flyOff = fk > 0.05; p.g.traverse((o) => { if (o.isMesh && o.material.alphaMap === blobA) o.visible = !p.flyOff; }); }
       p.g.position.y += p.out === 'eaten' ? p.outT * 0.12 : p.out === 'discarded' ? -p.outT * 0.05 : 0;
       p.g.visible = p.outT < 0.99;
     });
+
+    // dish, burst, steam
+    dish.visible = grow > 0.001;
+    if (dish.visible) {
+      const s = grow < 1 ? 1 + 2.70158 * (grow - 1) ** 3 + 1.70158 * (grow - 1) ** 2 : 1; // back-out overshoot
+      dish.scale.setScalar(Math.max(0.001, s * 1.55)); dish.position.copy(orbit); dish.rotation.set(0.72, 0.25, 0); // tipped towards the camera
+      dishSpin.rotation.y += dt * 0.25;
+    }
+    dishKey.intensity = 1.7 * grow; dishRim.intensity = 3.0 * grow;
+    dishKey.position.set(orbit.x - 0.28, orbit.y + 0.5, orbit.z + 0.42); dishKey.target.position.copy(orbit);
+    dishRim.position.set(orbit.x + 0.15, orbit.y + 0.38, orbit.z - 0.4); dishRim.target.position.copy(orbit);
+    const burst = sstep(0.36, 0.85, ck), bw = Math.sin(Math.PI * burst);
+    poof.position.copy(orbit); poof.scale.setScalar(0.04 + 0.5 * burst); poof.material.opacity = bw * 0.55;
+    sparks.material.opacity = bw;
+    if (bw > 0.001) { for (let i = 0; i < sparkN; i++) { const d = sparkDir[i]; sparkPos[i * 3] = orbit.x + d.x * burst * 1.4; sparkPos[i * 3 + 1] = orbit.y + d.y * burst * 1.4 - burst * burst * 0.05; sparkPos[i * 3 + 2] = orbit.z + d.z * burst * 1.4; } sparkGeo.attributes.position.needsUpdate = true; }
+    steam.forEach((st, i) => { const t3 = (elapsed * 0.25 + st.ph) % 1; st.s.position.set(orbit.x + st.x + Math.sin(elapsed + i) * 0.01, orbit.y + 0.03 + t3 * 0.22, orbit.z + st.z); st.s.scale.setScalar(0.04 + t3 * 0.12); st.s.material.opacity = Math.sin(Math.PI * t3) * 0.16 * grow; });
 
     // phone
     C.phone = damp(C.phone, v.phone, 2.6, dt);
@@ -1299,7 +1466,7 @@ window.FrugioWorld = function (ctx) {
       else if (v.tags === 'urgent') show = n <= 3;
       else if (v.tags === 'time') show = !p.out && (n <= 1 || hoverId === p.id || S.open === p.id);
       else if (v.tags === 'rule') { show = S.ruleCat === 'crit' ? isCritical(p.cat) : p.cat === S.ruleCat; txt = isCritical(p.cat) ? 'heikel' : 'nicht heikel'; col = isCritical(p.cat) ? '#eaa53f' : '#5fae7d'; }
-      if (C.fly > 0.5 && (p.id === 'poulet' || p.id === 'spinat')) show = v.fly === 1;
+      if (C.fly > 0.5 && (p.id === 'poulet' || p.id === 'spinat')) show = v.fly === 1 && C.cook < 0.25;
       if (!p.g.visible) show = false;
       tmp2.copy(p.anchor); p.g.localToWorld(tmp2); tmp2.project(cam);
       const x = (tmp2.x * 0.5 + 0.5) * W2, y = (-tmp2.y * 0.5 + 0.5) * H2;

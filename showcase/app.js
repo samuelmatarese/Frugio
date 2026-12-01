@@ -55,7 +55,7 @@
 
   // ---------------------------------------------------------------- chapters
   const PH = [-1.25, 1.12, 0.95]; // phone position in the 3D kitchen
-  const fr = (o) => Object.assign({ f: [0, 1, 0.1], d: 2.5, yaw: 0.25, pitch: 0.06, shift: 0.32, door: 1, veil: 0, scrim: 1, tags: 'none', fly: 0, phone: 0, dof: 0.25 }, o);
+  const fr = (o) => Object.assign({ f: [0, 1, 0.1], d: 2.5, yaw: 0.25, pitch: 0.06, shift: 0.32, door: 1, veil: 0, scrim: 1, tags: 'none', fly: 0, phone: 0, cook: 0, dof: 0.25 }, o);
   const CH = [
     { id: 'start', title: 'Start', views: [fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
       notes: 'Kurz begrüssen. Frugio ist ein Prototyp: Er soll unsere Anforderungen mit echten Nutzenden testen, nicht in den App Store.' },
@@ -77,8 +77,8 @@
       notes: 'Sicherheit gehört nicht in ein Sprachmodell. isCritical() ist eine Zeile Code und mit Jest getestet. Die Datumsbegriffe folgen der LIV.' },
     { id: 'zeit', title: 'Zeit', views: [fr({ d: 2.55, yaw: 0.3, pitch: 0.07, shift: 0.3, tags: 'time' })],
       notes: 'Regler ziehen oder abspielen. Die Erinnerung kommt lokal über expo-notifications, ohne Server. Ein Schild antippen und austragen (Nr. 13).' },
-    { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.45, yaw: 0.22, pitch: 0.06, shift: 0.34, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.28, pitch: 0.06, shift: 0.38, fly: 1, dof: 1.2 })],
-      notes: 'suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
+    { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.45, yaw: 0.22, pitch: 0.06, shift: 0.34, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.28, pitch: 0.06, shift: 0.38, fly: 1, cook: 1, dof: 1.2 })],
+      notes: 'Erst kreisen Pouletbrust und Spinat, mit dem nächsten Schritt wird daraus das Gericht. suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
     { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, door: 0, phone: 1, dof: 1.4 })),
       notes: 'Das sind Screenshots aus dem laufenden Prototyp (Development Build, Mock-Backend). Abnahmen auf den zwei Handys stehen noch aus.' },
     { id: 'technik', title: 'Technik', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
