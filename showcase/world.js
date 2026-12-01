@@ -184,7 +184,7 @@ window.FrugioWorld = function (ctx) {
     const s1 = vn(u * 160, v * 160, 160, 160), s2 = vn(u * 120 + 7, v * 120 + 3, 120, 120);
     if (s1 > 0.8) { c = hash1(Math.floor(u * 160) + Math.floor(v * 160) * 7) > 0.7 ? [0.55, 0.36, 0.26] : [0.27, 0.26, 0.25]; h = 0.4; }
     else if (s2 > 0.83) { c = [0.95, 0.94, 0.9]; h = 0.3; }
-    return { c, h, r: 0.24 + 0.12 * fbm(u, v, 8, 8, 2) };
+    return { c, h, r: 0.1 + 0.1 * fbm(u, v, 8, 8, 2) + h * 0.25 }; // polished: glossy, speckles a little duller
   });
   const stoneSet = pbr(stone, 2, [4, 1]);
 
@@ -245,7 +245,8 @@ window.FrugioWorld = function (ctx) {
 
   const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.2, 0.2), envMapIntensity: 0.14 }));
   const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.2, 0.2), envMapIntensity: 0.16 }));
-  const stoneM = std('#ffffff', 1, 0, Object.assign({}, stoneSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.4 }));
+  // polished, sealed stone: a thin clear coat gives the crisp lamp highlight, the planar reflection below gives the mirror image
+  const stoneM = phys(Object.assign({ color: '#ffffff', roughness: 1, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }, stoneSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.4 }));
   mk(new T.BoxGeometry(2.6, 0.82, 0.6), cab, 1.73, 0.47, -0.12, scene);
   mk(new T.BoxGeometry(2.6, 0.08, 0.56), std('#090c0b', 0.85), 1.73, 0.04, -0.16, scene);
   for (let i = 0; i < 4; i++) {
@@ -254,7 +255,8 @@ window.FrugioWorld = function (ctx) {
     mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), chrome, x + (i % 2 ? -0.24 : 0.24), 0.72, 0.218, scene);
     [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10), chrome, x + (i % 2 ? -0.24 : 0.24), y, 0.207, scene).rotation.x = Math.PI / 2);
   }
-  mk(RB(2.64, 0.04, 0.66, 0.006), stoneM, 1.73, 0.9, -0.1, scene);
+  // flat-topped slab (a low-segment rounded box bends its top normals, which would smear the reflection)
+  const counterTop = mk(new T.BoxGeometry(2.64, 0.04, 0.66), stoneM, 1.73, 0.9, -0.1, scene);
   mk(RB(0.6, 2.1, 0.62, 0.006), cab, -0.73, 1.05, -0.11, scene);
   mk(RB(0.58, 1.3, 0.02, 0.005), front, -0.73, 1.4, 0.2, scene);
   mk(RB(0.58, 0.68, 0.02, 0.005), front, -0.73, 0.38, 0.2, scene);
@@ -900,6 +902,76 @@ window.FrugioWorld = function (ctx) {
   });
   composer.addPass(grade);
 
+  // ------------------------------------------------------------------ planar reflection of the countertop
+  // The scene is rendered from a camera mirrored across the worktop (oblique near plane clips everything below it),
+  // mipmapped, and sampled in the stone shader with a blur that follows the stone's roughness and a Fresnel weight.
+  const refl = (() => {
+    const rt = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+    const rCam = new T.PerspectiveCamera();
+    const texMat = new T.Matrix4(), rot = new T.Matrix4(), plane = new T.Plane(), clip = new T.Vector4(), q = new T.Vector4();
+    const P0 = new V3(1.73, 0.92, -0.1), N0 = new V3(0, 1, 0);
+    const camPos = new V3(), view = new V3(), look = new V3(), target = new V3();
+    const frustum = new T.Frustum(), pm = new T.Matrix4(), box = new T.Box3();
+    const uniforms = { reflMap: { value: rt.texture }, reflTexMatrix: { value: texMat }, reflStrength: { value: 1.4 } };
+    stoneM.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, uniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform mat4 reflTexMatrix; varying vec4 vReflUv; varying float vReflUp;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvReflUv = reflTexMatrix * vec4(transformed, 1.0); vReflUp = normal.y;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D reflMap; uniform float reflStrength; varying vec4 vReflUv; varying float vReflUp;')
+        .replace('#include <output_fragment>', `
+          {
+            float top = smoothstep(0.85, 0.98, vReflUp);
+            vec3 Vv = normalize(vViewPosition);
+            float ndv = saturate(dot(normal, Vv));
+            float fres = 0.045 + 0.955 * pow(1.0 - ndv, 5.0);
+            vec2 ruv = vReflUv.xy / vReflUv.w + normal.xz * 0.012;
+            // glossy blur: 12-tap rotated disc, wider where the stone is rougher and further from the contact point
+            float rough = saturate((roughnessFactor - 0.1) / 0.25);
+            float rad = mix(0.003, 0.016, rough);
+            float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+            vec3 r = texture2D(reflMap, ruv).rgb;
+            for (int i = 0; i < 12; i++) {
+              float fi = float(i); float a = ang + fi * 2.3999632; float d = sqrt((fi + 0.5) / 12.0) * rad;
+              r += texture2D(reflMap, ruv + vec2(cos(a), sin(a)) * d * vec2(1.0, 1.6)).rgb;
+            }
+            r /= 13.0;
+            float k = saturate(fres * reflStrength * top * (1.0 - 0.6 * rough));
+            // energy conservation: what the polished surface mirrors is no longer scattered diffusely
+            outgoingLight = outgoingLight * (1.0 - 0.7 * k) + r * k;
+          }
+          #include <output_fragment>`);
+    };
+    stoneM.customProgramCacheKey = () => 'stone-planar-refl';
+    const setSize = (w2, h2) => rt.setSize(Math.max(2, Math.floor(w2 / 2)), Math.max(2, Math.floor(h2 / 2)));
+    const update = () => {
+      // skip when the worktop is off screen
+      pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
+      box.setFromObject(counterTop); if (!frustum.intersectsBox(box)) return;
+      camPos.setFromMatrixPosition(cam.matrixWorld);
+      view.subVectors(P0, camPos); if (view.dot(N0) > 0) return;
+      view.reflect(N0).negate().add(P0);
+      rot.extractRotation(cam.matrixWorld);
+      look.set(0, 0, -1).applyMatrix4(rot).add(camPos);
+      target.subVectors(P0, look).reflect(N0).negate().add(P0);
+      rCam.position.copy(view); rCam.up.set(0, 1, 0).applyMatrix4(rot).reflect(N0); rCam.lookAt(target);
+      rCam.near = cam.near; rCam.far = cam.far; rCam.updateMatrixWorld(); rCam.projectionMatrix.copy(cam.projectionMatrix);
+      texMat.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(rCam.projectionMatrix).multiply(rCam.matrixWorldInverse).multiply(counterTop.matrixWorld);
+      plane.setFromNormalAndCoplanarPoint(N0, P0).applyMatrix4(rCam.matrixWorldInverse);
+      clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+      const e = rCam.projectionMatrix.elements;
+      q.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+      clip.multiplyScalar(2 / clip.dot(q));
+      e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - 0.003; e[14] = clip.w;
+      counterTop.visible = false; fx.forEach((o) => { o.userData.rv = o.visible; o.visible = false; });
+      R.shadowMap.needsUpdate = false;
+      R.setRenderTarget(rt); R.clear(); R.render(scene, rCam); R.setRenderTarget(null);
+      counterTop.visible = true; fx.forEach((o) => { o.visible = o.userData.rv; });
+    };
+    return { update, setSize };
+  })();
+
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
   fx.forEach((o) => aoHide.push(o));
   aoHide.push(gobo);
@@ -929,6 +1001,7 @@ window.FrugioWorld = function (ctx) {
     const w = innerWidth, h = innerHeight;
     R.setPixelRatio(PR); R.setSize(w, h, false);
     composer.setPixelRatio(PR); composer.setSize(w, h);
+    refl.setSize(w * PR, h * PR);
     grade.uniforms.uRes.value.set(w * PR, h * PR);
     cam.aspect = w / h; cam.updateProjectionMatrix();
     if (bokeh.uniforms.aspect) bokeh.uniforms.aspect.value = w / h;
@@ -1052,7 +1125,9 @@ window.FrugioWorld = function (ctx) {
     }
     canvas.style.cursor = hoverId ? 'pointer' : '';
 
-    R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; // shadows once per frame, not per pass
+    R.shadowMap.autoUpdate = false;
+    refl.update(); // mirrored worktop view (reuses last frame's shadow maps)
+    R.shadowMap.needsUpdate = true; // shadows once per frame, not per pass
     composer.render(dt);
     updateTags(v, tDay);
     requestAnimationFrame(frame);
