@@ -14,6 +14,7 @@ import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { CompartmentZoomProvider } from '@/components/CompartmentZoom';
+import { EmbedBridge } from '@/components/EmbedBridge';
 import { AppProvider, useApp } from '@/state/AppProvider';
 import { ReviewDraftProvider } from '@/state/ReviewDraft';
 import { colors } from '@/theme';
@@ -54,6 +55,7 @@ function RootNavigator() {
   return (
     <CompartmentZoomProvider>
       {user && Platform.OS !== 'web' && <ReminderTapHandler />}
+      {Platform.OS === 'web' && <EmbedBridge />}
       <Stack
         screenOptions={{
           headerShown: false,
