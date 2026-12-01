@@ -28,9 +28,11 @@ window.FrugioWorld = function (ctx) {
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
   const ENV = 0.26;
-  let shadowDirty = true;
+  scene.matrixWorldAutoUpdate = false; // updated once per frame in frame(), not once per render pass
+  if (SNAP) R.info.autoReset = false; // test runs: count every render call of a frame
+  let shadowDirty = true; // shadow maps are only re-rendered when something that casts a shadow moved
   let photoReady; const photoLoaded = new Promise((r) => (photoReady = r)); // the photo-relief dish is built asynchronously
-  const pending = [photoLoaded]; // shadow maps are only re-rendered when something that casts a shadow moved
+  const pending = [photoLoaded];
 
   // ------------------------------------------------------------------ procedural texture toolkit
   let sd = 11;
@@ -1058,16 +1060,28 @@ window.FrugioWorld = function (ctx) {
   B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
 
   // ------------------------------------------------------------------ atmosphere
-  const moteN = 340, mp = new Float32Array(moteN * 3), mv = [];
-  for (let i = 0; i < moteN; i++) {
-    const inBeam = i % 3 === 0;
-    if (inBeam) { const s = rand() * 2.6; mp[i * 3] = winP.x + moonDir.x * s + (rand() - 0.5) * 0.9; mp[i * 3 + 1] = winP.y + moonDir.y * s + (rand() - 0.5) * 0.9; mp[i * 3 + 2] = winP.z + moonDir.z * s + (rand() - 0.5) * 0.9; }
-    else { mp[i * 3] = lampX - 0.6 + rand() * 1.1; mp[i * 3 + 1] = 0.95 + rand() * 1.2; mp[i * 3 + 2] = -0.3 + rand() * 0.8; }
-    mv.push((rand() - 0.5) * 0.02, (rand() - 0.5) * 0.01, (rand() - 0.5) * 0.02);
-  }
-  const mg = new T.BufferGeometry(); mg.setAttribute('position', new T.BufferAttribute(mp, 3));
-  const motes = new T.Points(mg, new T.PointsMaterial({ size: 0.01, map: glowTex, color: new T.Color(1.6, 1.3, 1.0), transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
-  scene.add(motes); fx.push(motes);
+  // dust in the lamp light and in the moon beam: drift is computed in the vertex shader (no per-frame CPU work or upload)
+  const motesMat = new T.ShaderMaterial({
+    uniforms: { map: { value: glowTex }, color: { value: new T.Color(1.6, 1.3, 1.0) }, opacity: { value: 0.6 }, time: { value: 0 }, scale: { value: 450 }, size: { value: 0.01 }, boxMin: { value: new V3() }, boxSize: { value: new V3(1, 1, 1) } },
+    vertexShader: `uniform float time, scale, size; uniform vec3 boxMin, boxSize; attribute vec3 vel; attribute float seed;
+      void main() { vec3 p = boxMin + mod(position - boxMin + vel * time, boxSize); p.y += sin(time + seed * 6.283) * 0.003;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 color; uniform float opacity; void main() { vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(color * t.rgb, t.a * opacity); }`,
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+  });
+  const moteCloud = (n, place, bmin, bsize) => {
+    const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), seed = new Float32Array(n);
+    for (let i = 0; i < n; i++) { pos.set(place(), i * 3); vel.set([(rand() - 0.5) * 0.02, (rand() - 0.5) * 0.01, (rand() - 0.5) * 0.02], i * 3); seed[i] = rand(); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('vel', new T.BufferAttribute(vel, 3)); g.setAttribute('seed', new T.BufferAttribute(seed, 1));
+    const m = motesMat.clone(); m.uniforms.boxMin.value.copy(bmin); m.uniforms.boxSize.value.copy(bsize);
+    const pts = new T.Points(g, m); pts.frustumCulled = false; scene.add(pts); fx.push(pts); return pts;
+  };
+  const beamA = winP.clone().addScaledVector(moonDir, -0.2), beamB = winP.clone().addScaledVector(moonDir, 2.6);
+  const bMin = beamA.clone().min(beamB).subScalar(0.6), bSize = beamA.clone().max(beamB).addScalar(0.6).sub(bMin);
+  const motes = [
+    moteCloud(227, () => [lampX - 0.6 + rand() * 1.1, 0.95 + rand() * 1.2, -0.3 + rand() * 0.8], new V3(lampX - 0.65, 0.95, -0.3), new V3(1.2, 1.2, 0.8)),
+    moteCloud(113, () => { const s = rand() * 2.6; return [winP.x + moonDir.x * s + (rand() - 0.5) * 0.9, winP.y + moonDir.y * s + (rand() - 0.5) * 0.9, winP.z + moonDir.z * s + (rand() - 0.5) * 0.9]; }, bMin, bSize),
+  ];
   const mistTex = draw(128, 128, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
   const mist = [];
   for (let i = 0; i < 36; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: mistTex, color: '#e9f4ff', transparent: true, opacity: 0, depthWrite: false })); scene.add(s); fx.push(s); mist.push({ s, life: rand() * 5, max: 4 + rand() * 2, v: new V3() }); }
@@ -1312,6 +1326,67 @@ window.FrugioWorld = function (ctx) {
     return { update, setSize };
   })();
 
+  // ---- static mesh merging: meshes that never move relative to each other and share a material become one mesh.
+  // Far fewer draw calls in every pass (main, occlusion, shadows, reflection, refraction) with an identical image.
+  const insideCavity = (c) => c.x > -0.345 && c.x < 0.345 && c.y > 0.1 && c.y < 1.79 && c.z > -0.33 && c.z < 0.356;
+  // materials with identical settings and textures count as one (each builder call creates its own instance)
+  const sigCache = new WeakMap();
+  const matSig = (m) => {
+    if (sigCache.has(m)) return sigCache.get(m);
+    let s;
+    if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) s = m.uuid; // custom shader code: keep separate
+    else {
+      const parts = [m.type];
+      for (const k of Object.keys(m).sort()) {
+        if (k === 'uuid' || k === 'id' || k === 'name' || k === 'version' || k === 'userData' || k === '_listeners') continue;
+        const v = m[k];
+        if (v && v.isColor) parts.push(k + ':' + v.r.toFixed(4) + ',' + v.g.toFixed(4) + ',' + v.b.toFixed(4));
+        else if (v && v.isTexture) parts.push(k + ':' + v.uuid);
+        else if (v && v.isVector2) parts.push(k + ':' + v.x + ',' + v.y);
+        else if (v === null || v === undefined || typeof v !== 'object') parts.push(k + ':' + String(v));
+        else parts.push(k + ':' + (v.uuid || '?'));
+      }
+      s = parts.join(';');
+    }
+    sigCache.set(m, s);
+    return s;
+  };
+  function mergeStatic(root, stops, insideTest) {
+    root.updateMatrixWorld(true);
+    const inv = new T.Matrix4().copy(root.matrixWorld).invert(), groups = new Map(), bb = new T.Box3(), cc = new V3();
+    const eligible = (o) => { const m = o.material; return o.isMesh && !o.isInstancedMesh && o.visible && m && !Array.isArray(m) && m.visible !== false && !m.transparent && !m.alphaMap && !m.alphaTest && !m.isShaderMaterial && !fx.includes(o) && o !== gobo && o !== counterTop && o !== floor && o !== lightBar && !o.userData.leafAlpha; };
+    const walk = (o) => { for (const ch of [...o.children]) { if (stops.has(ch)) continue; if (eligible(ch)) {
+      const g = ch.geometry; let inside = '';
+      if (insideTest) { bb.setFromObject(ch); bb.getCenter(cc); inside = insideTest(cc) ? 'in' : 'out'; }
+      const k = [matSig(ch.material), ch.castShadow, ch.receiveShadow, g.index ? 'i' : 'n', Object.keys(g.attributes).sort().join(','), ch.userData.pid || '', inside].join('|');
+      if (!groups.has(k)) groups.set(k, []); groups.get(k).push({ ch, inside });
+    } walk(ch); } };
+    walk(root);
+    let saved = 0;
+    for (const list of groups.values()) {
+      if (list.length < 2) { if (insideTest) list[0].ch.userData.interior = list[0].inside === 'in'; continue; }
+      const geo = T.BufferGeometryUtils.mergeBufferGeometries(list.map(({ ch }) => { const g = ch.geometry.clone(); g.clearGroups(); return g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, ch.matrixWorld)); }));
+      if (!geo) continue;
+      const first = list[0].ch, mesh = new T.Mesh(geo, first.material);
+      mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; Object.assign(mesh.userData, first.userData);
+      if (insideTest) mesh.userData.interior = list[0].inside === 'in';
+      list.forEach(({ ch }) => ch.parent.remove(ch)); root.add(mesh); saved += list.length - 1;
+    }
+    return saved;
+  }
+  {
+    const prodGroups = new Set(PRODUCTS.map((p) => p.g));
+    let saved = 0;
+    PRODUCTS.forEach((p) => { saved += mergeStatic(p.g, new Set(), null); });
+    saved += mergeStatic(pivot, prodGroups, insideCavity);
+    saved += mergeStatic(fridge, new Set([pivot, ...prodGroups]), insideCavity);
+    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant]), null);
+    pickables.length = 0;
+    PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
+    if (SNAP) window.__merged = saved;
+    if (SNAP) window.__scene = scene;
+  }
+
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
   fx.forEach((o) => aoHide.push(o));
   aoHide.push(gobo);
@@ -1323,9 +1398,20 @@ window.FrugioWorld = function (ctx) {
   // everything inside the fridge (and on the inner side of the door): hidden while the door is shut,
   // which removes it from every pass (main, occlusion, refraction, shadows) with no visible change
   const interior = [];
-  { const bb = new T.Box3(), cc = new V3(); fridge.updateMatrixWorld(true); fridge.traverse((o) => { if (!(o.isMesh || o.isSprite)) return; bb.setFromObject(o); bb.getCenter(cc); if (cc.x > -0.345 && cc.x < 0.345 && cc.y > 0.1 && cc.y < 1.79 && cc.z > -0.33 && cc.z < 0.356) interior.push(o); }); }
+  { const bb = new T.Box3(), cc = new V3(); fridge.updateMatrixWorld(true); fridge.traverse((o) => { if (!(o.isMesh || o.isSprite)) return; if (o.userData.interior !== undefined) { if (o.userData.interior) interior.push(o); return; } bb.setFromObject(o); bb.getCenter(cc); if (insideCavity(cc)) interior.push(o); }); }
   let interiorHidden = false;
+  {
+    // freeze the matrices of everything that never moves (only these objects animate)
+    const moving = new Set([pivot, phone, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, ...PRODUCTS.map((p) => p.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s)]);
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
+  }
   const setInterior = (hide) => { interiorHidden = hide; interior.forEach((o) => { if (hide) { o.userData.ih = o.visible; o.visible = false; } else if (o.userData.ih !== undefined) o.visible = o.userData.ih; }); shadowDirty = true; };
+
+  // shadows: each light's map is only re-rendered when something that can change *its* shadows moved
+  const shadowLights = [moon, key, inSpot, dishKey];
+  shadowLights.forEach((l) => { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; });
+  const markAllShadows = () => { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); R.shadowMap.needsUpdate = true; };
 
   // local reflection environment for chrome: one HDR cube capture of the kitchen from in front of the door, roughness-prefiltered
   const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && o.material === chrome) chromeMeshes.push(o); });
@@ -1335,7 +1421,7 @@ window.FrugioWorld = function (ctx) {
     const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
     const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.set(0.3, 1.25, 0.95); scene.add(cc3);
     const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
-    R.shadowMap.needsUpdate = true; cc3.update(R, scene);
+    markAllShadows(); scene.updateMatrixWorld(); cc3.update(R, scene);
     hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
     chrome.envMap = pm.fromCubemap(rt3.texture).texture; chrome.needsUpdate = true;
     // the phone frame reflects the same dark kitchen instead of the bright studio environment
@@ -1380,6 +1466,7 @@ window.FrugioWorld = function (ctx) {
   let frameNo = 0;
   const tagRects = [];
   function frame(now) {
+    if (SNAP) { window.__info = { calls: R.info.render.calls, tris: R.info.render.triangles, programs: R.info.programs.length, geometries: R.info.memory.geometries, textures: R.info.memory.textures }; R.info.reset(); }
     if (SNAP) window.__frames = (window.__frames || 0) + 1, window.__dbg = { cam: cam.position.toArray().map((x) => +x.toFixed(2)), goal: goal.pos.toArray().map((x) => +x.toFixed(2)), ch: S.ch, step: S.step };
     const raw = (now - last) / 1000;
     const dt = Math.min(SNAP ? 3 : 0.05, raw); last = now; elapsed += dt;
@@ -1443,8 +1530,8 @@ window.FrugioWorld = function (ctx) {
       if (p.out) a = 0;
       p.auraV = damp(p.auraV, a, 4, dt);
       const pulse = n <= 1 && !reduce ? 0.75 + 0.25 * Math.sin(elapsed * 4 + i) : 1;
-      p.aura.material.color.set(col).multiplyScalar(1.8); p.glow.material.color.set(col).multiplyScalar(1.5);
-      p.aura.material.opacity = p.auraV * 0.85 * pulse;
+      if (p.lastCol !== col) { p.lastCol = col; p.aura.material.color.set(col).multiplyScalar(1.8); p.glow.material.color.set(col).multiplyScalar(1.5); }
+      p.aura.material.opacity = p.auraV * 0.85 * pulse; p.aura.visible = p.glow.visible = p.auraV > 0.003; // don't draw invisible halos
       p.glow.material.opacity = p.auraV * 0.25 * pulse;
       p.outT = damp(p.outT, p.out ? 1 : 0, 3, dt);
       const flying = p.id === 'poulet' || p.id === 'spinat';
@@ -1475,7 +1562,7 @@ window.FrugioWorld = function (ctx) {
     dishKey.intensity = 1.7 * light; dishRim.intensity = 3.0 * light;
     dishKey.position.set(orbit.x - 0.28, orbit.y + 0.5, orbit.z + 0.42); dishKey.target.position.copy(orbit);
     dishRim.position.set(orbit.x + 0.15, orbit.y + 0.38, orbit.z - 0.4); dishRim.target.position.copy(orbit);
-    steam.forEach((st, i) => { const t3 = (elapsed * 0.25 + st.ph) % 1; st.s.position.set(orbit.x + st.x + Math.sin(elapsed + i) * 0.01, orbit.y + 0.03 + t3 * 0.22, orbit.z + st.z); st.s.scale.setScalar(0.04 + t3 * 0.12); st.s.material.opacity = Math.sin(Math.PI * t3) * 0.14 * sstep(0.8, 1, ck); });
+    steam.forEach((st, i) => { const t3 = (elapsed * 0.25 + st.ph) % 1; st.s.position.set(orbit.x + st.x + Math.sin(elapsed + i) * 0.01, orbit.y + 0.03 + t3 * 0.22, orbit.z + st.z); st.s.scale.setScalar(0.04 + t3 * 0.12); st.s.material.opacity = Math.sin(Math.PI * t3) * 0.14 * sstep(0.8, 1, ck); st.s.visible = st.s.material.opacity > 0.002; });
 
     // phone
     C.phone = damp(C.phone, v.phone, 2.6, dt);
@@ -1493,20 +1580,13 @@ window.FrugioWorld = function (ctx) {
     }
 
     // atmosphere
-    const pa = mg.attributes.position;
-    for (let i = 0; i < moteN; i++) {
-      let x = pa.getX(i) + mv[i * 3] * dt, y = pa.getY(i) + mv[i * 3 + 1] * dt + Math.sin(elapsed + i) * 0.0004, z = pa.getZ(i) + mv[i * 3 + 2] * dt;
-      if (i % 3 !== 0) { if (y < 0.95) y = 2.1; if (y > 2.15) y = 0.96; if (x < lampX - 0.65) x = lampX + 0.5; if (x > lampX + 0.55) x = lampX - 0.6; }
-      else if (y < 0.05 || y > 3) y = 1.2;
-      pa.setXYZ(i, x, y, z);
-    }
-    pa.needsUpdate = true;
+    motes.forEach((m) => { m.material.uniforms.time.value = elapsed; m.material.uniforms.scale.value = innerHeight * PR * 0.5; });
     for (const m of mist) {
       m.life += dt; if (m.life > m.max) spawnMist(m);
       m.s.position.addScaledVector(m.v, dt); if (m.s.position.y < 0.03) { m.s.position.y = 0.03; m.v.y = 0; }
       const q = m.life / m.max;
       m.s.scale.setScalar(0.12 + q * 0.5);
-      m.s.material.opacity = Math.sin(q * Math.PI) * 0.09 * dOpen;
+      m.s.material.opacity = Math.sin(q * Math.PI) * 0.09 * dOpen; m.s.visible = m.s.material.opacity > 0.002;
     }
     bulb.material.color.setRGB(9, 6.5, 3.8);
 
@@ -1516,20 +1596,27 @@ window.FrugioWorld = function (ctx) {
       const hit = ray.intersectObjects(pickables, false).find((h) => h.object.visible && h.object.parent.visible);
       if (hit) hoverId = hit.object.userData.pid;
     }
-    canvas.style.cursor = hoverId ? 'pointer' : '';
+    const cur = hoverId ? 'pointer' : ''; if (canvas.style.cursor !== cur) canvas.style.cursor = cur;
 
     R.shadowMap.autoUpdate = false;
-    const moved = Math.abs(dOpen - (C.lastDoor === undefined ? -1 : C.lastDoor)) > 1e-4 || C.fly > 0.001 || dish.visible || phone.visible || PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
+    const doorMoving = Math.abs(dOpen - (C.lastDoor === undefined ? -1 : C.lastDoor)) > 1e-4;
+    const flyMoving = C.fly > 0.001, outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
     C.lastDoor = dOpen;
     // under a fully opaque, blurred veil (HTML chapters) the 3D only needs a third of the frames
     C.veilV = damp(C.veilV || 0, v.veil, 2.5, dt);
     frameNo++;
     const skip = !SNAP && frameNo > 4 && C.veilV > 0.97 && frameNo % 3 !== 0;
-    if (moved) shadowDirty = true;
     if (frameNo === 3 && !envCaptured) captureEnv();
     if (!skip) {
+      scene.updateMatrixWorld();
       refl.update(); // mirrored worktop view (reuses the current shadow maps)
-      R.shadowMap.needsUpdate = shadowDirty; shadowDirty = false;
+      const slow = frameNo % 3 === 0; // slow movers (turning dish, floating phone) refresh at a third of the rate
+      if (shadowDirty) { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); shadowDirty = false; }
+      if (doorMoving || flyMoving || outMoving) { moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
+      if ((flyMoving || dish.visible) && slow) key.shadow.needsUpdate = true;
+      if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
+      if (dish.visible) dishKey.shadow.needsUpdate = true;
+      R.shadowMap.needsUpdate = shadowLights.some((l) => l.shadow.needsUpdate);
       composer.render(dt);
     }
     updateTags(v, tDay);
@@ -1570,7 +1657,7 @@ window.FrugioWorld = function (ctx) {
       for (let tries = 0; tries < 6; tries++) { if (!tagRects.some((r) => Math.abs(r.x - it.x) < (r.w + w) / 2 + 6 && Math.abs(r.y - (it.y - lift)) < h)) break; lift += h + 2; }
       tagRects.push({ x: it.x, y: it.y - lift, w });
       el.querySelector('.stem').style.height = 16 + lift + 'px';
-      el.style.transform = `translate(${it.x}px, ${it.y}px) translate(-50%, -100%)`;
+      const tr = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px) translate(-50%, -100%)`; if (el._tr !== tr) { el._tr = tr; el.style.transform = tr; }
     }
   }
   // ---- prewarm (runs behind the loading screen): compile every shader program, upload every texture and
@@ -1585,7 +1672,7 @@ window.FrugioWorld = function (ctx) {
     const shown = []; scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } });
     const saved = { door: pivot.rotation.y, dis: [prodDis.value, dishDis.value] };
     pivot.rotation.y = -1.92; prodDis.value = 0.5; dishDis.value = 0.5; // states that use every code path
-    R.compile(scene, cam);
+    scene.updateMatrixWorld(); R.compile(scene, cam);
     onStep('Texturen werden hochgeladen …'); await nextFrame();
     const seen = new Set();
     scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); R.initTexture(v); } } }); });
@@ -1595,7 +1682,7 @@ window.FrugioWorld = function (ctx) {
     // refraction, reflection, occlusion, depth of field, bloom, grading and anti-aliasing passes
     const camSaved = [cam.position.clone(), cam.quaternion.clone()];
     cam.position.set(0.2, 1.3, 3.2); cam.lookAt(-0.2, 1.0, 0.4); cam.updateMatrixWorld();
-    bokeh.enabled = true; R.shadowMap.needsUpdate = true; refl.update(); R.shadowMap.needsUpdate = true;
+    scene.updateMatrixWorld(); bokeh.enabled = true; markAllShadows(); refl.update(); markAllShadows();
     composer.render(0.016);
     cam.position.copy(camSaved[0]); cam.quaternion.copy(camSaved[1]);
     shown.forEach((o) => { o.visible = false; });
