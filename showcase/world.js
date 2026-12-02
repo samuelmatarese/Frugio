@@ -14,7 +14,8 @@ window.FrugioWorld = function (ctx) {
   const R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
   // Glass with real refraction makes three.js render every opaque object a second time each frame (its transmission
   // pass), at full canvas size, plus a mip chain. The refracted image behind thin glass is soft anyway: run that pass at
-  // half resolution (a quarter of the pixels). three sizes it from getDrawingBufferSize, which nothing else uses.
+  // half resolution on medium and low (a quarter of the pixels; full resolution on high). three sizes it from getDrawingBufferSize, which
+  // nothing else uses.
   let halfTransmission = false;
   { const gdbs = R.getDrawingBufferSize.bind(R); R.getDrawingBufferSize = (target) => { const v = gdbs(target); if (halfTransmission) v.set(Math.max(1, Math.floor(v.x / 2)), Math.max(1, Math.floor(v.y / 2))); return v; }; }
   let PR = Math.max(0.75, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.7e6 / Math.max(1, innerWidth * innerHeight)))); // pixel budget of the high level (see tierPR)
@@ -368,18 +369,18 @@ window.FrugioWorld = function (ctx) {
   mk(new T.TorusGeometry(0.024, 0.0018, 8, 40), std('#e2ded4', 0.4), 0, 0, 0.006, sock);
 
   // fruit bowl (porcelain: gets the warm subsurface glow below, once that helper exists)
-  const fruitBowl = mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.78, 0.92, -0.05, scene);
-  contact(scene, 0.3, 0.3, 1.78, 0.922, -0.05, 0.55);
+  const fruitBowl = mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.27, 0.92, -0.05, scene);
+  contact(scene, 0.3, 0.3, 1.27, 0.922, -0.05, 0.55);
 
   // basil plant under the lamp: curved stems, decussate leaf pairs with petioles, quilted veined leaves
   // and a translucency (subsurface) term so light glows through the blades
-  const plant = new T.Group(); plant.position.set(2.22, 0.92, -0.26); scene.add(plant);
+  const plant = new T.Group(); plant.position.set(1.62, 0.92, -0.26); scene.add(plant);
   const potM = std('#ffffff', 1, 0, Object.assign({}, terraSet, { normalScale: new T.Vector2(0.5, 0.5) }));
   mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]], 30), 64), potM, 0, 0, 0, plant);
   mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]], 16), 64), potM, 0, 0, 0, plant);
   const soil = surface(256, 256, (u, v) => { const cl = cells(u, v, 40), n = fbm(u, v, 12, 12, 3); const perl = cl.h > 0.9 && cl.d < 0.25; const grain = 1 - sstep(0.1, 0.45, cl.d); const k = 0.08 + 0.06 * n + 0.04 * grain; return { c: perl ? [0.82, 0.8, 0.74] : [k * 1.25, k * 0.95, k * 0.7], h: grain * 0.7 + n * 0.3 + (perl ? 0.6 : 0), r: perl ? 0.6 : 0.92 }; });
   mk(new T.CircleGeometry(0.0655, 48), std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) })), 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
-  contact(scene, 0.22, 0.22, 2.22, 0.922, -0.26, 0.6);
+  contact(scene, 0.22, 0.22, 1.62, 0.922, -0.26, 0.6);
 
   // ---- basil leaves: ovate, strongly domed blades with wavy margins, midrib and arching veins.
   // All leaves (and all stems) are merged into one mesh each; per-leaf age tints live in vertex colours.
@@ -1444,7 +1445,7 @@ window.FrugioWorld = function (ctx) {
   const steam = [];
   for (let i = 0; i < 12; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: mistTexEarly(), color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); scene.add(s); fx.push(s); steam.push({ s, ph: rand(), x: (rand() - 0.5) * 0.08, z: (rand() - 0.5) * 0.08 }); }
 
-  const bowlG = new T.Group(); bowlG.position.set(1.78, 0.932, -0.05); scene.add(bowlG);
+  const bowlG = new T.Group(); bowlG.position.set(1.27, 0.932, -0.05); scene.add(bowlG);
   B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
 
   // ------------------------------------------------------------------ atmosphere
@@ -1715,7 +1716,7 @@ window.FrugioWorld = function (ctx) {
     const q = new T.FullScreenQuad(new T.ShaderMaterial({ uniforms: { t: { value: sceneRT.texture } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c=texture2D(t,vUv); c.rgb/=max(1.0-max(max(c.r,c.g),c.b),1e-3); gl_FragColor=c; }' }));
-    p.render = (r, writeBuffer) => { r.setRenderTarget(sceneRT); halfTransmission = true; r.render(scene, cam); halfTransmission = false; r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r); };
+    p.render = (r, writeBuffer) => { r.setRenderTarget(sceneRT); halfTransmission = Q.name !== 'high'; r.render(scene, cam); halfTransmission = false; r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r); };
     return p;
   })();
   composer.addPass(scenePass);

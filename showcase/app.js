@@ -296,13 +296,22 @@
     $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${esc(w)}</span>`).join(' ');
     $('#vmap').innerHTML = VMAP.map(([q, n, m]) => `<div class="mp"><q>${esc(q)}</q><span class="ar">→</span><div><b>${esc(n)}</b><span>${esc(m)}</span></div></div>`).join('') + '<p class="small" style="margin:4px 2px 0">«poschtet» heisst «eingekauft». Gelernt hat das niemand von Hand, das Sprachmodell kennt es.</p>';
   }
-  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => w.classList.remove('said', 'ent', 'crit')); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
+  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => { w.classList.remove('said', 'ent', 'crit'); w.style.setProperty('--p', 0); w.style.setProperty('--a', 0); w._p = w._a = undefined; }); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
   function voiceLoop(now) {
     if (S.ch !== 4) return;
     const t = (now - voice.t0) / 1000;
     const words = $$('#trans .w');
     let active = -1;
-    voice.times.forEach(([a, b], i) => { if (t >= a) words[i].classList.add('said'); if (t >= a && t < b) active = i; });
+    // lyrics-style karaoke: each word fills from left to right while it is spoken; the current one grows a little,
+    // lifts and glows, then settles fully lit
+    voice.times.forEach(([a, b], i) => {
+      const p = S.step >= 1 ? 1 : Math.min(1, Math.max(0, (t - a) / (b - a))), on = t >= a && t < b ? 1 : 0;
+      if (on) active = i;
+      if (t >= a) words[i].classList.add('said');
+      const w = words[i], ps = p.toFixed(3);
+      if (w._p !== ps) { w._p = ps; w.style.setProperty('--p', ps); }
+      if (w._a !== on) { w._a = on; w.style.setProperty('--a', on); }
+    });
     if (S.step >= 1 || t > voice.end + 0.4) words.forEach((w) => { if (w.dataset.e === 'c' || w.dataset.e === 'n') w.classList.add('ent', ...(w.dataset.e === 'c' ? ['crit'] : [])); });
     drawWave(t, active >= 0 ? active : null);
     voice.raf = requestAnimationFrame(voiceLoop);
@@ -331,7 +340,7 @@
   }
   HOOKS.sprache = {
     enter() { voiceSetup(); voicePlay(); },
-    step(s) { if (s >= 1) $$('#trans .w').forEach((w) => w.classList.add('said')); },
+    step(s) { if (s >= 1) $$('#trans .w').forEach((w) => { w.classList.add('said'); w.style.setProperty('--p', 1); w.style.setProperty('--a', 0); }); },
     leave() { cancelAnimationFrame(voice.raf); },
   };
   $('#replay').onclick = () => { if (S.step > 0) go(4, 0); voicePlay(); };
