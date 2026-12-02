@@ -129,7 +129,8 @@
       if (changed && h.leave) hooksLeave = h.leave;
     }
   }
-  const next = () => { const c = CH[S.ch]; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < CH.length - 1) go(S.ch + 1, 0); };
+  // a chapter can take the «next» press itself (the timeline uses it to start playback before moving on)
+  const next = () => { const c = CH[S.ch], h = HOOKS[c.id]; if (h && h.next && h.next()) return; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < CH.length - 1) go(S.ch + 1, 0); };
   const prev = () => { if (S.step > 0) go(S.ch, S.step - 1, -1); else if (S.ch > 0) go(S.ch - 1, CH[S.ch - 1].views.length - 1, -1); };
 
   const typing = (t) => t && (t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName));
@@ -419,7 +420,7 @@
   const playIcon = () => ($('#tplayi').innerHTML = S.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>');
   $('#tplay').onclick = () => { if (S.day >= 10) S.day = 0; S.playing = !S.playing; playIcon(); };
   function resetTime() { S.day = 0; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -1; playIcon(); }
-  HOOKS.zeit = { enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
+  HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
   const SCREENS = [['home', 'Home', 'Bald verbrauchen, mit Austragen direkt in der Liste.'], ['fridge', 'Kühlschrank', 'Nach Lagerort und Fächern geordnet. Nr. 14'], ['review', 'Prüfen', 'Heikles zuoberst, Schätzungen markiert.'], ['voice', 'Sprechen', 'Ein Gespräch statt ein Formular.'], ['recipes', 'Rezepte', 'Was gerettet wird, steht auf dem Bild.']];
