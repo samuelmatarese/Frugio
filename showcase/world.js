@@ -1145,13 +1145,15 @@ window.FrugioWorld = function (ctx) {
       // leaves are packed in layers and kept inside the bag: centres stay clear of the seams, and each leaf
       // sits below the film's actual height at that spot (same pillow profile as the bag below)
       const bagTop = (x, z) => { const tt = Math.max(0, (1 - (x / 0.075) ** 4) * (1 - (z / 0.1) ** 8)); return 0.044 * (0.06 + 0.94 * Math.sqrt(tt)); };
-      const leaves = spinachLeaves(72, (i) => {
-        const sc = 0.55 + rand() * 0.35, reach = 0.024 * sc;
-        const x = (rand() - 0.5) * 2 * (0.06 - reach), z = (rand() - 0.5) * 2 * (0.082 - reach);
+      // packed full and loose like a real bag: many leaves at all angles through the whole height of the pillow
+      const leaves = spinachLeaves(190, () => {
+        const sc = 0.7 + rand() * 0.45, reach = 0.024 * sc;
+        const x = (rand() - 0.5) * 2 * (0.058 - reach * 0.9), z = (rand() - 0.5) * 2 * (0.08 - reach * 0.9); // clear of the flat seams
         const lift = Math.min(bagTop(x, z), bagTop(x + reach * 0.7, z), bagTop(x - reach * 0.7, z), bagTop(x, z + reach), bagTop(x, z - reach));
-        const layer = (i % 6) / 6;
-        const y = 0.003 + layer * Math.max(0.002, lift - 0.012) + rand() * 0.002;
-        const q = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2 + (rand() - 0.5) * 0.35, rand() * 6.28, (rand() - 0.5) * 0.3, 'YXZ'));
+        const tilt = (rand() - 0.5) * (rand() < 0.35 ? 1.8 : 0.7), roll = (rand() - 0.5) * 0.9;
+        const top = Math.max(0.004, lift - 0.004 - reach * Math.abs(Math.sin(tilt)) * 0.9 - reach * Math.abs(Math.sin(roll)) * 0.5);
+        const y = 0.003 + Math.pow(rand(), 0.75) * Math.max(0, top - 0.003);
+        const q = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2 + tilt, rand() * 6.28, roll, 'YXZ'));
         return new T.Matrix4().compose(new V3(x, y, z), q, new V3(sc, sc, sc));
       });
       mk(leaves.geo, foodMat(leaves.mat), 0, 0, 0, g).userData.leafAlpha = leaves.alpha;
