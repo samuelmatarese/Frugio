@@ -212,15 +212,13 @@ window.FrugioWorld = function (ctx) {
   });
   const tileSet = pbr(tiles, 7, [18, 7]);
 
-  const stone = surface(512, 512, (u, v) => {
-    const cl = fbm(u, v, 4, 4, 4);
-    let c = [0.8 + 0.05 * cl, 0.77 + 0.05 * cl, 0.71 + 0.05 * cl], h = 0;
-    const s1 = vn(u * 160, v * 160, 160, 160), s2 = vn(u * 120 + 7, v * 120 + 3, 120, 120);
-    if (s1 > 0.8) { c = hash1(Math.floor(u * 160) + Math.floor(v * 160) * 7) > 0.7 ? [0.55, 0.36, 0.26] : [0.27, 0.26, 0.25]; h = 0.4; }
-    else if (s2 > 0.83) { c = [0.95, 0.94, 0.9]; h = 0.3; }
-    return { c, h, r: 0.1 + 0.1 * fbm(u, v, 8, 8, 2) + h * 0.25 }; // polished: glossy, speckles a little duller
-  });
-  const stoneSet = pbr(stone, 2, [4, 1]);
+  // the worktop: a scanned white marble (ambientCG «Marble001», CC0) with soft grey-green veins; one texture
+  // repeat covers about 66 cm of the 2.64 m worktop, the maps are seamless
+  const stoneSet = (() => {
+    const ld = new T.TextureLoader();
+    const tex = (f, srgb) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = ld.load(`img/${f}`, done, undefined, done); t2.encoding = srgb ? T.sRGBEncoding : T.LinearEncoding; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(4, 1); t2.anisotropy = ANISO; return t2; };
+    return { map: tex('marble001_color.jpg', true), roughnessMap: tex('marble001_rough.jpg'), normalMap: tex('marble001_normal.jpg') };
+  })();
 
   const paint = surface(256, 256, (u, v) => ({ c: [1, 1, 1], h: fbm(u, v, 48, 48, 2), r: 0.38 + 0.14 * fbm(u, v, 3, 3, 3) }));
   const paintSet = pbr(paint, 0.8);
