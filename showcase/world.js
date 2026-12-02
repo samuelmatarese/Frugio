@@ -2209,11 +2209,11 @@ window.FrugioWorld = function (ctx) {
     daylight.k = k; if (daylight.baking || Math.abs(k - daylight.applied) < 1e-4) return; daylight.applied = k;
     const warm = 4 * k * (1 - k), lamp = daylight.lamp = 1 - sstep(0.25, 0.6, k);
     daylight.win.copy(NIGHT_WIN).lerp(DAY_WIN, k).lerp(DUSK_WIN, warm * 0.75);
-    daylight.winI = MOON_I + (3.6 - MOON_I) * k + 0.6 * warm;
+    daylight.winI = MOON_I + (2.2 - MOON_I) * k + 0.5 * warm;
     moon.color.copy(daylight.win); moon.intensity = daylight.winI;
     winB.color.copy(daylight.win); winB.intensity = winB.userData.full * daylight.winI / MOON_I;
     winBeam.material.uniforms.color.value.copy(daylight.win);
-    hemi.color.copy(HEMI_NIGHT).lerp(HEMI_DAY, k); hemi.intensity = 0.16 + 0.5 * k;
+    hemi.color.copy(HEMI_NIGHT).lerp(HEMI_DAY, k); hemi.intensity = 0.16 + 0.4 * k;
     key.color.copy(KEY_BASE.c); key.intensity = KEY_BASE.i * lamp;
     lampB.intensity = lampB.userData.full * lamp; greenB.intensity = greenB.userData.full * (0.35 + 0.65 * lamp);
     if (bakeInfo) { bakeU.keyCol.value.copy(KEY_BASE.c).multiplyScalar(KEY_BASE.i * lamp); bakeU.moonCol.value.copy(daylight.win).multiplyScalar(daylight.winI); }
@@ -2519,7 +2519,7 @@ window.FrugioWorld = function (ctx) {
     cam.position.copy(C.pos);
     cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
     bloom.enabled = C.qr < 0.3 && dbg.bloom; grade.uniforms.uExp.value = (1 - 0.22 * C.qr) * (1 - 0.18 * daylight.k); // the glow of the lit towel would grey out the beans
-    lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr) * daylight.lamp; winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr) * (1 + 0.6 * daylight.k); // no haze over the code
+    lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr) * daylight.lamp; winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr) * (1 - 0.6 * daylight.k); // haze shows in a dark room, hardly by day // no haze over the code
     aogi.enabled = aoTier && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
     grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
