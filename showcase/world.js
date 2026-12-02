@@ -585,9 +585,29 @@ window.FrugioWorld = function (ctx) {
     // tea towel on a hook: linen with red stripes, hanging in soft folds
     const towelTex = surface(256, 512, (u, v) => { const wx = Math.sin(u * 300 * Math.PI) * 0.5 + 0.5, wy = Math.sin(v * 600 * Math.PI) * 0.5 + 0.5, s1 = Math.abs(u - 0.5) > 0.38 && Math.abs(u - 0.5) < 0.43; const k = 0.88 + 0.06 * fbm(u, v, 8, 16, 2) - 0.03 * wx * wy; return { c: s1 ? [0.62, 0.16, 0.14] : [k, k * 0.97, k * 0.92], h: wx * 0.4 + wy * 0.4, r: 0.95 }; });
     const towelM = std('#ffffff', 1, 0, Object.assign(pbr(towelTex, 1.2), { side: T.DoubleSide, normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.15 }));
-    const tow = displace(new T.PlaneGeometry(0.24, 0.5, 24, 30), (p) => { const tt = (0.25 - p.y) / 0.5; p.z = 0.018 * Math.sin(p.x * 55 + tt * 2) * (0.3 + tt) + 0.03 * tt * tt; p.x *= 1 - 0.18 * (1 - tt) * (1 - tt); });
-    const towel = mk(tow, towelM, -2.02, 1.02, -0.395, scene, false); towel.castShadow = true;
-    mk(new T.TorusGeometry(0.012, 0.003, 8, 20, Math.PI), chrome, -2.02, 1.275, -0.405, scene).rotation.z = Math.PI;
+    // a chrome towel rail on two wall brackets, the towel draped over it: the short back part hangs between bar and
+    // wall, it curves over the bar, the longer front part falls in soft folds and flares a little at the hem
+    const RX = -2.02, RY = 1.18, RZ = -0.42 + 0.055, RR = 0.009, BACK = 0.2, FRONT = 0.34, WRAP = Math.PI * (RR + 0.004);
+    const bar = mk(new T.CylinderGeometry(RR, RR, 0.38, 24), chrome, RX, RY, RZ, scene); bar.rotation.z = Math.PI / 2;
+    [-0.17, 0.17].forEach((dx) => {
+      mk(new T.CylinderGeometry(0.006, 0.006, 0.052, 16), chrome, RX + dx, RY, RZ - 0.026, scene).rotation.x = Math.PI / 2; // bracket arm
+      mk(new T.CylinderGeometry(0.018, 0.02, 0.008, 24), chrome, RX + dx, RY, -0.42 + 0.004, scene).rotation.x = Math.PI / 2; // wall rose
+    });
+    const L = BACK + WRAP + FRONT;
+    const tow = displace(new T.PlaneGeometry(0.24, L, 24, 60), (p) => {
+      const s2 = (p.y + L / 2), x = p.x; // s2: 0 at the back hem, L at the front hem
+      let y, z;
+      const r = RR + 0.004;
+      if (s2 < BACK) { y = RY - (BACK - s2); z = RZ - r; } // back part, behind the bar
+      else if (s2 < BACK + WRAP) { const a = (s2 - BACK) / r; y = RY + Math.sin(a) * r; z = RZ - Math.cos(a) * r; } // over the bar
+      else { const d = s2 - BACK - WRAP; y = RY - d; z = RZ + r + 0.004 * d; } // front part
+      const fromBar = s2 < BACK ? BACK - s2 : s2 > BACK + WRAP ? s2 - BACK - WRAP : 0, sign = s2 < BACK ? -1 : 1;
+      const fold = Math.sin(x * 48 + 0.6) * 0.007 + Math.sin(x * 21 + 2) * 0.004;
+      z += sign * fold * Math.min(1, fromBar / 0.12) * (0.6 + fromBar * 1.5);
+      if (s2 < BACK) z = Math.max(z, -0.42 + 0.006); // never through the wall
+      p.set(x * (1 + 0.12 * Math.max(0, fromBar - 0.15) * (sign > 0 ? 1 : 0.3)), y, z);
+    });
+    const towel = mk(tow, towelM, RX, 0, 0, scene, false); towel.castShadow = true;
   }
 
   // ------------------------------------------------------------------ fridge
