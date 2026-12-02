@@ -1650,15 +1650,33 @@ window.FrugioWorld = function (ctx) {
   let bloomScale = 1; const bloomSetSize = bloom.setSize.bind(bloom);
   bloom.setSize = (w2, h2) => bloomSetSize(Math.max(2, Math.round(w2 * bloomScale)), Math.max(2, Math.round(h2 * bloomScale)));
   composer.addPass(bloom);
+  // colour curve (tone mapping): ?tone=aces|agx|neutral to compare
+  const TONES = { aces: 0, agx: 1, neutral: 2 };
+  const TONE = TONES[(/[?&]tone=(aces|agx|neutral)/.exec(location.search) || [])[1] || 'neutral'];
+  const TONE_EXP = [1, 1, 1.3]; // per-curve exposure, matched so mid-greys land in the same place
+  const AGX_OUT = new T.Matrix3().set(0.899796955911611, 0.0871996192028351, 0.013003424885555, 0.11142098895748, 0.875575586156966, 0.0130034248855548, 0.11142098895748, 0.0871996192028349, 0.801379391839686).invert();
   const grade = new T.ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA; uniform vec2 uRes; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; varying vec2 vUv;
+      // AgX (Troy Sobotka; as in three.js r160+): log encoding in a wider gamut, a sigmoid, then back. Highlights
+      // drift towards white without the hue shifts of ACES (saturated greens and reds stay the same colour)
+      vec3 agxContrast(vec3 x){ vec3 x2=x*x, x4=x2*x2; return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232; }
+      vec3 agx(vec3 c){
+        const mat3 toRec2020=mat3(vec3(0.6274,0.0691,0.0164),vec3(0.3293,0.9195,0.0880),vec3(0.0433,0.0113,0.8956));
+        const mat3 fromRec2020=mat3(vec3(1.6605,-0.1246,-0.0182),vec3(-0.5876,1.1329,-0.1006),vec3(-0.0728,-0.0083,1.1187));
+        const mat3 inset=mat3(vec3(0.856627153315983,0.137318972929847,0.11189821299995),vec3(0.0951212405381588,0.761241990602591,0.0767994186031903),vec3(0.0482516061458583,0.101439036467562,0.811302368396859));
+        c=toRec2020*(c*uExp*uTExp); c=inset*c; c=max(c,1e-10); c=log2(c); c=(c+12.47393)/(4.026069+12.47393); c=clamp(c,0.,1.);
+        c=agxContrast(c); c=uAgxOut*c; c=pow(max(vec3(0.),c),vec3(2.2)); c=fromRec2020*c; return clamp(c,0.,1.); }
+      // Khronos PBR Neutral: linear up to ~0.76, then a soft shoulder; base colours stay exactly as authored
+      vec3 neutral(vec3 c){ c*=uExp*uTExp; float x=min(c.r,min(c.g,c.b)); float off=x<0.08?x-6.25*x*x:0.04; c-=off;
+        float peak=max(c.r,max(c.g,c.b)); const float s0=0.76; if(peak<s0) return c; float d=1.-s0; float np=1.-d*d/(peak+d-s0);
+        c*=np/peak; float g=1.-1./(0.15*(peak-np)+1.); return mix(c,vec3(np),g); }
       vec3 RRTAndODTFit(vec3 v){ vec3 a=v*(v+0.0245786)-0.000090537; vec3 b=v*(0.983729*v+0.4329510)+0.238081; return a/b; }
       vec3 aces(vec3 c){ const mat3 I=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,0.90834,0.13383),vec3(0.04823,0.01566,0.83777));
         const mat3 O=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
-        c*=uExp/0.6; c=I*c; c=RRTAndODTFit(c); c=O*c; return clamp(c,0.,1.); }
+        c*=uExp*uTExp/0.6; c=I*c; c=RRTAndODTFit(c); c=O*c; return clamp(c,0.,1.); }
       vec3 toSRGB(vec3 c){ return mix(pow(c,vec3(0.41666))*1.055-0.055, c*12.92, vec3(lessThanEqual(c,vec3(0.0031308)))); }
       float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){
@@ -1667,7 +1685,7 @@ window.FrugioWorld = function (ctx) {
         float l=dot(c,vec3(.2126,.7152,.0722));
         c=mix(c, c*vec3(.9,1.03,1.06), (1.-smoothstep(0.,.35,l))*.6);
         c=mix(c, c*vec3(1.05,1.,.93), smoothstep(.5,1.5,l)*.5);
-        c=aces(c);
+        c = uTone < 0.5 ? aces(c) : uTone < 1.5 ? agx(c) : neutral(c);
         c=toSRGB(c);
         float vg=smoothstep(.95,.2,length(d*vec2(1.,.85))*1.15); c*=mix(1.,vg,uVig);
         float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-l*.5);
