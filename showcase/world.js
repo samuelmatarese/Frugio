@@ -1631,16 +1631,28 @@ window.FrugioWorld = function (ctx) {
   const noTint = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); }; m.customProgramCacheKey = () => 'no-instance-tint'; return m; }; // the green tint per tile is for the glaze only
   // gold mosaic like smalti: crinkled gold leaf under a thin glass layer. Each tile takes its own patch of the leaf
   // (offset by its position), so every tile catches the light a little differently
-  const goldLeaf = surface(256, 256, (u, v) => {
-    const ridge = 1 - Math.abs(fbm(u, v, 7, 7, 4) - 0.5) * 2, fine = fbm(u, v, 40, 40, 2), tone = fbm(u + 3.1, v, 3, 3, 3);
-    const k = 0.82 + 0.18 * ridge;
-    return { c: mix3([1.0 * k, 0.9 * k, 0.7 * k], [0.95 * k, 0.8 * k, 0.55 * k], tone * 0.8), h: ridge * 0.8 + fine * 0.25, r: 0.1 + 0.28 * (1 - ridge) + 0.08 * fine };
+  // one large leaf texture for the whole code section: every tile gets its own region of it (no repeats), turned at
+  // random in 90° steps, since each tile is a separate piece of leaf
+  const goldLeaf = surface(1024, 1024, (u, v) => {
+    const ridge = 1 - Math.abs(fbm(u, v, 110, 110, 4) - 0.5) * 2, tone = vn(u * 41, v * 41, 41, 41), sheen = vn(u * 160, v * 160, 160, 160);
+    const k = 0.88 + 0.12 * ridge; // gentle creases: the code must stay bright at small sizes
+    return { c: mix3([1.0 * k, 0.9 * k, 0.7 * k], [0.95 * k, 0.8 * k, 0.56 * k], tone * 0.7), h: ridge * 0.85 + sheen * 0.15, r: 0.1 + 0.2 * (1 - ridge) + 0.05 * sheen };
   });
   const goldSet = pbr(goldLeaf, 3);
+  [goldSet.map, goldSet.roughnessMap, goldSet.normalMap].forEach((t2) => { t2.wrapS = t2.wrapT = T.ClampToEdgeWrapping; });
   const goldM = phys(Object.assign({ color: '#e0ad4c', metalness: 1, roughness: 1, clearcoat: 0.7, clearcoatRoughness: 0.06, envMapIntensity: 1.6 }, goldSet, { normalScale: new T.Vector2(0.55, 0.55) }));
   goldM.onBeforeCompile = (sh) => {
+    sh.uniforms.goldOrigin = { value: new T.Vector2(MOS.x0 + QC0 * TILE, MOS.y0) }; sh.uniforms.goldTile = { value: TILE }; sh.uniforms.goldN = { value: QQ };
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); // no green instance tint on the gold
-    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(USE_INSTANCING) && defined(USE_UV)\n vUv = vUv * 0.45 + fract(vec2(instanceMatrix[3].x, instanceMatrix[3].y) * vec2(37.13, 23.71));\n#endif');
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 goldOrigin; uniform float goldTile, goldN;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        #if defined(USE_INSTANCING) && defined(USE_UV)
+          vec2 cell = floor((instanceMatrix[3].xy - goldOrigin) / goldTile);
+          float rk = floor(fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) * 4.0);
+          vec2 l = vUv - 0.5; l = rk < 1.0 ? l : rk < 2.0 ? vec2(-l.y, l.x) : rk < 3.0 ? -l : vec2(l.y, -l.x);
+          vUv = clamp((cell + l * 0.96 + 0.5) / goldN, 0.0, 1.0);
+        #endif`);
   };
   goldM.customProgramCacheKey = () => 'gold-leaf';
   const edgeM = noTint(std('#2f3d36', 0.7));
