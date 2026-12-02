@@ -51,3 +51,4 @@ supabase/.branches/
 
 # GitHub Pages build output
 dist-pages/
+site/

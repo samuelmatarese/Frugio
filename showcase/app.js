@@ -80,13 +80,16 @@
     { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
       notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
     { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, door: 0, phone: 1, dof: 1.4 })),
-      notes: 'Das sind Screenshots aus dem laufenden Prototyp (Development Build, Mock-Backend). Abnahmen auf den zwei Handys stehen noch aus.' },
+      notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App (Mock-Backend, Demo-Konto): antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Sonst sind es Screenshots aus dem Development Build. Abnahmen auf den zwei Handys stehen noch aus.' },
     { id: 'technik', title: 'Technik', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
       notes: 'Keine kostenpflichtigen KI-APIs. Apertus über den Hochschulzugang zum CSCS, Supabase im Free Plan. Der Schlüssel liegt nur als Secret in der Edge Function.' },
     { id: 'stand', title: 'Stand', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
       notes: 'Ehrlich bleiben: vieles läuft mit Mock. Phase S bindet Supabase und die echte KI an, danach Testlauf (Phase 7).' },
-    { id: 'ende', title: 'Ende', views: [fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 })],
-      notes: 'Danke. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
+    { id: 'ende', title: 'Ende', views: [
+        fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 }),
+        // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
+        fr({ f: [0.77, 1.235, -0.42], d: 1.1, yaw: 0, pitch: 0, shift: 0.22, door: 0, qr: 1, dof: 0, scrim: 0.6 })],
+      notes: 'Danke. Im zweiten Schritt drehen sich die Mosaikkacheln hinter der Arbeitsplatte in einer Welle um: Ihre goldenen Rückseiten ergeben einen QR-Code zum Web-Prototyp (Mock-Daten). Er hing die ganze Zeit an der Wand. Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
   const view = () => CH[S.ch].views[Math.min(S.step, CH[S.ch].views.length - 1)];
@@ -126,7 +129,8 @@
       if (changed && h.leave) hooksLeave = h.leave;
     }
   }
-  const next = () => { const c = CH[S.ch]; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < CH.length - 1) go(S.ch + 1, 0); };
+  // a chapter can take the «next» press itself (the timeline uses it to start playback before moving on)
+  const next = () => { const c = CH[S.ch], h = HOOKS[c.id]; if (h && h.next && h.next()) return; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < CH.length - 1) go(S.ch + 1, 0); };
   const prev = () => { if (S.step > 0) go(S.ch, S.step - 1, -1); else if (S.ch > 0) go(S.ch - 1, CH[S.ch - 1].views.length - 1, -1); };
 
   const typing = (t) => t && (t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName));
@@ -290,16 +294,31 @@
     let t = 0.5;
     voice.times = SENT.map(([w]) => { const s = t; t += 0.2 + w.length * 0.045; return [s, t]; });
     voice.end = t;
-    $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${esc(w)}</span>`).join(' ');
+    $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${[...w].map((ch) => `<span class="l">${esc(ch)}</span>`).join('')}</span>`).join(' ');
     $('#vmap').innerHTML = VMAP.map(([q, n, m]) => `<div class="mp"><q>${esc(q)}</q><span class="ar">→</span><div><b>${esc(n)}</b><span>${esc(m)}</span></div></div>`).join('') + '<p class="small" style="margin:4px 2px 0">«poschtet» heisst «eingekauft». Gelernt hat das niemand von Hand, das Sprachmodell kennt es.</p>';
   }
-  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => w.classList.remove('said', 'ent', 'crit')); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
+  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => { w.classList.remove('said', 'ent', 'crit'); w.style.setProperty('--a', 0); w.querySelectorAll('.l').forEach((l) => { l.style.setProperty('--q', 0); l._q = undefined; }); w._p = w._a = undefined; }); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
   function voiceLoop(now) {
     if (S.ch !== 4) return;
     const t = (now - voice.t0) / 1000;
     const words = $$('#trans .w');
     let active = -1;
-    voice.times.forEach(([a, b], i) => { if (t >= a) words[i].classList.add('said'); if (t >= a && t < b) active = i; });
+    // lyrics-style karaoke: each word fills from left to right while it is spoken; the current one grows a little,
+    // lifts and glows, then settles fully lit
+    voice.times.forEach(([a, b], i) => {
+      const p = S.step >= 1 ? 1 : Math.min(1, Math.max(0, (t - a) / (b - a))), on = t >= a && t < b;
+      if (on) active = i;
+      if (t >= a) words[i].classList.add('said');
+      // synced-lyrics style: the fill sweeps across the word letter by letter, each letter lifts a little as the fill
+      // reaches it; finished words stay lit and raised, the spoken one glows faintly
+      const w = words[i], ps = p.toFixed(3), as = on ? '1' : '0';
+      if (w._a !== as) { w._a = as; w.style.setProperty('--a', as); }
+      if (w._p !== ps) {
+        w._p = ps;
+        const ls = w._ls || (w._ls = [...w.querySelectorAll('.l')]), n = ls.length;
+        ls.forEach((l, j) => { const q = Math.min(1, Math.max(0, p * n - j)), qe = (q * q * (3 - 2 * q)).toFixed(3); if (l._q !== qe) { l._q = qe; l.style.setProperty('--q', qe); } });
+      }
+    });
     if (S.step >= 1 || t > voice.end + 0.4) words.forEach((w) => { if (w.dataset.e === 'c' || w.dataset.e === 'n') w.classList.add('ent', ...(w.dataset.e === 'c' ? ['crit'] : [])); });
     drawWave(t, active >= 0 ? active : null);
     voice.raf = requestAnimationFrame(voiceLoop);
@@ -328,7 +347,7 @@
   }
   HOOKS.sprache = {
     enter() { voiceSetup(); voicePlay(); },
-    step(s) { if (s >= 1) $$('#trans .w').forEach((w) => w.classList.add('said')); },
+    step(s) { if (s >= 1) $$('#trans .w').forEach((w) => { w.classList.add('said'); w.style.setProperty('--a', 0); w._p = '1.000'; w.querySelectorAll('.l').forEach((l) => { l.style.setProperty('--q', 1); l._q = '1.000'; }); }); },
     leave() { cancelAnimationFrame(voice.raf); },
   };
   $('#replay').onclick = () => { if (S.step > 0) go(4, 0); voicePlay(); };
@@ -383,7 +402,7 @@
     $('#sleft').textContent = PRODUCTS.filter((p) => !p.out).length;
     if (d !== timeUI.last) { timeUI.last = d; notify(); }
   }
-  let notifT = 0;
+  let notifT = 0, notifIn = 0;
   function notify() {
     if (S.ch !== 7) return;
     const today = PRODUCTS.filter((p) => !p.out && left(p) === 0), tom = PRODUCTS.filter((p) => !p.out && left(p) === 1);
@@ -391,15 +410,17 @@
     const parts = [];
     if (today.length) parts.push(`Heute: ${today.map((p) => p.name).join(', ')}`);
     if (tom.length) parts.push(`Morgen: ${tom.map((p) => p.name).join(', ')}`);
-    $('#notift').textContent = parts.join('. ') + '.';
-    const n = $('#notif'); n.classList.add('show');
-    clearTimeout(notifT); notifT = setTimeout(() => n.classList.remove('show'), 3400);
+    const text = parts.join('. ') + '.', n = $('#notif');
+    // every new reminder drops in from the top, like the first one: a visible one slides out quickly first
+    clearTimeout(notifT); clearTimeout(notifIn);
+    const show = () => { $('#notift').textContent = text; n.classList.remove('out'); void n.offsetWidth; n.classList.add('show'); notifT = setTimeout(() => n.classList.remove('show'), 3400); };
+    if (n.classList.contains('show')) { n.classList.add('out'); n.classList.remove('show'); notifIn = setTimeout(show, 240); } else show();
   }
   tr.addEventListener('input', () => { S.day = +tr.value; S.playing = false; playIcon(); timeUI(); });
   const playIcon = () => ($('#tplayi').innerHTML = S.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>');
   $('#tplay').onclick = () => { if (S.day >= 10) S.day = 0; S.playing = !S.playing; playIcon(); };
   function resetTime() { S.day = 0; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -1; playIcon(); }
-  HOOKS.zeit = { enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); $('#notif').classList.remove('show'); } };
+  HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
   const SCREENS = [['home', 'Home', 'Bald verbrauchen, mit Austragen direkt in der Liste.'], ['fridge', 'Kühlschrank', 'Nach Lagerort und Fächern geordnet. Nr. 14'], ['review', 'Prüfen', 'Heikles zuoberst, Schätzungen markiert.'], ['voice', 'Sprechen', 'Ein Gespräch statt ein Formular.'], ['recipes', 'Rezepte', 'Was gerettet wird, steht auf dem Bild.']];
