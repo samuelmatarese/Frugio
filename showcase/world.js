@@ -1037,6 +1037,14 @@ window.FrugioWorld = function (ctx) {
       if (fish) {
         const st = label(256, 128, (c, w2, h2) => { c.fillStyle = '#ee8648'; c.fillRect(0, 0, w2, h2); c.strokeStyle = 'rgba(255,238,222,.8)'; c.lineWidth = 5; for (let i = -10; i < 20; i++) { c.beginPath(); c.moveTo(i * 22, 0); c.quadraticCurveTo(i * 22 + 20, h2 / 2, i * 22 + 8, h2); c.stroke(); } });
         mk(RB(A0 * 2 - 0.04, 0.016, B0 * 2 - 0.03, 0.007), foodMat(phys({ color: '#ffffff', map: st, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25, normalMap: meatSet.normalMap, normalScale: new T.Vector2(0.4, 0.4) })), 0, 0.0125, 0, g);
+      } else if (kind === 'hack') {
+        // minced beef: a flat, bumpy block pressed into the tray, its strands showing as fine lumps
+        const mince = displace(RB(A0 * 2 - 0.036, 0.02, B0 * 2 - 0.028, 0.009, 4), (p) => {
+          const n = vn(p.x * 900 + 11, p.z * 900 + 7, 256, 256) - 0.5, m = vn(p.x * 260 + 3, p.z * 260 + 5, 128, 128) - 0.5;
+          if (p.y > 0) p.y += n * 0.0035 + m * 0.003; else p.y *= 0.6;
+          p.x *= 1 + n * 0.03; p.z *= 1 + m * 0.03;
+        });
+        mk(mince, foodMat(phys(Object.assign({}, meatSet, { color: '#ff8f84', roughness: 1, clearcoat: 0.55, clearcoatRoughness: 0.4, sheen: 0.4, sheenRoughness: 0.5, sheenColor: new T.Color('#ffc2b8'), normalScale: new T.Vector2(1.2, 1.2) }))), 0, 0.0145, 0, g);
       } else {
         // two raw breast fillets: teardrop shaped, thick at the round end, thin and pointed at the other,
         // flat where they rest on the pad, the grain (texture v) running along their length
@@ -1071,18 +1079,18 @@ window.FrugioWorld = function (ctx) {
       const lid = filmMat(); lid.normalScale.set(0.03, 0.03); lid.side = T.DoubleSide; lid.envMapIntensity = 0.45;
       mk(film, lid, 0, 0, 0, g, false);
       // the shop's scale label, stuck on the film
-      const days = fish ? 2 : 1;
+      const days = fish ? 2 : 1, hack = kind === 'hack';
       const lab = label(512, 320, (c, w2, h2) => {
         c.fillStyle = '#fbfaf5'; c.fillRect(0, 0, w2, h2);
         c.fillStyle = fish ? '#1b5f8a' : '#b3261e'; c.fillRect(0, 0, w2, 58);
-        c.fillStyle = '#fff'; c.font = `800 34px ${FONT}`; c.fillText(fish ? 'Frischer Fisch' : 'Frisches Geflügel', 20, 41);
-        c.fillStyle = '#1c2621'; c.font = `800 52px ${FONT}`; c.fillText(fish ? 'Lachsfilet' : 'Pouletbrust', 20, 116);
-        c.font = `500 24px ${FONT}`; c.fillText(fish ? 'Norwegen · 1 Stück · gekühlt' : 'Schweiz · 2 Stück · gekühlt', 20, 150);
+        c.fillStyle = '#fff'; c.font = `800 34px ${FONT}`; c.fillText(fish ? 'Frischer Fisch' : hack ? 'Frisches Fleisch' : 'Frisches Geflügel', 20, 41);
+        c.fillStyle = '#1c2621'; c.font = `800 52px ${FONT}`; c.fillText(fish ? 'Lachsfilet' : hack ? 'Rindshackfleisch' : 'Pouletbrust', 20, 116);
+        c.font = `500 24px ${FONT}`; c.fillText(fish ? 'Norwegen · 1 Stück · gekühlt' : hack ? 'Schweiz · 500 g · gekühlt' : 'Schweiz · 2 Stück · gekühlt', 20, 150);
         c.fillStyle = '#5c655f'; c.font = `500 20px ${FONT}`;
         c.fillText('Gewicht', 20, 196); c.fillText('Fr./kg', 160, 196); c.fillText('zu verbrauchen bis', 290, 196);
         c.fillStyle = '#1c2621'; c.font = `700 28px ${FONT}`;
-        c.fillText(fish ? '0.248 kg' : '0.352 kg', 20, 230); c.fillText(fish ? '39.00' : '32.50', 160, 230); c.fillText(`0${days}.12.`, 290, 230);
-        c.fillStyle = '#f1d23a'; c.fillRect(290, 250, 202, 54); c.fillStyle = '#1c2621'; c.font = `500 20px ${FONT}`; c.fillText('Preis Fr.', 302, 284); c.font = `800 34px ${FONT}`; c.fillText(fish ? '9.65' : '11.45', 395, 287);
+        c.fillText(fish ? '0.248 kg' : hack ? '0.500 kg' : '0.352 kg', 20, 230); c.fillText(fish ? '39.00' : hack ? '15.90' : '32.50', 160, 230); c.fillText(`0${days}.12.`, 290, 230);
+        c.fillStyle = '#f1d23a'; c.fillRect(290, 250, 202, 54); c.fillStyle = '#1c2621'; c.font = `500 20px ${FONT}`; c.fillText('Preis Fr.', 302, 284); c.font = `800 34px ${FONT}`; c.fillText(fish ? '9.65' : hack ? '7.95' : '11.45', 395, 287);
         for (let i = 0, x = 20; x < 260; i++) { const bw = 1 + Math.floor(rand() * 3); if (i % 2 === 0) c.fillRect(x, 252, bw, 42); x += bw + 1; }
         c.font = `500 14px 'JetBrains Mono', ui-monospace, monospace`; c.fillText('7 612345 004127', 40, 312);
       });
@@ -1590,6 +1598,228 @@ window.FrugioWorld = function (ctx) {
     live.box.style.pointerEvents = live.k > 0.9 ? 'auto' : 'none';
     live.obj.matrixWorld.multiplyMatrices(scrMesh.matrixWorld, live.m);
     live.css.render(live.scene, cam);
+  }
+
+  // ------------------------------------------------------------------ the purchase: receipt, scan, review, put away
+  // Chapters «Foto» and «Prüfen» play the app's core flow in the kitchen: the receipt lies on the worktop, the phone
+  // photographs it (its screen shows the viewfinder and the scan), the recognised products rise out of the receipt and
+  // hover above the worktop, and once the review is saved they are put away: chilled goods into the fridge, the rest
+  // into the pantry corner at the back of the worktop. Products deleted in the review shrink away.
+  const RECEIPT = ctx.RECEIPT || [], PURCHASE = ctx.PURCHASE || [];
+  const RCPT = new V3(0.95, 0.921, 0.04), RCPT_W = 0.12, RCPT_L = 0.27, RCPT_ROT = 0.1;
+  const RC_W = 512, RC_H = Math.round(RC_W * RCPT_L / RCPT_W);
+  const rcCanvas = mkCanvas(RC_W, RC_H), rcTex = new T.CanvasTexture(rcCanvas); rcTex.encoding = T.sRGBEncoding; rcTex.anisotropy = ANISO;
+  const scanLines = []; // vertical position of each item line on the receipt (0 = top, 1 = bottom), for the JSON stream
+  const MONO = "'JetBrains Mono', ui-monospace, monospace";
+  function drawReceipt(state) {
+    const c = rcCanvas.getContext('2d'), w = RC_W, h = RC_H, pad = 30;
+    let rs = 4711; const prand = () => (rs = (rs * 16807) % 2147483647) / 2147483647; // same tear and barcode on every redraw
+    c.clearRect(0, 0, w, h);
+    // paper with a torn lower edge (the alpha cut-out does the tearing)
+    const tear = h - 26;
+    c.fillStyle = '#f6f3ea'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, tear);
+    for (let x = w; x >= 0; x -= 16) c.lineTo(x - 8, tear + ((x / 16) % 2 ? 14 : 0) + (prand() - 0.5) * 6);
+    c.lineTo(0, tear); c.closePath(); c.fill();
+    const sh = c.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'rgba(0,0,0,.05)'); sh.addColorStop(0.12, 'rgba(0,0,0,0)'); sh.addColorStop(0.88, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.06)');
+    c.globalCompositeOperation = 'source-atop'; c.fillStyle = sh; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over';
+    const ink = '#2b2823', mid = (txt, y, f) => { c.font = f; c.fillStyle = ink; c.textAlign = 'center'; c.fillText(txt, w / 2, y); c.textAlign = 'left'; };
+    const row = (l, r, y, f, col = ink) => { c.font = f; c.fillStyle = col; c.textAlign = 'left'; c.fillText(l, pad, y); c.textAlign = 'right'; c.fillText(r, w - pad, y); c.textAlign = 'left'; };
+    const hr = (y) => { c.strokeStyle = '#8e877a'; c.setLineDash([7, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(pad, y); c.lineTo(w - pad, y); c.stroke(); c.setLineDash([]); };
+    mid('QUARTIERLADEN SONNENBERG', 62, `700 24px ${MONO}`);
+    mid('Musterstrasse 1 · 8000 Zürich', 96, `500 19px ${MONO}`);
+    mid('Mo 30.11.2026 17:42 · Kasse 2', 126, `500 19px ${MONO}`);
+    hr(152);
+    const f = `500 21px ${MONO}`, LH = 44;
+    let y = 196;
+    scanLines.length = 0;
+    RECEIPT.forEach((r, i) => {
+      const st = state ? state[i] : 0;
+      if (st === 1) { c.fillStyle = 'rgba(46,107,70,.17)'; c.fillRect(pad - 8, y - 29, w - 2 * pad + 16, 40); }
+      row(r[0], r[1], y, f, st === 1 ? '#1d4a30' : st === 2 ? '#9c5500' : ink);
+      if (st === 2) { c.strokeStyle = '#9c5500'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(pad, y - 8); c.lineTo(w - pad, y - 8); c.stroke(); }
+      scanLines.push((y - 10) / h);
+      y += LH;
+    });
+    hr(y - 14);
+    row('TOTAL CHF', '23.36', y + 26, `700 24px ${MONO}`);
+    row('Bar', '50.00', y + 62, f); row('Rückgeld', '26.64', y + 94, f);
+    hr(y + 120);
+    mid('Beispielbon, frei erfunden', y + 158, `500 17px ${MONO}`);
+    mid('Danke für Ihren Einkauf', y + 186, `500 17px ${MONO}`);
+    c.fillStyle = ink; for (let i = 0, x = 120; x < w - 120; i++) { const bw = 2 + Math.floor(prand() * 4); if (i % 2 === 0) c.fillRect(x, y + 210, bw, 56); x += bw + 2; }
+    rcTex.needsUpdate = true;
+  }
+  drawReceipt(null);
+  const rcG = new T.Group(); rcG.position.copy(RCPT); rcG.rotation.y = RCPT_ROT; scene.add(rcG);
+  {
+    // thermal paper: thin, a little shiny, curling up slightly at both ends where it was rolled
+    const geo = displace(new T.PlaneGeometry(RCPT_W, RCPT_L, 6, 30).rotateX(-Math.PI / 2), (p) => {
+      const e = Math.abs(p.z) / (RCPT_L / 2);
+      p.y = 0.0006 + 0.009 * Math.pow(Math.max(0, e - 0.72) / 0.28, 2) + 0.0008 * Math.sin(p.z * 60) * (1 - e);
+    });
+    const m = mk(geo, std('#e6e1d6', 0.6, 0, { map: rcTex, alphaTest: 0.5, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12), side: T.DoubleSide }), 0, 0, 0, rcG, true);
+    m.castShadow = false;
+    contact(rcG, RCPT_W * 1.15, RCPT_L * 1.05, 0, 0.0004, 0, 0.35, true);
+  }
+  // the scan beam sweeping over the paper: a thin bright green line with a soft trail
+  const beamTex = draw(64, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,.28)'); gr.addColorStop(0.93, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  const beam3 = new T.Mesh(new T.PlaneGeometry(RCPT_W * 1.2, 0.04).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: beamTex, color: new T.Color('#7fe0a2').multiplyScalar(2.2), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+  beam3.position.y = 0.004; beam3.visible = false; rcG.add(beam3); fx.push(beam3);
+
+  // the viewfinder on the phone's screen: the camera image of the receipt, the frame it found, the scan and a status
+  const VF_W = 512, VF_H = Math.round(VF_W * 1688 / 780);
+  const vfCanvas = mkCanvas(VF_W, VF_H), vfTex = new T.CanvasTexture(vfCanvas); vfTex.encoding = T.sRGBEncoding; vfTex.anisotropy = ANISO;
+  let vfKey = '';
+  function drawViewfinder(p, st) {
+    const key = `${p.toFixed(3)}|${st}|${S.scan ? S.scan.rev : 0}`;
+    if (key === vfKey) return; vfKey = key;
+    const c = vfCanvas.getContext('2d'), w = VF_W, h = VF_H;
+    const bg = c.createRadialGradient(w * 0.55, h * 0.4, 40, w / 2, h / 2, h * 0.7); bg.addColorStop(0, '#d9d5cc'); bg.addColorStop(1, '#8f8b83');
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    const rw = w * 0.7, rh = rw * RC_H / RC_W, rx = (w - rw) / 2, ry = h * 0.47 - rh / 2;
+    c.save(); c.translate(w / 2, h * 0.47); c.rotate(-0.03); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 24; c.shadowOffsetY = 8;
+    c.drawImage(rcCanvas, -rw / 2, -rh / 2, rw, rh); c.restore();
+    // the frame the app found around the receipt
+    const g = 16, L = 46; c.strokeStyle = '#5fae7d'; c.lineWidth = 7; c.lineCap = 'round';
+    [[rx - g, ry - g, 1, 1], [rx + rw + g, ry - g, -1, 1], [rx - g, ry + rh + g, 1, -1], [rx + rw + g, ry + rh + g, -1, -1]].forEach(([x, y, sx, sy]) => { c.beginPath(); c.moveTo(x, y + sy * L); c.lineTo(x, y); c.lineTo(x + sx * L, y); c.stroke(); });
+    if (p >= 0 && p <= 1) {
+      const by = ry + p * rh, gr = c.createLinearGradient(0, by - 70, 0, by + 4);
+      gr.addColorStop(0, 'rgba(95,174,125,0)'); gr.addColorStop(0.85, 'rgba(95,174,125,.4)'); gr.addColorStop(0.97, 'rgba(170,240,195,1)'); gr.addColorStop(1, 'rgba(95,174,125,0)');
+      c.fillStyle = gr; c.fillRect(rx - 24, by - 70, rw + 48, 74);
+    }
+    // top bar and shutter
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, w, 150);
+    c.fillStyle = '#fff'; c.font = `700 30px ${FONT}`; c.textAlign = 'center'; c.fillText('Kassenbon fotografieren', w / 2, 118);
+    c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(0, h - 210, w, 210);
+    c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.arc(w / 2, h - 105, 48, 0, 7); c.stroke();
+    c.fillStyle = st === 'scan' ? '#5fae7d' : '#fff'; c.beginPath(); c.arc(w / 2, h - 105, 38, 0, 7); c.fill();
+    // status pill above the shutter
+    const msg = st === 'done' ? `${PURCHASE.length} Lebensmittel erkannt` : st === 'scan' ? 'Wird gelesen …' : 'Kassenbon ins Bild halten';
+    c.font = `700 26px ${FONT}`; const tw = c.measureText(msg).width + 48;
+    c.fillStyle = st === 'done' ? '#2e6b46' : 'rgba(20,28,24,.82)';
+    c.beginPath(); c.roundRect ? c.roundRect(w / 2 - tw / 2, h - 290, tw, 52, 26) : c.rect(w / 2 - tw / 2, h - 290, tw, 52); c.fill();
+    c.fillStyle = '#fff'; c.fillText(msg, w / 2, h - 255); c.textAlign = 'left';
+    vfTex.needsUpdate = true;
+  }
+  drawViewfinder(-1, 'idle');
+  let vfShown = false;
+  // the phone while it photographs: smaller than in «Prototyp», held over the receipt, its screen turned up to the viewer
+  const SCAN_PH = new V3(0.82, 1.09, 0.22), SCAN_ROT = [-0.85, 0.34, 0.06], SCAN_S = 0.2;
+  const phA = new V3(), phB = new V3();
+
+  // ---- the purchased products: built like the ones in the fridge, each with a destination
+  const spaghetti = (g) => {
+    const lab = label(512, 256, (c, w, h) => {
+      c.fillStyle = '#1f4f8f'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#f3c33b'; c.beginPath(); c.moveTo(0, h * 0.7); for (let x = 0; x <= w; x += 8) c.lineTo(x, h * 0.7 + Math.sin(x / 40) * 8); c.lineTo(w, h); c.lineTo(0, h); c.fill();
+      c.fillStyle = '#fff'; c.font = `italic 800 64px Georgia, serif`; c.fillText('Spaghetti', 26, 104); c.font = `600 26px ${FONT}`; c.fillText('Hartweizengriess · 500 g', 30, 146);
+      c.fillStyle = '#1f4f8f'; c.font = `700 24px ${FONT}`; c.fillText('Kochzeit 9 Min.', 30, 222);
+    });
+    const side = std('#1f4f8f', 0.5, 0, { normalMap: paperN, normalScale: new T.Vector2(0.2, 0.2) });
+    const front = std('#ffffff', 0.5, 0, { map: lab, normalMap: paperN, normalScale: new T.Vector2(0.2, 0.2) });
+    // a long cardboard box lying on its back, the printed face up
+    mk(RB(0.27, 0.035, 0.075, 0.003), [side, side, front, side, side, side], 0, 0.0175, 0, g);
+    return 0.04;
+  };
+  const BUY_BUILD = {
+    hack: (g) => B.tray(g, 'hack'),
+    yogurt2: (g) => { B.yogurt(g); const g2 = new T.Group(); g2.position.set(0.085, 0, 0.006); g.add(g2); return B.yogurt(g2); },
+    milk: B.milk, carrots: B.carrots, apples: (g) => B.apple(g, 4), spaghetti,
+  };
+  // destinations in world space (the fridge stands at the origin): free spots on the shelves and the crisper floor,
+  // the pantry corner at the back left of the worktop; [x, y, z, rotation about y]
+  const BUY_DEST = {
+    hack: [0.0, SHELVES[1] + 0.004, 0.15, Math.PI / 2], yogurt2: [-0.075, SHELVES[2] + 0.004, 0.18, 0],
+    carrots: [0.17, 0.105, -0.02, 0],
+    milk: [0.56, 0.92, -0.31, 0.25], spaghetti: [0.77, 0.92, -0.3, 0.08], apples: [1.03, 0.92, -0.28, 0],
+  };
+  const buyItems = PURCHASE.map((p, i) => {
+    const g = new T.Group(); const top = (BUY_BUILD[p.model] || B.milk)(g) || 0.08;
+    const box = new T.Box3().setFromObject(g), size = box.getSize(new V3()), ctr = box.getCenter(new V3());
+    // centre the group on its footprint so it turns about its middle while hovering
+    g.children.forEach((o) => { o.position.x -= ctr.x; o.position.z -= ctr.z; });
+    const blob = contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, 0, 0.001, 0, 0.45);
+    const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: new T.Color('#7fe0a2').multiplyScalar(1.6), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+    glow.scale.setScalar(Math.max(size.x, size.z) * 2.4 + 0.08); glow.position.y = size.y * 0.5; g.add(glow); fx.push(glow);
+    const d = BUY_DEST[p.model] || [0.6, 0.92, -0.3, 0];
+    g.visible = false; scene.add(g);
+    return Object.assign(p, { g, blob, glow, size, top, slot: new V3(), reach: Math.hypot(size.x, size.z) * 0.92, dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', keep: 1, anchor: new V3(0, top + 0.02, 0) });
+  });
+  // hover slots: two staggered rows above the worktop, each item as wide as it sweeps while it turns
+  {
+    const rows = [buyItems.slice(0, Math.ceil(buyItems.length / 2)), buyItems.slice(Math.ceil(buyItems.length / 2))], GAP = 0.035, CX = 0.9;
+    rows.forEach((row, ri) => {
+      const total = row.reduce((a, it) => a + it.reach, 0) + GAP * (row.length - 1);
+      let x = CX - total / 2;
+      row.forEach((it) => { it.slot.set(x + it.reach / 2, ri ? 1.07 : 1.0, ri ? -0.15 : 0.13); x += it.reach + GAP; });
+    });
+  }
+  const bzA = new V3(), bzB = new V3(), bzC = new V3(), bzP = new V3();
+  // one frame of the purchase: called from the main loop
+  function updatePurchase(v, dt, now) {
+    const inCh = (S.ch === ctx.chIndex('foto') || S.ch === ctx.chIndex('pruefen'));
+    // scan beam (driven by the chapter's timing) and the receipt lines it has read
+    const sc = S.scan || {};
+    if (sc.rev !== drawReceipt.rev) { drawReceipt.rev = sc.rev; drawReceipt(sc.state); }
+    const bp = sc.on ? clamp((now - sc.t0) / sc.dur, 0, 1) : -1;
+    beam3.visible = bp >= 0 && rcG.visible;
+    if (beam3.visible) { beam3.position.z = -RCPT_L / 2 + bp * RCPT_L; beam3.material.opacity = Math.sin(Math.PI * clamp(bp * 1.05, 0, 1)) * 0.9 + 0.1; }
+    if (vfShown) drawViewfinder(bp, sc.done ? 'done' : sc.on ? 'scan' : 'idle');
+    // rise out of the receipt (about 2.4 s, staggered) and put away (about 4.6 s, staggered, after the door opens)
+    const rT = inCh ? (v.rise || 0) : 0, sT = inCh ? (v.store || 0) : 0;
+    C.rise = SNAP ? rT : rT > C.rise ? Math.min(rT, C.rise + dt / (reduce ? 0.8 : 2.4)) : Math.max(rT, C.rise - dt / 1.2);
+    C.store = SNAP ? sT : sT > C.store ? Math.min(sT, C.store + dt / (reduce ? 1.2 : 4.6)) : Math.max(sT, C.store - dt / 2.0);
+    let moving = false;
+    buyItems.forEach((it, i) => {
+      const keep = !S.buyKeep || S.buyKeep.has(it.key);
+      it.keep = damp(it.keep, keep ? 1 : 0, 5, dt);
+      const r = clamp((C.rise * 2.4 - i * 0.22) / 1.2, 0, 1), re = ease(r);
+      const s = clamp((C.store * 4.6 - 0.9 - i * 0.45) / 1.4, 0, 1), se = ease(s);
+      it.r = r; it.s = s;
+      const vis = inCh && re > 0.001 && it.keep > 0.01;
+      it.g.visible = vis;
+      if (!vis) return;
+      if ((r > 0 && r < 1) || (s > 0 && s < 1) || (it.keep > 0.01 && it.keep < 0.99)) moving = true;
+      // hovering: a slow turn and a gentle float, tilted a little towards the viewer
+      if (it.spin === undefined) it.spin = i * 1.3;
+      if (s <= 0) it.spin += dt * 0.35 * rest.ts; // frozen once it is put away, so the turn can unwind from there
+      const spin = it.spin;
+      bzA.copy(it.slot); bzA.y += Math.sin(elapsed * 0.9 + i * 1.1) * 0.006;
+      bzP.lerpVectors(RCPT, bzA, re); bzP.y += Math.sin(Math.PI * re) * 0.03;
+      let ry = spin * (1 - se), rx = 0.18 * re, sc2 = Math.max(0.0001, (0.25 + 0.75 * re) * it.keep);
+      if (s > 0) {
+        // put away on an arc: into the fridge through its open front, or across to the pantry corner
+        bzC.copy(it.dest);
+        if (it.fridge) bzB.set(lerp(bzA.x, bzC.x, 0.6), Math.max(bzA.y, bzC.y) + 0.1, 0.62);
+        else bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.22, (bzA.z + bzC.z) / 2 + 0.08);
+        const u = se, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), cc = u * u;
+        bzP.set(a * bzA.x + b * bzB.x + cc * bzC.x, a * bzA.y + b * bzB.y + cc * bzC.y, a * bzA.z + b * bzB.z + cc * bzC.z);
+        // the turn unwinds to the destination's orientation
+        const from = ((spin % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        ry = lerp(from, it.destRot + (from > Math.PI + it.destRot ? Math.PI * 2 : 0), se); rx = 0.18 * re * (1 - se);
+      }
+      it.g.position.copy(bzP);
+      it.g.rotation.set(rx, ry, 0);
+      it.g.scale.setScalar(sc2);
+      it.glow.material.opacity = Math.sin(Math.PI * r) * 0.7 + Math.sin(Math.PI * s) * 0.15;
+      it.glow.visible = it.glow.material.opacity > 0.003;
+      const landed = s >= 0.999;
+      if (it.blob.visible !== landed) it.blob.visible = landed;
+    });
+    return moving;
+  }
+  // the tags for the purchase (same look as the fridge tags)
+  function purchaseTags(v, list, W2, H2, lim) {
+    for (const it of buyItems) {
+      const landed = it.s >= 0.98, hovering = it.r >= 0.9 && it.s <= 0.001;
+      let show = v.tags === 'buy' && it.g.visible && it.keep > 0.9 && (landed || hovering);
+      const loc = it.fridge ? 'Kühlschrank' : 'Vorrat', crit = isCritical(it.cat);
+      const txt = landed ? `im ${loc}` : crit ? `heikel · ${loc}` : loc;
+      tmp2.copy(it.anchor); it.g.localToWorld(tmp2); tmp2.project(cam);
+      const x = (tmp2.x * 0.5 + 0.5) * W2, y = (-tmp2.y * 0.5 + 0.5) * H2;
+      if (tmp2.z > 1 || x < 0 || x > W2 || y < 0 || y > H2 || y > lim - 8) show = false;
+      list.push({ p: it, show, txt, col: crit ? '#eaa53f' : '#5fae7d', x, y });
+    }
   }
 
   // ------------------------------------------------------------------ QR code made of coffee beans (anamorphic)
@@ -2137,7 +2367,8 @@ window.FrugioWorld = function (ctx) {
     PRODUCTS.forEach((p) => { saved += mergeStatic(p.g, new Set(), null); });
     saved += mergeStatic(pivot, prodGroups, insideCavity);
     saved += mergeStatic(fridge, new Set([pivot, ...prodGroups]), insideCavity);
-    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant]), null);
+    buyItems.forEach((it) => { saved += mergeStatic(it.g, new Set(), null); });
+    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, rcG, ...buyItems.map((it) => it.g)]), null);
     pickables.length = 0;
     PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
     if (SNAP) window.__merged = saved;
@@ -2159,7 +2390,7 @@ window.FrugioWorld = function (ctx) {
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([pivot, phone, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, ...PRODUCTS.map((p) => p.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s)]);
+    const moving = new Set([pivot, phone, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s)]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
@@ -2364,7 +2595,7 @@ window.FrugioWorld = function (ctx) {
   }
 
   // ------------------------------------------------------------------ state & loop
-  const C = { pos: cam.position.clone(), tgt: new V3(0.2, 1, 0), door: 0, phone: 0, fly: 0, cook: 0, fov: 34, px: 0, py: 0, ap: 0, focus: 3 };
+  const C = { pos: cam.position.clone(), tgt: new V3(0.2, 1, 0), door: 0, phone: 0, cam: 0, rise: 0, store: 0, fly: 0, cook: 0, fov: 34, px: 0, py: 0, ap: 0, focus: 3 };
   const goal = { pos: new V3(), tgt: new V3() };
   const ray = new T.Raycaster(), ndc = new T.Vector2(-9, -9);
   let hoverId = null;
@@ -2483,8 +2714,10 @@ window.FrugioWorld = function (ctx) {
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
     cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
-    bloom.enabled = C.qr < 0.3 && dbg.bloom; grade.uniforms.uExp.value = 1 - 0.22 * C.qr; // the glow of the lit towel would grey out the beans
-    lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr); winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr); // no haze over the code
+    bloom.enabled = C.qr < 0.3 && dbg.bloom; grade.uniforms.uExp.value = 1 - 0.22 * C.qr - 0.3 * C.cam; // the glow of the lit towel would grey out the beans
+    // the scan close-up sits right in the lamp's pool on the white marble: less bloom and exposure, or it greys out
+    bloom.strength = 0.5 * (1 - 0.8 * C.cam);
+    lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr) * (1 - 0.85 * C.cam); // the scan close-up looks straight through the cone: no haze over receipt and phone winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr); // no haze over the code
     aogi.enabled = aoTier && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
     grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
@@ -2570,21 +2803,30 @@ window.FrugioWorld = function (ctx) {
     dishRim.position.set(orbit.x + 0.15, orbit.y + 0.38, orbit.z - 0.4); dishRim.target.position.copy(orbit);
     steam.forEach((st, i) => { const t3 = (elapsed * 0.25 + st.ph) % 1; st.s.position.set(orbit.x + st.x + Math.sin(elapsed + i) * 0.01, orbit.y + 0.03 + t3 * 0.22, orbit.z + st.z); st.s.scale.setScalar(0.04 + t3 * 0.12); st.s.material.opacity = Math.sin(Math.PI * t3) * 0.14 * sstep(0.8, 1, ck); st.s.visible = st.s.material.opacity > 0.002; });
 
-    // phone
-    C.phone = damp(C.phone, v.phone, 2.6, dt);
+    // phone: floats beside the fridge in «Prototyp», photographs the receipt in «Foto»
+    C.cam = damp(C.cam, v.cam || 0, 2.6, dt);
+    C.phone = damp(C.phone, Math.max(v.phone, v.cam || 0), 2.6, dt);
     phone.visible = C.phone > 0.01;
     if (phone.visible) {
       const pk = ease(clamp(C.phone, 0, 1));
-      phone.scale.setScalar(Math.max(0.001, pk));
-      phone.position.set(PH[0], PH[1] + (1 - pk) * -0.25 + Math.sin(elapsed * 0.9) * 0.008, PH[2]);
+      const w0 = C.phone > 1e-3 ? clamp(C.cam / C.phone, 0, 1) : 0, ws = w0 * w0 * (3 - 2 * w0); // 1 = scan pose
       const calm = 1 - 0.8 * live.k; // a live app is easier to use on a phone that holds (almost) still
-      phone.rotation.set(-0.04 - C.py * 0.12 * calm, (Math.sin(elapsed * 0.4) * 0.12 + C.px * 0.28) * calm - 0.08, Math.sin(elapsed * 0.5) * 0.015 * calm);
-      if (S.screen !== shownScreen && fade >= 1) { scrMats[1].emissiveMap = screenTex[S.screen]; scrMats[1].needsUpdate = true; fade = 0; }
+      phA.set(PH[0], PH[1] + (1 - pk) * -0.25 + Math.sin(elapsed * 0.9) * 0.008, PH[2]);
+      phB.copy(SCAN_PH); phB.y += (1 - pk) * -0.1 + Math.sin(elapsed * 0.9) * 0.003;
+      phone.position.lerpVectors(phA, phB, ws);
+      phone.scale.setScalar(Math.max(0.001, pk * lerp(1, SCAN_S, ws)));
+      phone.rotation.set(lerp(-0.04 - C.py * 0.12 * calm, SCAN_ROT[0] - C.py * 0.03, ws), lerp((Math.sin(elapsed * 0.4) * 0.12 + C.px * 0.28) * calm - 0.08, SCAN_ROT[1] + Math.sin(elapsed * 0.4) * 0.03, ws), lerp(Math.sin(elapsed * 0.5) * 0.015 * calm, SCAN_ROT[2], ws));
+      // the viewfinder replaces the app screens while the phone is in the scan pose
+      const vf = ws > 0.5;
+      if (vf !== vfShown) { vfShown = vf; vfKey = ''; scrMats[0].emissiveMap = vf ? vfTex : screenTex[shownScreen]; scrMats[0].needsUpdate = true; scrMats[1].opacity = 0; fade = 1; }
+      if (vf) { /* drawn in updatePurchase */ } else if (S.screen !== shownScreen && fade >= 1) { scrMats[1].emissiveMap = screenTex[S.screen]; scrMats[1].needsUpdate = true; fade = 0; }
       if (fade < 1) {
         fade = Math.min(1, fade + dt * 2.2); scrMats[1].opacity = ease(fade);
         if (fade >= 1) { const target = scrMats[1].emissiveMap; scrMats[0].emissiveMap = target; scrMats[0].needsUpdate = true; scrMats[1].opacity = 0; shownScreen = screenTex.indexOf(target); }
       }
     }
+
+    const buyMoving = updatePurchase(v, dt, now);
 
     // atmosphere
     motes.forEach((m) => { m.material.uniforms.time.value = elapsed; m.material.uniforms.scale.value = innerHeight * PR * 0.5; });
@@ -2607,7 +2849,7 @@ window.FrugioWorld = function (ctx) {
 
     R.shadowMap.autoUpdate = false;
     const doorMoving = Math.abs(dOpen - (C.lastDoor === undefined ? -1 : C.lastDoor)) > 1e-4;
-    const flyMoving = C.fly > 0.001, outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
+    const flyMoving = C.fly > 0.001 || buyMoving, outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
     C.lastDoor = dOpen;
     // under a fully opaque, blurred veil (HTML chapters) the 3D only needs a third of the frames
     C.veilV = damp(C.veilV || 0, v.veil, 2.5, dt);
@@ -2631,7 +2873,7 @@ window.FrugioWorld = function (ctx) {
     updateTiles(C.qr || 0);
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
-    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.qr, C.ap, C.focus, C.fov, C.veilV, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py].forEach(restPut);
+    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py].forEach(restPut);
     if (rest.moved) rest.stable = now;
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
@@ -2642,14 +2884,14 @@ window.FrugioWorld = function (ctx) {
     tagRects.length = 0;
     if ((!v.tags || v.tags === 'none') && C.fly <= 0.5) {
       // no labels in this view: skip the layout reads (getBoundingClientRect) and style writes every frame
-      if (tagsShown) { tagsShown = false; PRODUCTS.forEach((p) => { p.tag.classList.remove('show', 'open'); p.tag.style.pointerEvents = 'none'; }); }
+      if (tagsShown) { tagsShown = false; [...PRODUCTS, ...buyItems].forEach((p) => { if (!p.tag) return; p.tag.classList.remove('show', 'open'); p.tag.style.pointerEvents = 'none'; }); }
       return;
     }
     tagsShown = true;
     const W2 = innerWidth, H2 = innerHeight;
     const cp = isPortrait() && $('.copy', ctx.CH[S.ch].el);
     const lim = cp ? Math.min(H2 * 0.62, cp.getBoundingClientRect().top) : H2;
-    const list = PRODUCTS.map((p) => {
+    const list = v.tags === 'buy' ? PRODUCTS.map((p) => ({ p, show: false, y: -1 })) : PRODUCTS.map((p) => {
       const n = Math.floor(p.days - tDay + 1e-6);
       let show = false, txt = rel(n), col = freshColor(n);
       if (v.tags === 'forgot') show = p.id === 'alt';
@@ -2662,9 +2904,12 @@ window.FrugioWorld = function (ctx) {
       const x = (tmp2.x * 0.5 + 0.5) * W2, y = (-tmp2.y * 0.5 + 0.5) * H2;
       if (tmp2.z > 1 || x < 0 || x > W2 || y < 0 || y > H2 || y > lim - 8) show = false;
       return { p, show, txt, col, x, y };
-    }).sort((a, b) => b.y - a.y);
+    });
+    if (v.tags === 'buy') purchaseTags(v, list, W2, H2, lim); else buyItems.forEach((it) => list.push({ p: it, show: false, y: -1 }));
+    list.sort((a, b) => b.y - a.y);
     for (const it of list) {
       const el = it.p.tag;
+      if (!el) continue;
       el.classList.toggle('show', it.show);
       el.classList.toggle('open', S.open === it.p.id && S.ch === 7);
       if (!it.show) { el.style.pointerEvents = 'none'; continue; }
@@ -2850,5 +3095,5 @@ window.FrugioWorld = function (ctx) {
     await nextFrame();
   }
   if (qParam) applyTier(qParam, 'URL');
-  return { prewarm, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
+  return { prewarm, scanLines, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
 };
