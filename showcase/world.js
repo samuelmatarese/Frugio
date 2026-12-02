@@ -1839,9 +1839,13 @@ window.FrugioWorld = function (ctx) {
   composer.addPass(aogi);
   const bokeh = new T.BokehPass(scene, cam, { focus: 2.5, aperture: 0, maxblur: 0.007 });
   // depth of field reuses the depth buffer the occlusion pass already rendered (saves a full scene render per frame)
-  bokeh.materialBokeh.defines.DEPTH_PACKING = 0; bokeh.materialBokeh.needsUpdate = true;
+  bokeh.materialBokeh.defines.DEPTH_PACKING = 0;
+  // where the blur radius is below a pixel (everything in focus), one sample instead of 41
+  bokeh.materialBokeh.uniforms.dofTexel = { value: 0.001 };
+  bokeh.materialBokeh.fragmentShader = 'uniform float dofTexel;\n' + bokeh.materialBokeh.fragmentShader.replace('vec2 dofblur9 = dofblur * 0.9;', 'if (abs(dofblur.x) * 0.4 < 0.6 * dofTexel) { gl_FragColor = texture2D(tColor, vUv); gl_FragColor.a = 1.0; return; }\n\t\t\tvec2 dofblur9 = dofblur * 0.9;');
+  bokeh.materialBokeh.needsUpdate = true;
   bokeh.render = (r, writeBuffer, readBuffer) => {
-    bokeh.uniforms.tColor.value = readBuffer.texture; bokeh.uniforms.tDepth.value = sceneRT.depthTexture;
+    bokeh.uniforms.tColor.value = readBuffer.texture; bokeh.uniforms.tDepth.value = sceneRT.depthTexture; bokeh.materialBokeh.uniforms.dofTexel.value = 1 / Math.max(1, readBuffer.width);
     bokeh.uniforms.nearClip.value = cam.near; bokeh.uniforms.farClip.value = cam.far;
     r.setRenderTarget(bokeh.renderToScreen ? null : writeBuffer); if (!bokeh.renderToScreen && bokeh.clear) r.clear();
     bokeh.fsQuad.render(r);
@@ -2364,16 +2368,16 @@ window.FrugioWorld = function (ctx) {
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
     cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
-    bloom.enabled = C.qr < 0.3; grade.uniforms.uExp.value = 1 - 0.22 * C.qr; // the glow of the lit towel would grey out the beans
+    bloom.enabled = C.qr < 0.3 && dbg.bloom; grade.uniforms.uExp.value = 1 - 0.22 * C.qr; // the glow of the lit towel would grey out the beans
     lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr); winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr); // no haze over the code
-    aogi.enabled = aoTier && C.qr < 0.3; // a clean image for the scanner: no contact shadows between the beans
+    aogi.enabled = aoTier && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
     grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
     cam.lookAt(C.tgt);
     // depth of field follows the subject
     C.ap = damp(C.ap, C.noDof ? 0 : (v.dof || 0), 2, dt);
     C.focus = damp(C.focus, g.focus, 3, dt);
-    bokeh.enabled = C.ap > 0.02 && !C.noDof && aogi.enabled; // depth comes from the occlusion pass
+    bokeh.enabled = C.ap > 0.02 && !C.noDof && dbg.dof; // depth comes from the occlusion pass
     bokeh.uniforms.aperture.value = C.ap * 0.0045;
     bokeh.uniforms.focus.value = C.focus;
     grade.uniforms.uTime.value = elapsed;
@@ -2495,7 +2499,7 @@ window.FrugioWorld = function (ctx) {
     if (frameNo === 3 && !envCaptured) captureEnv();
     if (!skip && !converged) {
       scene.updateMatrixWorld();
-      refl.update(); // mirrored worktop view (reuses the current shadow maps)
+      if (dbg.refl) refl.update(); // mirrored worktop view (reuses the current shadow maps)
       const slow = frameNo % 3 === 0; // slow movers (turning dish, floating phone) refresh at a third of the rate
       if (shadowDirty) { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); shadowDirty = false; }
       if (doorMoving || flyMoving || outMoving) { moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
@@ -2595,14 +2599,21 @@ window.FrugioWorld = function (ctx) {
   // ---- profiler overlay (key P): frame rate, CPU time, draw calls, and GPU time per render step
   const gl = R.getContext();
   const gpuName = (() => { try { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return 'unbekannt'; } })();
+  // without timer queries: read back one pixel from a tiny private framebuffer. Unlike gl.finish (which some browsers
+  // do not honour), a readback has to wait until the GPU has finished everything before it.
+  const syncFb = (() => { const fb = gl.createFramebuffer(), tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); R.resetState(); return fb; })();
+  const syncPx = new Uint8Array(4);
+  const gpuSync = () => { const prev = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, syncFb); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPx); gl.bindFramebuffer(gl.FRAMEBUFFER, prev); };
+  // diagnostic switches while the profiler is open: find what costs the time on this machine
+  const dbg = { ao: true, dof: true, bloom: true, msaa: true, refl: true, smaa: true, area: true };
   const prof = { on: false, ext: gl.getExtension('EXT_disjoint_timer_query_webgl2'), pending: [], ms: {}, fps: 0, cpu: 0, info: { calls: 0, tris: 0 }, el: null, shown: 0 };
   const profAdd = (label, v) => { prof.ms[label] = prof.ms[label] === undefined ? v : prof.ms[label] * 0.9 + v * 0.1; };
   const timed = (label, fn) => (...a) => {
     if (!prof.on) return fn(...a);
     let rec;
-    if (prof.ext) { rec = { label, q: gl.createQuery() }; gl.beginQuery(prof.ext.TIME_ELAPSED_EXT, rec.q); } else { gl.finish(); rec = { label, t: performance.now() }; }
+    if (prof.ext) { rec = { label, q: gl.createQuery() }; gl.beginQuery(prof.ext.TIME_ELAPSED_EXT, rec.q); } else { gpuSync(); rec = { label, t: performance.now() }; }
     const r = fn(...a);
-    if (prof.ext) { gl.endQuery(prof.ext.TIME_ELAPSED_EXT); prof.pending.push(rec); } else { gl.finish(); profAdd(label, performance.now() - rec.t); }
+    if (prof.ext) { gl.endQuery(prof.ext.TIME_ELAPSED_EXT); prof.pending.push(rec); } else { gpuSync(); profAdd(label, performance.now() - rec.t); }
     return r;
   };
   const passNames = new Map([[scenePass, 'Szene, Schatten, Glas'], [aogi, 'Verdeckung, indirektes Licht'], [bokeh, 'Tiefenunschärfe'], [bloom, 'Bloom'], [grade, 'Farbe, Körnung'], [smaa, 'Kantenglättung']]);
@@ -2628,7 +2639,8 @@ window.FrugioWorld = function (ctx) {
       `Auflösung ${PR.toFixed(2)}× = ${W2}×${H2}   MSAA ${TIERS[Q.name].msaa ? TIERS[Q.name].msaa + '×' : 'aus'}`,
       `Draw Calls ${prof.info.calls}   Dreiecke ${(prof.info.tris / 1e6).toFixed(2)} M`,
       bakeInfo ? `Licht vorberechnet: ${bakeInfo.samples} + ${bakeInfo.door} Schattenproben in ${Math.round(bakeInfo.ms)} ms` : 'Licht: in Echtzeit (nicht vorberechnet)',
-      `GPU-Zeit pro Schritt (ms)${prof.ext ? '' : ', angenähert (Browser ohne Timer-Queries)'}:`,
+      `Schalter: A Verdeckung ${dbg.ao ? 'an' : 'aus'} · D Unschärfe ${dbg.dof ? 'an' : 'aus'} · B Bloom ${dbg.bloom ? 'an' : 'aus'} · M MSAA ${dbg.msaa ? 'an' : 'aus'} · R Spiegelung ${dbg.refl ? 'an' : 'aus'} · S SMAA ${dbg.smaa ? 'an' : 'aus'} · L Flächenlichter ${dbg.area ? 'an' : 'aus'}`,
+      `GPU-Zeit pro Schritt (ms)${prof.ext ? '' : ', gemessen per Rücklesen (bremst die Bildrate selbst etwas)'}:`,
       ...rows,
       `  ${'Summe'.padEnd(30)} ${sum.toFixed(2).padStart(6)}`,
     ].join('\n');
@@ -2643,6 +2655,12 @@ window.FrugioWorld = function (ctx) {
     if (e.key === 'p' || e.key === 'P') profToggle();
     else if (prof.on && e.key >= '1' && e.key <= '3') { Q.auto = false; applyTier(['high', 'medium', 'low'][+e.key - 1], 'manuell'); }
     else if (prof.on && e.key === '0') { Q.auto = true; Q.source = 'auto'; }
+    else if (prof.on && /^[admrsbl]$/i.test(e.key)) {
+      const k = { a: 'ao', d: 'dof', b: 'bloom', m: 'msaa', r: 'refl', s: 'smaa', l: 'area' }[e.key.toLowerCase()]; dbg[k] = !dbg[k]; Q.auto = false;
+      if (k === 'msaa') { const sm = dbg.msaa && R.capabilities.isWebGL2 ? TIERS[Q.name].msaa : 0; sceneRT.samples = sm; sceneRT.dispose(); }
+      if (k === 'smaa' && smaa) smaa.enabled = dbg.smaa;
+      if (k === 'area') { const on = dbg.area && TIERS[Q.name].bounce; bounceLights.forEach((l) => { l.visible = on; }); if (area) area.visible = on; } // bounce and fridge area lights (LTC, the costliest lights)
+    }
   });
 
   // ---- prewarm (runs behind the loading screen): compile every shader program, upload every texture and
