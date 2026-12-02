@@ -787,11 +787,19 @@ window.FrugioWorld = function (ctx) {
 
   // bounce light: soft area lights standing in for light reflected off big lit surfaces (complements the screen-space pass below)
   const bounceLights = [];
-  const bounce = (color, intensity, wd, ht, pos, look) => { if (!T.RectAreaLight) return null; const l = new T.RectAreaLight(color, intensity, wd, ht); l.position.set(...pos); scene.add(l); l.lookAt(...look); bounceLights.push(l); return l; };
-  bounce('#3f8a5c', 1.1, 0.66, 0.9, [W / 2 + 0.004, 1.15, 0.0], [5, 1.15, 0.0]); // lamp-lit green fridge side -> counter and cabinets
+  // soft fill standing in for light reflected off a lit surface. A plain point light just behind that surface (it faces
+  // away from it, so the surface itself stays unlit) instead of an area light: area lights are the costliest light
+  // type to shade, and these fills are faint. Strength is matched so that receivers ~0.6 m away get the same light.
+  const bounce = (color, intensity, wd, ht, pos, look, back = 0.3) => {
+    // set back far enough that the fill spreads evenly (no hot spot on the nearest surface)
+    const dir = new V3(...look).sub(new V3(...pos)).normalize(), full = intensity * wd * ht * (back > 0.1 ? 2.6 : 1.7);
+    const l = new T.PointLight(color, full, 3.0, 2); l.position.set(...pos).addScaledVector(dir, -back); l.userData.full = full;
+    scene.add(l); bounceLights.push(l); return l;
+  };
+  bounce('#3f8a5c', 1.1, 0.66, 0.9, [W / 2 + 0.004, 1.15, 0.0], [5, 1.15, 0.0], 0.02); // stays inside the side wall: further back it would light the fridge interior // lamp-lit green fridge side -> counter and cabinets
   bounce('#ffe2bf', 0.55, 1.1, 0.5, [lampX, 0.925, -0.1], [lampX, 3, -0.1]); // lamp pool on the counter -> wall, shade, plant
   bounce('#7d8fb5', 0.35, 0.9, 1.1, [winP.x, 0.01, winP.z], [winP.x, 3, winP.z]); // moonlit floor patch -> fridge door
-  const floorBounce = bounce('#c8925e', 0, 0.9, 1.0, [0.05, 0.01, 1.0], [0.05, 3, 1.0]); // fridge spill on the floor -> door, cabinets
+  const floorBounce = bounce('#c8925e', 0.9, 0.9, 1.0, [0.05, 0.01, 1.0], [0.05, 3, 1.0]); floorBounce.intensity = 0; // fridge spill on the floor -> door, cabinets
 
   // ------------------------------------------------------------------ products
   const food = [];
@@ -1741,6 +1749,12 @@ window.FrugioWorld = function (ctx) {
       let f = sh.fragmentShader;
       // refraction samples the opaque scene, which was written compressed too
       if (f.includes('#include <transmission_pars_fragment>')) f = f.replace('#include <transmission_pars_fragment>', T.ShaderChunk.transmission_pars_fragment.replace('vec4 transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );', 'vec4 transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );\n transmittedLight.rgb /= max(1.0 - uKaris * max(max(transmittedLight.r, transmittedLight.g), transmittedLight.b), 1e-3);'));
+      // point lights are soft fills here (bounce light, fridge fills): diffuse only, no specular glint (a real fill
+      // comes from a large surface, so it never shows as a sharp dot in glossy tiles or chrome), and cheaper
+      if (f.includes('#include <lights_fragment_begin>') && /STANDARD|PHYSICAL/.test(f)) {
+        const lfb = T.ShaderChunk.lights_fragment_begin, at = lfb.indexOf('RE_Direct( directLight, geometry, material, reflectedLight );');
+        f = f.replace('#include <lights_fragment_begin>', lfb.slice(0, at) + 'reflectedLight.directDiffuse += saturate( dot( geometry.normal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );' + lfb.slice(at + 'RE_Direct( directLight, geometry, material, reflectedLight );'.length));
+      }
       const i = f.lastIndexOf('}');
       sh.fragmentShader = 'uniform float uKaris;\n' + f.slice(0, i) + '\n  gl_FragColor.rgb /= 1.0 + uKaris * max(max(gl_FragColor.r, gl_FragColor.g), max(gl_FragColor.b, 0.0));\n' + f.slice(i);
     };
@@ -2198,7 +2212,7 @@ window.FrugioWorld = function (ctx) {
     const setMap = (l, size) => { if (l.shadow.mapSize.x === size) return; l.shadow.mapSize.set(size, size); ['map', 'mapPass'].forEach((k) => { if (l.shadow[k]) { l.shadow[k].dispose(); l.shadow[k] = null; } }); };
     const place = (o) => { o.updateMatrix(); o.updateMatrixWorld(true); };
     const only = (on) => lights.forEach((l) => { if (l.isHemisphereLight) return; const e = on.get(l); l.intensity = e === undefined ? 0 : e; });
-    lights.forEach((l) => { l.layers.enable(BL); if (l.isRectAreaLight) l.visible = true; });
+    lights.forEach((l) => { l.layers.enable(BL); if (l.isRectAreaLight || bounceLights.includes(l)) l.visible = true; });
     dish.visible = false; phone.visible = false; scene.background = null; R.autoClear = false;
     const setDoor = (open) => { pivot.rotation.y = open ? -1.92 : 0; pivot.updateMatrix(); pivot.updateMatrixWorld(true); };
     // per-sample shadows are crisp and sharp-filtered: the softness comes from averaging the jittered samples
@@ -2216,7 +2230,7 @@ window.FrugioWorld = function (ctx) {
     only(new Map([[rim, rim.intensity], ...bounceLights.filter((l) => l !== floorBounce).map((l) => [l, l.intensity])]));
     pass('A', [1, 1, 1, 0], 0);
     setDoor(true);
-    only(new Map([[area, 7], [inSpot, 0.9], [inFill, 0.25], [doorFill, 0.5], [spill, 1.4], [floorBounce, 0.9]].filter(([l]) => l)));
+    only(new Map([[area, 7], [inSpot, 0.9], [inFill, 0.25], [doorFill, 0.5], [spill, 1.4], [floorBounce, floorBounce.userData.full]].filter(([l]) => l)));
     pass('B', [1, 1, 1, 0], 0, [inSpot]);
     // 3) lamp and moon visibility: jittered over the bulb (and the inside of the shade) and over the patch of sky
     // seen through the window, progressive (R2 sequence) until the time budget or the sample cap is reached
@@ -2387,7 +2401,9 @@ window.FrugioWorld = function (ctx) {
     const dOpen = ease(clamp(C.door, 0, 1));
     pivot.rotation.y = -dOpen * 1.92; bakeU.door.value = dOpen;
     if (area) area.intensity = dOpen * 7;
-    if (floorBounce) floorBounce.intensity = dOpen * 0.9;
+    floorBounce.intensity = dOpen * floorBounce.userData.full;
+    // the fridge's own area light only exists while the door is open (both light setups are compiled on load)
+    if (area) { const on = dOpen > 0.001 && TIERS[Q.name].bounce && dbg.area; if (area.visible !== on) area.visible = on; }
     inSpot.intensity = dOpen * 0.9; inFill.intensity = dOpen * 0.25; doorFill.intensity = dOpen * 0.5; spill.intensity = dOpen * 1.4;
     liner.emissiveIntensity = dOpen * 0.03; backLiner.emissiveIntensity = liner.emissiveIntensity;
     const wantHide = v.door === 0 && dOpen < 0.002 && C.fly < 0.001;
@@ -2566,7 +2582,7 @@ window.FrugioWorld = function (ctx) {
   // ---- quality levels: chosen per device on the loading screen (timed frames), stepped down at runtime if needed,
   // or forced with ?q=high|medium|low. The image gets simpler, never broken.
   const TIERS = {
-    high: { label: 'hoch', pr: 1.75, px: 3.7e6, msaa: 4, ao: 16, aoScale: null, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
+    high: { label: 'hoch', pr: 1.75, px: 3.7e6, msaa: 4, ao: 12, aoScale: 0.5, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
     medium: { label: 'mittel', pr: 1.25, px: 2.4e6, msaa: 2, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
     low: { label: 'niedrig', pr: 1, px: 1.6e6, msaa: 2, ao: 0, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
   };
@@ -2659,7 +2675,7 @@ window.FrugioWorld = function (ctx) {
       const k = { a: 'ao', d: 'dof', b: 'bloom', m: 'msaa', r: 'refl', s: 'smaa', l: 'area' }[e.key.toLowerCase()]; dbg[k] = !dbg[k]; Q.auto = false;
       if (k === 'msaa') { const sm = dbg.msaa && R.capabilities.isWebGL2 ? TIERS[Q.name].msaa : 0; sceneRT.samples = sm; sceneRT.dispose(); }
       if (k === 'smaa' && smaa) smaa.enabled = dbg.smaa;
-      if (k === 'area') { const on = dbg.area && TIERS[Q.name].bounce; bounceLights.forEach((l) => { l.visible = on; }); if (area) area.visible = on; } // bounce and fridge area lights (LTC, the costliest lights)
+      if (k === 'area') { const on = dbg.area && TIERS[Q.name].bounce; bounceLights.forEach((l) => { l.visible = on; }); } // bounce fills; the fridge's area light follows in the frame loop
     }
   });
 
@@ -2685,6 +2701,8 @@ window.FrugioWorld = function (ctx) {
     const pext = gl.getExtension('KHR_parallel_shader_compile');
     if (pext && !SNAP) R.debug.checkShaderErrors = false;
     scene.updateMatrixWorld(); R.compile(scene, cam);
+    // the fridge's area light is switched on and off with the door: compile the scene for both light setups
+    if (area) { const av = area.visible; area.visible = !av; R.compile(scene, cam); area.visible = av; }
     if (pext) {
       const tc = performance.now();
       while (performance.now() - tc < 20000) {
