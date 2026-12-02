@@ -2626,7 +2626,8 @@ window.FrugioWorld = function (ctx) {
       }
       return { portrait, focus: dq, fov: portrait ? 64 : 34 };
     }
-    if (portrait) goal.tgt.y -= 0.26 * d; else goal.tgt.addScaledVector(right, -v.shift * d);
+    // portrait: the subject sits in the upper part; on phones the content starts below the top half (index.html)
+    if (portrait) goal.tgt.y -= (innerWidth <= 820 ? 0.2 : 0.26) * d; else goal.tgt.addScaledVector(right, -v.shift * d);
     return { portrait, focus: d };
   }
   function resize() {
@@ -2888,7 +2889,7 @@ window.FrugioWorld = function (ctx) {
     tagsShown = true;
     const W2 = innerWidth, H2 = innerHeight;
     const cp = isPortrait() && $('.copy', ctx.CH[S.ch].el);
-    const lim = cp ? Math.min(H2 * 0.62, cp.getBoundingClientRect().top) : H2;
+    const lim = cp ? Math.min(H2 * 0.56, cp.getBoundingClientRect().top) : H2;
     const list = v.tags === 'buy' ? PRODUCTS.map((p) => ({ p, show: false, y: -1 })) : PRODUCTS.map((p) => {
       const n = Math.floor(p.days - tDay + 1e-6);
       let show = false, txt = rel(n), col = freshColor(n);

@@ -304,10 +304,13 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
   .phases{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 @media (max-width:820px){
-  #scrim{background:linear-gradient(0deg,rgba(7,11,9,.96) 0%,rgba(7,11,9,.85) 42%,rgba(7,11,9,0) 70%)}
+  /* phones: the 3D scene keeps the top of the screen, each chapter's content starts below it and scrolls up over it
+     (chapters with the veil, where the scene is blurred anyway, keep their content at the top) */
+  :root{--scene:52vh}
+  #scrim{background:linear-gradient(0deg,rgba(7,11,9,.97) 0%,rgba(7,11,9,.92) 44%,rgba(7,11,9,0) 54%)}
   .ch{justify-content:flex-start;overflow-y:auto;pointer-events:auto;padding-top:calc(env(safe-area-inset-top,0px) + 24px)}
-  .ch:not(.html)>:first-child{margin-top:auto}
-  .ch.timech>:first-child{margin-top:0}
+  .ch:not(.html){padding-top:var(--scene)}
+  .ch:not(.html) [data-s]:not(.vis){display:none} /* later steps take no room yet: no empty box under the scene */
   .ch:not(.html) .copy{background:rgba(7,11,9,.9);border:1px solid var(--line);border-radius:20px;padding:18px 16px 4px}
   .ch[data-id=start] .copy,.ch[data-id=ende] .copy{background:none;border:0;padding:0}
   #hud{padding-top:26px;background:linear-gradient(rgba(7,11,9,0),rgba(7,11,9,.94) 45%)}
@@ -324,7 +327,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
   .pk.out{top:30%;transform:translate(-110%,-50%)}.pk.in{top:70%;transform:translate(10%,-50%)}
   .reqs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .phases{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .tm{grid-template-columns:auto minmax(0,1fr);gap:10px 14px;bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .tm{position:relative;left:auto;right:auto;bottom:auto;margin-top:12px;grid-template-columns:auto minmax(0,1fr);gap:10px 14px}
   .tm .score{grid-column:1/-1}
   .tm .day{min-width:0}
   .tm>div{flex-wrap:wrap;gap:4px 14px!important}
@@ -333,7 +336,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
   .brand span{display:none}
   .variants,.liv{grid-template-columns:minmax(0,1fr)}
   body:not(.no3d) .ch[data-id=foto] .rcpt-wrap,body:not(.no3d) .ch[data-id=foto] #aip{display:none}
-  .saved{justify-content:flex-end}
+  .saved{justify-content:flex-start;padding-top:var(--scene)}
   .saved .copy{background:rgba(7,11,9,.9);border:1px solid var(--line);border-radius:20px;padding:18px 16px 4px}
   .mp{grid-template-columns:minmax(0,1fr)}.mp .ar{display:none}
   #json{height:260px}

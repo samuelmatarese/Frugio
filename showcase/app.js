@@ -121,6 +121,7 @@
     const prevStep = changed ? -1 : S.step;
     S.ch = ci; S.step = si; go.did = true;
     c.el.dataset.step = si;
+    if (changed) c.el.scrollTop = 0; // phones: each chapter starts with the scene in view
     CH.forEach((x, i) => x.el.classList.toggle('on', i === ci));
     $$('[data-s]', c.el).forEach((el) => el.classList.toggle('vis', +el.dataset.s <= si));
     $$('#prog button').forEach((b, i) => { b.querySelector('i').style.width = i < ci ? '100%' : i === ci ? `${((si + 1) / c.views.length) * 100}%` : '0%'; });
