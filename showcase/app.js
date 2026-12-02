@@ -393,14 +393,19 @@
 
   // Time machine
   const tr = $('#trange');
+  const REMIND = 0.75; // 18:00 as a fraction of the day
   const left = (p) => p.days - Math.floor(S.day + 1e-6);
   function timeUI() {
-    const d = Math.floor(S.day + 1e-6);
-    $('#tday').innerHTML = `${fmtDay(d)}<span>${d === 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${d} Tagen`}</span>`;
+    const d = Math.floor(S.day + 1e-6), mins = Math.floor((((S.day % 1) + 1) % 1) * 24 * 60 + 1e-3);
+    const clock = `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(Math.floor(mins / 15) * 15 % 60).padStart(2, '0')}`;
+    const html = `${fmtDay(d)}<span>${d === 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${d} Tagen`} · ${clock}</span>`;
+    if (html !== timeUI.html) { timeUI.html = html; $('#tday').innerHTML = html; }
     tr.value = S.day; tr.style.setProperty('--p', (S.day / 10) * 100 + '%');
     $('#seaten').textContent = S.eaten; $('#sbin').textContent = S.binned;
     $('#sleft').textContent = PRODUCTS.filter((p) => !p.out).length;
-    if (d !== timeUI.last) { timeUI.last = d; notify(); }
+    // the reminder comes every day at 18:00 (the chapter opens at 18:00 on day 0)
+    const r = Math.floor(S.day - REMIND + 1e-6);
+    if (r !== timeUI.last) { timeUI.last = r; if (r >= 0) notify(); }
   }
   let notifT = 0, notifIn = 0;
   function notify() {
@@ -418,8 +423,8 @@
   }
   tr.addEventListener('input', () => { S.day = +tr.value; S.playing = false; playIcon(); timeUI(); });
   const playIcon = () => ($('#tplayi').innerHTML = S.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>');
-  $('#tplay').onclick = () => { if (S.day >= 10) S.day = 0; S.playing = !S.playing; playIcon(); };
-  function resetTime() { S.day = 0; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -1; playIcon(); }
+  $('#tplay').onclick = () => { if (S.day >= 10) S.day = REMIND; S.playing = !S.playing; playIcon(); };
+  function resetTime() { S.day = REMIND; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -2; playIcon(); }
   HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
