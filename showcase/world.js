@@ -12,7 +12,12 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ renderer
   const canvas = $('#gl');
   const R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
-  let PR = Math.min(devicePixelRatio || 1, 1.75);
+  // Glass with real refraction makes three.js render every opaque object a second time each frame (its transmission
+  // pass), at full canvas size, plus a mip chain. The refracted image behind thin glass is soft anyway: run that pass at
+  // half resolution (a quarter of the pixels). three sizes it from getDrawingBufferSize, which nothing else uses.
+  let halfTransmission = false;
+  { const gdbs = R.getDrawingBufferSize.bind(R); R.getDrawingBufferSize = (target) => { const v = gdbs(target); if (halfTransmission) v.set(Math.max(1, Math.floor(v.x / 2)), Math.max(1, Math.floor(v.y / 2))); return v; }; }
+  let PR = Math.max(0.75, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.7e6 / Math.max(1, innerWidth * innerHeight)))); // pixel budget of the high level (see tierPR)
   R.setPixelRatio(PR);
   R.outputEncoding = T.LinearEncoding; // the grading pass does ACES + sRGB
   R.toneMapping = T.NoToneMapping;
@@ -139,11 +144,31 @@ window.FrugioWorld = function (ctx) {
   })();
   const enamel = phys({ color: '#1a4d33', roughness: 1, roughnessMap: enamelR, normalMap: peelN, normalScale: new T.Vector2(0.1, 0.1), metalness: 0, clearcoat: 1, clearcoatRoughness: 0.55, clearcoatRoughnessMap: enamelR, clearcoatNormalMap: peelN, clearcoatNormalScale: new T.Vector2(0.18, 0.18), envMapIntensity: 0.2 });
 
+  // the door is touched every day: denser prints and a greasy, slightly grimy zone around the handle (door only)
+  const doorR = (() => {
+    const c = mkCanvas(512, 512), g = c.getContext('2d'); g.drawImage(enamelR.image, 0, 0, 512, 512);
+    smudges(g, 512, 512, 16, 0.18, [0.8, 0.1, 0.18, 0.45]);
+    for (let k = 0; k < 18; k++) fingerprint(g, (0.83 + rand() * 0.15) * 512, (0.1 + rand() * 0.44) * 512, 22 + rand() * 12, rand() * 3, 0.26);
+    for (let k = 0; k < 4; k++) fingerprint(g, (0.6 + rand() * 0.2) * 512, (0.2 + rand() * 0.4) * 512, 24, rand() * 3, 0.14);
+    return tx(c);
+  })();
+  const doorWear = draw(512, 512, (g, w, h) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 30; k++) { const x = (0.84 + rand() * 0.14) * w, y = (0.12 + rand() * 0.4) * h, r = (0.01 + rand() * 0.04) * w; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(150,150,140,0.12)'); gr.addColorStop(1, 'rgba(150,150,140,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(60,60,58,${0.5 + rand() * 0.4})`; g.beginPath(); g.ellipse((0.86 + rand() * 0.12) * w, (0.15 + rand() * 0.4) * h, 0.6 + rand() * 1.4, 0.5 + rand(), rand() * 3, 0, 7); g.fill(); } // tiny chips in the enamel
+  }, { srgb: true });
   const brushed = (() => { const sf = surface(256, 256, (u, v) => ({ r: 0.1 + 0.16 * fbm(u, v, 128, 2, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 256, 256, 8, 0.25); return tx(sf.rough); })();
   // polished chrome: very low roughness with faint polishing marks and smudges; its reflections come from a
   // cube-map capture of this kitchen (see captureEnv), so it mirrors the lamp, tiles and floor instead of a white studio
   const chromeR = (() => { const sf = surface(256, 256, (u, v) => ({ r: 0.05 + 0.05 * fbm(u, v, 96, 2, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 256, 256, 6, 0.3); for (let k = 0; k < 3; k++) fingerprint(g, rand() * 256, rand() * 256, 30, rand() * 3, 0.5); scratches(g, 256, 256, 25, 0.25); return tx(sf.rough); })();
   const chrome = std('#fbfbfa', 1, 1, { roughnessMap: chromeR, envMapIntensity: 1.0 });
+  // the handle's grip zone: hand-polished, a little duller, scratched and printed by fingers
+  const gripR = (() => {
+    const sf = surface(256, 256, (u, v) => { const band = sstep(0.25, 0.4, v) * (1 - sstep(0.6, 0.75, v)); return { r: 0.05 + 0.04 * fbm(u, v, 96, 2, 3) + band * (0.07 + 0.09 * fbm(u, v, 40, 6, 2)) }; });
+    const g = sf.rough.getContext('2d'); for (let k = 0; k < 10; k++) fingerprint(g, rand() * 256, (0.3 + rand() * 0.4) * 256, 26, rand() * 3, 0.3); scratches(g, 256, 256, 40, 0.25);
+    return tx(sf.rough);
+  })();
+  const chromeGrip = std('#f4f3ef', 1, 1, { roughnessMap: gripR, envMapIntensity: 1.0 });
 
   const smudgeR = (() => { const sf = surface(512, 512, (u, v) => ({ r: 0.03 + 0.03 * fbm(u, v, 6, 6, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 512, 512, 12, 0.18); for (let k = 0; k < 6; k++) fingerprint(g, rand() * 512, rand() * 512, 30, rand() * 3, 0.35); scratches(g, 512, 512, 30, 0.2); return tx(sf.rough); })();
   const glassMat = (o = {}) => phys(Object.assign({ color: '#ffffff', metalness: 0, roughness: 1, roughnessMap: smudgeR, transmission: 1, thickness: 0.006, ior: 1.5, envMapIntensity: 0.7, specularIntensity: 1 }, o));
@@ -537,6 +562,35 @@ window.FrugioWorld = function (ctx) {
   scene.add(new T.HemisphereLight('#9fb8aa', '#1a130d', 0.16));
   const rim = new T.DirectionalLight('#d8efe2', 0.3); rim.position.set(2, 3, -3); scene.add(rim);
 
+  // ------------------------------------------------------------------ the left wall: a calendar and a tea towel
+  {
+    const cal = draw(384, 576, (c, w, h) => {
+      c.fillStyle = '#faf7f0'; c.fillRect(0, 0, w, h);
+      const sky = c.createLinearGradient(0, 0, 0, h * 0.42); sky.addColorStop(0, '#8fb3cf'); sky.addColorStop(1, '#e8dcc2'); c.fillStyle = sky; c.fillRect(14, 14, w - 28, h * 0.4);
+      c.fillStyle = '#5d7486'; c.beginPath(); c.moveTo(14, h * 0.32); c.lineTo(w * 0.3, h * 0.12); c.lineTo(w * 0.48, h * 0.26); c.lineTo(w * 0.66, h * 0.08); c.lineTo(w - 14, h * 0.3); c.lineTo(w - 14, h * 0.42); c.lineTo(14, h * 0.42); c.fill();
+      c.fillStyle = '#f4f4f2'; c.beginPath(); c.moveTo(w * 0.6, h * 0.11); c.lineTo(w * 0.66, h * 0.08); c.lineTo(w * 0.72, h * 0.12); c.lineTo(w * 0.66, h * 0.14); c.fill();
+      c.fillStyle = '#3f6b4e'; c.fillRect(14, h * 0.36, w - 28, h * 0.06);
+      c.fillStyle = '#1c2621'; c.font = `800 30px ${FONT}`; c.fillText('November 2026', 20, h * 0.5);
+      const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], cw = (w - 40) / 7, ch = 42, y0 = h * 0.55;
+      c.font = `700 13px ${FONT}`; days.forEach((d, i) => { c.fillStyle = i > 4 ? '#b3261e' : '#5c655f'; c.fillText(d, 22 + i * cw, y0); });
+      c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 1;
+      for (let dnum = 1; dnum <= 30; dnum++) { const idx = dnum + 5, col = idx % 7, row = Math.floor(idx / 7); const x = 20 + col * cw, y = y0 + 8 + row * ch; c.strokeRect(x, y, cw, ch); c.fillStyle = col > 4 ? '#b3261e' : '#1c2621'; c.font = `600 13px ${FONT}`; c.fillText(String(dnum), x + 4, y + 15); }
+      const note = (dnum, txt, col) => { const idx = dnum + 5, x = 20 + (idx % 7) * cw, y = y0 + 8 + Math.floor(idx / 7) * ch; c.fillStyle = col; c.font = `700 15px Caveat, cursive`; c.fillText(txt, x + 3, y + 33); };
+      note(13, 'Zahnarzt', '#2a4fa0'); note(21, 'Mila Geb.!', '#2a4fa0'); note(27, 'Einkauf', '#2a4fa0'); note(30, 'Frugio testen', '#b3261e');
+      { const idx = 35, x = 20 + (idx % 7) * cw, y = y0 + 8 + Math.floor(idx / 7) * ch; c.strokeStyle = '#b3261e'; c.lineWidth = 2; c.beginPath(); c.ellipse(x + cw / 2, y + ch / 2, cw / 2 - 2, ch / 2 - 3, 0, 0, 7); c.stroke(); }
+   }, { srgb: true });
+    const calM = phys({ color: '#ffffff', map: cal, roughness: 0.8, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) });
+    const calG = new T.Group(); calG.position.set(-1.42, 1.5, -0.414); scene.add(calG);
+    mk(displace(new T.PlaneGeometry(0.28, 0.42, 6, 8), (p) => { const tt = (0.21 - p.y) / 0.42; p.z = 0.012 * tt * tt; }), calM, 0, 0, 0.002, calG, false);
+    mk(new T.CylinderGeometry(0.0018, 0.0018, 0.02, 8), chrome, 0, 0.215, 0.008, calG).rotation.x = Math.PI / 2; // nail
+    // tea towel on a hook: linen with red stripes, hanging in soft folds
+    const towelTex = surface(256, 512, (u, v) => { const wx = Math.sin(u * 300 * Math.PI) * 0.5 + 0.5, wy = Math.sin(v * 600 * Math.PI) * 0.5 + 0.5, s1 = Math.abs(u - 0.5) > 0.38 && Math.abs(u - 0.5) < 0.43; const k = 0.88 + 0.06 * fbm(u, v, 8, 16, 2) - 0.03 * wx * wy; return { c: s1 ? [0.62, 0.16, 0.14] : [k, k * 0.97, k * 0.92], h: wx * 0.4 + wy * 0.4, r: 0.95 }; });
+    const towelM = std('#ffffff', 1, 0, Object.assign(pbr(towelTex, 1.2), { side: T.DoubleSide, normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.15 }));
+    const tow = displace(new T.PlaneGeometry(0.24, 0.5, 24, 30), (p) => { const tt = (0.25 - p.y) / 0.5; p.z = 0.018 * Math.sin(p.x * 55 + tt * 2) * (0.3 + tt) + 0.03 * tt * tt; p.x *= 1 - 0.18 * (1 - tt) * (1 - tt); });
+    const towel = mk(tow, towelM, -2.02, 1.02, -0.395, scene, false); towel.castShadow = true;
+    mk(new T.TorusGeometry(0.012, 0.003, 8, 20, Math.PI), chrome, -2.02, 1.275, -0.405, scene).rotation.z = Math.PI;
+  }
+
   // ------------------------------------------------------------------ fridge
   const W = 0.76, H = 1.84, D = 0.72, t = 0.04;
   const fridge = new T.Group(); scene.add(fridge);
@@ -549,7 +603,25 @@ window.FrugioWorld = function (ctx) {
   for (let i = 0; i < 7; i++) mk(new T.BoxGeometry(W - 0.12, 0.005, 0.012), grilleM, 0, 0.02 + i * 0.009, D / 2 + 0.004, fridge, false);
   mk(new T.BoxGeometry(W - 0.1, 0.07, 0.004), std('#030404', 0.9), 0, 0.045, D / 2 - 0.004, fridge, false);
   [[H - 0.012], [0.105]].forEach(([y]) => mk(RB(0.045, 0.022, 0.05, 0.006), chrome, -W / 2 + 0.03, y, D / 2 + 0.01, fridge));
-  const cavMats = [liner, liner, liner, liner, new T.MeshBasicMaterial({ visible: false }), liner];
+  // the back wall is the cooling plate: a patchy film of frost, and the drain channel with its opening above the crisper
+  const backLiner = liner.clone();
+  {
+    const c = mkCanvas(256, 256), g = c.getContext('2d'); g.drawImage(linerTex.col, 0, 0);
+    const im = g.getImageData(0, 0, 256, 256), d = im.data;
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const u = x / 256, v = 1 - y / 256, k = (y * 256 + x) * 4;
+      const f = sstep(0.5, 0.75, fbm(u, v, 6, 4, 4)) * (1 - sstep(0.15, 0.45, Math.abs(u - 0.5))) * sstep(0.2, 0.4, v) * (1 - sstep(0.7, 0.9, v));
+      // frost reads on white plastic as a faintly blue-grey, crystalline film with bright flecks
+      const cr = vn(u * 140, v * 140, 140, 140), a = f * 0.55, fl = cr > 0.8 ? 1 : 0;
+      d[k] = d[k] * (1 - a) + (200 + fl * 55) * a; d[k + 1] = d[k + 1] * (1 - a) + (212 + fl * 43) * a; d[k + 2] = d[k + 2] * (1 - a) + (228 + fl * 27) * a;
+    }
+    g.putImageData(im, 0, 0);
+    g.fillStyle = 'rgba(120,118,110,0.85)'; g.fillRect(256 * 0.18, 256 * 0.865, 256 * 0.64, 3); // drain channel
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(256 * 0.18, 256 * 0.865 + 3, 256 * 0.64, 1);
+    g.fillStyle = '#3c3b37'; g.beginPath(); g.ellipse(128, 256 * 0.87, 7, 4, 0, 0, 7); g.fill(); // its opening
+    backLiner.map = tx(c, { srgb: true });
+  }
+  const cavMats = [liner, liner, liner, liner, new T.MeshBasicMaterial({ visible: false }), backLiner];
   const cav = mk(new T.BoxGeometry(W - 2 * t - 0.006, H - 0.1 - t - 0.006, D - t - 0.004), cavMats, 0, (0.1 + H - t) / 2, t / 2 + 0.002, fridge, false);
   cav.material.forEach((m) => (m.side = T.BackSide));
   const lightBar = mk(new T.BoxGeometry(0.34, 0.016, 0.05), new T.MeshBasicMaterial({ color: new T.Color(1, 1, 1) }), 0, H - t - 0.012, 0.22, fridge, false);
@@ -557,18 +629,40 @@ window.FrugioWorld = function (ctx) {
   const shelfGlass = glassMat({ color: '#eef8f2', thickness: 0.008, attenuationColor: new T.Color('#9fd4b4'), attenuationDistance: 0.4 });
   const trimM = phys({ color: '#f5f3ec', roughness: 0.3, clearcoat: 0.4, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) });
   SHELVES.forEach((y) => { const g = mk(new T.BoxGeometry(W - 2 * t - 0.01, 0.008, 0.5), shelfGlass, 0, y, -0.07, fridge, false); g.receiveShadow = true; mk(RB(W - 2 * t - 0.008, 0.024, 0.016, 0.005), trimM, 0, y, 0.18, fridge); });
+  // a lived-in fridge: a sticky ring where a jar stood, dried drips, a few crumbs
+  {
+    const marks = draw(512, 512, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const ring = (x, y, r, col) => { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0.3, Math.PI * 2 - 0.4); g.stroke(); g.lineWidth = 1.2; g.beginPath(); g.arc(x + 2, y + 1, r - 3, 0, Math.PI * 1.4); g.stroke(); };
+      ring(w * 0.28, h * 0.62, 34, 'rgba(150,60,40,0.35)'); ring(w * 0.74, h * 0.3, 30, 'rgba(170,140,70,0.28)');
+      for (let k = 0; k < 9; k++) { g.fillStyle = `rgba(${150 + rand() * 60},${110 + rand() * 50},${70 + rand() * 30},${0.12 + rand() * 0.18})`; g.beginPath(); g.ellipse(rand() * w, rand() * h, 3 + rand() * 9, 2 + rand() * 6, rand() * 3, 0, 7); g.fill(); }
+      for (let k = 0; k < 5; k++) { const x = rand() * w, y = rand() * h; const gr = g.createRadialGradient(x, y, 0, x, y, 40); gr.addColorStop(0, 'rgba(255,255,255,0.06)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - 40, y - 40, 80, 80); }
+    }, { srgb: true });
+    [SHELVES[0], SHELVES[1]].forEach((y, si) => {
+      const m = mk(new T.PlaneGeometry(W - 2 * t - 0.02, 0.48), phys({ map: marks, transparent: true, depthWrite: false, roughness: 0.4, clearcoat: 0.3 }), 0, y + 0.0042, -0.07, fridge, false);
+      m.rotation.x = -Math.PI / 2; m.rotation.z = si * Math.PI;
+    });
+    const crumbGeo = new T.DodecahedronGeometry(0.0016, 0), crumbs = new T.InstancedMesh(crumbGeo, std('#c8a46a', 0.85), 16), cm = new T.Matrix4(), cq = new T.Quaternion(), ce = new T.Euler();
+    for (let k = 0; k < 16; k++) {
+      const y = SHELVES[k % 2] + 0.0055, sc = 0.6 + rand() * 1.4;
+      ce.set(rand() * 3, rand() * 3, rand() * 3); cq.setFromEuler(ce);
+      cm.compose(new V3((rand() - 0.5) * 0.55, y, 0.02 + rand() * 0.14), cq, new V3(sc, sc * 0.7, sc)); crumbs.setMatrixAt(k, cm);
+    }
+    fridge.add(crumbs);
+  }
   mk(RB(0.64, 0.27, 0.012, 0.004), glassMat({ color: '#e5f0ea', roughness: 0.55, roughnessMap: null, thickness: 0.01 }), 0, 0.26, 0.17, fridge, false);
   mk(RB(0.2, 0.018, 0.02, 0.006), trimM, 0, 0.385, 0.18, fridge);
 
   // door
   const pivot = new T.Group(); pivot.position.set(-W / 2, 0, D / 2); fridge.add(pivot);
-  mk(RB(W, H - 0.012, 0.07, 0.03, 6), enamel, W / 2, H / 2, 0.035, pivot);
+  const doorEnamel = enamel.clone(); Object.assign(doorEnamel, { roughnessMap: doorR, clearcoatRoughnessMap: doorR, map: doorWear });
+  mk(RB(W, H - 0.012, 0.07, 0.03, 6), doorEnamel, W / 2, H / 2, 0.035, pivot);
   mk(RB(W - 0.09, H - 0.15, 0.03, 0.012), std('#e6e1d6', 0.55, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.1, 0.1) })), W / 2, H / 2, -0.013, pivot);
   const gasketM = std('#26292a', 0.75, 0, { normalMap: peelN, normalScale: new T.Vector2(0.3, 0.3) });
   [[W / 2, 0.035, W - 0.05, 0.02], [W / 2, H - 0.05, W - 0.05, 0.02]].forEach(([x, y, w, h]) => mk(RB(w, h, 0.02, 0.008), gasketM, x, y, -0.006, pivot));
   [[0.025], [W - 0.025]].forEach(([x]) => mk(RB(0.02, H - 0.06, 0.02, 0.008), gasketM, x, H / 2, -0.006, pivot));
   // retro handle: a thick chrome bar with rounded ends on two flanged posts
-  mk(new T.CapsuleGeometry(0.0155, 0.58, 12, 32), chrome, W - 0.055, 1.25, 0.124, pivot);
+  mk(new T.CapsuleGeometry(0.0155, 0.58, 12, 32), chromeGrip, W - 0.055, 1.25, 0.124, pivot);
   [0.98, 1.52].forEach((y) => {
     mk(lathe(smooth([[0, 0], [0.021, 0], [0.022, 0.003], [0.016, 0.008], [0.0105, 0.014], [0.0095, 0.054], [0, 0.054]], 20), 40), chrome, W - 0.055, y, 0.07, pivot).rotation.x = Math.PI / 2;
   });
@@ -708,7 +802,7 @@ window.FrugioWorld = function (ctx) {
   const foil = (color) => std(color, 1, 0.85, { roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.8 });
   // spinach leaves: spoon-shaped blades with a long stalk, blistered (savoy) surface, glossy dark green
   let spinachTex = null;
-  let padTex = null, padSet = null;
+  let padTex = null, padSet = null, yogLid = null;
   let eggBase = null, eggN = null, eggR = null;
   const spinachLeaves = (count, place, wilted = false) => {
     if (!spinachTex) {
@@ -811,12 +905,34 @@ window.FrugioWorld = function (ctx) {
   };
   const B = {
     yogurt(g) {
-      const lab = label(512, 256, (c, w, h) => { c.fillStyle = '#f6f2e8'; c.fillRect(0, 0, w, h); c.fillStyle = '#2e6b46'; c.fillRect(0, h * 0.2, w, h * 0.2); c.fillStyle = '#e9e1cd'; c.fillRect(0, h * 0.78, w, h * 0.22); c.fillStyle = '#1c2621'; c.font = `800 52px ${FONT}`; for (let i = 0; i < 3; i++) c.fillText('Nature', 20 + i * 180, h * 0.64); c.font = `600 22px ${FONT}`; for (let i = 0; i < 3; i++) c.fillText('Rahmjoghurt · 180 g', 22 + i * 180, h * 0.92); });
+      // printed cup: green hills, the name twice around the cup, a nutrition strip
+      const lab = label(1024, 256, (c, w, h) => {
+        c.fillStyle = '#f7f3ea'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#cfe6d4'; c.beginPath(); c.moveTo(0, h * 0.62); for (let x = 0; x <= w; x += 16) c.lineTo(x, h * (0.58 + 0.05 * Math.sin(x / 60) + 0.03 * Math.sin(x / 23))); c.lineTo(w, h); c.lineTo(0, h); c.fill();
+        c.fillStyle = '#2e6b46'; c.beginPath(); c.moveTo(0, h * 0.72); for (let x = 0; x <= w; x += 16) c.lineTo(x, h * (0.7 + 0.04 * Math.sin(x / 41 + 1))); c.lineTo(w, h); c.lineTo(0, h); c.fill();
+        c.fillStyle = '#2e6b46'; c.fillRect(0, 0, w, h * 0.12);
+        for (let i = 0; i < 2; i++) {
+          const x0 = i * w / 2 + w * 0.08;
+          c.fillStyle = '#1c3a2a'; c.font = `italic 700 58px Georgia, serif`; c.fillText('Nature', x0, h * 0.42);
+          c.font = `600 22px ${FONT}`; c.fillText('Rahmjoghurt mild · 180 g', x0, h * 0.54);
+          c.fillStyle = '#f7f3ea'; c.font = `700 18px ${FONT}`; c.fillText('Schweizer Milch', x0, h * 0.09);
+          c.fillStyle = '#f7f3ea'; c.font = `500 15px ${FONT}`; c.fillText('Energie 412 kJ · Fett 7.2 g · Eiweiss 3.6 g', x0, h * 0.93);
+        }
+      });
+      // printed foil lid: name ring, best-before date and «Hier öffnen» at the tab
+      if (!yogLid) yogLid = label(256, 256, (c, w, h) => {
+        const gr = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); gr.addColorStop(0, '#f2f6f1'); gr.addColorStop(1, '#c9dccd'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        c.strokeStyle = '#2e6b46'; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w * 0.4, 0, 7); c.stroke();
+        c.fillStyle = '#1c3a2a'; c.textAlign = 'center'; c.font = `italic 700 40px Georgia, serif`; c.fillText('Nature', w / 2, h * 0.5);
+        c.font = `600 15px ${FONT}`; c.fillText('mindestens haltbar bis', w / 2, h * 0.62); c.font = `700 18px 'JetBrains Mono', monospace`; c.fillText('27.11.26', w / 2, h * 0.7);
+        c.fillStyle = '#2e6b46'; c.font = `700 14px ${FONT}`; c.fillText('Hier öffnen ›', w * 0.78, h * 0.53);
+      });
       mk(lathe([[0, 0], [0.026, 0], [0.028, 0.003], [0.035, 0.068], [0.037, 0.071]], 48), plastic({ color: '#ffffff', map: lab, side: T.DoubleSide }), 0, 0, 0, g);
       mk(new T.TorusGeometry(0.037, 0.0018, 8, 48), plastic({ color: '#f4f1ea' }), 0, 0.0715, 0, g).rotation.x = Math.PI / 2;
       const lid = displace(new T.CircleGeometry(0.0385, 48, 0), (p) => { p.z = 0.0012 * (1 - (p.x * p.x + p.y * p.y) / 0.0015); });
-      mk(lid, foil('#c9d8cc'), 0, 0.0735, 0, g).rotation.x = -Math.PI / 2;
-      mk(new T.BoxGeometry(0.012, 0.001, 0.01), foil('#c9d8cc'), 0.04, 0.0735, 0, g);
+      const lidM = std('#ffffff', 0.4, 0.6, { map: yogLid, roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.25, 0.25), envMapIntensity: 0.8 });
+      mk(lid, lidM, 0, 0.0735, 0, g).rotation.x = -Math.PI / 2;
+      mk(RB(0.014, 0.0008, 0.012, 0.0004), foil('#c9d8cc'), 0.043, 0.0738, 0, g).rotation.z = 0.12; // pull tab, lifted a little
       return 0.08;
     },
     cheese(g) {
@@ -949,30 +1065,31 @@ window.FrugioWorld = function (ctx) {
     },
     lasagne(g) {
       // a cut portion in a glass box: layered sides (ragù with mince, pasta, béchamel), a browned bubbly cheese top
+      // the cut side: layers of uneven thickness that sag a little, ragù as a lumpy dark mass, sauce bleeding into
+      // the béchamel, thin pasta with ragged edges; top: browned, blistered cheese with a few spots of sauce
       const side = surface(256, 256, (u, v) => {
-        const wob = (fbm(u, v, 6, 2, 3) - 0.5) * 0.12 + (vn(u * 40, v * 6, 40, 6) - 0.5) * 0.03;
-        const y = v + wob;
-        // bottom -> top: ragù, thin pasta, béchamel, ragù, thin pasta, béchamel, cheese crust
-        const bands = [[0.0, 'r'], [0.24, 'p'], [0.28, 'b'], [0.33, 'r'], [0.6, 'p'], [0.64, 'b'], [0.7, 'r'], [0.8, 'c']];
-        let kind = 'r'; for (const [b, k] of bands) if (y >= b) kind = k;
-        const n = fbm(u, v, 8, 8, 3), cl = cells(u, v, 30);
+        const w = (k, a) => (fbm(u * 1.2 + k * 3.7, k * 0.9, 4, 1, 3) - 0.5) * a;
+        const sag = 0.03 * Math.sin(u * Math.PI);
+        const b = [0.2 + w(1, 0.14), 0, 0, 0, 0, 0, 0];
+        b[1] = b[0] + 0.022 + w(2, 0.02); b[2] = b[1] + 0.03 + w(3, 0.05); b[3] = b[2] + 0.22 + w(4, 0.1); b[4] = b[3] + 0.022 + w(5, 0.02); b[5] = b[4] + 0.03 + w(6, 0.045); b[6] = b[5] + 0.16 + w(7, 0.08);
+        const y = v + sag + (vn(u * 60, v * 8, 60, 8) - 0.5) * 0.02;
+        const kind = y < b[0] ? 'r' : y < b[1] ? 'p' : y < b[2] ? 'b' : y < b[3] ? 'r' : y < b[4] ? 'p' : y < b[5] ? 'b' : y < b[6] ? 'r' : 'c';
+        const n = fbm(u, v, 8, 8, 3), lumps = fbm(u, v, 34, 34, 3), fine = vn(u * 180, v * 180, 180, 180);
         let c, h = 0.5, r = 0.5;
-        const drip = sstep(0.6, 0.9, vn(u * 22, v * 2, 22, 2)) * sstep(0.3, 0.8, v) * (kind === 'r' ? 0 : 1);
-        if (kind !== 'r' && drip > 0.2) kind = 'r';
-        if (kind === 'r') { const cl2 = cells(u + 0.37, v, 52), mince = (cl.d < 0.22 + 0.25 * n && cl.h > 0.25) || (cl2.d < 0.3 && cl2.h > 0.55) ? 1 : 0; c = mince ? mix3([0.3, 0.14, 0.08], [0.5, 0.26, 0.14], (cl.h + cl2.r) / 2) : mix3([0.5, 0.1, 0.05], [0.7, 0.22, 0.09], n); h = 0.4 + mince * 0.4 + n * 0.2; r = mince ? 0.55 : 0.22; }
-        else if (kind === 'p') { c = mix3([0.86, 0.72, 0.42], [0.92, 0.8, 0.5], n); h = 0.75; r = 0.45; }
-        else if (kind === 'b') { c = mix3([0.88, 0.8, 0.64], [0.94, 0.86, 0.72], n); c = mix3(c, [0.75, 0.35, 0.18], 0.25 * fbm(u, v, 10, 4, 2)); h = 0.6 + n * 0.1; r = 0.35; }
-        else { const burn = sstep(0.45, 0.72, fbm(u, v, 5, 5, 4)); c = mix3(mix3([0.8, 0.52, 0.2], [0.88, 0.64, 0.27], n), [0.36, 0.18, 0.07], burn); h = 0.85 + n * 0.15; r = 0.32; }
+        if (kind === 'r') { c = mix3([0.3, 0.1, 0.05], [0.42, 0.15, 0.07], n); c = mix3(c, [0.27, 0.14, 0.08], sstep(0.5, 0.72, lumps) * 0.8); if (fine > 0.93) c = mix3(c, [0.62, 0.3, 0.1], 0.5); h = 0.35 + lumps * 0.5; r = 0.38; }
+        else if (kind === 'p') { c = mix3([0.78, 0.62, 0.36], [0.86, 0.72, 0.45], n); h = 0.7; r = 0.42; }
+        else if (kind === 'b') { c = mix3([0.74, 0.6, 0.44], [0.84, 0.72, 0.55], n); c = mix3(c, [0.52, 0.2, 0.1], sstep(0.35, 0.75, fbm(u * 2, v, 8, 3, 3)) * 0.75); h = 0.6 + n * 0.1; r = 0.32; } // béchamel: thin, creamy, streaked with sauce
+        else { const burn = sstep(0.42, 0.7, fbm(u, v, 5, 5, 4)); c = mix3(mix3([0.78, 0.5, 0.2], [0.86, 0.62, 0.26], n), [0.33, 0.16, 0.06], burn); h = 0.85 + n * 0.15; r = 0.3; }
         return { c, h, r };
       });
       const top = surface(256, 256, (u, v) => {
-        const n = fbm(u, v, 6, 6, 4), cl = cells(u, v, 14);
-        const burn = sstep(0.42, 0.7, fbm(u + 0.3, v, 4, 4, 4)), bubble = cl.h > 0.5 && cl.d < 0.35 ? 1 - cl.d / 0.35 : 0;
-        const sauce = sstep(0.58, 0.7, fbm(u, v + 0.5, 3, 3, 3));
-        let c = mix3([0.8, 0.54, 0.2], [0.9, 0.67, 0.29], n);
-        c = mix3(c, [0.4, 0.2, 0.07], burn * 0.9 + bubble * 0.3);
-        c = mix3(c, [0.6, 0.14, 0.07], sauce * 0.8);
-        return { c, h: n * 0.5 + bubble * 0.5 - burn * 0.2, r: 0.28 + burn * 0.25 - bubble * 0.08 };
+        const n = fbm(u, v, 6, 6, 4), cl = cells(u, v, 18);
+        const burn = sstep(0.45, 0.72, fbm(u + 0.3, v, 4, 4, 4)), blister = cl.h > 0.55 && cl.d < 0.3 ? 1 - cl.d / 0.3 : 0;
+        const sauce = sstep(0.66, 0.76, fbm(u, v + 0.5, 3, 3, 3));
+        let c = mix3([0.78, 0.52, 0.2], [0.88, 0.64, 0.27], n);
+        c = mix3(c, [0.36, 0.17, 0.06], burn * 0.85 + blister * 0.35);
+        c = mix3(c, [0.45, 0.13, 0.06], sauce * 0.6);
+        return { c, h: n * 0.5 + blister * 0.5 - burn * 0.2, r: 0.3 + burn * 0.22 - blister * 0.08 };
       });
       const sideSet = pbr(side, 4), topSet = pbr(top, 5);
       const sideM = foodMat(std('#ffffff', 1, 0, Object.assign({}, sideSet, { normalScale: new T.Vector2(0.6, 0.6) })));
@@ -1112,8 +1229,30 @@ window.FrugioWorld = function (ctx) {
       return 0.065;
     },
     butter(g) {
-      const lab = label(256, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#e6c45a'); gr.addColorStop(1, '#b8902f'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = '#2e4a37'; c.font = `800 44px ${FONT}`; c.fillText('Butter', 50, 80); });
-      mk(RB(0.1, 0.036, 0.058, 0.005), std('#ffffff', 1, 0.7, { map: lab, roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.7 }), 0, 0.018, 0, g);
+      // a 250 g block in printed foil paper: brand panel on top, envelope-folded ends, crinkled where it was opened before
+      const L = 0.1, Wd = 0.056, Hh = 0.034;
+      const top = label(512, 300, (c, w, h) => {
+        c.fillStyle = '#f2eee3'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#1f4f8a'; c.fillRect(0, 0, w, h * 0.16); c.fillRect(0, h * 0.84, w, h * 0.16);
+        c.fillStyle = '#e9c24a'; c.fillRect(0, h * 0.16, w, h * 0.03); c.fillRect(0, h * 0.81, w, h * 0.03);
+        c.fillStyle = '#1f4f8a'; c.beginPath(); c.ellipse(w / 2, h / 2, w * 0.3, h * 0.26, 0, 0, 7); c.fill();
+        c.strokeStyle = '#f2eee3'; c.lineWidth = 3; c.beginPath(); c.ellipse(w / 2, h / 2, w * 0.3 - 8, h * 0.26 - 8, 0, 0, 7); c.stroke();
+        c.strokeStyle = '#f2eee3'; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.4, h * 0.42); c.lineTo(w * 0.46, h * 0.34); c.lineTo(w * 0.5, h * 0.39); c.lineTo(w * 0.55, h * 0.32); c.lineTo(w * 0.6, h * 0.42); c.stroke(); // mountains
+        c.fillStyle = '#f2eee3'; c.textAlign = 'center'; c.font = `800 42px ${FONT}`; c.fillText('Vorzugsbutter', w / 2, h * 0.57); c.font = `600 22px ${FONT}`; c.fillText('aus Schweizer Rahm', w / 2, h * 0.66);
+        c.fillStyle = '#ffffff'; c.font = `700 22px ${FONT}`; c.fillText('250 g', w * 0.86, h * 0.1); c.textAlign = 'left'; c.fillText('BUTTER', w * 0.05, h * 0.1);
+      });
+      const end = draw(256, 256, (c, w, h) => {
+        c.fillStyle = '#f2eee3'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f4f8a'; c.fillRect(0, 0, w, h * 0.22); c.fillRect(0, h * 0.78, w, h * 0.22);
+        c.strokeStyle = 'rgba(40,40,40,0.55)'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 0); c.lineTo(w * 0.5, h * 0.45); c.lineTo(w, 0); c.moveTo(0, h); c.lineTo(w * 0.5, h * 0.55); c.lineTo(w, h); c.moveTo(w * 0.08, h * 0.5); c.lineTo(w * 0.92, h * 0.5); c.stroke(); // envelope folds
+      }, { srgb: true });
+      const side = draw(512, 128, (c, w, h) => { c.fillStyle = '#f2eee3'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f4f8a'; c.fillRect(0, h * 0.62, w, h * 0.38); c.fillStyle = '#e9c24a'; c.fillRect(0, h * 0.56, w, h * 0.06); c.fillStyle = '#1f4f8a'; c.font = `700 30px ${FONT}`; c.fillText('Vorzugsbutter · 250 g', 18, h * 0.42); }, { srgb: true });
+      const foilM = (map) => std('#ffffff', 0.42, 0.5, { map, roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.7 });
+      const geo = displace(new T.BoxGeometry(L, Hh, Wd, 20, 6, 12), (p) => {
+        const ex = Math.abs(p.x) / (L / 2), ez = Math.abs(p.z) / (Wd / 2), ey = Math.abs(p.y) / (Hh / 2);
+        const n = (vn(p.x * 300 + 5, p.z * 300 + p.y * 200, 256, 256) - 0.5) * 0.0012;
+        p.x *= 1 - 0.03 * ez * ey; p.y += n * (ex > 0.98 ? 2 : 1); p.z += n * 0.6; // soft corners, crinkled foil, puffier folded ends
+      });
+      mk(geo, [foilM(end), foilM(end), foilM(top), foilM(side), foilM(side), foilM(side)], 0, Hh / 2, 0, g);
       return 0.045;
     },
   };
@@ -1589,7 +1728,7 @@ window.FrugioWorld = function (ctx) {
     const q = new T.FullScreenQuad(new T.ShaderMaterial({ uniforms: { t: { value: sceneRT.texture } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c=texture2D(t,vUv); c.rgb/=max(1.0-max(max(c.r,c.g),c.b),1e-3); gl_FragColor=c; }' }));
-    p.render = (r, writeBuffer) => { r.setRenderTarget(sceneRT); r.render(scene, cam); r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r); };
+    p.render = (r, writeBuffer) => { r.setRenderTarget(sceneRT); halfTransmission = true; r.render(scene, cam); halfTransmission = false; r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r); };
     return p;
   })();
   composer.addPass(scenePass);
@@ -1923,7 +2062,7 @@ window.FrugioWorld = function (ctx) {
   const markAllShadows = () => { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); R.shadowMap.needsUpdate = true; };
 
   // local reflection environment for chrome: one HDR cube capture of the kitchen from in front of the door, roughness-prefiltered
-  const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && o.material === chrome) chromeMeshes.push(o); });
+  const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && (o.material === chrome || o.material === chromeGrip)) chromeMeshes.push(o); });
   let envCaptured = false;
   function captureEnv() {
     envCaptured = true;
@@ -1932,7 +2071,7 @@ window.FrugioWorld = function (ctx) {
     const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
     markAllShadows(); scene.updateMatrixWorld(); KARIS.value = 0; cc3.update(R, scene); KARIS.value = 1; // reflections stay uncompressed
     hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
-    chrome.envMap = pm.fromCubemap(rt3.texture).texture; chrome.needsUpdate = true;
+    chrome.envMap = pm.fromCubemap(rt3.texture).texture; chrome.needsUpdate = true; chromeGrip.envMap = chrome.envMap; chromeGrip.needsUpdate = true;
     // the phone frame reflects the same dark kitchen instead of the bright studio environment
     phoneBody.material.envMap = chrome.envMap; phoneBody.material.envMapIntensity = 1; phoneBody.material.needsUpdate = true;
   }
@@ -2209,7 +2348,7 @@ window.FrugioWorld = function (ctx) {
     if (SNAP) window.__acc = acc.n;
     if (!accumulating) acc.n = 0;
     // adaptive resolution: keep the frame rate smooth on weaker GPUs
-    if (!SNAP && Q.auto && !document.hidden) { ftAcc += raw; ftN++; if (ftN >= 90) { const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; C.slowWin = avg > 0.028 ? (C.slowWin || 0) + 1 : 0; if (C.slowWin >= 2) { C.slowWin = 0; if (Q.name !== 'low') applyTier(Q.name === 'high' ? 'medium' : 'low', 'auto'); else if (PR > 0.75) { PR = Math.max(0.75, PR - 0.25); resize(); } } } }
+    if (!SNAP && Q.auto && !document.hidden) { ftAcc += raw; ftN++; if (ftN >= 90) { const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; C.slowWin = avg > 0.028 ? (C.slowWin || 0) + 1 : 0; if (C.slowWin >= 2) { C.slowWin = 0; if (Q.name !== 'low') applyTier(Q.name === 'high' ? 'medium' : 'low', 'auto'); else if (PR > 0.75) { PR = Math.max(0.75, PR - 0.25); prReduced = true; resize(); } } } }
     const v = view();
     const g = computeGoal(v);
     if (SNAP && window.__camOverride) { goal.pos.fromArray(window.__camOverride[0]); goal.tgt.fromArray(window.__camOverride[1]); }
@@ -2246,7 +2385,7 @@ window.FrugioWorld = function (ctx) {
     if (area) area.intensity = dOpen * 7;
     if (floorBounce) floorBounce.intensity = dOpen * 0.9;
     inSpot.intensity = dOpen * 0.9; inFill.intensity = dOpen * 0.25; doorFill.intensity = dOpen * 0.5; spill.intensity = dOpen * 1.4;
-    liner.emissiveIntensity = dOpen * 0.03;
+    liner.emissiveIntensity = dOpen * 0.03; backLiner.emissiveIntensity = liner.emissiveIntensity;
     const wantHide = v.door === 0 && dOpen < 0.002 && C.fly < 0.001;
     if (wantHide !== interiorHidden) setInterior(wantHide);
     lightBar.material.color.setScalar(0.3 + dOpen * 3.2);
@@ -2423,17 +2562,22 @@ window.FrugioWorld = function (ctx) {
   // ---- quality levels: chosen per device on the loading screen (timed frames), stepped down at runtime if needed,
   // or forced with ?q=high|medium|low. The image gets simpler, never broken.
   const TIERS = {
-    high: { label: 'hoch', pr: 1.75, msaa: 4, ao: 16, aoScale: null, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
-    medium: { label: 'mittel', pr: 1.25, msaa: 2, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
-    low: { label: 'niedrig', pr: 1, msaa: 2, ao: 0, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
+    high: { label: 'hoch', pr: 1.75, px: 3.7e6, msaa: 4, ao: 16, aoScale: null, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
+    medium: { label: 'mittel', pr: 1.25, px: 2.4e6, msaa: 2, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
+    low: { label: 'niedrig', pr: 1, px: 1.6e6, msaa: 2, ao: 0, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
   };
   const qParam = (/[?&]q=(high|medium|low)/.exec(location.search) || [])[1];
   const Q = { name: 'high', auto: !qParam, source: qParam ? 'URL' : 'auto' };
   let glassMats = null, aoTier = true;
   const blurDefaults = new Map(shadowLights.map((l) => [l, l.shadow.blurSamples]));
+  // pixel density from a pixel budget, not a fixed factor: a full-screen Retina window would otherwise render
+  // 5 to 6 million pixels on the high level, each through a dozen lights and 4x MSAA
+  let prReduced = false;
+  const tierPR = () => { const t = TIERS[Q.name]; return Math.max(0.75, Math.min(devicePixelRatio || 1, t.pr, Math.sqrt(t.px / Math.max(1, innerWidth * innerHeight)))); };
+  addEventListener('resize', () => { if (!prReduced && TIERS[Q.name].px) { const p2 = tierPR(); if (Math.abs(p2 - PR) > 0.01) { PR = p2; resize(); } } });
   function applyTier(name, source) {
     const t = TIERS[name]; Q.name = name; if (source) Q.source = source;
-    PR = Math.min(devicePixelRatio || 1, t.pr);
+    PR = tierPR(); prReduced = false;
     { const s = R.capabilities.isWebGL2 ? t.msaa : 0; if (sceneRT.samples !== s) { sceneRT.samples = s; sceneRT.dispose(); } }
     aoTier = t.ao > 0; aogi.enabled = aoTier; if (t.ao) aogi.setQuality(t.ao, t.aoScale);
     bloomScale = t.bloom;
