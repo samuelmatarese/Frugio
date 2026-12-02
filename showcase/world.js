@@ -1629,7 +1629,20 @@ window.FrugioWorld = function (ctx) {
   const tileFace = surface(64, 64, (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v), grout = e < 0.035, n = fbm(u, v, 3, 3, 2); return { c: grout ? [0.22, 0.24, 0.23] : [1, 1, 1], h: grout ? 0 : Math.min(1, e / 0.12) * 0.6 + 0.4 + n * 0.05, r: grout ? 0.9 : 0.14 + 0.06 * n }; });
   const tileM = std('#ffffff', 1, 0, Object.assign({}, pbr(tileFace, 2), { normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.55 }));
   const noTint = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); }; m.customProgramCacheKey = () => 'no-instance-tint'; return m; }; // the green tint per tile is for the glaze only
-  const goldM = noTint(std('#d9a441', 0.28, 0.95, { envMapIntensity: 1.5 }));
+  // gold mosaic like smalti: crinkled gold leaf under a thin glass layer. Each tile takes its own patch of the leaf
+  // (offset by its position), so every tile catches the light a little differently
+  const goldLeaf = surface(256, 256, (u, v) => {
+    const ridge = 1 - Math.abs(fbm(u, v, 7, 7, 4) - 0.5) * 2, fine = fbm(u, v, 40, 40, 2), tone = fbm(u + 3.1, v, 3, 3, 3);
+    const k = 0.82 + 0.18 * ridge;
+    return { c: mix3([1.0 * k, 0.9 * k, 0.7 * k], [0.95 * k, 0.8 * k, 0.55 * k], tone * 0.8), h: ridge * 0.8 + fine * 0.25, r: 0.1 + 0.28 * (1 - ridge) + 0.08 * fine };
+  });
+  const goldSet = pbr(goldLeaf, 3);
+  const goldM = phys(Object.assign({ color: '#e0ad4c', metalness: 1, roughness: 1, clearcoat: 0.7, clearcoatRoughness: 0.06, envMapIntensity: 1.6 }, goldSet, { normalScale: new T.Vector2(0.55, 0.55) }));
+  goldM.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); // no green instance tint on the gold
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(USE_INSTANCING) && defined(USE_UV)\n vUv = vUv * 0.45 + fract(vec2(instanceMatrix[3].x, instanceMatrix[3].y) * vec2(37.13, 23.71));\n#endif');
+  };
+  goldM.customProgramCacheKey = () => 'gold-leaf';
   const edgeM = noTint(std('#2f3d36', 0.7));
   const flipTiles = new T.InstancedMesh(new T.BoxGeometry(TILE, TILE, 0.004), [edgeM, edgeM, edgeM, edgeM, tileM, goldM], MCOLS * QQ);
   flipTiles.receiveShadow = true; flipTiles.castShadow = false;
