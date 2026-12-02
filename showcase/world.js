@@ -369,18 +369,18 @@ window.FrugioWorld = function (ctx) {
   mk(new T.TorusGeometry(0.024, 0.0018, 8, 40), std('#e2ded4', 0.4), 0, 0, 0.006, sock);
 
   // fruit bowl (porcelain: gets the warm subsurface glow below, once that helper exists)
-  const fruitBowl = mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.27, 0.92, -0.05, scene);
-  contact(scene, 0.3, 0.3, 1.27, 0.922, -0.05, 0.55);
+  const fruitBowl = mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.42, 0.92, -0.05, scene);
+  contact(scene, 0.3, 0.3, 1.42, 0.922, -0.05, 0.55);
 
   // basil plant under the lamp: curved stems, decussate leaf pairs with petioles, quilted veined leaves
   // and a translucency (subsurface) term so light glows through the blades
-  const plant = new T.Group(); plant.position.set(1.62, 0.92, -0.26); scene.add(plant);
+  const plant = new T.Group(); plant.position.set(1.78, 0.92, -0.26); scene.add(plant);
   const potM = std('#ffffff', 1, 0, Object.assign({}, terraSet, { normalScale: new T.Vector2(0.5, 0.5) }));
   mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]], 30), 64), potM, 0, 0, 0, plant);
   mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]], 16), 64), potM, 0, 0, 0, plant);
   const soil = surface(256, 256, (u, v) => { const cl = cells(u, v, 40), n = fbm(u, v, 12, 12, 3); const perl = cl.h > 0.9 && cl.d < 0.25; const grain = 1 - sstep(0.1, 0.45, cl.d); const k = 0.08 + 0.06 * n + 0.04 * grain; return { c: perl ? [0.82, 0.8, 0.74] : [k * 1.25, k * 0.95, k * 0.7], h: grain * 0.7 + n * 0.3 + (perl ? 0.6 : 0), r: perl ? 0.6 : 0.92 }; });
   mk(new T.CircleGeometry(0.0655, 48), std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) })), 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
-  contact(scene, 0.22, 0.22, 1.62, 0.922, -0.26, 0.6);
+  contact(scene, 0.22, 0.22, 1.78, 0.922, -0.26, 0.6);
 
   // ---- basil leaves: ovate, strongly domed blades with wavy margins, midrib and arching veins.
   // All leaves (and all stems) are merged into one mesh each; per-leaf age tints live in vertex colours.
@@ -1445,7 +1445,7 @@ window.FrugioWorld = function (ctx) {
   const steam = [];
   for (let i = 0; i < 12; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: mistTexEarly(), color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); scene.add(s); fx.push(s); steam.push({ s, ph: rand(), x: (rand() - 0.5) * 0.08, z: (rand() - 0.5) * 0.08 }); }
 
-  const bowlG = new T.Group(); bowlG.position.set(1.27, 0.932, -0.05); scene.add(bowlG);
+  const bowlG = new T.Group(); bowlG.position.set(1.42, 0.932, -0.05); scene.add(bowlG);
   B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
 
   // ------------------------------------------------------------------ atmosphere
@@ -1622,10 +1622,11 @@ window.FrugioWorld = function (ctx) {
   // butt edge to edge and the grout is only painted on the green faces, so the gold areas join without seams.
   const QR_URL = 'https://samuelmatarese.github.io/Frugio/app/';
   const qr = qrMatrix(QR_URL), QN = qr.length, QQ = QN + 8; // modules including the 4-module quiet zone on each side
-  const MOS = { x0: 0.41, y0: 0.922, h: 0.6, z: -0.4182 };
+  const MOS = { x0: 0.41, y0: 0.922, h: 0.75, z: -0.4182 }; // 75 cm splashback: tiles of about 1.8 cm
   const TILE = MOS.h / QQ, MCOLS = Math.round((3.05 - MOS.x0) / TILE), QC0 = 4; // the code starts 4 tiles in
   const QR_C = new V3(MOS.x0 + (QC0 + QQ / 2) * TILE, MOS.y0 + MOS.h / 2, MOS.z);
-  const QR_EYE = QR_C.clone().add(new V3(0.16, 0.08, 1.45)); // nearly head-on: reads best
+  const QR_EYE = QR_C.clone().add(new V3(0.2, 0.1, 1.8)); // nearly head-on: reads best
+  const QR_TL = new V3(MOS.x0 + QC0 * TILE, MOS.y0 + MOS.h, MOS.z); // the code's top-left corner, where the wave starts
   const qrF = QR_C.clone().sub(QR_EYE).normalize(), qrR = new V3().crossVectors(qrF, new V3(0, 1, 0)).normalize();
   const tileFace = surface(64, 64, (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v), grout = e < 0.035, n = fbm(u, v, 3, 3, 2); return { c: grout ? [0.22, 0.24, 0.23] : [1, 1, 1], h: grout ? 0 : Math.min(1, e / 0.12) * 0.6 + 0.4 + n * 0.05, r: grout ? 0.9 : 0.14 + 0.06 * n }; });
   const tileM = std('#ffffff', 1, 0, Object.assign({}, pbr(tileFace, 2), { normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.55 }));
@@ -1640,15 +1641,15 @@ window.FrugioWorld = function (ctx) {
     tCol.setRGB(0.006, 0.019, 0.012).lerp(new T.Color(0.014, 0.052, 0.032), 0.25 + 0.6 * rand()); flipTiles.setColorAt(k, tCol); // the wall tiles' greens (linear values; the wall texture is sRGB)
     tQ.identity(); tM.compose(P, tQ, tS); flipTiles.setMatrixAt(k, tM);
     const c = i - QC0 - 4, r = j - 4;
-    if (i >= QC0 && i < QC0 + QQ && (r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c])) flips.push({ k, P, delay: ((i - QC0) / QQ) * 0.55 + rand() * 0.08 });
+    if (i >= QC0 && i < QC0 + QQ && (r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c])) flips.push({ k, P, delay: (Math.hypot(i - QC0, j) / (QQ * Math.SQRT2)) * 0.62 + rand() * 0.05 }); // a wave radiating from the corner
   }
   scene.add(flipTiles);
   let tilesK = 0;
   function updateTiles(k) {
     if (Math.abs(k - tilesK) < 1e-4) return; tilesK = k;
     for (const f of flips) {
-      const p = clamp((k * 1.7 - f.delay) / 0.5, 0, 1), e = p * p * (3 - 2 * p);
-      const ang = Math.PI * e + Math.sin(p * Math.PI) * 0.04, lift = Math.sin(p * Math.PI) * 0.0105; // lift off, turn, settle back (a hint of overshoot)
+      const p = clamp((k - f.delay) / 0.33, 0, 1), e = p * p * (3 - 2 * p);
+      const ang = Math.PI * e + Math.sin(p * Math.PI) * 0.05, lift = Math.sin(p * Math.PI) * 0.018; // lift off clearly, turn, settle back (a hint of overshoot)
       tP.copy(f.P); tP.z += lift; tQ.setFromAxisAngle(yAxis, ang); tM.compose(tP, tQ, tS); flipTiles.setMatrixAt(f.k, tM);
     }
     flipTiles.instanceMatrix.needsUpdate = true;
@@ -2261,7 +2262,7 @@ window.FrugioWorld = function (ctx) {
   canvas.addEventListener('click', () => { if (S.ch === 7 && hoverId) S.open = S.open === hoverId ? null : hoverId; });
 
   const isPortrait = () => innerWidth < 820 || innerWidth / innerHeight < 0.9;
-  const gF = new V3(), gDir = new V3(), gRight = new V3();
+  const gF = new V3(), gDir = new V3(), gRight = new V3(), qrClose = new V3(), qrCloseT = new V3(), qrCloseOff = new V3(0.02, -0.12, 0.46), qrCloseTOff = new V3(-0.08, -0.14, 0); // the starting corner sits right of the chapter text
   function computeGoal(v) {
     const portrait = isPortrait();
     const d = v.d * (portrait ? 1.55 : 1);
@@ -2276,6 +2277,14 @@ window.FrugioWorld = function (ctx) {
       goal.pos.copy(QR_EYE); goal.tgt.copy(QR_C);
       // portrait: a wider lens and the panel in the upper half, above the text
       if (portrait) goal.tgt.y -= 0.29 * dq; else goal.tgt.addScaledVector(qrR, -v.shift * dq);
+      // the flip starts in close-up at the corner where the wave begins (single tiles turning, clearly), then the
+      // camera pulls back to the whole code as the wave spreads
+      const pull = clamp(((C.qr || 0) - 0.12) / 0.7, 0, 1), e = pull * pull * (3 - 2 * pull);
+      if (e < 1) {
+        qrClose.copy(QR_TL).add(qrCloseOff); qrCloseT.copy(QR_TL).add(qrCloseTOff);
+        goal.pos.lerpVectors(qrClose, goal.pos, e); goal.tgt.lerpVectors(qrCloseT, goal.tgt, e);
+        return { portrait, focus: goal.pos.distanceTo(goal.tgt), fov: portrait ? 64 : 34 };
+      }
       return { portrait, focus: dq, fov: portrait ? 64 : 34 };
     }
     if (portrait) goal.tgt.y -= 0.26 * d; else goal.tgt.addScaledVector(right, -v.shift * d);
@@ -2357,7 +2366,9 @@ window.FrugioWorld = function (ctx) {
     C.fov = damp(C.fov, g.fov || (g.portrait ? 44 : 34), 3, dt);
     if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); }
     // the bean code only reads from one exact point: no breathing or pointer parallax while it is shown
-    C.qr = damp(C.qr || 0, v.qr || 0, SNAP ? 50 : 1.1, dt);
+    // the flip runs evenly over about 3.5 s (not slowing down at the end)
+    C.qr = SNAP ? (v.qr || 0) : (C.qr || 0) + clamp((v.qr || 0) - (C.qr || 0), -dt / 1.6, dt / 3.5);
+    if (SNAP && window.__qrK !== undefined) C.qr = window.__qrK; // test hook: freeze the flip at a point
     const still = 1 - clamp(C.qr * 1.5, 0, 1);
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
