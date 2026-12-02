@@ -1677,7 +1677,7 @@ window.FrugioWorld = function (ctx) {
     const bg = c.createRadialGradient(w * 0.55, h * 0.4, 40, w / 2, h / 2, h * 0.7); bg.addColorStop(0, '#d9d5cc'); bg.addColorStop(1, '#8f8b83');
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     const rw = w * 0.7, rh = rw * RC_H / RC_W, rx = (w - rw) / 2, ry = h * 0.47 - rh / 2;
-    c.save(); c.translate(w / 2, h * 0.47); c.rotate(-0.03); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 24; c.shadowOffsetY = 8;
+    c.save(); c.translate(w / 2, h * 0.47); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 24; c.shadowOffsetY = 8;
     c.drawImage(rcCanvas, -rw / 2, -rh / 2, rw, rh); c.restore();
     // the frame the app found around the receipt
     const g = 16, L = 46; c.strokeStyle = '#5fae7d'; c.lineWidth = 7; c.lineCap = 'round';
@@ -1704,7 +1704,10 @@ window.FrugioWorld = function (ctx) {
   drawViewfinder(-1, 'idle');
   let vfShown = false;
   // the phone while it photographs: smaller than in «Prototyp», held over the receipt, its screen turned up to the viewer
-  const SCAN_PH = new V3(0.82, 1.09, 0.22), SCAN_ROT = [-0.85, 0.34, 0.06], SCAN_S = 0.2;
+  // held flat about 20 cm over the receipt (camera down, screen up), turned like the paper, a little tilted towards the
+  // viewer; real size (7.5 cm wide). From there its camera sees the whole receipt, upright, as on the screen.
+  const SCAN_PH = new V3(RCPT.x, RCPT.y + 0.2, RCPT.z + 0.01), SCAN_ROT = [-1.36, RCPT_ROT, 0], SCAN_S = 0.21;
+  phone.rotation.order = 'YXZ'; // tilt first, then turn about the vertical: the scan pose is a flat phone turned like the paper
   const phA = new V3(), phB = new V3();
 
   // ---- the purchased products: built like the ones in the fridge, each with a destination
@@ -1726,34 +1729,33 @@ window.FrugioWorld = function (ctx) {
     yogurt2: (g) => { B.yogurt(g); const g2 = new T.Group(); g2.position.set(0.085, 0, 0.006); g.add(g2); return B.yogurt(g2); },
     milk: B.milk, carrots: B.carrots, apples: (g) => B.apple(g, 4), spaghetti,
   };
-  // destinations in world space (the fridge stands at the origin): free spots on the shelves and the crisper floor,
-  // the pantry corner at the back left of the worktop; [x, y, z, rotation about y]
+  // Where each product goes, [x, y, z, rotation about y] in world space (the fridge stands at the origin).
+  // Shelves are 50 cm deep from z = -0.32 to their front trim at z = 0.18, so every spot keeps the whole footprint
+  // behind the trim: the mince between the chicken and the salmon, the two yoghurts one behind the other in the gap
+  // on the top shelf, the carrots next to the others on the crisper floor. The pantry corner is the back of the
+  // worktop between the fruit bowl and the wall.
   const BUY_DEST = {
-    hack: [0.0, SHELVES[1] + 0.004, 0.15, Math.PI / 2], yogurt2: [-0.075, SHELVES[2] + 0.004, 0.18, 0],
+    hack: [0.01, SHELVES[1] + 0.004, 0.055, Math.PI / 2], yogurt2: [0.005, SHELVES[2] + 0.004, 0.0, Math.PI / 2],
     carrots: [0.17, 0.105, -0.02, 0],
-    milk: [0.56, 0.92, -0.31, 0.25], spaghetti: [0.77, 0.92, -0.3, 0.08], apples: [1.03, 0.92, -0.28, 0],
+    milk: [1.07, 0.92, -0.33, 0.2], spaghetti: [1.31, 0.92, -0.34, 0.04], apples: [1.56, 0.92, -0.3, 0],
   };
-  const buyItems = PURCHASE.map((p, i) => {
+  // Where it is set down after the scan: on the worktop, around the receipt, in reach of the fridge
+  const BUY_UNPACK = {
+    hack: [0.52, 0.1, 0.12], yogurt2: [0.75, 0.1, -0.1], carrots: [0.55, -0.2, 0.1], milk: [0.77, -0.21, 0.3],
+    apples: [1.15, 0.1, 0], spaghetti: [1.13, -0.23, -0.06],
+  };
+  const buyItems = PURCHASE.map((p) => {
     const g = new T.Group(); const top = (BUY_BUILD[p.model] || B.milk)(g) || 0.08;
     const box = new T.Box3().setFromObject(g), size = box.getSize(new V3()), ctr = box.getCenter(new V3());
-    // centre the group on its footprint so it turns about its middle while hovering
+    // centre the group on its footprint so it turns about its middle
     g.children.forEach((o) => { o.position.x -= ctr.x; o.position.z -= ctr.z; });
     const blob = contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, 0, 0.001, 0, 0.45);
     const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: new T.Color('#7fe0a2').multiplyScalar(1.6), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
     glow.scale.setScalar(Math.max(size.x, size.z) * 2.4 + 0.08); glow.position.y = size.y * 0.5; g.add(glow); fx.push(glow);
-    const d = BUY_DEST[p.model] || [0.6, 0.92, -0.3, 0];
+    const d = BUY_DEST[p.model] || [1.07, 0.92, -0.33, 0], u = BUY_UNPACK[p.model] || [0.6, 0, 0];
     g.visible = false; scene.add(g);
-    return Object.assign(p, { g, blob, glow, size, top, slot: new V3(), reach: Math.hypot(size.x, size.z) * 0.92, dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', keep: 1, anchor: new V3(0, top + 0.02, 0) });
+    return Object.assign(p, { g, blob, glow, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', keep: 1, anchor: new V3(0, top + 0.02, 0) });
   });
-  // hover slots: two staggered rows above the worktop, each item as wide as it sweeps while it turns
-  {
-    const rows = [buyItems.slice(0, Math.ceil(buyItems.length / 2)), buyItems.slice(Math.ceil(buyItems.length / 2))], GAP = 0.035, CX = 0.9;
-    rows.forEach((row, ri) => {
-      const total = row.reduce((a, it) => a + it.reach, 0) + GAP * (row.length - 1);
-      let x = CX - total / 2;
-      row.forEach((it) => { it.slot.set(x + it.reach / 2, ri ? 1.07 : 1.0, ri ? -0.15 : 0.13); x += it.reach + GAP; });
-    });
-  }
   const bzA = new V3(), bzB = new V3(), bzC = new V3(), bzP = new V3();
   // one frame of the purchase: called from the main loop
   function updatePurchase(v, dt, now) {
@@ -1765,11 +1767,13 @@ window.FrugioWorld = function (ctx) {
     beam3.visible = bp >= 0 && rcG.visible;
     if (beam3.visible) { beam3.position.z = -RCPT_L / 2 + bp * RCPT_L; beam3.material.opacity = Math.sin(Math.PI * clamp(bp * 1.05, 0, 1)) * 0.9 + 0.1; }
     if (vfShown) drawViewfinder(bp, sc.done ? 'done' : sc.on ? 'scan' : 'idle');
-    // rise out of the receipt (about 2.4 s, staggered) and put away (about 4.6 s, staggered, after the door opens)
+    // appear out of the receipt and set down on the worktop (about 2.4 s, staggered), then put away (about 4.6 s,
+    // staggered, after the door has opened)
     const rT = inCh ? (v.rise || 0) : 0, sT = inCh ? (v.store || 0) : 0;
     C.rise = SNAP ? rT : rT > C.rise ? Math.min(rT, C.rise + dt / (reduce ? 0.8 : 2.4)) : Math.max(rT, C.rise - dt / 1.2);
     C.store = SNAP ? sT : sT > C.store ? Math.min(sT, C.store + dt / (reduce ? 1.2 : 4.6)) : Math.max(sT, C.store - dt / 2.0);
     let moving = false;
+    const bez = (u) => { const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return bzP.set(a * bzA.x + b * bzB.x + c * bzC.x, a * bzA.y + b * bzB.y + c * bzC.y, a * bzA.z + b * bzB.z + c * bzC.z); };
     buyItems.forEach((it, i) => {
       const keep = !S.buyKeep || S.buyKeep.has(it.key);
       it.keep = damp(it.keep, keep ? 1 : 0, 5, dt);
@@ -1780,39 +1784,33 @@ window.FrugioWorld = function (ctx) {
       it.g.visible = vis;
       if (!vis) return;
       if ((r > 0 && r < 1) || (s > 0 && s < 1) || (it.keep > 0.01 && it.keep < 0.99)) moving = true;
-      // hovering: a slow turn and a gentle float, tilted a little towards the viewer
-      if (it.spin === undefined) it.spin = i * 1.3;
-      if (s <= 0) it.spin += dt * 0.35 * rest.ts; // frozen once it is put away, so the turn can unwind from there
-      const spin = it.spin;
-      bzA.copy(it.slot); bzA.y += Math.sin(elapsed * 0.9 + i * 1.1) * 0.006;
-      bzP.lerpVectors(RCPT, bzA, re); bzP.y += Math.sin(Math.PI * re) * 0.03;
-      let ry = spin * (1 - se), rx = 0.18 * re, sc2 = Math.max(0.0001, (0.25 + 0.75 * re) * it.keep);
-      if (s > 0) {
-        // put away on an arc: into the fridge through its open front, or across to the pantry corner
-        bzC.copy(it.dest);
-        if (it.fridge) bzB.set(lerp(bzA.x, bzC.x, 0.6), Math.max(bzA.y, bzC.y) + 0.1, 0.62);
-        else bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.22, (bzA.z + bzC.z) / 2 + 0.08);
-        const u = se, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), cc = u * u;
-        bzP.set(a * bzA.x + b * bzB.x + cc * bzC.x, a * bzA.y + b * bzB.y + cc * bzC.y, a * bzA.z + b * bzB.z + cc * bzC.z);
-        // the turn unwinds to the destination's orientation
-        const from = ((spin % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-        ry = lerp(from, it.destRot + (from > Math.PI + it.destRot ? Math.PI * 2 : 0), se); rx = 0.18 * re * (1 - se);
+      let ry, sc2 = Math.max(0.0001, (0.3 + 0.7 * re) * it.keep);
+      if (s <= 0) {
+        // out of the receipt in a short hop and down onto its spot on the worktop
+        bzA.copy(RCPT); bzC.copy(it.spot); bzB.lerpVectors(bzA, bzC, 0.5); bzB.y += 0.14;
+        bez(re); ry = it.spotRot + (1 - re) * 1.2;
+      } else {
+        // carried on an arc: into the fridge through its open front, or back to the pantry corner
+        bzA.copy(it.spot); bzC.copy(it.dest);
+        if (it.fridge) bzB.set(lerp(bzA.x, bzC.x, 0.6), Math.max(bzA.y, bzC.y) + 0.12, 0.62);
+        else bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.16, (bzA.z + bzC.z) / 2 + 0.06);
+        bez(se); ry = lerp(it.spotRot, it.destRot, se);
       }
       it.g.position.copy(bzP);
-      it.g.rotation.set(rx, ry, 0);
+      it.g.rotation.set(0, ry, 0);
       it.g.scale.setScalar(sc2);
       it.glow.material.opacity = Math.sin(Math.PI * r) * 0.7 + Math.sin(Math.PI * s) * 0.15;
       it.glow.visible = it.glow.material.opacity > 0.003;
-      const landed = s >= 0.999;
-      if (it.blob.visible !== landed) it.blob.visible = landed;
+      const grounded = (r >= 0.999 && s <= 0) || s >= 0.999; // a contact shadow only while it stands on something
+      if (it.blob.visible !== grounded) it.blob.visible = grounded;
     });
     return moving;
   }
   // the tags for the purchase (same look as the fridge tags)
   function purchaseTags(v, list, W2, H2, lim) {
     for (const it of buyItems) {
-      const landed = it.s >= 0.98, hovering = it.r >= 0.9 && it.s <= 0.001;
-      let show = v.tags === 'buy' && it.g.visible && it.keep > 0.9 && (landed || hovering);
+      const landed = it.s >= 0.98, unpacked = it.r >= 0.95 && it.s <= 0.001;
+      let show = v.tags === 'buy' && it.g.visible && it.keep > 0.9 && (landed || unpacked);
       const loc = it.fridge ? 'Kühlschrank' : 'Vorrat', crit = isCritical(it.cat);
       const txt = landed ? `im ${loc}` : crit ? `heikel · ${loc}` : loc;
       tmp2.copy(it.anchor); it.g.localToWorld(tmp2); tmp2.project(cam);
@@ -2812,7 +2810,7 @@ window.FrugioWorld = function (ctx) {
       const w0 = C.phone > 1e-3 ? clamp(C.cam / C.phone, 0, 1) : 0, ws = w0 * w0 * (3 - 2 * w0); // 1 = scan pose
       const calm = 1 - 0.8 * live.k; // a live app is easier to use on a phone that holds (almost) still
       phA.set(PH[0], PH[1] + (1 - pk) * -0.25 + Math.sin(elapsed * 0.9) * 0.008, PH[2]);
-      phB.copy(SCAN_PH); phB.y += (1 - pk) * -0.1 + Math.sin(elapsed * 0.9) * 0.003;
+      phB.copy(SCAN_PH); phB.y += (1 - pk) * 0.1 + Math.sin(elapsed * 0.9) * 0.002; // comes down from above
       phone.position.lerpVectors(phA, phB, ws);
       phone.scale.setScalar(Math.max(0.001, pk * lerp(1, SCAN_S, ws)));
       phone.rotation.set(lerp(-0.04 - C.py * 0.12 * calm, SCAN_ROT[0] - C.py * 0.03, ws), lerp((Math.sin(elapsed * 0.4) * 0.12 + C.px * 0.28) * calm - 0.08, SCAN_ROT[1] + Math.sin(elapsed * 0.4) * 0.03, ws), lerp(Math.sin(elapsed * 0.5) * 0.015 * calm, SCAN_ROT[2], ws));

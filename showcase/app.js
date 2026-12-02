@@ -71,14 +71,14 @@
     // the core flow in the kitchen: the phone photographs the receipt on the worktop (cam), the products rise out of
     // it (rise), and after the review they are put away into the fridge and the pantry corner (store)
     { id: 'foto', title: 'Foto', views: [
-        fr({ f: [0.9, 0.98, 0.12], d: 0.9, yaw: 0.2, pitch: 0.5, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
-        fr({ f: [0.9, 0.98, 0.12], d: 0.84, yaw: 0.24, pitch: 0.52, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
-        fr({ f: [0.9, 1.06, 0.0], d: 1.5, yaw: 0.12, pitch: 0.2, shift: 0.2, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
+        fr({ f: [0.95, 1.0, 0.05], d: 0.85, yaw: 0.15, pitch: 0.85, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
+        fr({ f: [0.95, 1.0, 0.05], d: 0.8, yaw: 0.18, pitch: 0.88, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
+        fr({ f: [0.88, 0.95, -0.03], d: 1.5, yaw: 0.1, pitch: 0.42, shift: 0.15, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
       notes: 'Das Handy fotografiert den Bon auf der Arbeitsplatte. Die Edge Function schickt das Bild an Apertus und prüft die JSON-Antwort mit zod. Nicht-Lebensmittel wie Tragtasche oder Abwaschmittel fallen weg. Im dritten Schritt steigen die erkannten Produkte aus dem Bon. Der Ablauf ist mit der Mock-KI nachgestellt.' },
     { id: 'pruefen', title: 'Prüfen', html: true, views: [
-        fr({ f: [0.9, 1.06, 0.0], d: 1.5, yaw: 0.12, pitch: 0.2, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
-        fr({ f: [0.9, 1.06, 0.0], d: 1.5, yaw: 0.12, pitch: 0.2, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
-        fr({ f: [0.42, 0.86, 0.0], d: 2.45, yaw: 0.5, pitch: 0.16, shift: 0.3, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.15 })],
+        fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
+        fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
+        fr({ f: [0.62, 0.86, -0.02], d: 3.0, yaw: 0.36, pitch: 0.16, shift: 0.24, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.12 })],
       notes: 'Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst. «Artikel hinzufügen» speichert: Der Kühlschrank geht auf, Gekühltes fliegt hinein, der Rest in den Vorrat. Gelöschte Artikel kommen nicht mit.' },
     { id: 'sprache', title: 'Sprache', html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, door: 0, veil: 1, scrim: 0 })),
       notes: 'Schweizerdeutsch ist eine Qualitätsanforderung (Nr. 9). In Phase 5 vergleichen wir Audio direkt an Apertus mit der Spracherkennung des Handys.' },
