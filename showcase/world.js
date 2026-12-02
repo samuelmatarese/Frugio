@@ -1614,64 +1614,43 @@ window.FrugioWorld = function (ctx) {
     apply(best); drawFormat(best);
     return mod;
   }
-  // Hidden in plain sight: the whole splashback behind the worktop is a mosaic of small tiles in the same green as the
-  // wall tiles, glossy and satin glazes mixed at random, as glaze batches vary. In one section near the fridge the mix
-  // is not random: it is a QR code (glossy = light module and quiet zone, satin = dark module). In normal light the
-  // section looks like the rest. The last chapter opens the fridge and brings the camera to the one point from which
-  // the splashback mirrors the lit fridge: only glossy tiles catch that reflection, and the code appears. The
-  // reflection is computed in the tile shader (where the mirrored ray meets the fridge opening): no extra pass.
+  // Hidden in plain sight: the splashback behind the worktop is a mosaic of small glazed tiles (real 3D tiles, one
+  // instanced draw call). Each tile is a little flip element, green glaze in front and gold on the back. In the last
+  // chapter the tiles of one section turn over in a wave from the fridge side, lifting off the wall, turning and
+  // settling back: gold where the QR code has its light modules and quiet zone, green where it has dark ones. Tiles
+  // butt edge to edge and the grout is only painted on the green faces, so the gold areas join without seams.
   const QR_URL = 'https://samuelmatarese.github.io/Frugio/app/';
   const qr = qrMatrix(QR_URL), QN = qr.length, QQ = QN + 8; // modules including the 4-module quiet zone on each side
   const MOS = { x0: 0.41, y0: 0.922, h: 0.6, z: -0.4182 };
-  const TILE = MOS.h / QQ, MCOLS = Math.round((3.05 - MOS.x0) / TILE), MW = MCOLS * TILE, QC0 = 4; // code starts 4 tiles in
+  const TILE = MOS.h / QQ, MCOLS = Math.round((3.05 - MOS.x0) / TILE), QC0 = 4; // the code starts 4 tiles in
   const QR_C = new V3(MOS.x0 + (QC0 + QQ / 2) * TILE, MOS.y0 + MOS.h / 2, MOS.z);
-  // what the splashback reflects: the fridge opening and the open door's lit inner side, roughly one bright rectangle
-  const SRC = { x0: -1.0, x1: 0.34, y0: 0.12, y1: 1.78, z: 0.36 };
-  const srcMirror = new V3((SRC.x0 + SRC.x1) / 2, (SRC.y0 + SRC.y1) / 2, 2 * MOS.z - SRC.z);
-  const QR_EYE = QR_C.clone().addScaledVector(QR_C.clone().sub(srcMirror).normalize(), 1.6);
+  const QR_EYE = QR_C.clone().add(new V3(0.16, 0.08, 1.45)); // nearly head-on: reads best
   const qrF = QR_C.clone().sub(QR_EYE).normalize(), qrR = new V3().crossVectors(qrF, new V3(0, 1, 0)).normalize();
-  {
-    const TS = 12, CW = MCOLS * TS, CH = QQ * TS;
-    const tileGloss = [...Array(MCOLS * QQ)].map((_, k) => {
-      const i = k % MCOLS, j = Math.floor(k / MCOLS), c = i - QC0 - 4, r = j - 4;
-      if (i >= QC0 && i < QC0 + QQ) return r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c];
-      return rand() < 0.55;
-    });
-    const tileVar = [...Array(MCOLS * QQ)].map(() => [rand(), rand()]);
-    const col = mkCanvas(CW, CH), rough = mkCanvas(CW, CH), H = new Float32Array(CW * CH);
-    const ci = col.getContext('2d').createImageData(CW, CH), ri = rough.getContext('2d').createImageData(CW, CH);
-    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
-      const i = Math.floor(x / TS), j = Math.floor(y / TS), fx = (x % TS) / TS, fy = (y % TS) / TS, k = y * CW + x;
-      const edge = Math.min(fx, 1 - fx, fy, 1 - fy), grout = edge < 0.008;
-      const [tone, n] = tileVar[j * MCOLS + i], gloss = tileGloss[j * MCOLS + i];
-      // the same greens as the wall tiles, tile by tile
-      const c = grout ? [0.055, 0.062, 0.058] : mix3([0.07, 0.15, 0.11], [0.12, 0.25, 0.19], 0.25 + 0.6 * tone);
-      ci.data[k * 4] = c[0] * 255; ci.data[k * 4 + 1] = c[1] * 255; ci.data[k * 4 + 2] = c[2] * 255; ci.data[k * 4 + 3] = 255;
-      const r = gloss ? 0.05 + 0.03 * n : 0.56 + 0.08 * n; // joints take the tile's finish, so filtering never darkens a glossy edge
-      ri.data[k * 4] = ri.data[k * 4 + 1] = ri.data[k * 4 + 2] = r * 255; ri.data[k * 4 + 3] = 255;
-      H[k] = grout ? 0.4 : Math.min(1, edge / 0.03) * 0.4 + 0.6;
+  const tileFace = surface(64, 64, (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v), grout = e < 0.035, n = fbm(u, v, 3, 3, 2); return { c: grout ? [0.22, 0.24, 0.23] : [1, 1, 1], h: grout ? 0 : Math.min(1, e / 0.12) * 0.6 + 0.4 + n * 0.05, r: grout ? 0.9 : 0.14 + 0.06 * n }; });
+  const tileM = std('#ffffff', 1, 0, Object.assign({}, pbr(tileFace, 2), { normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.55 }));
+  const noTint = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); }; m.customProgramCacheKey = () => 'no-instance-tint'; return m; }; // the green tint per tile is for the glaze only
+  const goldM = noTint(std('#d9a441', 0.28, 0.95, { envMapIntensity: 1.5 }));
+  const edgeM = noTint(std('#2f3d36', 0.7));
+  const flipTiles = new T.InstancedMesh(new T.BoxGeometry(TILE, TILE, 0.004), [edgeM, edgeM, edgeM, edgeM, tileM, goldM], MCOLS * QQ);
+  flipTiles.receiveShadow = true; flipTiles.castShadow = false;
+  const flips = [], tM = new T.Matrix4(), tQ = new T.Quaternion(), tP = new V3(), tS = new V3(1, 1, 1), yAxis = new V3(0, 1, 0), tCol = new T.Color();
+  for (let j = 0; j < QQ; j++) for (let i = 0; i < MCOLS; i++) {
+    const k = j * MCOLS + i, P = new V3(MOS.x0 + (i + 0.5) * TILE, MOS.y0 + MOS.h - (j + 0.5) * TILE, MOS.z + 0.0021);
+    tCol.setRGB(0.006, 0.019, 0.012).lerp(new T.Color(0.014, 0.052, 0.032), 0.25 + 0.6 * rand()); flipTiles.setColorAt(k, tCol); // the wall tiles' greens (linear values; the wall texture is sRGB)
+    tQ.identity(); tM.compose(P, tQ, tS); flipTiles.setMatrixAt(k, tM);
+    const c = i - QC0 - 4, r = j - 4;
+    if (i >= QC0 && i < QC0 + QQ && (r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c])) flips.push({ k, P, delay: ((i - QC0) / QQ) * 0.55 + rand() * 0.08 });
+  }
+  scene.add(flipTiles);
+  let tilesK = 0;
+  function updateTiles(k) {
+    if (Math.abs(k - tilesK) < 1e-4) return; tilesK = k;
+    for (const f of flips) {
+      const p = clamp((k * 1.7 - f.delay) / 0.5, 0, 1), e = p * p * (3 - 2 * p);
+      const ang = Math.PI * e + Math.sin(p * Math.PI) * 0.04, lift = Math.sin(p * Math.PI) * 0.0105; // lift off, turn, settle back (a hint of overshoot)
+      tP.copy(f.P); tP.z += lift; tQ.setFromAxisAngle(yAxis, ang); tM.compose(tP, tQ, tS); flipTiles.setMatrixAt(f.k, tM);
     }
-    col.getContext('2d').putImageData(ci, 0, 0); rough.getContext('2d').putImageData(ri, 0, 0);
-    const mosM = std('#ffffff', 1, 0, { map: tx(col, { srgb: true }), roughnessMap: tx(rough), normalMap: tx(normalCanvas(H, CW, CH, 3)), normalScale: new T.Vector2(0.12, 0.12), envMapIntensity: 0.35 });
-    [mosM.map, mosM.roughnessMap, mosM.normalMap].forEach((t2) => { t2.wrapS = t2.wrapT = T.ClampToEdgeWrapping; });
-    mosM.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { srcRect: { value: new T.Vector4(SRC.x0, SRC.y0, SRC.x1 - SRC.x0, SRC.y1 - SRC.y0) }, srcZ: { value: SRC.z }, srcCol: { value: new T.Color('#fff1dc').multiplyScalar(9) }, srcOn: bakeU.door });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMosW;').replace('#include <project_vertex>', '#include <project_vertex>\nvMosW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec4 srcRect; uniform float srcZ, srcOn; uniform vec3 srcCol; varying vec3 vMosW;')
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-          if (srcOn > 0.001) {
-            // mirror the view ray off the tile and see whether it meets the lit fridge
-            vec3 nW = normalize(inverseTransformDirection(normal, viewMatrix)), vW = normalize(vMosW - cameraPosition), rW = reflect(vW, nW);
-            float t = (srcZ - vMosW.z) / rW.z; vec2 q = ((vMosW + rW * t).xy - srcRect.xy) / srcRect.zw;
-            float inside = step(0.0, t) * smoothstep(0.0, 0.05, q.x) * smoothstep(1.0, 0.95, q.x) * smoothstep(0.0, 0.04, q.y) * smoothstep(1.0, 0.96, q.y);
-            float gloss = smoothstep(0.5, 0.2, material.roughness); // glossy glaze vs satin: a threshold, robust to texture filtering
-            reflectedLight.indirectSpecular += srcCol * EnvironmentBRDF(geometry.normal, geometry.viewDir, material.specularColor, material.specularF90, material.roughness) * gloss * inside * srcOn;
-          }`);
-    };
-    mosM.customProgramCacheKey = () => 'mosaic-qr';
-    const mos = mk(new T.PlaneGeometry(MW, MOS.h), mosM, MOS.x0 + MW / 2, MOS.y0 + MOS.h / 2, MOS.z, scene, false);
-    mos.receiveShadow = true;
+    flipTiles.instanceMatrix.needsUpdate = true;
   }
   // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
   const beanGeo = displace(new T.SphereGeometry(0.5, 20, 14), (p) => {
@@ -2295,8 +2274,8 @@ window.FrugioWorld = function (ctx) {
       const dq = QR_EYE.distanceTo(QR_C);
       goal.pos.copy(QR_EYE); goal.tgt.copy(QR_C);
       // portrait: a wider lens and the panel in the upper half, above the text
-      if (portrait) goal.tgt.y -= 0.24 * dq; else goal.tgt.addScaledVector(qrR, -v.shift * dq);
-      return { portrait, focus: dq, fov: portrait ? 56 : 34 };
+      if (portrait) goal.tgt.y -= 0.29 * dq; else goal.tgt.addScaledVector(qrR, -v.shift * dq);
+      return { portrait, focus: dq, fov: portrait ? 64 : 34 };
     }
     if (portrait) goal.tgt.y -= 0.26 * d; else goal.tgt.addScaledVector(right, -v.shift * d);
     return { portrait, focus: d };
@@ -2527,6 +2506,7 @@ window.FrugioWorld = function (ctx) {
     }
     updateTags(v, tDay);
     updateLive(dt);
+    updateTiles(C.qr || 0);
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
     [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.qr, C.ap, C.focus, C.fov, C.veilV, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py].forEach(restPut);
