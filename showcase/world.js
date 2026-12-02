@@ -1656,13 +1656,13 @@ window.FrugioWorld = function (ctx) {
   // one large leaf texture for the whole code section: every tile gets its own region of it (no repeats), turned at
   // random in 90° steps, since each tile is a separate piece of leaf
   const goldLeaf = surface(1024, 1024, (u, v) => {
-    const ridge = 1 - Math.abs(fbm(u, v, 110, 110, 4) - 0.5) * 2, tone = vn(u * 41, v * 41, 41, 41), sheen = vn(u * 160, v * 160, 160, 160);
+    const ridge = 1 - Math.abs(fbm(u, v, 55, 55, 3) - 0.5) * 2, tone = vn(u * 41, v * 41, 41, 41), sheen = vn(u * 120, v * 120, 120, 120); // a few soft folds per tile, not a crumple
     const k = 0.88 + 0.12 * ridge; // gentle creases: the code must stay bright at small sizes
-    return { c: mix3([1.0 * k, 0.9 * k, 0.7 * k], [0.95 * k, 0.8 * k, 0.56 * k], tone * 0.7), h: ridge * 0.85 + sheen * 0.15, r: 0.1 + 0.2 * (1 - ridge) + 0.05 * sheen };
+    return { c: mix3([1.0 * k, 0.9 * k, 0.7 * k], [0.95 * k, 0.8 * k, 0.56 * k], tone * 0.7), h: ridge * 0.6 + sheen * 0.1, r: 0.12 + 0.12 * (1 - ridge) + 0.04 * sheen };
   });
   const goldSet = pbr(goldLeaf, 3);
   [goldSet.map, goldSet.roughnessMap, goldSet.normalMap].forEach((t2) => { t2.wrapS = t2.wrapT = T.ClampToEdgeWrapping; });
-  const goldM = phys(Object.assign({ color: '#e0ad4c', metalness: 1, roughness: 1, clearcoat: 0.7, clearcoatRoughness: 0.06, envMapIntensity: 1.6 }, goldSet, { normalScale: new T.Vector2(0.55, 0.55) }));
+  const goldM = phys(Object.assign({ color: '#e0ad4c', metalness: 1, roughness: 1, clearcoat: 0.7, clearcoatRoughness: 0.06, envMapIntensity: 1.6 }, goldSet, { normalScale: new T.Vector2(0.22, 0.22) }));
   goldM.onBeforeCompile = (sh) => {
     sh.uniforms.goldOrigin = { value: new T.Vector2(MOS.x0 + QC0 * TILE, MOS.y0) }; sh.uniforms.goldTile = { value: TILE }; sh.uniforms.goldN = { value: QQ };
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); // no green instance tint on the gold
