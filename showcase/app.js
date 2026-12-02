@@ -293,10 +293,10 @@
     let t = 0.5;
     voice.times = SENT.map(([w]) => { const s = t; t += 0.2 + w.length * 0.045; return [s, t]; });
     voice.end = t;
-    $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${esc(w)}</span>`).join(' ');
+    $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${[...w].map((ch) => `<span class="l">${esc(ch)}</span>`).join('')}</span>`).join(' ');
     $('#vmap').innerHTML = VMAP.map(([q, n, m]) => `<div class="mp"><q>${esc(q)}</q><span class="ar">→</span><div><b>${esc(n)}</b><span>${esc(m)}</span></div></div>`).join('') + '<p class="small" style="margin:4px 2px 0">«poschtet» heisst «eingekauft». Gelernt hat das niemand von Hand, das Sprachmodell kennt es.</p>';
   }
-  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => { w.classList.remove('said', 'ent', 'crit'); w.style.setProperty('--p', 0); w.style.setProperty('--a', 0); w.classList.remove('on'); w._p = w._a = w._on = undefined; }); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
+  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => { w.classList.remove('said', 'ent', 'crit'); w.style.setProperty('--a', 0); w.querySelectorAll('.l').forEach((l) => { l.style.setProperty('--q', 0); l._q = undefined; }); w._p = w._a = undefined; }); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
   function voiceLoop(now) {
     if (S.ch !== 4) return;
     const t = (now - voice.t0) / 1000;
@@ -308,11 +308,15 @@
       const p = S.step >= 1 ? 1 : Math.min(1, Math.max(0, (t - a) / (b - a))), on = t >= a && t < b;
       if (on) active = i;
       if (t >= a) words[i].classList.add('said');
-      // the spoken word grows and glows with its own progress (eased), then relaxes back once the next one starts
-      const w = words[i], ps = p.toFixed(3), as = on ? (1 - (1 - p) * (1 - p)).toFixed(3) : '0';
-      if (w._p !== ps) { w._p = ps; w.style.setProperty('--p', ps); }
+      // synced-lyrics style: the fill sweeps across the word letter by letter, each letter lifts a little as the fill
+      // reaches it; finished words stay lit and raised, the spoken one glows faintly
+      const w = words[i], ps = p.toFixed(3), as = on ? '1' : '0';
       if (w._a !== as) { w._a = as; w.style.setProperty('--a', as); }
-      if (w._on !== on) { w._on = on; w.classList.toggle('on', on); }
+      if (w._p !== ps) {
+        w._p = ps;
+        const ls = w._ls || (w._ls = [...w.querySelectorAll('.l')]), n = ls.length;
+        ls.forEach((l, j) => { const q = Math.min(1, Math.max(0, p * n - j)), qe = (q * q * (3 - 2 * q)).toFixed(3); if (l._q !== qe) { l._q = qe; l.style.setProperty('--q', qe); } });
+      }
     });
     if (S.step >= 1 || t > voice.end + 0.4) words.forEach((w) => { if (w.dataset.e === 'c' || w.dataset.e === 'n') w.classList.add('ent', ...(w.dataset.e === 'c' ? ['crit'] : [])); });
     drawWave(t, active >= 0 ? active : null);
@@ -342,7 +346,7 @@
   }
   HOOKS.sprache = {
     enter() { voiceSetup(); voicePlay(); },
-    step(s) { if (s >= 1) $$('#trans .w').forEach((w) => { w.classList.add('said'); w.style.setProperty('--p', 1); w.style.setProperty('--a', 0); }); },
+    step(s) { if (s >= 1) $$('#trans .w').forEach((w) => { w.classList.add('said'); w.style.setProperty('--a', 0); w._p = '1.000'; w.querySelectorAll('.l').forEach((l) => { l.style.setProperty('--q', 1); l._q = '1.000'; }); }); },
     leave() { cancelAnimationFrame(voice.raf); },
   };
   $('#replay').onclick = () => { if (S.step > 0) go(4, 0); voicePlay(); };
