@@ -342,19 +342,19 @@ window.FrugioWorld = function (ctx) {
   [[-0.011, 0.004], [0.011, 0.004], [0, -0.009]].forEach(([x, y]) => mk(new T.CylinderGeometry(0.0028, 0.0028, 0.004, 12), holeM, x, y, 0.006, sock).rotation.x = Math.PI / 2);
   mk(new T.TorusGeometry(0.024, 0.0018, 8, 40), std('#e2ded4', 0.4), 0, 0, 0.006, sock);
 
-  // fruit bowl
-  mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.05, 0.92, -0.05, scene);
+  // fruit bowl (porcelain: gets the warm subsurface glow below, once that helper exists)
+  const fruitBowl = mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.05, 0.92, -0.05, scene);
   contact(scene, 0.3, 0.3, 1.05, 0.922, -0.05, 0.55);
 
   // basil plant under the lamp: curved stems, decussate leaf pairs with petioles, quilted veined leaves
   // and a translucency (subsurface) term so light glows through the blades
-  const plant = new T.Group(); plant.position.set(1.52, 0.92, -0.2); scene.add(plant);
+  const plant = new T.Group(); plant.position.set(1.25, 0.92, -0.26); scene.add(plant);
   const potM = std('#ffffff', 1, 0, Object.assign({}, terraSet, { normalScale: new T.Vector2(0.5, 0.5) }));
   mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]], 30), 64), potM, 0, 0, 0, plant);
   mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]], 16), 64), potM, 0, 0, 0, plant);
   const soil = surface(256, 256, (u, v) => { const cl = cells(u, v, 40), n = fbm(u, v, 12, 12, 3); const perl = cl.h > 0.9 && cl.d < 0.25; const grain = 1 - sstep(0.1, 0.45, cl.d); const k = 0.08 + 0.06 * n + 0.04 * grain; return { c: perl ? [0.82, 0.8, 0.74] : [k * 1.25, k * 0.95, k * 0.7], h: grain * 0.7 + n * 0.3 + (perl ? 0.6 : 0), r: perl ? 0.6 : 0.92 }; });
   mk(new T.CircleGeometry(0.0655, 48), std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) })), 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
-  contact(scene, 0.22, 0.22, 1.52, 0.922, -0.2, 0.6);
+  contact(scene, 0.22, 0.22, 1.25, 0.922, -0.26, 0.6);
 
   // ---- basil leaves: ovate, strongly domed blades with wavy margins, midrib and arching veins.
   // All leaves (and all stems) are merged into one mesh each; per-leaf age tints live in vertex colours.
@@ -433,6 +433,8 @@ window.FrugioWorld = function (ctx) {
     mat.customProgramCacheKey = () => prevKey + '|food-sss';
     return mat;
   };
+  // porcelain lets a little light through: a warm glow on the shadow side and at the thin rim
+  foodSSS(fruitBowl.material, '#ffd6a8', 0.7, 0.8);
   const LEAF = [leafTex(false), leafTex(true)];
   const leafMat = (t2) => addSSS(phys(Object.assign({ color: '#ffffff', vertexColors: true, roughness: 1, alphaMap: t2.alpha, alphaTest: 0.5, alphaToCoverage: true, side: T.DoubleSide, sheen: 0.15, sheenColor: new T.Color('#a8dc80'), sheenRoughness: 0.6, envMapIntensity: 0.22 }, t2.set, { normalScale: new T.Vector2(0.35, 0.35) })), '#b4f562', 0.65);
   const leafGeo = (seed) => displace(new T.PlaneGeometry(LW, LH, 12, 20).translate(0, LH / 2, 0), (p) => {
@@ -1295,7 +1297,7 @@ window.FrugioWorld = function (ctx) {
   const steam = [];
   for (let i = 0; i < 12; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: mistTexEarly(), color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); scene.add(s); fx.push(s); steam.push({ s, ph: rand(), x: (rand() - 0.5) * 0.08, z: (rand() - 0.5) * 0.08 }); }
 
-  const bowlG = new T.Group(); bowlG.position.set(1.14, 0.932, -0.05); scene.add(bowlG);
+  const bowlG = new T.Group(); bowlG.position.set(1.05, 0.932, -0.05); scene.add(bowlG);
   B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
 
   // ------------------------------------------------------------------ atmosphere
@@ -1465,70 +1467,112 @@ window.FrugioWorld = function (ctx) {
     apply(best); drawFormat(best);
     return mod;
   }
-  // The code lies on the worktop, module by module. Each dark module is one roasted bean placed somewhere on the
-  // line from the viewpoint of the last chapter to that module: lying on the stone or floating at any height.
-  // From that one point every bean covers its module and the code reads; from anywhere else it is a cloud of beans.
+  // Hidden in plain sight: from the first slide, coffee beans lie spilled on a linen tea towel next to a tipped-over
+  // bag. Seen normally it is an irregular, stretched spill. The last chapter brings the camera down to one low point
+  // along the worktop; seen from exactly there, the stretched pattern foreshortens into a square, scannable QR code
+  // (the anamorphic trick of 3D street art). No bean moves. Every bean is placed where the sight line from that
+  // point through one module of the code meets the towel; seen almost edge-on, its height fills the rest of the module.
   const QR_URL = 'https://samuelmatarese.github.io/Frugio/app/';
-  // a folded linen tea towel on the worktop: a calm, light ground for the code (the stone's chips would add noise)
-  const QR_TOP = 0.92 + 0.0055;
+  const QR_TOP = 0.92 + 0.005; // towel surface on the worktop
+  const QR_C = new V3(2.21, QR_TOP, -0.1), QR_MV = 0.0072, QR_ELEV = 0.349, QR_D = 1.0; // centre, module on the view plane, 20° above, distance
+  const QR_EYE = new V3(QR_C.x + Math.cos(QR_ELEV) * QR_D, QR_C.y + Math.sin(QR_ELEV) * QR_D, QR_C.z);
+  const qr = qrMatrix(QR_URL), QN = qr.length;
+  const qrF = QR_C.clone().sub(QR_EYE).normalize(), qrR = new V3().crossVectors(qrF, new V3(0, 1, 0)).normalize(), qrU = new V3().crossVectors(qrR, qrF);
+  const onTowel = (U, V, out = new V3()) => { // view-plane coordinates -> point on the towel along the sight line
+    const p = QR_C.clone().addScaledVector(qrR, U).addScaledVector(qrU, V), d = p.sub(QR_EYE).normalize();
+    return out.copy(QR_EYE).addScaledVector(d, (QR_TOP - QR_EYE.y) / d.y);
+  };
+  const toView = (P) => { const d = P.clone().sub(QR_EYE); const t = QR_C.clone().sub(QR_EYE).dot(qrF) / d.dot(qrF); const q = QR_EYE.clone().addScaledVector(d, t).sub(QR_C); return [q.dot(qrR), q.dot(qrU)]; };
+  const QZ = (QN / 2 + 4.5) * QR_MV; // half size of code + quiet zone on the view plane
+  const qzCorners = [[-QZ, -QZ], [QZ, -QZ], [QZ, QZ], [-QZ, QZ]].map(([U, V]) => onTowel(U, V));
+  const tx0 = Math.min(...qzCorners.map((p) => p.x)) - 0.06, tx1 = Math.max(...qzCorners.map((p) => p.x)) + 0.06;
+  const tz0 = Math.max(-0.405, Math.min(...qzCorners.map((p) => p.z)) - 0.06), tz1 = Math.min(0.215, Math.max(...qzCorners.map((p) => p.z)) + 0.06);
   {
+    // a long linen tea towel: calm and light, so the code reads (the stone's chips would add noise)
     const linen = surface(512, 512, (u, v) => {
-      const wx = Math.sin(u * 512 * Math.PI) * 0.5 + 0.5, wy = Math.sin(v * 512 * Math.PI) * 0.5 + 0.5, slub = fbm(u, v, 6, 60, 2);
-      const e = Math.min(u, 1 - u, v, 1 - v), stripe = e > 0.03 && e < 0.045 ? 1 : 0; // a woven red stripe near the hem
+      const wx = Math.sin(u * 900 * Math.PI) * 0.5 + 0.5, wy = Math.sin(v * 460 * Math.PI) * 0.5 + 0.5, slub = fbm(u, v, 10, 40, 2);
+      const e = Math.min(u, 1 - u, v * 0.5, (1 - v) * 0.5), stripe = e > 0.014 && e < 0.022 ? 1 : 0; // woven red stripe near the hem
       const k = 0.9 + 0.05 * slub - 0.035 * (wx * wy);
-      return { c: stripe ? [0.62, 0.16, 0.14] : [k, k * 0.975, k * 0.93], h: wx * 0.4 + wy * 0.4 + slub * 0.3 - (e < 0.012 ? 0.6 : 0), r: 0.92 };
+      return { c: stripe ? [0.62, 0.16, 0.14] : [k, k * 0.975, k * 0.93], h: wx * 0.4 + wy * 0.4 + slub * 0.3 - (e < 0.006 ? 0.6 : 0), r: 0.92 };
     });
-    const towel = mk(RB(0.46, 0.005, 0.46, 0.002), std('#ffffff', 1, 0, Object.assign(pbr(linen, 1.2), { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.2 })), 0.7, QR_TOP - 0.0025, -0.1, scene, false);
-    towel.rotation.y = 0.015;
+    mk(RB(tx1 - tx0, 0.005, tz1 - tz0, 0.002), std('#ffffff', 1, 0, Object.assign(pbr(linen, 1.2), { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.2 })), (tx0 + tx1) / 2, QR_TOP - 0.0025, (tz0 + tz1) / 2, scene, false);
   }
-  const QR_C = new V3(0.7, QR_TOP, -0.1), QR_M = 0.0105;
-  const qr = qrMatrix(QR_URL);
-  const beanGeo = (() => {
-    const geo = displace(new T.SphereGeometry(0.5, 28, 18), (p) => {
-      // roasted bean: oval, flat on one side with the centre cut, domed on the other
-      p.x *= 1.0; p.z *= 0.78; p.y *= p.y > 0 ? 0.55 : 0.28;
-      const groove = Math.exp(-((p.z / 0.03) ** 2)) * (p.y < 0 ? 1 : 0) * (1 - (p.x / 0.5) ** 2);
-      p.y += groove * 0.06 + Math.sin(p.x * 9) * 0.006;
-    });
-    return geo;
-  })();
-  const beanMat = phys({ color: '#2a170c', roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.15, normalMap: peelN, normalScale: new T.Vector2(0.15, 0.15) });
-  const beanCells = []; qr.forEach((row, y) => row.forEach((d, x) => { if (d) beanCells.push([x, y]); }));
-  const beans = new T.InstancedMesh(beanGeo, beanMat, beanCells.length);
-  beans.frustumCulled = false; beans.visible = false; beans.castShadow = false; beans.receiveShadow = false;
-  beans.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  scene.add(beans); fx.push(beans); // fx: kept out of the worktop reflection, the occlusion pass and the reflection probe
-  const QN = qr.length, qrHalf = (QN * QR_M) / 2;
-  const beanData = beanCells.map(([x, y]) => {
-    const onStone = rand() < 0.4;
-    return {
-      P: new V3(QR_C.x - qrHalf + (x + 0.5) * QR_M, QR_C.y + 0.0001, QR_C.z - qrHalf + (y + 0.5) * QR_M), // module centre on the stone
-      t: onStone ? 1 : 0.42 + rand() * 0.5, onStone, ph: rand() * 6.28, roll: (rand() - 0.5) * 0.5, sz: 0.95 + rand() * 0.12,
-      from: new V3(QR_C.x + (rand() - 0.5) * 1.6, QR_C.y + 0.05 + rand() * 0.9, QR_C.z + (rand() - 0.5) * 0.9 + 0.2), spin: new V3(rand() * 6, rand() * 6, rand() * 6), delay: rand() * 0.45,
-    };
+  const beanGeo = displace(new T.SphereGeometry(0.5, 28, 18), (p) => {
+    // roasted bean: oval, flat on the underside with the centre cut, domed on top
+    p.z *= 0.78; p.y *= p.y > 0 ? 0.55 : 0.28;
+    const groove = Math.exp(-((p.z / 0.03) ** 2)) * (p.y < 0 ? 1 : 0) * (1 - (p.x / 0.5) ** 2);
+    p.y += groove * 0.06 + Math.sin(p.x * 9) * 0.006;
   });
-  const qrEye = new V3(), bM = new T.Matrix4(), bQ = new T.Quaternion(), bS = new V3(), bP = new V3(), bE = new T.Euler(), bLook = new T.Matrix4(), bUp = new V3(0, 1, 0), bTmp = new V3();
-  const qrFlat = new T.Quaternion(), qrFace = new T.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), bQ2 = new T.Quaternion();
-  function updateBeans(k, eye, time) {
-    // k: 0 = scattered and hidden, 1 = assembled; eye: the camera position the code is aligned to
-    beans.visible = k > 0.001;
-    if (!beans.visible) return;
-    beanData.forEach((b, i) => {
-      const a = clamp((k * 1.45 - b.delay) / 1, 0, 1), e = a * a * (3 - 2 * a);
-      // along its own ray the bean can drift without breaking the code
-      const t = b.onStone ? 1 : clamp(b.t + Math.sin(time * 0.6 + b.ph) * 0.035, 0.3, 0.97);
-      bTmp.copy(b.P).sub(eye).multiplyScalar(t).add(eye);
-      bP.copy(b.from).lerp(bTmp, e);
-      // orientation: lying flat on the stone, or turned to face the viewpoint so it covers its module
-      if (b.onStone) bQ.copy(qrFlat); else { bLook.lookAt(eye, bTmp, bUp); bQ.setFromRotationMatrix(bLook).multiply(qrFace); } // local +y (the domed side) -> viewpoint
-      bE.set(b.spin.x * (1 - e), b.roll + b.spin.y * (1 - e), b.spin.z * (1 - e)); bQ.multiply(bQ2.setFromEuler(bE));
-      // a little larger than the module (overlapping neighbours) so dark areas close up for the scanner
-      const sc = QR_M * t * b.sz;
-      bS.set(sc * 1.35, sc * 1.25, sc * 1.45);
-      bM.compose(bP, bQ, bS); beans.setMatrixAt(i, bM);
+  const beanMat = phys({ color: '#2a170c', roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.15, normalMap: peelN, normalScale: new T.Vector2(0.15, 0.15) });
+  // the tipped-over bag lies just beyond the code's quiet zone, its mouth towards the spill
+  const farX = Math.min(...qzCorners.map((p) => p.x));
+  const bagX = farX - 0.1, bagZ = 0.1; // at the front edge, clear of the basil
+  {
+    const kraft = surface(256, 256, (u, v) => { const n = fbm(u, v, 30, 30, 3), fib = vn(u * 200, v * 30, 200, 30); return { c: [0.62 + 0.06 * n, 0.47 + 0.05 * n, 0.32 + 0.04 * n], h: fib * 0.4 + n * 0.3, r: 0.85 }; });
+    const bag = new T.Group(); bag.position.set(bagX, QR_TOP, bagZ); bag.rotation.y = 0.22; scene.add(bag);
+    const lab = label(256, 256, (c, w, h) => {
+      c.drawImage(kraft.col, 0, 0, w, h);
+      c.fillStyle = '#f3ecdc'; c.fillRect(w * 0.16, h * 0.2, w * 0.68, h * 0.6);
+      c.strokeStyle = '#3a2214'; c.lineWidth = 3; c.strokeRect(w * 0.16 + 6, h * 0.2 + 6, w * 0.68 - 12, h * 0.6 - 12);
+      c.fillStyle = '#3a2214'; c.textAlign = 'center'; c.font = `800 38px ${FONT}`; c.fillText('Kaffee', w / 2, h * 0.43);
+      c.font = `500 18px ${FONT}`; c.fillText('ganze Bohnen', w / 2, h * 0.53); c.fillText('Röstung mittel', w / 2, h * 0.62); c.font = `700 18px ${FONT}`; c.fillText('500 g', w / 2, h * 0.73);
     });
-    beans.instanceMatrix.needsUpdate = true;
+    const kraftM = std('#ffffff', 0.85, 0, { map: tx(kraft.col, { srgb: true }), roughnessMap: tx(kraft.rough), normalMap: tx(normalCanvas(kraft.H, 256, 256, 2)), normalScale: new T.Vector2(0.4, 0.4) });
+    const labM = std('#ffffff', 0.8, 0, { map: lab, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) });
+    // lying on its side: 16 cm long (x), 5.5 cm high, 9 cm wide; label on the face looking up
+    const body = displace(new T.BoxGeometry(0.16, 0.052, 0.09, 24, 6, 12), (p) => { const k = 1 + 0.06 * Math.sin(p.x * 60) * Math.cos(p.z * 40); p.y *= k; if (p.x > 0.06) { const t2 = (p.x - 0.06) / 0.02; p.y *= 1 - t2 * 0.25; } });
+    mk(body, [kraftM, kraftM, labM, kraftM, kraftM, kraftM], 0, 0.026, 0, bag);
+    mk(new T.PlaneGeometry(0.084, 0.036).rotateY(Math.PI / 2), std('#120a05', 1), 0.0805, 0.026, 0, bag, false); // the dark open mouth
+    mk(RB(0.02, 0.003, 0.094, 0.001), kraftM, 0.083, 0.054, 0, bag).rotation.z = -0.5; // folded-back flap
   }
+  // the code's beans: one per dark module, lying flat, sized to cover the module from the viewpoint
+  const qrCells = []; qr.forEach((row, r) => row.forEach((d, c) => { if (d) qrCells.push([r, c]); }));
+  const decoys = [];
+  for (let tries = 0; decoys.length < 170 && tries < 20000; tries++) {
+    // loose beans: most spilled out of the bag's mouth, some further away; never inside the code's quiet zone
+    const near = decoys.length < 110, a = rand() * 6.28, rr = near ? Math.abs((rand() + rand() + rand() - 1.5) * 0.14) : rand() * 0.5;
+    const P = new V3(bagX + 0.1 + Math.cos(a) * rr * (near ? 1.2 : 1), QR_TOP, bagZ + Math.sin(a) * rr * (near ? 0.8 : 1));
+    if (P.x < 1.2 || P.x > 3.0 || P.z < -0.4 || P.z > 0.2) continue;
+    if (P.distanceTo(new V3(1.05, QR_TOP, -0.05)) < 0.17) continue; // the fruit bowl
+    const [U, V] = toView(P);
+    if (Math.abs(U) < QZ + 0.004 && Math.abs(V) < QZ + 0.004) continue;
+    if (P.distanceTo(new V3(1.25, QR_TOP, -0.26)) < 0.12) continue; // the basil pot
+    decoys.push(P);
+  }
+  const beans = new T.InstancedMesh(beanGeo, beanMat, qrCells.length * 8 + decoys.length); // upper bound; count set below
+  beans.castShadow = true; beans.receiveShadow = true;
+  {
+    const M = new T.Matrix4(), Q = new T.Quaternion(), S = new V3(), E = new T.Euler(), h0 = new V3(), h1 = new V3(), w0 = new V3(), w1 = new V3();
+    // real-sized beans (about 1.2 cm). Seen from the low viewpoint a bean shrinks with distance and shows mostly its
+    // edge, so each dark module gets as many as it needs to look filled: one or two in front, up to six at the
+    // far end, side by side and one behind the other. From anywhere else it is a spill that thickens towards the back.
+    const BS = 0.012;
+    let bi = 0;
+    qrCells.forEach(([r, c]) => {
+      const U = (c + 0.5 - QN / 2) * QR_MV, V = (QN / 2 - r - 0.5) * QR_MV;
+      const P0 = onTowel(U, V);
+      onTowel(U - QR_MV / 2, V, w0); onTowel(U + QR_MV / 2, V, w1); onTowel(U, V - QR_MV / 2, h0); onTowel(U, V + QR_MV / 2, h1);
+      const wide = w0.distanceTo(w1), deep = h0.distanceTo(h1), along = h1.sub(h0).normalize(), across = w1.sub(w0).normalize();
+      const dist = P0.distanceTo(QR_EYE), f = dist / QR_D, sinEl = (QR_EYE.y - QR_TOP) / dist, cosEl = Math.sqrt(1 - sinEl * sinEl);
+      const nW = Math.max(1, Math.ceil((1.15 * QR_MV * f) / (0.78 * BS))), nH = Math.max(1, Math.ceil((1.15 * QR_MV * f) / ((BS * sinEl + 0.415 * BS * cosEl) * 0.85)));
+      for (let a = 0; a < nW; a++) for (let b = 0; b < nH; b++) {
+        const sc = BS * (0.9 + rand() * 0.2);
+        const P = P0.clone().addScaledVector(across, ((a + 0.5) / nW - 0.5) * wide + (rand() - 0.5) * 0.15 * wide / nW).addScaledVector(along, ((b + 0.5) / nH - 0.5) * deep + (rand() - 0.5) * 0.7 * deep / nH);
+        E.set((rand() - 0.5) * 0.14, Math.atan2(-along.z, along.x) + (rand() - 0.5) * 1.1, (rand() - 0.5) * 0.14);
+        Q.setFromEuler(E); S.set(sc, sc, sc); P.y = QR_TOP + 0.14 * sc;
+        M.compose(P, Q, S); beans.setMatrixAt(bi++, M);
+      }
+    });
+    decoys.forEach((P) => {
+      const sc = 0.0125 * (0.9 + rand() * 0.2), flip = rand() < 0.3;
+      E.set(flip ? Math.PI : (rand() - 0.5) * 0.2, rand() * 6.28, (rand() - 0.5) * 0.2); Q.setFromEuler(E); S.set(sc, sc, sc);
+      P.y = QR_TOP + (flip ? 0.275 : 0.14) * sc; M.compose(P, Q, S); beans.setMatrixAt(bi++, M);
+    });
+    beans.count = bi; beans.instanceMatrix.needsUpdate = true;
+  }
+
+  beans.frustumCulled = false;
+  scene.add(beans);
 
   // ------------------------------------------------------------------ camera pipeline: HDR, bloom, depth of field, grade
   const samples = R.capabilities.isWebGL2 ? 4 : 0;
@@ -2071,6 +2115,13 @@ window.FrugioWorld = function (ctx) {
     const right = gRight.set(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
     goal.pos.copy(f).addScaledVector(dir, d);
     goal.tgt.copy(f);
+    if (v.qr) {
+      // the bean code reads from exactly one point; only where the camera looks (not where it stands) may vary
+      const dq = QR_EYE.distanceTo(QR_C);
+      goal.pos.copy(QR_EYE); goal.tgt.copy(QR_C);
+      if (portrait) goal.tgt.y -= 0.26 * dq; else goal.tgt.addScaledVector(qrR, -v.shift * dq);
+      return { portrait, focus: dq };
+    }
     if (portrait) goal.tgt.y -= 0.26 * d; else goal.tgt.addScaledVector(right, -v.shift * d);
     return { portrait, focus: d };
   }
@@ -2151,15 +2202,13 @@ window.FrugioWorld = function (ctx) {
     if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); }
     // the bean code only reads from one exact point: no breathing or pointer parallax while it is shown
     C.qr = damp(C.qr || 0, v.qr || 0, SNAP ? 50 : 1.1, dt);
-    if (v.qr) qrEye.copy(goal.pos);
     const still = 1 - clamp(C.qr * 1.5, 0, 1);
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
     cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
-    updateBeans(C.qr, qrEye, elapsed);
     bloom.enabled = C.qr < 0.3; grade.uniforms.uExp.value = 1 - 0.22 * C.qr; // the glow of the lit towel would grey out the beans
     lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr); winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr); // no haze over the code
-    aogi.enabled = aoTier && C.qr < 0.3; // the occlusion pass does not see the floating beans and would light them like the towel
+    aogi.enabled = aoTier && C.qr < 0.3; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
     grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
     cam.lookAt(C.tgt);
