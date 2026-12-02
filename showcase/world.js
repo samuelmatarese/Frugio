@@ -1684,7 +1684,7 @@ window.FrugioWorld = function (ctx) {
     p.y += groove * 0.06 + Math.sin(p.x * 9) * 0.006;
   });
   const beanMat = phys({ color: '#2a170c', roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.3, normalMap: peelN, normalScale: new T.Vector2(0.15, 0.15) });
-  const BAG = new V3(2.62, 0.92, 0.06);
+  const BAG = new V3(2.12, 0.92, 0.1); // in front of the espresso machine
   {
     const kraft = surface(256, 256, (u, v) => { const n = fbm(u, v, 30, 30, 3), fib = vn(u * 200, v * 30, 200, 30); return { c: [0.62 + 0.06 * n, 0.47 + 0.05 * n, 0.32 + 0.04 * n], h: fib * 0.4 + n * 0.3, r: 0.85 }; });
     const bag = new T.Group(); bag.position.copy(BAG); bag.rotation.y = 2.6; scene.add(bag);
@@ -1709,6 +1709,59 @@ window.FrugioWorld = function (ctx) {
     const P = new V3(mouth.x + Math.cos(a) * rr - 0.04, 0.92, mouth.z + Math.sin(a) * rr * 0.7 + 0.02);
     if (P.z > 0.2 || P.z < -0.4 || P.x > 3.0) continue;
     beanSpill.push(P);
+  }
+  // an espresso machine in the right corner of the worktop (the coffee bag and the spilled beans belong to it):
+  // brushed steel body, black details, pressure gauge, group head with the portafilter, drip tray with a cup,
+  // steam wand, two cups upside down on the warmer, and its cable running along the wall to the socket
+  {
+    const cm = new T.Group(); cm.position.set(2.42, 0.92, -0.25); cm.rotation.y = -0.1; scene.add(cm);
+    const steel = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.85 }); // brushed stainless: darker than white, clearly metal
+    const black = std('#151515', 0.45, 0.1), blackMatte = std('#1b1b1b', 0.8);
+    const porcelain = phys({ color: '#f4f1ea', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.1 });
+    const W = 0.26, H = 0.33, Dp = 0.3;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => mk(new T.CylinderGeometry(0.01, 0.012, 0.012, 16), blackMatte, sx * (W / 2 - 0.025), 0.006, sz * (Dp / 2 - 0.03), cm));
+    mk(RB(W, H, Dp, 0.018, 4), steel, 0, 0.012 + H / 2, 0, cm);
+    mk(RB(W - 0.02, 0.012, Dp - 0.02, 0.005), blackMatte, 0, 0.012 + H + 0.004, 0, cm); // cup warmer plate
+    // warmer rail
+    const rail = new T.CatmullRomCurve3([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => new V3(x * (W / 2 - 0.012), 0.012 + H + 0.03, z * (Dp / 2 - 0.012))), true);
+    mk(new T.TubeGeometry(rail, 64, 0.0035, 8, true), steel, 0, 0, 0, cm);
+    // front panel: gauge and two buttons
+    const gauge = draw(256, 256, (c, w, h) => {
+      c.fillStyle = '#f7f5ef'; c.beginPath(); c.arc(w / 2, h / 2, w / 2, 0, 7); c.fill();
+      c.strokeStyle = '#1c1c1c'; c.lineWidth = 3;
+      for (let i = 0; i <= 16; i++) { const a = Math.PI * (0.75 + 1.5 * i / 16), r1 = w * 0.42, r2 = i % 4 ? w * 0.38 : w * 0.34; c.beginPath(); c.moveTo(w / 2 + Math.cos(a) * r1, h / 2 + Math.sin(a) * r1); c.lineTo(w / 2 + Math.cos(a) * r2, h / 2 + Math.sin(a) * r2); c.stroke(); }
+      c.fillStyle = '#3f8a5c'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.42, Math.PI * (0.75 + 1.5 * 8 / 16), Math.PI * (0.75 + 1.5 * 11 / 16)); c.arc(w / 2, h / 2, w * 0.38, Math.PI * (0.75 + 1.5 * 11 / 16), Math.PI * (0.75 + 1.5 * 8 / 16), true); c.fill();
+      c.fillStyle = '#1c1c1c'; c.textAlign = 'center'; c.font = `700 26px ${FONT}`; c.fillText('bar', w / 2, h * 0.72);
+      const a = Math.PI * (0.75 + 1.5 * 9 / 16); c.strokeStyle = '#b3261e'; c.lineWidth = 5; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + Math.cos(a) * w * 0.36, h / 2 + Math.sin(a) * w * 0.36); c.stroke();
+      c.fillStyle = '#1c1c1c'; c.beginPath(); c.arc(w / 2, h / 2, 9, 0, 7); c.fill();
+    }, { srgb: true });
+    const gz = Dp / 2 + 0.0015;
+    mk(new T.CircleGeometry(0.024, 40), std('#ffffff', 0.15, 0, { map: gauge }), -0.065, 0.27, gz + 0.002, cm, false);
+    mk(new T.TorusGeometry(0.025, 0.003, 10, 40), steel, -0.065, 0.27, gz + 0.002, cm);
+    [0.045, 0.085].forEach((x, i) => { const b = mk(new T.CylinderGeometry(0.009, 0.009, 0.008, 24), i ? black : std('#2e6b46', 0.4), x, 0.27, gz + 0.004, cm); b.rotation.x = Math.PI / 2; });
+    // group head and portafilter
+    mk(new T.CylinderGeometry(0.036, 0.036, 0.03, 40), steel, 0, 0.21, gz + 0.03, cm);
+    mk(new T.CylinderGeometry(0.031, 0.027, 0.03, 40), steel, 0, 0.183, gz + 0.03, cm);
+    const handle = mk(new T.CapsuleGeometry(0.011, 0.1, 8, 16), black, 0.03, 0.18, gz + 0.1, cm); handle.rotation.set(Math.PI / 2 - 0.12, 0, -0.35);
+    [-0.012, 0.012].forEach((x) => mk(new T.CylinderGeometry(0.003, 0.003, 0.012, 10), steel, x, 0.162, gz + 0.03, cm)); // spouts
+    // drip tray with grille, and an espresso cup on it
+    mk(RB(W - 0.02, 0.022, 0.11, 0.006), steel, 0, 0.023, gz + 0.045, cm);
+    for (let i = 0; i < 9; i++) mk(new T.BoxGeometry(W - 0.04, 0.002, 0.004), blackMatte, 0, 0.035, gz + 0.005 + i * 0.011, cm, false);
+    const cupProf = smooth([[0, 0], [0.02, 0], [0.026, 0.01], [0.029, 0.045], [0.031, 0.05], [0.028, 0.05], [0.026, 0.012], [0, 0.008]], 24);
+    const cup = (x, y, z, flip) => { const g2 = new T.Group(); g2.position.set(x, y, z); if (flip) g2.rotation.x = Math.PI; cm.add(g2); mk(lathe(cupProf, 40), porcelain, 0, 0, 0, g2); const hd = mk(new T.TorusGeometry(0.011, 0.003, 8, 24, Math.PI * 1.3), porcelain, 0.032, 0.028, 0, g2); hd.rotation.z = -Math.PI * 0.65; return g2; };
+    cup(0, 0.036, gz + 0.03, false);
+    mk(new T.CircleGeometry(0.024, 32), std('#2a160b', 0.3), 0, 0.036 + 0.04, gz + 0.03, cm, false).rotation.x = -Math.PI / 2; // espresso with crema
+    cup(-0.05, 0.012 + H + 0.06, -0.03, true); cup(0.05, 0.012 + H + 0.06, 0.04, true);
+    // steam wand on the right
+    const wand = new T.CatmullRomCurve3([new V3(W / 2 + 0.004, 0.27, 0.06), new V3(W / 2 + 0.03, 0.26, 0.09), new V3(W / 2 + 0.035, 0.16, 0.12), new V3(W / 2 + 0.03, 0.09, 0.14)]);
+    mk(new T.TubeGeometry(wand, 32, 0.004, 10, false), steel, 0, 0, 0, cm);
+    mk(new T.CylinderGeometry(0.012, 0.012, 0.02, 24), black, W / 2 + 0.006, 0.3, 0.06, cm).rotation.z = Math.PI / 2;
+    // water tank at the back
+    mk(RB(W - 0.06, H - 0.06, 0.05, 0.008), glassMat({ color: '#e6f2f5', thickness: 0.01 }), 0, 0.012 + H / 2, -Dp / 2 - 0.022, cm, false);
+    // the cable: out of the back, along the wall to the socket, plug in
+    const cable = new T.CatmullRomCurve3([new V3(2.3, 0.935, -0.39), new V3(2.22, 0.927, -0.403), new V3(2.12, 0.93, -0.406), new V3(2.07, 0.965, -0.407), new V3(2.05, 1.005, -0.405)]);
+    mk(new T.TubeGeometry(cable, 64, 0.003, 8, false), black, 0, 0, 0, scene);
+    mk(RB(0.026, 0.034, 0.02, 0.005), std('#ececea', 0.5), 2.05, 1.025, -0.396, scene); // plug in the socket
   }
   const beans = new T.InstancedMesh(beanGeo, beanMat, beanSpill.length);
   {
