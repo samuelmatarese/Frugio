@@ -401,7 +401,7 @@
     $('#sleft').textContent = PRODUCTS.filter((p) => !p.out).length;
     if (d !== timeUI.last) { timeUI.last = d; notify(); }
   }
-  let notifT = 0;
+  let notifT = 0, notifIn = 0;
   function notify() {
     if (S.ch !== 7) return;
     const today = PRODUCTS.filter((p) => !p.out && left(p) === 0), tom = PRODUCTS.filter((p) => !p.out && left(p) === 1);
@@ -409,15 +409,17 @@
     const parts = [];
     if (today.length) parts.push(`Heute: ${today.map((p) => p.name).join(', ')}`);
     if (tom.length) parts.push(`Morgen: ${tom.map((p) => p.name).join(', ')}`);
-    $('#notift').textContent = parts.join('. ') + '.';
-    const n = $('#notif'); n.classList.add('show');
-    clearTimeout(notifT); notifT = setTimeout(() => n.classList.remove('show'), 3400);
+    const text = parts.join('. ') + '.', n = $('#notif');
+    // every new reminder drops in from the top, like the first one: a visible one slides out quickly first
+    clearTimeout(notifT); clearTimeout(notifIn);
+    const show = () => { $('#notift').textContent = text; n.classList.remove('out'); void n.offsetWidth; n.classList.add('show'); notifT = setTimeout(() => n.classList.remove('show'), 3400); };
+    if (n.classList.contains('show')) { n.classList.add('out'); n.classList.remove('show'); notifIn = setTimeout(show, 240); } else show();
   }
   tr.addEventListener('input', () => { S.day = +tr.value; S.playing = false; playIcon(); timeUI(); });
   const playIcon = () => ($('#tplayi').innerHTML = S.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>');
   $('#tplay').onclick = () => { if (S.day >= 10) S.day = 0; S.playing = !S.playing; playIcon(); };
   function resetTime() { S.day = 0; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -1; playIcon(); }
-  HOOKS.zeit = { enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); $('#notif').classList.remove('show'); } };
+  HOOKS.zeit = { enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
   const SCREENS = [['home', 'Home', 'Bald verbrauchen, mit Austragen direkt in der Liste.'], ['fridge', 'Kühlschrank', 'Nach Lagerort und Fächern geordnet. Nr. 14'], ['review', 'Prüfen', 'Heikles zuoberst, Schätzungen markiert.'], ['voice', 'Sprechen', 'Ein Gespräch statt ein Formular.'], ['recipes', 'Rezepte', 'Was gerettet wird, steht auf dem Bild.']];
