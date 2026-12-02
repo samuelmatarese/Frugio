@@ -296,7 +296,7 @@
     $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${esc(w)}</span>`).join(' ');
     $('#vmap').innerHTML = VMAP.map(([q, n, m]) => `<div class="mp"><q>${esc(q)}</q><span class="ar">→</span><div><b>${esc(n)}</b><span>${esc(m)}</span></div></div>`).join('') + '<p class="small" style="margin:4px 2px 0">«poschtet» heisst «eingekauft». Gelernt hat das niemand von Hand, das Sprachmodell kennt es.</p>';
   }
-  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => { w.classList.remove('said', 'ent', 'crit'); w.style.setProperty('--p', 0); w.style.setProperty('--a', 0); w._p = w._a = undefined; }); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
+  function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => { w.classList.remove('said', 'ent', 'crit'); w.style.setProperty('--p', 0); w.style.setProperty('--a', 0); w.classList.remove('on'); w._p = w._a = w._on = undefined; }); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
   function voiceLoop(now) {
     if (S.ch !== 4) return;
     const t = (now - voice.t0) / 1000;
@@ -305,12 +305,14 @@
     // lyrics-style karaoke: each word fills from left to right while it is spoken; the current one grows a little,
     // lifts and glows, then settles fully lit
     voice.times.forEach(([a, b], i) => {
-      const p = S.step >= 1 ? 1 : Math.min(1, Math.max(0, (t - a) / (b - a))), on = t >= a && t < b ? 1 : 0;
+      const p = S.step >= 1 ? 1 : Math.min(1, Math.max(0, (t - a) / (b - a))), on = t >= a && t < b;
       if (on) active = i;
       if (t >= a) words[i].classList.add('said');
-      const w = words[i], ps = p.toFixed(3);
+      // the spoken word grows and glows with its own progress (eased), then relaxes back once the next one starts
+      const w = words[i], ps = p.toFixed(3), as = on ? (1 - (1 - p) * (1 - p)).toFixed(3) : '0';
       if (w._p !== ps) { w._p = ps; w.style.setProperty('--p', ps); }
-      if (w._a !== on) { w._a = on; w.style.setProperty('--a', on); }
+      if (w._a !== as) { w._a = as; w.style.setProperty('--a', as); }
+      if (w._on !== on) { w._on = on; w.classList.toggle('on', on); }
     });
     if (S.step >= 1 || t > voice.end + 0.4) words.forEach((w) => { if (w.dataset.e === 'c' || w.dataset.e === 'n') w.classList.add('ent', ...(w.dataset.e === 'c' ? ['crit'] : [])); });
     drawWave(t, active >= 0 ? active : null);

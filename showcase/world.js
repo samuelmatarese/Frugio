@@ -2703,6 +2703,10 @@ window.FrugioWorld = function (ctx) {
     cam.position.set(0.2, 1.3, 3.2); cam.lookAt(-0.2, 1.0, 0.4); cam.updateMatrixWorld();
     scene.updateMatrixWorld(); bokeh.enabled = true; markAllShadows(); refl.update(); markAllShadows();
     composer.render(0.016);
+    // the door-closed light setup (the fridge's area light off) through the whole pipeline once
+    if (area) { const av = area.visible; area.visible = false; markAllShadows(); composer.render(0.016); area.visible = av; }
+    // the rest refinement's own shaders (averaging and copy), otherwise compiled the first time the image stands still
+    acc.n = 0; accumulate(); acc.n = 0; cam.clearViewOffset();
     // choose the quality level: time full frames of this heavy view (everything visible) and step down until it fits
     if (Q.auto && !SNAP) {
       let stored = null; try { stored = localStorage.getItem('frugio-quality:' + gpuName); } catch (e) { /* storage blocked */ }
