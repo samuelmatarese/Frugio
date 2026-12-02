@@ -2200,7 +2200,7 @@ window.FrugioWorld = function (ctx) {
   // its angle (its visibility is baked) and changes colour and strength: blue moonlight, orange at dawn and dusk,
   // white daylight. The sky fill rises, the ceiling lamp is switched off by day, the exposure comes down a bit.
   const NIGHT_WIN = new T.Color('#9fb6ff'), DAY_WIN = new T.Color('#fff3e0'), DUSK_WIN = new T.Color('#ffa766');
-  const HEMI_NIGHT = new T.Color('#9fb8aa'), HEMI_DAY = new T.Color('#dbe6ee');
+  const HEMI_NIGHT = new T.Color('#9fb8aa'), HEMI_DAY = new T.Color('#dbe6ee'), DAY_SKY = +((/[?&]sky=([\d.]+)/.exec(location.search) || [])[1] || 11); // ?sky= to tune
   const KEY_BASE = { c: key.color.clone(), i: key.intensity }, MOON_I = moon.intensity;
   const daylight = { k: 0, applied: -1, baking: false, win: new T.Color(), winI: MOON_I, lamp: 1 };
   // ASSUMPTION: a Swiss late-November day: sunrise about 7:30, sunset about 16:50
@@ -2213,10 +2213,10 @@ window.FrugioWorld = function (ctx) {
     moon.color.copy(daylight.win); moon.intensity = daylight.winI;
     winB.color.copy(daylight.win); winB.intensity = winB.userData.full * daylight.winI / MOON_I;
     winBeam.material.uniforms.color.value.copy(daylight.win);
-    hemi.color.copy(HEMI_NIGHT).lerp(HEMI_DAY, k); hemi.intensity = 0.16 + 0.4 * k;
+    hemi.color.copy(HEMI_NIGHT).lerp(HEMI_DAY, k); hemi.intensity = 0.16 + 0.35 * k;
     key.color.copy(KEY_BASE.c); key.intensity = KEY_BASE.i * lamp;
     lampB.intensity = lampB.userData.full * lamp; greenB.intensity = greenB.userData.full * (0.35 + 0.65 * lamp);
-    if (bakeInfo) { bakeU.keyCol.value.copy(KEY_BASE.c).multiplyScalar(KEY_BASE.i * lamp); bakeU.moonCol.value.copy(daylight.win).multiplyScalar(daylight.winI); }
+    if (bakeInfo) { bakeU.keyCol.value.copy(KEY_BASE.c).multiplyScalar(KEY_BASE.i * lamp); bakeU.moonCol.value.copy(daylight.win).multiplyScalar(daylight.winI); bakeU.sky.value.copy(HEMI_DAY).multiplyScalar(DAY_SKY * k); }
   }
 
 
@@ -2235,6 +2235,7 @@ window.FrugioWorld = function (ctx) {
   const bakeU = {
     door: { value: 0 }, n: { value: new V3(1, 1, 1) },
     keyPos: { value: new V3() }, keyCol: { value: new T.Color() }, moonDir: { value: new V3() }, moonCol: { value: new T.Color() },
+    sky: { value: new T.Color(0, 0, 0) }, // daylight in the room (time chapter), on top of the baked light
   };
   const bakeMode = { mask: { value: new T.Vector4() }, scalar: { value: 0 } };
   const bakeVert = (sh, s) => {
@@ -2256,17 +2257,17 @@ window.FrugioWorld = function (ctx) {
       if (prev) prev(sh, r);
       bakeVert(sh, s);
       Object.assign(sh.uniforms, { bakeA: { value: s.A.texture }, bakeB: { value: s.B.texture }, bakeC: { value: s.C.texture },
-        bakeDoor: bakeU.door, bakeN: bakeU.n, bakeKeyPos: bakeU.keyPos, bakeKeyCol: bakeU.keyCol, bakeMoonDir: bakeU.moonDir, bakeMoonCol: bakeU.moonCol });
+        bakeDoor: bakeU.door, bakeN: bakeU.n, bakeKeyPos: bakeU.keyPos, bakeKeyCol: bakeU.keyCol, bakeMoonDir: bakeU.moonDir, bakeMoonCol: bakeU.moonCol, bakeSky: bakeU.sky });
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform sampler2D bakeA; uniform sampler2D bakeB; uniform sampler2D bakeC; uniform float bakeDoor; uniform vec3 bakeN;
-          uniform vec3 bakeKeyPos; uniform vec3 bakeKeyCol; uniform vec3 bakeMoonDir; uniform vec3 bakeMoonCol; varying vec2 vBakeUv;`)
+          uniform vec3 bakeKeyPos; uniform vec3 bakeKeyCol; uniform vec3 bakeMoonDir; uniform vec3 bakeMoonCol; uniform vec3 bakeSky; varying vec2 vBakeUv;`)
         .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n#undef RE_Direct\n#undef RE_Direct_RectArea')
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
           {
             vec4 bA = texture2D(bakeA, vBakeUv), bB = texture2D(bakeB, vBakeUv);
             float mO = texture2D(bakeC, vBakeUv).r;
-            irradiance += (bA.rgb + bB.rgb * bakeDoor) * PI;
+            irradiance += (bA.rgb + bB.rgb * bakeDoor) * PI + bakeSky;
             directLight.visible = true;
             directLight.direction = normalize((viewMatrix * vec4(bakeKeyPos, 1.0)).xyz - geometry.position);
             directLight.color = bakeKeyCol * (bA.a * bakeN.x);
@@ -2518,7 +2519,7 @@ window.FrugioWorld = function (ctx) {
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
     cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
-    bloom.enabled = C.qr < 0.3 && dbg.bloom; grade.uniforms.uExp.value = (1 - 0.22 * C.qr) * (1 - 0.18 * daylight.k); // the glow of the lit towel would grey out the beans
+    bloom.enabled = C.qr < 0.3 && dbg.bloom; grade.uniforms.uExp.value = (1 - 0.22 * C.qr) * (1 - 0.15 * daylight.k); // the glow of the lit towel would grey out the beans
     lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr) * daylight.lamp; winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr) * (1 - 0.6 * daylight.k); // haze shows in a dark room, hardly by day // no haze over the code
     aogi.enabled = aoTier && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
