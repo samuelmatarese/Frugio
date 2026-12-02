@@ -87,9 +87,9 @@
       notes: 'Ehrlich bleiben: vieles läuft mit Mock. Phase S bindet Supabase und die echte KI an, danach Testlauf (Phase 7).' },
     { id: 'ende', title: 'Ende', views: [
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 }),
-        // looking down onto the worktop: from exactly here the floating coffee beans line up into a QR code
-        fr({ f: [0.7, 0.925, -0.1], d: 1.22, yaw: 0, pitch: 0.92, shift: 0.2, door: 0, qr: 1, dof: 0, scrim: 0.6 })],
-      notes: 'Danke. Im zweiten Schritt fliegen Kaffeebohnen zusammen: von genau diesem Blickwinkel aus sind sie ein QR-Code zum Web-Prototyp (Mock-Daten). Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
+        // the fridge opens and the camera finds the one point from which the mosaic mirrors its light: the glossy tiles form a QR code
+        fr({ f: [0.77, 1.235, -0.42], d: 1.6, yaw: 0, pitch: 0, shift: 0.22, door: 1, qr: 1, dof: 0, scrim: 0.6 })],
+      notes: 'Danke. Im zweiten Schritt öffnet sich der Kühlschrank: Das Mosaik hinter der Arbeitsplatte hat glänzende und matte Kacheln in derselben Farbe. Nur von genau diesem Blickwinkel aus spiegeln die glänzenden das Kühlschranklicht und ergeben einen QR-Code zum Web-Prototyp (Mock-Daten). Er hing die ganze Zeit an der Wand. Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
   const view = () => CH[S.ch].views[Math.min(S.step, CH[S.ch].views.length - 1)];

@@ -343,18 +343,18 @@ window.FrugioWorld = function (ctx) {
   mk(new T.TorusGeometry(0.024, 0.0018, 8, 40), std('#e2ded4', 0.4), 0, 0, 0.006, sock);
 
   // fruit bowl (porcelain: gets the warm subsurface glow below, once that helper exists)
-  const fruitBowl = mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.05, 0.92, -0.05, scene);
-  contact(scene, 0.3, 0.3, 1.05, 0.922, -0.05, 0.55);
+  const fruitBowl = mk(lathe(smooth([[0, 0], [0.06, 0.002], [0.1, 0.02], [0.125, 0.06], [0.13, 0.08], [0.124, 0.082], [0.118, 0.06], [0.094, 0.024], [0.05, 0.012], [0, 0.012]], 30), 64), phys({ color: '#efe9dd', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.1, side: T.DoubleSide, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) }), 1.78, 0.92, -0.05, scene);
+  contact(scene, 0.3, 0.3, 1.78, 0.922, -0.05, 0.55);
 
   // basil plant under the lamp: curved stems, decussate leaf pairs with petioles, quilted veined leaves
   // and a translucency (subsurface) term so light glows through the blades
-  const plant = new T.Group(); plant.position.set(1.25, 0.92, -0.26); scene.add(plant);
+  const plant = new T.Group(); plant.position.set(2.22, 0.92, -0.26); scene.add(plant);
   const potM = std('#ffffff', 1, 0, Object.assign({}, terraSet, { normalScale: new T.Vector2(0.5, 0.5) }));
   mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]], 30), 64), potM, 0, 0, 0, plant);
   mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]], 16), 64), potM, 0, 0, 0, plant);
   const soil = surface(256, 256, (u, v) => { const cl = cells(u, v, 40), n = fbm(u, v, 12, 12, 3); const perl = cl.h > 0.9 && cl.d < 0.25; const grain = 1 - sstep(0.1, 0.45, cl.d); const k = 0.08 + 0.06 * n + 0.04 * grain; return { c: perl ? [0.82, 0.8, 0.74] : [k * 1.25, k * 0.95, k * 0.7], h: grain * 0.7 + n * 0.3 + (perl ? 0.6 : 0), r: perl ? 0.6 : 0.92 }; });
   mk(new T.CircleGeometry(0.0655, 48), std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) })), 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
-  contact(scene, 0.22, 0.22, 1.25, 0.922, -0.26, 0.6);
+  contact(scene, 0.22, 0.22, 2.22, 0.922, -0.26, 0.6);
 
   // ---- basil leaves: ovate, strongly domed blades with wavy margins, midrib and arching veins.
   // All leaves (and all stems) are merged into one mesh each; per-leaf age tints live in vertex colours.
@@ -1297,7 +1297,7 @@ window.FrugioWorld = function (ctx) {
   const steam = [];
   for (let i = 0; i < 12; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: mistTexEarly(), color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); scene.add(s); fx.push(s); steam.push({ s, ph: rand(), x: (rand() - 0.5) * 0.08, z: (rand() - 0.5) * 0.08 }); }
 
-  const bowlG = new T.Group(); bowlG.position.set(1.05, 0.932, -0.05); scene.add(bowlG);
+  const bowlG = new T.Group(); bowlG.position.set(1.78, 0.932, -0.05); scene.add(bowlG);
   B.apple(bowlG, 4, [[0.048, 0, 0.004, 0.25, 0], [-0.024, 0.042, 0.004, -0.2, 0.15], [-0.024, -0.042, 0.004, 0, -0.25], [0.004, 0, 0.06, 0.35, 0.3]]);
 
   // ------------------------------------------------------------------ atmosphere
@@ -1467,49 +1467,76 @@ window.FrugioWorld = function (ctx) {
     apply(best); drawFormat(best);
     return mod;
   }
-  // Hidden in plain sight: from the first slide, coffee beans lie spilled on a linen tea towel next to a tipped-over
-  // bag. Seen normally it is an irregular, stretched spill. The last chapter brings the camera down to one low point
-  // along the worktop; seen from exactly there, the stretched pattern foreshortens into a square, scannable QR code
-  // (the anamorphic trick of 3D street art). No bean moves. Every bean is placed where the sight line from that
-  // point through one module of the code meets the towel; seen almost edge-on, its height fills the rest of the module.
+  // Hidden in plain sight: the whole splashback behind the worktop is a mosaic of small tiles in the same green as the
+  // wall tiles, glossy and satin glazes mixed at random, as glaze batches vary. In one section near the fridge the mix
+  // is not random: it is a QR code (glossy = light module and quiet zone, satin = dark module). In normal light the
+  // section looks like the rest. The last chapter opens the fridge and brings the camera to the one point from which
+  // the splashback mirrors the lit fridge: only glossy tiles catch that reflection, and the code appears. The
+  // reflection is computed in the tile shader (where the mirrored ray meets the fridge opening): no extra pass.
   const QR_URL = 'https://samuelmatarese.github.io/Frugio/app/';
-  const QR_TOP = 0.92 + 0.005; // towel surface on the worktop
-  const QR_C = new V3(2.21, QR_TOP, -0.1), QR_MV = 0.0072, QR_ELEV = 0.349, QR_D = 1.0; // centre, module on the view plane, 20° above, distance
-  const QR_EYE = new V3(QR_C.x + Math.cos(QR_ELEV) * QR_D, QR_C.y + Math.sin(QR_ELEV) * QR_D, QR_C.z);
-  const qr = qrMatrix(QR_URL), QN = qr.length;
-  const qrF = QR_C.clone().sub(QR_EYE).normalize(), qrR = new V3().crossVectors(qrF, new V3(0, 1, 0)).normalize(), qrU = new V3().crossVectors(qrR, qrF);
-  const onTowel = (U, V, out = new V3()) => { // view-plane coordinates -> point on the towel along the sight line
-    const p = QR_C.clone().addScaledVector(qrR, U).addScaledVector(qrU, V), d = p.sub(QR_EYE).normalize();
-    return out.copy(QR_EYE).addScaledVector(d, (QR_TOP - QR_EYE.y) / d.y);
-  };
-  const toView = (P) => { const d = P.clone().sub(QR_EYE); const t = QR_C.clone().sub(QR_EYE).dot(qrF) / d.dot(qrF); const q = QR_EYE.clone().addScaledVector(d, t).sub(QR_C); return [q.dot(qrR), q.dot(qrU)]; };
-  const QZ = (QN / 2 + 4.5) * QR_MV; // half size of code + quiet zone on the view plane
-  const qzCorners = [[-QZ, -QZ], [QZ, -QZ], [QZ, QZ], [-QZ, QZ]].map(([U, V]) => onTowel(U, V));
-  const tx0 = Math.min(...qzCorners.map((p) => p.x)) - 0.06, tx1 = Math.max(...qzCorners.map((p) => p.x)) + 0.06;
-  const tz0 = Math.max(-0.405, Math.min(...qzCorners.map((p) => p.z)) - 0.06), tz1 = Math.min(0.215, Math.max(...qzCorners.map((p) => p.z)) + 0.06);
+  const qr = qrMatrix(QR_URL), QN = qr.length, QQ = QN + 8; // modules including the 4-module quiet zone on each side
+  const MOS = { x0: 0.41, y0: 0.922, h: 0.6, z: -0.4182 };
+  const TILE = MOS.h / QQ, MCOLS = Math.round((3.05 - MOS.x0) / TILE), MW = MCOLS * TILE, QC0 = 4; // code starts 4 tiles in
+  const QR_C = new V3(MOS.x0 + (QC0 + QQ / 2) * TILE, MOS.y0 + MOS.h / 2, MOS.z);
+  // what the splashback reflects: the fridge opening and the open door's lit inner side, roughly one bright rectangle
+  const SRC = { x0: -1.0, x1: 0.34, y0: 0.12, y1: 1.78, z: 0.36 };
+  const srcMirror = new V3((SRC.x0 + SRC.x1) / 2, (SRC.y0 + SRC.y1) / 2, 2 * MOS.z - SRC.z);
+  const QR_EYE = QR_C.clone().addScaledVector(QR_C.clone().sub(srcMirror).normalize(), 1.6);
+  const qrF = QR_C.clone().sub(QR_EYE).normalize(), qrR = new V3().crossVectors(qrF, new V3(0, 1, 0)).normalize();
   {
-    // a long linen tea towel: calm and light, so the code reads (the stone's chips would add noise)
-    const linen = surface(512, 512, (u, v) => {
-      const wx = Math.sin(u * 900 * Math.PI) * 0.5 + 0.5, wy = Math.sin(v * 460 * Math.PI) * 0.5 + 0.5, slub = fbm(u, v, 10, 40, 2);
-      const e = Math.min(u, 1 - u, v * 0.5, (1 - v) * 0.5), stripe = e > 0.014 && e < 0.022 ? 1 : 0; // woven red stripe near the hem
-      const k = 0.9 + 0.05 * slub - 0.035 * (wx * wy);
-      return { c: stripe ? [0.62, 0.16, 0.14] : [k, k * 0.975, k * 0.93], h: wx * 0.4 + wy * 0.4 + slub * 0.3 - (e < 0.006 ? 0.6 : 0), r: 0.92 };
+    const TS = 12, CW = MCOLS * TS, CH = QQ * TS;
+    const tileGloss = [...Array(MCOLS * QQ)].map((_, k) => {
+      const i = k % MCOLS, j = Math.floor(k / MCOLS), c = i - QC0 - 4, r = j - 4;
+      if (i >= QC0 && i < QC0 + QQ) return r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c];
+      return rand() < 0.55;
     });
-    mk(RB(tx1 - tx0, 0.005, tz1 - tz0, 0.002), std('#ffffff', 1, 0, Object.assign(pbr(linen, 1.2), { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.2 })), (tx0 + tx1) / 2, QR_TOP - 0.0025, (tz0 + tz1) / 2, scene, false);
+    const tileVar = [...Array(MCOLS * QQ)].map(() => [rand(), rand()]);
+    const col = mkCanvas(CW, CH), rough = mkCanvas(CW, CH), H = new Float32Array(CW * CH);
+    const ci = col.getContext('2d').createImageData(CW, CH), ri = rough.getContext('2d').createImageData(CW, CH);
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+      const i = Math.floor(x / TS), j = Math.floor(y / TS), fx = (x % TS) / TS, fy = (y % TS) / TS, k = y * CW + x;
+      const edge = Math.min(fx, 1 - fx, fy, 1 - fy), grout = edge < 0.008;
+      const [tone, n] = tileVar[j * MCOLS + i], gloss = tileGloss[j * MCOLS + i];
+      // the same greens as the wall tiles, tile by tile
+      const c = grout ? [0.055, 0.062, 0.058] : mix3([0.07, 0.15, 0.11], [0.12, 0.25, 0.19], 0.25 + 0.6 * tone);
+      ci.data[k * 4] = c[0] * 255; ci.data[k * 4 + 1] = c[1] * 255; ci.data[k * 4 + 2] = c[2] * 255; ci.data[k * 4 + 3] = 255;
+      const r = gloss ? 0.05 + 0.03 * n : 0.56 + 0.08 * n; // joints take the tile's finish, so filtering never darkens a glossy edge
+      ri.data[k * 4] = ri.data[k * 4 + 1] = ri.data[k * 4 + 2] = r * 255; ri.data[k * 4 + 3] = 255;
+      H[k] = grout ? 0.4 : Math.min(1, edge / 0.03) * 0.4 + 0.6;
+    }
+    col.getContext('2d').putImageData(ci, 0, 0); rough.getContext('2d').putImageData(ri, 0, 0);
+    const mosM = std('#ffffff', 1, 0, { map: tx(col, { srgb: true }), roughnessMap: tx(rough), normalMap: tx(normalCanvas(H, CW, CH, 3)), normalScale: new T.Vector2(0.12, 0.12), envMapIntensity: 0.35 });
+    [mosM.map, mosM.roughnessMap, mosM.normalMap].forEach((t2) => { t2.wrapS = t2.wrapT = T.ClampToEdgeWrapping; });
+    mosM.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { srcRect: { value: new T.Vector4(SRC.x0, SRC.y0, SRC.x1 - SRC.x0, SRC.y1 - SRC.y0) }, srcZ: { value: SRC.z }, srcCol: { value: new T.Color('#fff1dc').multiplyScalar(9) }, srcOn: bakeU.door });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMosW;').replace('#include <project_vertex>', '#include <project_vertex>\nvMosW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec4 srcRect; uniform float srcZ, srcOn; uniform vec3 srcCol; varying vec3 vMosW;')
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          if (srcOn > 0.001) {
+            // mirror the view ray off the tile and see whether it meets the lit fridge
+            vec3 nW = normalize(inverseTransformDirection(normal, viewMatrix)), vW = normalize(vMosW - cameraPosition), rW = reflect(vW, nW);
+            float t = (srcZ - vMosW.z) / rW.z; vec2 q = ((vMosW + rW * t).xy - srcRect.xy) / srcRect.zw;
+            float inside = step(0.0, t) * smoothstep(0.0, 0.05, q.x) * smoothstep(1.0, 0.95, q.x) * smoothstep(0.0, 0.04, q.y) * smoothstep(1.0, 0.96, q.y);
+            float gloss = smoothstep(0.5, 0.2, material.roughness); // glossy glaze vs satin: a threshold, robust to texture filtering
+            reflectedLight.indirectSpecular += srcCol * EnvironmentBRDF(geometry.normal, geometry.viewDir, material.specularColor, material.specularF90, material.roughness) * gloss * inside * srcOn;
+          }`);
+    };
+    mosM.customProgramCacheKey = () => 'mosaic-qr';
+    const mos = mk(new T.PlaneGeometry(MW, MOS.h), mosM, MOS.x0 + MW / 2, MOS.y0 + MOS.h / 2, MOS.z, scene, false);
+    mos.receiveShadow = true;
   }
-  const beanGeo = displace(new T.SphereGeometry(0.5, 28, 18), (p) => {
-    // roasted bean: oval, flat on the underside with the centre cut, domed on top
+  // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
+  const beanGeo = displace(new T.SphereGeometry(0.5, 20, 14), (p) => {
     p.z *= 0.78; p.y *= p.y > 0 ? 0.55 : 0.28;
     const groove = Math.exp(-((p.z / 0.03) ** 2)) * (p.y < 0 ? 1 : 0) * (1 - (p.x / 0.5) ** 2);
     p.y += groove * 0.06 + Math.sin(p.x * 9) * 0.006;
   });
-  const beanMat = phys({ color: '#2a170c', roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.15, normalMap: peelN, normalScale: new T.Vector2(0.15, 0.15) });
-  // the tipped-over bag lies just beyond the code's quiet zone, its mouth towards the spill
-  const farX = Math.min(...qzCorners.map((p) => p.x));
-  const bagX = farX - 0.1, bagZ = 0.1; // at the front edge, clear of the basil
+  const beanMat = phys({ color: '#2a170c', roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.3, normalMap: peelN, normalScale: new T.Vector2(0.15, 0.15) });
+  const BAG = new V3(2.62, 0.92, 0.06);
   {
     const kraft = surface(256, 256, (u, v) => { const n = fbm(u, v, 30, 30, 3), fib = vn(u * 200, v * 30, 200, 30); return { c: [0.62 + 0.06 * n, 0.47 + 0.05 * n, 0.32 + 0.04 * n], h: fib * 0.4 + n * 0.3, r: 0.85 }; });
-    const bag = new T.Group(); bag.position.set(bagX, QR_TOP, bagZ); bag.rotation.y = 0.22; scene.add(bag);
+    const bag = new T.Group(); bag.position.copy(BAG); bag.rotation.y = 2.6; scene.add(bag);
     const lab = label(256, 256, (c, w, h) => {
       c.drawImage(kraft.col, 0, 0, w, h);
       c.fillStyle = '#f3ecdc'; c.fillRect(w * 0.16, h * 0.2, w * 0.68, h * 0.6);
@@ -1519,85 +1546,75 @@ window.FrugioWorld = function (ctx) {
     });
     const kraftM = std('#ffffff', 0.85, 0, { map: tx(kraft.col, { srgb: true }), roughnessMap: tx(kraft.rough), normalMap: tx(normalCanvas(kraft.H, 256, 256, 2)), normalScale: new T.Vector2(0.4, 0.4) });
     const labM = std('#ffffff', 0.8, 0, { map: lab, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) });
-    // lying on its side: 16 cm long (x), 5.5 cm high, 9 cm wide; label on the face looking up
     const body = displace(new T.BoxGeometry(0.16, 0.052, 0.09, 24, 6, 12), (p) => { const k = 1 + 0.06 * Math.sin(p.x * 60) * Math.cos(p.z * 40); p.y *= k; if (p.x > 0.06) { const t2 = (p.x - 0.06) / 0.02; p.y *= 1 - t2 * 0.25; } });
     mk(body, [kraftM, kraftM, labM, kraftM, kraftM, kraftM], 0, 0.026, 0, bag);
-    mk(new T.PlaneGeometry(0.084, 0.036).rotateY(Math.PI / 2), std('#120a05', 1), 0.0805, 0.026, 0, bag, false); // the dark open mouth
-    mk(RB(0.02, 0.003, 0.094, 0.001), kraftM, 0.083, 0.054, 0, bag).rotation.z = -0.5; // folded-back flap
+    mk(new T.PlaneGeometry(0.084, 0.036).rotateY(Math.PI / 2), std('#120a05', 1), 0.0805, 0.026, 0, bag, false);
+    mk(RB(0.02, 0.003, 0.094, 0.001), kraftM, 0.083, 0.054, 0, bag).rotation.z = -0.5;
   }
-  // the code's beans: one per dark module, lying flat, sized to cover the module from the viewpoint
-  const qrCells = []; qr.forEach((row, r) => row.forEach((d, c) => { if (d) qrCells.push([r, c]); }));
-  const decoys = [];
-  for (let tries = 0; decoys.length < 170 && tries < 20000; tries++) {
-    // loose beans: most spilled out of the bag's mouth, some further away; never inside the code's quiet zone
-    const near = decoys.length < 110, a = rand() * 6.28, rr = near ? Math.abs((rand() + rand() + rand() - 1.5) * 0.14) : rand() * 0.5;
-    const P = new V3(bagX + 0.1 + Math.cos(a) * rr * (near ? 1.2 : 1), QR_TOP, bagZ + Math.sin(a) * rr * (near ? 0.8 : 1));
-    if (P.x < 1.2 || P.x > 3.0 || P.z < -0.4 || P.z > 0.2) continue;
-    if (P.distanceTo(new V3(1.05, QR_TOP, -0.05)) < 0.17) continue; // the fruit bowl
-    const [U, V] = toView(P);
-    if (Math.abs(U) < QZ + 0.004 && Math.abs(V) < QZ + 0.004) continue;
-    if (P.distanceTo(new V3(1.25, QR_TOP, -0.26)) < 0.12) continue; // the basil pot
-    decoys.push(P);
+  const beanSpill = [];
+  const mouth = new V3(0.1, 0, 0).applyAxisAngle(new V3(0, 1, 0), 2.6).add(BAG);
+  while (beanSpill.length < 46) {
+    const a = rand() * 6.28, rr = Math.abs((rand() + rand() - 1) * 0.12);
+    const P = new V3(mouth.x + Math.cos(a) * rr - 0.04, 0.92, mouth.z + Math.sin(a) * rr * 0.7 + 0.02);
+    if (P.z > 0.2 || P.z < -0.4 || P.x > 3.0) continue;
+    beanSpill.push(P);
   }
-  const beans = new T.InstancedMesh(beanGeo, beanMat, qrCells.length * 8 + decoys.length); // upper bound; count set below
-  beans.castShadow = true; beans.receiveShadow = true;
+  const beans = new T.InstancedMesh(beanGeo, beanMat, beanSpill.length);
   {
-    const M = new T.Matrix4(), Q = new T.Quaternion(), S = new V3(), E = new T.Euler(), h0 = new V3(), h1 = new V3(), w0 = new V3(), w1 = new V3();
-    // real-sized beans (about 1.2 cm). Seen from the low viewpoint a bean shrinks with distance and shows mostly its
-    // edge, so each dark module gets as many as it needs to look filled: one or two in front, up to six at the
-    // far end, side by side and one behind the other. From anywhere else it is a spill that thickens towards the back.
-    const BS = 0.012;
-    let bi = 0;
-    qrCells.forEach(([r, c]) => {
-      const U = (c + 0.5 - QN / 2) * QR_MV, V = (QN / 2 - r - 0.5) * QR_MV;
-      const P0 = onTowel(U, V);
-      onTowel(U - QR_MV / 2, V, w0); onTowel(U + QR_MV / 2, V, w1); onTowel(U, V - QR_MV / 2, h0); onTowel(U, V + QR_MV / 2, h1);
-      const wide = w0.distanceTo(w1), deep = h0.distanceTo(h1), along = h1.sub(h0).normalize(), across = w1.sub(w0).normalize();
-      const dist = P0.distanceTo(QR_EYE), f = dist / QR_D, sinEl = (QR_EYE.y - QR_TOP) / dist, cosEl = Math.sqrt(1 - sinEl * sinEl);
-      const nW = Math.max(1, Math.ceil((1.15 * QR_MV * f) / (0.78 * BS))), nH = Math.max(1, Math.ceil((1.15 * QR_MV * f) / ((BS * sinEl + 0.415 * BS * cosEl) * 0.85)));
-      for (let a = 0; a < nW; a++) for (let b = 0; b < nH; b++) {
-        const sc = BS * (0.9 + rand() * 0.2);
-        const P = P0.clone().addScaledVector(across, ((a + 0.5) / nW - 0.5) * wide + (rand() - 0.5) * 0.15 * wide / nW).addScaledVector(along, ((b + 0.5) / nH - 0.5) * deep + (rand() - 0.5) * 0.7 * deep / nH);
-        E.set((rand() - 0.5) * 0.14, Math.atan2(-along.z, along.x) + (rand() - 0.5) * 1.1, (rand() - 0.5) * 0.14);
-        Q.setFromEuler(E); S.set(sc, sc, sc); P.y = QR_TOP + 0.14 * sc;
-        M.compose(P, Q, S); beans.setMatrixAt(bi++, M);
-      }
-    });
-    decoys.forEach((P) => {
-      const sc = 0.0125 * (0.9 + rand() * 0.2), flip = rand() < 0.3;
+    const M = new T.Matrix4(), Q = new T.Quaternion(), S = new V3(), E = new T.Euler();
+    beanSpill.forEach((P, i) => {
+      const sc = 0.012 * (0.9 + rand() * 0.2), flip = rand() < 0.3;
       E.set(flip ? Math.PI : (rand() - 0.5) * 0.2, rand() * 6.28, (rand() - 0.5) * 0.2); Q.setFromEuler(E); S.set(sc, sc, sc);
-      P.y = QR_TOP + (flip ? 0.275 : 0.14) * sc; M.compose(P, Q, S); beans.setMatrixAt(bi++, M);
+      P.y = 0.92 + (flip ? 0.275 : 0.14) * sc; M.compose(P, Q, S); beans.setMatrixAt(i, M);
     });
-    beans.count = bi; beans.instanceMatrix.needsUpdate = true;
   }
-
-  beans.frustumCulled = false;
+  beans.castShadow = true; beans.receiveShadow = true;
   scene.add(beans);
 
   // ------------------------------------------------------------------ camera pipeline: HDR, bloom, depth of field, grade
+  // The 3D scene renders into its own target: multisampled (MSAA only where it helps, at geometry edges) and with a
+  // depth texture that the occlusion pass and the depth of field read, so neither renders the scene again. The post
+  // steps then work on plain (non-multisampled) buffers instead of resolving MSAA after every step.
+  // Bright edges: every material writes its colour compressed, c / (1 + max(c)) (see karisPatch), so the MSAA resolve
+  // averages an edge between a lamp and a dark wall the way it will look after tone mapping instead of turning the
+  // whole edge pixel white. The first post step expands it again.
   const samples = R.capabilities.isWebGL2 ? 4 : 0;
-  const rt = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples });
+  const sceneRT = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples });
+  sceneRT.depthTexture = new T.DepthTexture(2, 2); sceneRT.depthTexture.type = T.UnsignedIntType;
+  const KARIS = { value: 1 };
+  const rt = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType });
   const composer = new T.EffectComposer(R, rt);
-  composer.addPass(new T.RenderPass(scene, cam));
+  const scenePass = (() => {
+    const p = new T.Pass(); p.needsSwap = true;
+    const q = new T.FullScreenQuad(new T.ShaderMaterial({ uniforms: { t: { value: sceneRT.texture } }, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c=texture2D(t,vUv); c.rgb/=max(1.0-max(max(c.r,c.g),c.b),1e-3); gl_FragColor=c; }' }));
+    p.render = (r, writeBuffer) => { r.setRenderTarget(sceneRT); r.render(scene, cam); r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r); };
+    return p;
+  })();
+  composer.addPass(scenePass);
+  function karisPatch(m) {
+    if (m.userData.karis) return; m.userData.karis = true;
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
+    m.onBeforeCompile = (sh, r) => {
+      prev.call(m, sh, r);
+      sh.uniforms.uKaris = KARIS;
+      let f = sh.fragmentShader;
+      // refraction samples the opaque scene, which was written compressed too
+      if (f.includes('#include <transmission_pars_fragment>')) f = f.replace('#include <transmission_pars_fragment>', T.ShaderChunk.transmission_pars_fragment.replace('vec4 transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );', 'vec4 transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );\n transmittedLight.rgb /= max(1.0 - uKaris * max(max(transmittedLight.r, transmittedLight.g), transmittedLight.b), 1e-3);'));
+      const i = f.lastIndexOf('}');
+      sh.fragmentShader = 'uniform float uKaris;\n' + f.slice(0, i) + '\n  gl_FragColor.rgb /= 1.0 + uKaris * max(max(gl_FragColor.r, gl_FragColor.g), max(gl_FragColor.b, 0.0));\n' + f.slice(i);
+    };
+    m.customProgramCacheKey = () => prevKey + '|karis';
+    m.needsUpdate = true;
+  }
   // ambient occlusion + one-bounce screen-space indirect light (colour bleeding), half resolution, edge-aware blur
   const aoHide = [];
   const aogi = (() => {
     const half = { type: T.HalfFloatType };
-    const nrt = new T.WebGLRenderTarget(2, 2, half); nrt.depthTexture = new T.DepthTexture(); nrt.depthTexture.type = T.UnsignedIntType;
+    const nrt = new T.WebGLRenderTarget(2, 2, half); // view-space normals, reconstructed from the scene's depth
     const art = new T.WebGLRenderTarget(2, 2, half), brt = new T.WebGLRenderTarget(2, 2, half);
-    const normalMat = new T.MeshNormalMaterial({ side: T.DoubleSide });
-    // alpha-tested foliage writes its real silhouette into the normal/depth buffer
-    const leafNMs = new Map();
-    const leafNormal = (alpha) => {
-      if (!leafNMs.has(alpha)) leafNMs.set(alpha, new T.ShaderMaterial({ uniforms: { aMap: { value: alpha } }, side: T.DoubleSide,
-        vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv=uv; vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: 'uniform sampler2D aMap; varying vec2 vUv; varying vec3 vN; void main(){ if(texture2D(aMap,vUv).g<.5) discard; vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.); gl_FragColor=vec4(n*.5+.5,1.); }' }));
-      return leafNMs.get(alpha);
-    };
-    let swap = null;
-    const aoCC = new T.Color(), hideAo = (o) => { o.userData.av = o.visible; o.visible = false; }, showAo = (o) => { o.visible = o.userData.av; };
-    const buildSwap = () => { swap = []; scene.traverse((o) => { if (!o.isMesh || aoHide.includes(o)) return; const m = o.material; swap.push([o, Array.isArray(m) ? m.map((x) => (x.visible === false ? x : normalMat)) : o.userData.leafAlpha ? leafNormal(o.userData.leafAlpha) : normalMat]); }); };
-    const common = { tDepth: { value: nrt.depthTexture }, near: { value: cam.near }, far: { value: cam.far }, res: { value: new T.Vector2(2, 2) } };
+    const common = { tDepth: { value: sceneRT.depthTexture }, near: { value: cam.near }, far: { value: cam.far }, res: { value: new T.Vector2(2, 2) } };
     const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
     const aoMat = new T.ShaderMaterial({
       defines: { SAMPLES: 16 },
@@ -1654,21 +1671,22 @@ window.FrugioWorld = function (ctx) {
     const quad = new T.FullScreenQuad(null);
     const pass = new T.Pass();
     pass.needsSwap = true;
-    pass.depthTexture = nrt.depthTexture;
+    pass.depthTexture = sceneRT.depthTexture;
+    // normals from depth: of the left/right and up/down neighbours, take the closer one (no smearing across edges)
+    const nMat = new T.ShaderMaterial({ uniforms: { tDepth: { value: sceneRT.depthTexture }, invProj: { value: cam.projectionMatrixInverse }, texel: { value: new T.Vector2(1, 1) } }, depthTest: false, depthWrite: false, vertexShader: vs,
+      fragmentShader: `uniform sampler2D tDepth; uniform mat4 invProj; uniform vec2 texel; varying vec2 vUv;
+        vec3 vp(vec2 uv){ float d=texture2D(tDepth,uv).x; vec4 v=invProj*vec4(uv*2.-1.,d*2.-1.,1.); return v.xyz/v.w; }
+        void main(){ vec3 P=vp(vUv);
+          vec3 r=vp(vUv+vec2(texel.x,0.))-P, l=P-vp(vUv-vec2(texel.x,0.)), u=vp(vUv+vec2(0.,texel.y))-P, d=P-vp(vUv-vec2(0.,texel.y));
+          vec3 dx=abs(r.z)<abs(l.z)?r:l, dy=abs(u.z)<abs(d.z)?u:d;
+          gl_FragColor=vec4(normalize(cross(dx,dy))*.5+.5,1.); }` });
     // finer occlusion buffers on low-density screens, where stair-steps show most
     let lastW = 2, lastH = 2, scaleOverride = null;
     pass.setQuality = (samples, scale) => { aoMat.defines.SAMPLES = samples; aoMat.needsUpdate = true; scaleOverride = scale; pass.setSize(lastW, lastH); };
     pass.setSize = (w2, h2) => { lastW = w2; lastH = h2; const sc = scaleOverride || (PR >= 1.5 ? 0.5 : 0.75); const W2 = Math.max(1, Math.floor(w2 * sc)), H2 = Math.max(1, Math.floor(h2 * sc)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
     pass.render = (r, writeBuffer, readBuffer) => {
-      // 1) view-space normals + depth
-      const transient = prodDis.value > 0.001 || dishDis.value < 0.999;
-      aoHide.forEach(hideAo); if (transient) { hideAo(dish); flyPair.forEach(hideAo); }
-      const bg = scene.background, ca = r.getClearAlpha(); r.getClearColor(aoCC);
-      if (!swap) buildSwap();
-      scene.background = null; swap.forEach(([o, m]) => { o.userData.sm = o.material; o.material = m; });
-      r.setRenderTarget(nrt); r.setClearColor(0x7f7fff, 1); r.clear(); r.render(scene, cam);
-      swap.forEach(([o]) => { o.material = o.userData.sm; }); scene.background = bg; r.setClearColor(aoCC, ca);
-      aoHide.forEach(showAo); if (transient) { showAo(dish); flyPair.forEach(showAo); }
+      // 1) view-space normals, reconstructed from the depth the scene pass already wrote (no second scene render)
+      nMat.uniforms.texel.value.set(1 / sceneRT.width, 1 / sceneRT.height); quad.material = nMat; r.setRenderTarget(nrt); quad.render(r);
       common.near.value = cam.near; common.far.value = cam.far;
       // 2) occlusion + indirect, 3) edge-aware blur, 4) composite
       aoMat.uniforms.tColor.value = readBuffer.texture; quad.material = aoMat; r.setRenderTarget(art); quad.render(r);
@@ -1684,7 +1702,7 @@ window.FrugioWorld = function (ctx) {
   // depth of field reuses the depth buffer the occlusion pass already rendered (saves a full scene render per frame)
   bokeh.materialBokeh.defines.DEPTH_PACKING = 0; bokeh.materialBokeh.needsUpdate = true;
   bokeh.render = (r, writeBuffer, readBuffer) => {
-    bokeh.uniforms.tColor.value = readBuffer.texture; bokeh.uniforms.tDepth.value = aogi.depthTexture;
+    bokeh.uniforms.tColor.value = readBuffer.texture; bokeh.uniforms.tDepth.value = sceneRT.depthTexture;
     bokeh.uniforms.nearClip.value = cam.near; bokeh.uniforms.farClip.value = cam.far;
     r.setRenderTarget(bokeh.renderToScreen ? null : writeBuffer); if (!bokeh.renderToScreen && bokeh.clear) r.clear();
     bokeh.fsQuad.render(r);
@@ -1811,7 +1829,7 @@ window.FrugioWorld = function (ctx) {
       if (!reflHide) { reflHide = []; scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.transmission > 0) reflHide.push(o); }); }
       counterTop.visible = false; fx.forEach(hideR); reflHide.forEach(hideR);
       R.shadowMap.needsUpdate = false;
-      R.setRenderTarget(rt); R.clear(); R.render(scene, rCam); R.setRenderTarget(null);
+      R.setRenderTarget(rt); R.clear(); KARIS.value = 0; R.render(scene, rCam); KARIS.value = 1; R.setRenderTarget(null);
       counterTop.visible = true; fx.forEach(showR); reflHide.forEach(showR);
     };
     return { update, setSize, setQuality };
@@ -1912,7 +1930,7 @@ window.FrugioWorld = function (ctx) {
     const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
     const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.set(0.3, 1.25, 0.95); scene.add(cc3);
     const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
-    markAllShadows(); scene.updateMatrixWorld(); cc3.update(R, scene);
+    markAllShadows(); scene.updateMatrixWorld(); KARIS.value = 0; cc3.update(R, scene); KARIS.value = 1; // reflections stay uncompressed
     hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
     chrome.envMap = pm.fromCubemap(rt3.texture).texture; chrome.needsUpdate = true;
     // the phone frame reflects the same dark kitchen instead of the bright studio environment
@@ -2119,8 +2137,9 @@ window.FrugioWorld = function (ctx) {
       // the bean code reads from exactly one point; only where the camera looks (not where it stands) may vary
       const dq = QR_EYE.distanceTo(QR_C);
       goal.pos.copy(QR_EYE); goal.tgt.copy(QR_C);
-      if (portrait) goal.tgt.y -= 0.26 * dq; else goal.tgt.addScaledVector(qrR, -v.shift * dq);
-      return { portrait, focus: dq };
+      // portrait: a wider lens and the panel in the upper half, above the text
+      if (portrait) goal.tgt.y -= 0.24 * dq; else goal.tgt.addScaledVector(qrR, -v.shift * dq);
+      return { portrait, focus: dq, fov: portrait ? 56 : 34 };
     }
     if (portrait) goal.tgt.y -= 0.26 * d; else goal.tgt.addScaledVector(right, -v.shift * d);
     return { portrait, focus: d };
@@ -2128,7 +2147,7 @@ window.FrugioWorld = function (ctx) {
   function resize() {
     const w = innerWidth, h = innerHeight;
     R.setPixelRatio(PR); R.setSize(w, h, false);
-    composer.setPixelRatio(PR); composer.setSize(w, h);
+    composer.setPixelRatio(PR); composer.setSize(w, h); sceneRT.setSize(Math.round(w * PR), Math.round(h * PR));
     refl.setSize(w * PR, h * PR);
     grade.uniforms.uRes.value.set(w * PR, h * PR);
     cam.aspect = w / h; cam.updateProjectionMatrix();
@@ -2198,7 +2217,7 @@ window.FrugioWorld = function (ctx) {
     C.pos.x = damp(C.pos.x, goal.pos.x, k, dt); C.pos.y = damp(C.pos.y, goal.pos.y, k, dt); C.pos.z = damp(C.pos.z, goal.pos.z, k, dt);
     C.tgt.x = damp(C.tgt.x, goal.tgt.x, k, dt); C.tgt.y = damp(C.tgt.y, goal.tgt.y, k, dt); C.tgt.z = damp(C.tgt.z, goal.tgt.z, k, dt);
     C.px = damp(C.px, S.pointer.x, 2, dt); C.py = damp(C.py, S.pointer.y, 2, dt);
-    C.fov = damp(C.fov, g.portrait ? 44 : 34, 3, dt);
+    C.fov = damp(C.fov, g.fov || (g.portrait ? 44 : 34), 3, dt);
     if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); }
     // the bean code only reads from one exact point: no breathing or pointer parallax while it is shown
     C.qr = damp(C.qr || 0, v.qr || 0, SNAP ? 50 : 1.1, dt);
@@ -2405,8 +2424,8 @@ window.FrugioWorld = function (ctx) {
   // or forced with ?q=high|medium|low. The image gets simpler, never broken.
   const TIERS = {
     high: { label: 'hoch', pr: 1.75, msaa: 4, ao: 16, aoScale: null, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
-    medium: { label: 'mittel', pr: 1.25, msaa: 0, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
-    low: { label: 'niedrig', pr: 1, msaa: 0, ao: 0, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
+    medium: { label: 'mittel', pr: 1.25, msaa: 2, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
+    low: { label: 'niedrig', pr: 1, msaa: 2, ao: 0, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
   };
   const qParam = (/[?&]q=(high|medium|low)/.exec(location.search) || [])[1];
   const Q = { name: 'high', auto: !qParam, source: qParam ? 'URL' : 'auto' };
@@ -2415,7 +2434,7 @@ window.FrugioWorld = function (ctx) {
   function applyTier(name, source) {
     const t = TIERS[name]; Q.name = name; if (source) Q.source = source;
     PR = Math.min(devicePixelRatio || 1, t.pr);
-    [composer.renderTarget1, composer.renderTarget2].forEach((r) => { const s = R.capabilities.isWebGL2 ? t.msaa : 0; if (r.samples !== s) { r.samples = s; r.dispose(); } });
+    { const s = R.capabilities.isWebGL2 ? t.msaa : 0; if (sceneRT.samples !== s) { sceneRT.samples = s; sceneRT.dispose(); } }
     aoTier = t.ao > 0; aogi.enabled = aoTier; if (t.ao) aogi.setQuality(t.ao, t.aoScale);
     bloomScale = t.bloom;
     C.noDof = !t.dof;
@@ -2442,7 +2461,7 @@ window.FrugioWorld = function (ctx) {
     if (prof.ext) { gl.endQuery(prof.ext.TIME_ELAPSED_EXT); prof.pending.push(rec); } else { gl.finish(); profAdd(label, performance.now() - rec.t); }
     return r;
   };
-  const passNames = new Map([[composer.passes[0], 'Szene, Schatten, Glas'], [aogi, 'Verdeckung, indirektes Licht'], [bokeh, 'Tiefenunschärfe'], [bloom, 'Bloom'], [grade, 'Farbe, Körnung'], [smaa, 'Kantenglättung']]);
+  const passNames = new Map([[scenePass, 'Szene, Schatten, Glas'], [aogi, 'Verdeckung, indirektes Licht'], [bokeh, 'Tiefenunschärfe'], [bloom, 'Bloom'], [grade, 'Farbe, Körnung'], [smaa, 'Kantenglättung']]);
   passNames.forEach((label, p) => { if (p) p.render = timed(label, p.render.bind(p)); });
   refl.update = timed('Spiegelung Arbeitsplatte', refl.update);
   function profPoll() {
@@ -2498,7 +2517,20 @@ window.FrugioWorld = function (ctx) {
     const shown = []; scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } });
     const saved = { door: pivot.rotation.y, dis: [prodDis.value, dishDis.value] };
     pivot.rotation.y = -1.92; prodDis.value = 0.5; dishDis.value = 0.5; // states that use every code path
+    scene.traverse((o) => [].concat(o.material || []).forEach(karisPatch)); // bright-edge compression (see sceneRT)
+    // compile in parallel on the driver's threads (KHR_parallel_shader_compile) and wait for completion without
+    // blocking the page, instead of checking each program synchronously one after another
+    const pext = gl.getExtension('KHR_parallel_shader_compile');
+    if (pext && !SNAP) R.debug.checkShaderErrors = false;
     scene.updateMatrixWorld(); R.compile(scene, cam);
+    if (pext) {
+      const tc = performance.now();
+      while (performance.now() - tc < 20000) {
+        const progs = R.info.programs, done = progs.filter((p) => gl.getProgramParameter(p.program, pext.COMPLETION_STATUS_KHR)).length;
+        if (done >= progs.length) break;
+        onStep(`Shader werden vorbereitet … ${done} / ${progs.length}`); await nextFrame();
+      }
+    }
     onStep('Texturen werden hochgeladen …'); await nextFrame();
     const seen = new Set();
     scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); R.initTexture(v); } } }); });
