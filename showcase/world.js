@@ -227,7 +227,7 @@ window.FrugioWorld = function (ctx) {
   // contact shadow textures (alpha)
   const blobA = grayTex(128, 128, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.pow(clamp(1 - d, 0, 1), 1.6); });
   const rectA = grayTex(128, 128, (u, v) => { const dx = Math.max(0, Math.abs(u - 0.5) - 0.3), dy = Math.max(0, Math.abs(v - 0.5) - 0.3); return Math.pow(clamp(1 - Math.hypot(dx, dy) / 0.2, 0, 1), 1.8); });
-  const shadowMat = (a, op) => new T.MeshBasicMaterial({ color: 0x000000, alphaMap: a, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const shadowMat = (a, op) => new T.MeshBasicMaterial({ color: 0x000000, alphaMap: a, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 });
   const contact = (parent, w, d, x, y, z, op = 0.6, rect = false) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), shadowMat(rect ? rectA : blobA, op)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; parent.add(m); return m; };
   const wallShadow = (w, h, x, y, z, op) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), shadowMat(rectA, op)); m.position.set(x, y, z); scene.add(m); return m; };
 
@@ -669,8 +669,15 @@ window.FrugioWorld = function (ctx) {
     }
     fridge.add(crumbs);
   }
-  mk(RB(0.64, 0.27, 0.012, 0.004), glassMat({ color: '#e5f0ea', roughness: 0.55, roughnessMap: null, thickness: 0.01 }), 0, 0.26, 0.17, fridge, false);
-  mk(RB(0.2, 0.018, 0.02, 0.006), trimM, 0, 0.385, 0.18, fridge);
+  // the crisper is a drawer: front, handle trim, frosted sides and floor slide out together (when the carrots go in)
+  const drawer = new T.Group(); fridge.add(drawer);
+  mk(RB(0.64, 0.27, 0.012, 0.004), glassMat({ color: '#e5f0ea', roughness: 0.55, roughnessMap: null, thickness: 0.01 }), 0, 0.26, 0.17, drawer, false);
+  mk(RB(0.2, 0.018, 0.02, 0.006), trimM, 0, 0.385, 0.18, drawer);
+  {
+    const frost = phys({ color: '#e5f0ea', roughness: 0.5, transparent: true, opacity: 0.35, depthWrite: false });
+    [-0.316, 0.316].forEach((x) => mk(RB(0.006, 0.2, 0.44, 0.002), frost, x, 0.21, -0.06, drawer, false));
+    mk(RB(0.64, 0.004, 0.44, 0.0015), frost, 0, 0.103, -0.06, drawer, false);
+  }
 
   // door
   const pivot = new T.Group(); pivot.position.set(-W / 2, 0, D / 2); fridge.add(pivot);
@@ -1331,6 +1338,7 @@ window.FrugioWorld = function (ctx) {
     g.traverse((o) => { if (o.isMesh && o !== aura && o.material.color && o.material.color.r !== 0) { o.userData.pid = p.id; pickables.push(o); } });
     Object.assign(p, { g, aura, glow, home: g.position.clone(), anchor: new V3(ctr.x, top + 0.02, ctr.z), auraV: 0, outT: 0, rotV: 0 });
   });
+  { const r = PRODUCTS.find((p) => p.id === 'rueebli'); if (r) drawer.add(r.g); } // same local frame: the drawer sits at the origin when shut
   // decoration so the fridge looks lived in (not tracked)
   const deco = (parent, x, y, z, fn) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); fn(g); const b = new T.Box3().setFromObject(g); const s = b.getSize(new V3()); contact(g, s.x * 1.3, s.z * 1.3, 0, 0.001, 0, 0.4); return g; };
   deco(pivot, 0.2, BINS[1] + 0.004, -0.08, (g) => { g.rotation.y = Math.PI; return B.jar(g, '#8e1a26', '#d8d2c2', 'Konfi', 0.07, 0.03); });
@@ -1736,7 +1744,7 @@ window.FrugioWorld = function (ctx) {
   // worktop between the fruit bowl and the wall.
   const BUY_DEST = {
     hack: [0.01, SHELVES[1] + 0.004, 0.055, Math.PI / 2], yogurt2: [0.005, SHELVES[2] + 0.004, 0.0, Math.PI / 2],
-    carrots: [0.17, 0.105, -0.02, 0],
+    carrots: [-0.18, 0.105, 0.04, 0],
     milk: [1.07, 0.92, -0.33, 0.2], spaghetti: [1.31, 0.92, -0.34, 0.04], apples: [1.56, 0.92, -0.3, 0],
   };
   // Where it is set down after the scan: on the worktop, around the receipt, in reach of the fridge
@@ -1756,6 +1764,30 @@ window.FrugioWorld = function (ctx) {
     g.visible = false; scene.add(g);
     return Object.assign(p, { g, blob, glow, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', keep: 1, anchor: new V3(0, top + 0.02, 0) });
   });
+  // A path through waypoints: each leg eases in and out over its share of the way (by length), neighbouring legs
+  // overlap a little so the corners are rounded but stay on the safe side (out in front of the fridge).
+  const DRAWER_OUT = 0.26, OVL = 0.05;
+  function makePath(pts) {
+    const L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + pts[k].distanceTo(pts[k - 1]));
+    return { pts, ab: pts.slice(1).map((_, k) => [L[k] / L[L.length - 1], L[k + 1] / L[L.length - 1]]) };
+  }
+  const segE = (P, k, u) => { const [a, b] = P.ab[k]; return sstep(Math.max(0, a - OVL), Math.min(1, b + OVL), u); };
+  function pathAt(P, u, out) {
+    out.copy(P.pts[0]);
+    for (let k = 1; k < P.pts.length; k++) { const e = segE(P, k - 1, u); out.x += (P.pts[k].x - P.pts[k - 1].x) * e; out.y += (P.pts[k].y - P.pts[k - 1].y) * e; out.z += (P.pts[k].z - P.pts[k - 1].z) * e; }
+    return out;
+  }
+  buyItems.forEach((it) => {
+    if (!it.fridge) return;
+    const a = it.spot, d = it.dest, hy = Math.max(a.y, d.y + 0.03) + 0.08;
+    if (it.model === 'carrots') {
+      // above the gap between the pulled-out drawer front and the bottom shelf, then down into the drawer
+      const zIn = d.z + DRAWER_OUT;
+      it.path = makePath([a.clone(), new V3(a.x, hy, 0.62), new V3(d.x, 0.55, zIn), new V3(d.x, d.y, zIn)]);
+    } else {
+      it.path = makePath([a.clone(), new V3(a.x, hy, 0.62), new V3(d.x, d.y + 0.03, 0.62), new V3(d.x, d.y + 0.03, d.z), d.clone()]);
+    }
+  });
   const bzA = new V3(), bzB = new V3(), bzC = new V3(), bzP = new V3();
   // one frame of the purchase: called from the main loop
   function updatePurchase(v, dt, now) {
@@ -1773,12 +1805,13 @@ window.FrugioWorld = function (ctx) {
     C.rise = SNAP ? rT : rT > C.rise ? Math.min(rT, C.rise + dt / (reduce ? 0.8 : 2.4)) : Math.max(rT, C.rise - dt / 1.2);
     C.store = SNAP ? sT : sT > C.store ? Math.min(sT, C.store + dt / (reduce ? 1.2 : 4.6)) : Math.max(sT, C.store - dt / 2.0);
     let moving = false;
+    drawer.position.z = 0; // only the carrots pull it out (below)
     const bez = (u) => { const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return bzP.set(a * bzA.x + b * bzB.x + c * bzC.x, a * bzA.y + b * bzB.y + c * bzC.y, a * bzA.z + b * bzB.z + c * bzC.z); };
     buyItems.forEach((it, i) => {
       const keep = !S.buyKeep || S.buyKeep.has(it.key);
       it.keep = damp(it.keep, keep ? 1 : 0, 5, dt);
       const r = clamp((C.rise * 2.4 - i * 0.22) / 1.2, 0, 1), re = ease(r);
-      const s = clamp((C.store * 4.6 - 0.9 - i * 0.45) / 1.4, 0, 1), se = ease(s);
+      const s = clamp((C.store * 4.6 - 0.9 - i * 0.45) / (it.model === 'carrots' ? 2.2 : 1.4), 0, 1), se = ease(s);
       it.r = r; it.s = s;
       const vis = inCh && re > 0.001 && it.keep > 0.01;
       it.g.visible = vis;
@@ -1790,11 +1823,20 @@ window.FrugioWorld = function (ctx) {
         bzA.copy(RCPT); bzC.copy(it.spot); bzB.lerpVectors(bzA, bzC, 0.5); bzB.y += 0.14;
         bez(re); ry = it.spotRot + (1 - re) * 1.2;
       } else {
-        // carried on an arc: into the fridge through its open front, or back to the pantry corner
-        bzA.copy(it.spot); bzC.copy(it.dest);
-        if (it.fridge) bzB.set(lerp(bzA.x, bzC.x, 0.6), Math.max(bzA.y, bzC.y) + 0.12, 0.62);
-        else bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.16, (bzA.z + bzC.z) / 2 + 0.06);
-        bez(se); ry = lerp(it.spotRot, it.destRot, se);
+        if (it.fridge) {
+          // into the fridge: lifted and carried out in front of it first (clear of its side wall), across, then straight
+          // in through the open front just above the shelf (clear of the front trim), and set down. The carrots go into
+          // the crisper: the drawer slides out, they go down into it from above, and it closes with them.
+          const P = it.path, k = it.model === 'carrots';
+          const u = k ? clamp((s - 0.15) / 0.65, 0, 1) : s;
+          pathAt(P, u, bzP); ry = lerp(it.spotRot, it.destRot, segE(P, 1, u));
+          if (k) { const o = sstep(0, 0.22, s) * (1 - sstep(0.82, 1, s)); drawer.position.z = o * DRAWER_OUT; bzP.z -= (1 - o) * (u >= 1 ? DRAWER_OUT : 0); }
+        } else {
+          // carried on an arc back to the pantry corner
+          bzA.copy(it.spot); bzC.copy(it.dest);
+          bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.16, (bzA.z + bzC.z) / 2 + 0.06);
+          bez(se); ry = lerp(it.spotRot, it.destRot, se);
+        }
       }
       it.g.position.copy(bzP);
       it.g.rotation.set(0, ry, 0);
@@ -2054,7 +2096,7 @@ window.FrugioWorld = function (ctx) {
     const p = new T.Pass(); p.needsSwap = true;
     const q = new T.FullScreenQuad(new T.ShaderMaterial({ uniforms: { t: { value: sceneRT.texture } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c=texture2D(t,vUv); c.rgb/=max(1.0-max(max(c.r,c.g),c.b),1e-3); gl_FragColor=c; }' }));
+      fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c=texture2D(t,vUv); float m=max(max(c.r,c.g),c.b); if(m>0.995) c.rgb*=0.995/m; c.rgb/=1.0-min(m,0.995); gl_FragColor=c; }' }));
     p.render = (r, writeBuffer) => { r.setRenderTarget(sceneRT); halfTransmission = Q.name !== 'high'; r.render(scene, cam); halfTransmission = false; r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r); };
     return p;
   })();
@@ -2114,7 +2156,7 @@ window.FrugioWorld = function (ctx) {
             vec3 dv=Q-P; float dl=length(dv); vec3 dn=dv/max(dl,1e-4);
             vec3 Nq=normalize(texture2D(tNormal,su).xyz*2.-1.);
             float wgt=max(dot(N,dn),0.)*max(dot(Nq,-dn),0.)/(1.+dl*dl*30.)*step(dl,radius*2.5);
-            ind+=texture2D(tColor,su).rgb*wgt;
+            ind+=min(texture2D(tColor,su).rgb,vec3(32.))*wgt;
           }
           gl_FragColor=vec4(ind/float(SAMPLES)*gi, 1.-occ/float(SAMPLES));
         }`,
@@ -2364,7 +2406,7 @@ window.FrugioWorld = function (ctx) {
     let saved = 0;
     PRODUCTS.forEach((p) => { saved += mergeStatic(p.g, new Set(), null); });
     saved += mergeStatic(pivot, prodGroups, insideCavity);
-    saved += mergeStatic(fridge, new Set([pivot, ...prodGroups]), insideCavity);
+    saved += mergeStatic(fridge, new Set([pivot, drawer, ...prodGroups]), insideCavity);
     buyItems.forEach((it) => { saved += mergeStatic(it.g, new Set(), null); });
     saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, rcG, ...buyItems.map((it) => it.g)]), null);
     pickables.length = 0;
@@ -2388,7 +2430,7 @@ window.FrugioWorld = function (ctx) {
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([pivot, phone, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s)]);
+    const moving = new Set([pivot, drawer, phone, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s)]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
