@@ -2861,6 +2861,10 @@ window.FrugioWorld = function (ctx) {
       const slow = frameNo % 3 === 0; // slow movers (turning dish, floating phone) refresh at a third of the rate
       if (shadowDirty) { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); shadowDirty = false; }
       if (doorMoving || flyMoving || outMoving) { moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
+      // the phone over the worktop sits right under the lamp: its shadow follows it every frame (also while it comes
+      // down), and once more when it appears or goes, so the shadow never lags behind or pops in later
+      const phoneNear = phone.visible && C.cam > 0.01, phoneFlip = phone.visible !== C.phoneWas; C.phoneWas = phone.visible;
+      if (phoneNear || phoneFlip) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; }
       if ((flyMoving || dish.visible) && slow) key.shadow.needsUpdate = true;
       if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
       if (dish.visible) dishKey.shadow.needsUpdate = true;
