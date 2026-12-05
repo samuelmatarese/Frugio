@@ -29,7 +29,12 @@ header{display:flex;align-items:center;gap:18px;padding:10px clamp(20px,4vw,48px
 .sep{width:1px;height:24px;background:var(--line)}
 /* the whole script as one list: the current note is bright and sits at the top, the rest stays faint */
 main{overflow:auto;position:relative;padding:0 clamp(20px,4vw,48px)}
-#list{padding:clamp(24px,4vh,48px) 0 85vh;max-width:1150px}
+#list{padding:clamp(24px,4vh,48px) 0 85vh;max-width:1450px}
+/* each note with a small picture of its slide on the right: pre-rendered images (img/slides), never a live render */
+.nt{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:clamp(20px,3vw,40px)}
+.nt>*{grid-column:1}
+.nt>.shot{grid-column:2;grid-row:1/span 3;align-self:start;margin-top:24px;width:clamp(150px,21vw,300px);aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#111}
+@media (max-width:700px){.nt>.shot{display:none}}
 .nt{margin:0 0 clamp(28px,5vh,52px);opacity:.2;transition:opacity .45s ease,color .45s ease;cursor:pointer}
 .nt.past{opacity:.12}
 .nt.cur{opacity:1;cursor:default}
@@ -55,7 +60,9 @@ body.menu #scrimm{opacity:1;pointer-events:auto}
 #menu .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .cc{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#151514;cursor:pointer;transition:background .15s,border-color .15s}
-.cc:hover{background:#1f1f1d}
+/* a faint picture of the slide behind each tile */
+.cc{background:linear-gradient(rgba(14,14,13,.8),rgba(14,14,13,.93)),var(--img,none) center/cover,#151514}
+.cc:hover{background:linear-gradient(rgba(14,14,13,.62),rgba(14,14,13,.9)),var(--img,none) center/cover,#1f1f1d}
 .cc.cur{border-color:var(--basil)}
 .cc .n{font:600 12px 'JetBrains Mono',monospace;color:var(--dim)}
 .cc .t{font-size:20px;font-weight:700;margin:1px 0 4px}
@@ -144,12 +151,14 @@ body.away #back{display:inline-block}
   }
   const byAt = (c, i) => (Array.isArray(c.by) ? c.by[Math.min(i, c.by.length - 1)] : c.by) || null;
   function whoEl(p) { const s = document.createElement('span'); s.className = 'who'; s.style.setProperty('--pc', p.color); s.textContent = p.name; return s; }
+  const shotSrc = (id, step) => `img/slides/${id}-${step}.jpg`; // made by scripts/showcase-thumbs.cjs
   const noteText = (c) => (Array.isArray(c.notes) ? c.notes[0] : c.notes) || '';
   function renderMenu() {
     if (!st) return;
     const grid = $('#grid'); grid.textContent = '';
     st.chapters.forEach((c, ch) => {
       const el = document.createElement('div'); el.className = 'cc' + (ch === st.ch ? ' cur' : '');
+      if (c.id) el.style.setProperty('--img', `url("${shotSrc(c.id, 0)}")`);
       const ps = [...new Set(Array.from({ length: c.steps }, (_, i) => byAt(c, i)))].map(who).filter(Boolean);
       if (ps.length) { el.classList.add('has'); el.style.setProperty('--pc', ps[0].color); }
       el.innerHTML = '<div class="n"></div><div class="t"></div><div class="x"></div>';
@@ -238,11 +247,19 @@ body.away #back{display:inline-block}
         const p = who(en.by);
         if (p) { el.classList.add('has'); el.style.setProperty('--pc', p.color); h.append(whoEl(p)); }
         el.append(h, t); list.append(el); en.el = el;
+        const c = st.chapters[en.ch];
+        if (c.id) {
+          const img = document.createElement('img'); img.className = 'shot'; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+          img.src = shotSrc(c.id, en.from); img.onerror = () => img.remove(); // no pictures (e.g. as artifact): text only
+          el.append(img); en.shot = img;
+        }
         el.onclick = () => { if (!el.classList.contains('cur')) jump(en.ch, en.from); };
       });
     }
     const idx = entries.findIndex((en) => en.ch === st.ch && st.step >= en.from && st.step <= en.to);
     entries.forEach((en, i) => { en.el.classList.toggle('cur', i === idx); en.el.classList.toggle('past', i < idx); });
+    // the current note shows the step on screen right now; the others their first step
+    entries.forEach((en, i) => { if (en.shot) { const want = shotSrc(st.chapters[en.ch].id, i === idx ? st.step : en.from); if (en.shot.getAttribute('src') !== want) en.shot.src = want; } });
     if (idx !== curIdx && idx >= 0) {
       const first = curIdx < 0; curIdx = idx;
       const main = $('#main'), top = entries[idx].el.offsetTop - parseFloat(getComputedStyle($('#list')).paddingTop);

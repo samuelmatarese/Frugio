@@ -162,7 +162,7 @@
   const notesState = () => ({
     type: 'state', ch: S.ch, step: S.step, startedAt: watchStart,
     presenters: PRESENTERS,
-    chapters: CH.map((c) => ({ title: c.title, notes: c.notes, steps: c.views.length, by: c.by || null })),
+    chapters: CH.map((c) => ({ id: c.id, title: c.title, notes: c.notes, steps: c.views.length, by: c.by || null })),
   });
   const notesSync = () => { if (bc) try { bc.postMessage(notesState()); } catch (e) { /* closed */ } };
   function navKey(k) {
