@@ -195,9 +195,9 @@ body.away #back{display:inline-block}
     const more = c.steps - 1 - st.step;
     $('#next').innerHTML = '';
     const b = document.createElement('b');
-    if (more > 0) { b.textContent = `noch ${more} Schritt${more > 1 ? 'e' : ''}`; $('#next').append('In diesem Kapitel ', b, n ? `, dann ${n.title}` : ''); }
-    else if (n) { b.textContent = n.title; $('#next').append('Als Nächstes: ', b); }
-    else $('#next').textContent = 'Letzte Folie';
+    // the steps left in this chapter are already in the header (dots), so only the next chapter here
+    if (n) { b.textContent = n.title; $('#next').append(more > 0 ? 'Danach: ' : 'Als Nächstes: ', b); }
+    else $('#next').textContent = more > 0 ? 'Letztes Kapitel' : 'Letzte Folie';
     // the next speaker change, so the handover does not come as a surprise
     const nx = entries.slice(curIdx + 1).find((en) => en.by && en.by !== byAt(c, st.step));
     const np = nx && who(nx.by);
