@@ -558,9 +558,10 @@ window.FrugioWorld = function (ctx) {
   winBeam.scale.set(ww + mu / 2 + 0.02, wh + mu / 2 + 0.02, 1);
   winBeam.quaternion.copy(gobo.quaternion);
   winBeam.position.copy(winP).addScaledVector(moonDir, beamLen - beamFull / 2); scene.add(winBeam); fx.push(winBeam);
-  scene.add(new T.HemisphereLight('#9fb8aa', '#1a130d', 0.16));
+  const hemi = new T.HemisphereLight('#9fb8aa', '#1a130d', 0.16); scene.add(hemi);
   const rim = new T.DirectionalLight('#d8efe2', 0.3); rim.position.set(2, 3, -3); scene.add(rim);
 
+  const clockHands = { h: null, m: null };
   // ------------------------------------------------------------------ the left wall: a calendar and a tea towel
   {
     const cal = draw(384, 576, (c, w, h) => {
@@ -579,6 +580,20 @@ window.FrugioWorld = function (ctx) {
       { const idx = 35, x = 20 + (idx % 7) * cw, y = y0 + 8 + Math.floor(idx / 7) * ch; c.strokeStyle = '#b3261e'; c.lineWidth = 2; c.beginPath(); c.ellipse(x + cw / 2, y + ch / 2, cw / 2 - 2, ch / 2 - 3, 0, 0, 7); c.stroke(); }
    }, { srgb: true });
     const calM = phys({ color: '#ffffff', map: cal, roughness: 0.8, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) });
+    // a kitchen wall clock: matte black rim, cream face with minute ticks; in the time chapter its hands follow
+    // the timeline, so they spin while time is played forward
+    const clockFace = draw(512, 512, (c, w, h) => {
+      c.fillStyle = '#f5f1e8'; c.beginPath(); c.arc(w / 2, h / 2, w / 2, 0, 7); c.fill();
+      c.strokeStyle = '#1d211f'; c.lineCap = 'butt';
+      for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2, big = i % 5 === 0, r1 = w * 0.47, r2 = w * (big ? 0.39 : 0.44); c.lineWidth = big ? 10 : 3; c.beginPath(); c.moveTo(w / 2 + Math.sin(a) * r1, h / 2 - Math.cos(a) * r1); c.lineTo(w / 2 + Math.sin(a) * r2, h / 2 - Math.cos(a) * r2); c.stroke(); }
+    }, { srgb: true });
+    const clockG = new T.Group(); clockG.position.set(-2.8, 1.8, -0.42); clockG.scale.setScalar(1.2); scene.add(clockG); // in view of the time chapter, above its heading
+    const handM = std('#151816', 0.5, 0.2);
+    mk(new T.CylinderGeometry(0.165, 0.165, 0.032, 64).rotateX(Math.PI / 2), std('#1b1d1c', 0.55, 0.1), 0, 0, 0.016, clockG);
+    mk(new T.CircleGeometry(0.15, 64), std('#ffffff', 0.6, 0, { map: clockFace }), 0, 0, 0.0325, clockG, false);
+    const hand = (len, wd, z) => { const g = new T.BoxGeometry(wd, len, 0.003); g.translate(0, len / 2 - 0.02, 0); return mk(g, handM, 0, 0, z, clockG); };
+    clockHands.h = hand(0.09, 0.011, 0.036); clockHands.m = hand(0.13, 0.007, 0.04);
+    mk(new T.CylinderGeometry(0.008, 0.008, 0.008, 20).rotateX(Math.PI / 2), handM, 0, 0, 0.042, clockG);
     const calG = new T.Group(); calG.position.set(-1.42, 1.5, -0.414); scene.add(calG);
     mk(displace(new T.PlaneGeometry(0.28, 0.42, 6, 8), (p) => { const tt = (0.21 - p.y) / 0.42; p.z = 0.012 * tt * tt; }), calM, 0, 0, 0.002, calG, false);
     mk(new T.CylinderGeometry(0.0018, 0.0018, 0.02, 8), chrome, 0, 0.215, 0.008, calG).rotation.x = Math.PI / 2; // nail
@@ -815,9 +830,9 @@ window.FrugioWorld = function (ctx) {
     const l = new T.PointLight(color, full, 3.0, 2); l.position.set(...pos).addScaledVector(dir, -back); l.userData.full = full;
     scene.add(l); bounceLights.push(l); return l;
   };
-  bounce('#3f8a5c', 1.1, 0.66, 0.9, [W / 2 + 0.004, 1.15, 0.0], [5, 1.15, 0.0], 0.02); // stays inside the side wall: further back it would light the fridge interior // lamp-lit green fridge side -> counter and cabinets
-  bounce('#ffe2bf', 0.55, 1.1, 0.5, [lampX, 0.925, -0.1], [lampX, 3, -0.1]); // lamp pool on the counter -> wall, shade, plant
-  bounce('#7d8fb5', 0.35, 0.9, 1.1, [winP.x, 0.01, winP.z], [winP.x, 3, winP.z]); // moonlit floor patch -> fridge door
+  const greenB = bounce('#3f8a5c', 1.1, 0.66, 0.9, [W / 2 + 0.004, 1.15, 0.0], [5, 1.15, 0.0], 0.02); // stays inside the side wall: further back it would light the fridge interior // lamp-lit green fridge side -> counter and cabinets
+  const lampB = bounce('#ffe2bf', 0.55, 1.1, 0.5, [lampX, 0.925, -0.1], [lampX, 3, -0.1]); // lamp pool on the counter -> wall, shade, plant
+  const winB = bounce('#7d8fb5', 0.35, 0.9, 1.1, [winP.x, 0.01, winP.z], [winP.x, 3, winP.z]); // moonlit floor patch -> fridge door
   const floorBounce = bounce('#c8925e', 0.9, 0.9, 1.0, [0.05, 0.01, 1.0], [0.05, 3, 1.0]); floorBounce.intensity = 0; // fridge spill on the floor -> door, cabinets
 
   // ------------------------------------------------------------------ products
@@ -2137,7 +2152,7 @@ window.FrugioWorld = function (ctx) {
     PRODUCTS.forEach((p) => { saved += mergeStatic(p.g, new Set(), null); });
     saved += mergeStatic(pivot, prodGroups, insideCavity);
     saved += mergeStatic(fridge, new Set([pivot, ...prodGroups]), insideCavity);
-    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant]), null);
+    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m]), null); // the clock hands and the window shadow caster move
     pickables.length = 0;
     PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
     if (SNAP) window.__merged = saved;
@@ -2159,7 +2174,7 @@ window.FrugioWorld = function (ctx) {
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([pivot, phone, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, ...PRODUCTS.map((p) => p.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s)]);
+    const moving = new Set([pivot, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, ...PRODUCTS.map((p) => p.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s)]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
@@ -2173,17 +2188,71 @@ window.FrugioWorld = function (ctx) {
   // local reflection environment for chrome: one HDR cube capture of the kitchen from in front of the door, roughness-prefiltered
   const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && (o.material === chrome || o.material === chromeGrip)) chromeMeshes.push(o); });
   let envCaptured = false;
+  const envTex = { night: null, day: null, cur: null };
   function captureEnv() {
     envCaptured = true;
+    // two captures for the time chapter's day and night; the reflections switch over at twilight
+    const dk0 = daylight.k; applyDaylight(1); envTex.day = captureEnvOnce(); applyDaylight(0); envTex.night = captureEnvOnce(); applyDaylight(dk0);
+    envTex.cur = null; setEnv(dk0 > 0.5 ? envTex.day : envTex.night);
+  }
+  function setEnv(t) {
+    if (!t || envTex.cur === t) return; envTex.cur = t;
+    chrome.envMap = t; chrome.needsUpdate = true; chromeGrip.envMap = t; chromeGrip.needsUpdate = true;
+    // the phone frame reflects the same kitchen instead of the bright studio environment
+    phoneBody.material.envMap = t; phoneBody.material.envMapIntensity = 1; phoneBody.material.needsUpdate = true;
+  }
+  function captureEnvOnce() {
     const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
     const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.set(0.3, 1.25, 0.95); scene.add(cc3);
     const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
     markAllShadows(); scene.updateMatrixWorld(); KARIS.value = 0; cc3.update(R, scene); KARIS.value = 1; // reflections stay uncompressed
     hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
-    chrome.envMap = pm.fromCubemap(rt3.texture).texture; chrome.needsUpdate = true; chromeGrip.envMap = chrome.envMap; chromeGrip.needsUpdate = true;
-    // the phone frame reflects the same dark kitchen instead of the bright studio environment
-    phoneBody.material.envMap = chrome.envMap; phoneBody.material.envMapIntensity = 1; phoneBody.material.needsUpdate = true;
+    const t = pm.fromCubemap(rt3.texture).texture; rt3.dispose(); return t;
   }
+
+  // ------------------------------------------------------------------ day and night (time chapter)
+  // One parameter k: 0 night (the scene as everywhere else), 1 a bright November noon. The window light keeps
+  // its angle (its visibility is baked) and changes colour and strength: blue moonlight, orange at dawn and dusk,
+  // white daylight. The sky fill rises, the ceiling lamp is switched off by day, the exposure comes down a bit.
+  const NIGHT_WIN = new T.Color('#9fb6ff'), DAY_WIN = new T.Color('#fff3e0'), DUSK_WIN = new T.Color('#ffa766');
+  const HEMI_NIGHT = new T.Color('#9fb8aa'), HEMI_DAY = new T.Color('#dbe6ee'), DAY_SKY = +((/[?&]sky=([\d.]+)/.exec(location.search) || [])[1] || 11); // ?sky= to tune
+  const KEY_BASE = { c: key.color.clone(), i: key.intensity }, MOON_I = moon.intensity;
+  const daylight = { k: 0, applied: -1, baking: false, win: new T.Color(), winI: MOON_I, lamp: 1 };
+  // ASSUMPTION: a Swiss late-November day: sunrise about 7:30, sunset about 16:50
+  const dayAt = (hour) => sstep(7.0, 9.0, hour) * (1 - sstep(15.6, 17.4, hour));
+  // By day the window light turns with the sun, so the window's frame and mullions sweep through the open fridge
+  // over the day: low from the left in the morning, higher around noon, low from the front in the afternoon. At
+  // night it is the moon from the fixed direction. Only the real-time light turns: the floor and the wall keep
+  // their baked direction (they are not in view in this chapter).
+  const SUN_AM = new V3(-0.86, 0.3, 0.42).normalize(), SUN_NOON = new V3(-0.42, 0.58, 0.7).normalize(), SUN_PM = new V3(0.02, 0.3, 0.95).normalize();
+  const sunTmp = new V3(), sunDir = moonDir.clone(), WIN_DAY = +((/[?&]win=([\d.]+)/.exec(location.search) || [])[1] || 6); // ?win= to tune
+  function aimWindow(k, hour) {
+    const t = clamp((hour - 7.4) / (16.9 - 7.4), 0, 1);
+    if (t < 0.5) sunTmp.copy(SUN_AM).lerp(SUN_NOON, ease(t * 2)); else sunTmp.copy(SUN_NOON).lerp(SUN_PM, ease((t - 0.5) * 2));
+    sunTmp.normalize().lerp(moonDir, 1 - k).normalize();
+    if (sunTmp.distanceToSquared(sunDir) < 1e-9) return false;
+    sunDir.copy(sunTmp);
+    moon.position.copy(winP).addScaledVector(sunDir, 7);
+    gobo.position.copy(winP).addScaledVector(sunDir, 3.2); gobo.lookAt(winP);
+    const full = beamLen + winP.y / sunDir.y;
+    winBeam.material.uniforms.len.value = full; winBeam.quaternion.copy(gobo.quaternion);
+    winBeam.scale.z = full / beamFull; winBeam.position.copy(winP).addScaledVector(sunDir, beamLen - full / 2);
+    return true;
+  }
+  function applyDaylight(k) {
+    daylight.k = k; if (daylight.baking || Math.abs(k - daylight.applied) < 1e-4) return; daylight.applied = k;
+    const warm = 4 * k * (1 - k), lamp = daylight.lamp = 1 - sstep(0.25, 0.6, k);
+    daylight.win.copy(NIGHT_WIN).lerp(DAY_WIN, k).lerp(DUSK_WIN, warm * 0.75);
+    daylight.winI = MOON_I + (WIN_DAY - MOON_I) * k + 0.6 * warm;
+    moon.color.copy(daylight.win); moon.intensity = daylight.winI;
+    winB.color.copy(daylight.win); winB.intensity = winB.userData.full * daylight.winI / MOON_I;
+    winBeam.material.uniforms.color.value.copy(daylight.win);
+    hemi.color.copy(HEMI_NIGHT).lerp(HEMI_DAY, k); hemi.intensity = 0.16 + 0.6 * k;
+    key.color.copy(KEY_BASE.c); key.intensity = KEY_BASE.i * lamp;
+    lampB.intensity = lampB.userData.full * lamp; greenB.intensity = greenB.userData.full * (0.35 + 0.65 * lamp);
+    if (bakeInfo) { bakeU.keyCol.value.copy(KEY_BASE.c).multiplyScalar(KEY_BASE.i * lamp); bakeU.moonCol.value.copy(daylight.win).multiplyScalar(daylight.winI); bakeU.sky.value.copy(HEMI_DAY).multiplyScalar(DAY_SKY * k); }
+  }
+
 
 
   // ------------------------------------------------------------------ baked lighting for floor and wall
@@ -2200,6 +2269,7 @@ window.FrugioWorld = function (ctx) {
   const bakeU = {
     door: { value: 0 }, n: { value: new V3(1, 1, 1) },
     keyPos: { value: new V3() }, keyCol: { value: new T.Color() }, moonDir: { value: new V3() }, moonCol: { value: new T.Color() },
+    sky: { value: new T.Color(0, 0, 0) }, // daylight in the room (time chapter), on top of the baked light
   };
   const bakeMode = { mask: { value: new T.Vector4() }, scalar: { value: 0 } };
   const bakeVert = (sh, s) => {
@@ -2221,17 +2291,17 @@ window.FrugioWorld = function (ctx) {
       if (prev) prev(sh, r);
       bakeVert(sh, s);
       Object.assign(sh.uniforms, { bakeA: { value: s.A.texture }, bakeB: { value: s.B.texture }, bakeC: { value: s.C.texture },
-        bakeDoor: bakeU.door, bakeN: bakeU.n, bakeKeyPos: bakeU.keyPos, bakeKeyCol: bakeU.keyCol, bakeMoonDir: bakeU.moonDir, bakeMoonCol: bakeU.moonCol });
+        bakeDoor: bakeU.door, bakeN: bakeU.n, bakeKeyPos: bakeU.keyPos, bakeKeyCol: bakeU.keyCol, bakeMoonDir: bakeU.moonDir, bakeMoonCol: bakeU.moonCol, bakeSky: bakeU.sky });
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform sampler2D bakeA; uniform sampler2D bakeB; uniform sampler2D bakeC; uniform float bakeDoor; uniform vec3 bakeN;
-          uniform vec3 bakeKeyPos; uniform vec3 bakeKeyCol; uniform vec3 bakeMoonDir; uniform vec3 bakeMoonCol; varying vec2 vBakeUv;`)
+          uniform vec3 bakeKeyPos; uniform vec3 bakeKeyCol; uniform vec3 bakeMoonDir; uniform vec3 bakeMoonCol; uniform vec3 bakeSky; varying vec2 vBakeUv;`)
         .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n#undef RE_Direct\n#undef RE_Direct_RectArea')
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
           {
             vec4 bA = texture2D(bakeA, vBakeUv), bB = texture2D(bakeB, vBakeUv);
             float mO = texture2D(bakeC, vBakeUv).r;
-            irradiance += (bA.rgb + bB.rgb * bakeDoor) * PI;
+            irradiance += (bA.rgb + bB.rgb * bakeDoor) * PI + bakeSky;
             directLight.visible = true;
             directLight.direction = normalize((viewMatrix * vec4(bakeKeyPos, 1.0)).xyz - geometry.position);
             directLight.color = bakeKeyCol * (bA.a * bakeN.x);
@@ -2483,8 +2553,8 @@ window.FrugioWorld = function (ctx) {
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
     cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
-    bloom.enabled = C.qr < 0.3 && dbg.bloom; grade.uniforms.uExp.value = 1 - 0.22 * C.qr; // the glow of the lit towel would grey out the beans
-    lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr); winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr); // no haze over the code
+    bloom.enabled = C.qr < 0.3 && dbg.bloom; bloom.strength = 0.5 * (1 - 0.8 * daylight.k); // glow belongs to the night; by day the room is crisp grade.uniforms.uExp.value = (1 - 0.22 * C.qr) * (1 - 0.15 * daylight.k); // the glow of the lit towel would grey out the beans
+    lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr) * daylight.lamp; winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr) * (1 - 0.6 * daylight.k); // haze shows in a dark room, hardly by day // no haze over the code
     aogi.enabled = aoTier && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
     grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
@@ -2505,15 +2575,19 @@ window.FrugioWorld = function (ctx) {
     floorBounce.intensity = dOpen * floorBounce.userData.full;
     // the fridge's own area light only exists while the door is open (both light setups are compiled on load)
     if (area) { const on = dOpen > 0.001 && TIERS[Q.name].bounce && dbg.area; if (area.visible !== on) area.visible = on; }
-    inSpot.intensity = dOpen * 0.9; inFill.intensity = dOpen * 0.25; doorFill.intensity = dOpen * 0.5; spill.intensity = dOpen * 1.4;
+    const fridgeDay = 1 - 0.5 * daylight.k; // next to daylight the fridge lamp looks weak
+    inSpot.intensity = dOpen * 0.9 * fridgeDay; inFill.intensity = dOpen * 0.25 * fridgeDay; doorFill.intensity = dOpen * 0.5 * fridgeDay; spill.intensity = dOpen * 1.4 * fridgeDay;
     liner.emissiveIntensity = dOpen * 0.03; backLiner.emissiveIntensity = liner.emissiveIntensity;
     const wantHide = v.door === 0 && dOpen < 0.002 && C.fly < 0.001;
     if (wantHide !== interiorHidden) setInterior(wantHide);
     lightBar.material.color.setScalar(0.3 + dOpen * 3.2);
 
     // time & products
-    if (S.playing && S.ch === 7) { S.day = Math.min(10, S.day + dt * 0.75); if (S.day >= 10) { S.playing = false; playIcon(); } timeUI(); }
+    // about 3 s per day: slow enough to read each day as a cycle of night, morning, day and evening
+    if (S.playing && S.ch === 7) { S.day = Math.min(10, S.day + dt * 0.3); if (S.day >= 10) { S.playing = false; playIcon(); } timeUI(); }
     const tDay = S.ch === 7 ? S.day : 0;
+    { const hr = ((S.day % 1) + 1) % 1 * 24, dk = S.ch === 7 ? dayAt(hr) : 0; applyDaylight(SNAP ? dk : damp(daylight.k, dk, 10, dt)); if (aimWindow(daylight.k, hr)) daylight.moved = true;
+      const now = new Date(), ch = S.ch === 7 ? hr : now.getHours() + now.getMinutes() / 60; /* outside the time chapter the clock shows the viewer's own time */ clockHands.h.rotation.z = -((ch % 12) / 12) * Math.PI * 2; clockHands.m.rotation.z = -(ch % 1) * Math.PI * 2; if (envTex.night) setEnv(daylight.k > 0.5 ? envTex.day : envTex.night); }
     C.fly = damp(C.fly, v.fly, 1.8, dt);
     // transformation, ~3 s on smooth curves: the two ingredients glide together and settle, dissolve from the top
     // with a hairline warm edge, and the plated dish builds up from the plate, rising gently into place
@@ -2595,7 +2669,7 @@ window.FrugioWorld = function (ctx) {
       m.s.scale.setScalar(0.12 + q * 0.5);
       m.s.material.opacity = Math.sin(q * Math.PI) * 0.09 * dOpen; m.s.visible = m.s.material.opacity > 0.002;
     }
-    bulb.material.color.setRGB(9, 6.5, 3.8);
+    { const l = daylight.lamp; bulb.material.color.setRGB(0.7 + 8.3 * l, 0.68 + 5.82 * l, 0.62 + 3.18 * l); } // switched off: plain frosted glass
 
     hoverId = null;
     if (S.ch === 7) {
@@ -2620,6 +2694,7 @@ window.FrugioWorld = function (ctx) {
       const slow = frameNo % 3 === 0; // slow movers (turning dish, floating phone) refresh at a third of the rate
       if (shadowDirty) { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); shadowDirty = false; }
       if (doorMoving || flyMoving || outMoving) { moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
+      if (daylight.moved) { moon.shadow.needsUpdate = true; daylight.moved = false; } // the sun turned
       if ((flyMoving || dish.visible) && slow) key.shadow.needsUpdate = true;
       if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
       if (dish.visible) dishKey.shadow.needsUpdate = true;
@@ -2791,7 +2866,9 @@ window.FrugioWorld = function (ctx) {
     const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
     if (bakeOk) {
       onStep('Licht wird vorberechnet …'); await nextFrame();
+      applyDaylight(0); daylight.baking = true; daylight.applied = -1;
       try { bakeInfo = await bakeLighting(nextFrame); if (SNAP) window.__bake = bakeInfo; } catch (e) { console.warn('light bake failed, staying real-time', e); }
+      daylight.baking = false;
     }
     onStep('Shader werden vorbereitet …'); await nextFrame();
     const shown = []; scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } });

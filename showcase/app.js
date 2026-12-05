@@ -83,7 +83,7 @@
       notes: 'Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst.' },
     { id: 'regel', title: 'Regel', views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, tags: 'rule' })],
       notes: 'Sicherheit gehört nicht in ein Sprachmodell. isCritical() ist eine Zeile Code und mit Jest getestet. Die Datumsbegriffe folgen der LIV.' },
-    { id: 'zeit', title: 'Zeit', views: [fr({ d: 2.55, yaw: 0.3, pitch: 0.07, shift: 0.3, tags: 'time' })],
+    { id: 'zeit', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, tags: 'time' })], // wide enough to see the room change from night to day
       notes: 'Regler ziehen oder abspielen. Die Erinnerung kommt lokal über expo-notifications, ohne Server. Ein Schild antippen und austragen (Nr. 13).' },
     { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
       notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
@@ -437,14 +437,19 @@
 
   // Time machine
   const tr = $('#trange');
+  const REMIND = 0.75; // 18:00 as a fraction of the day
   const left = (p) => p.days - Math.floor(S.day + 1e-6);
   function timeUI() {
-    const d = Math.floor(S.day + 1e-6);
-    $('#tday').innerHTML = `${fmtDay(d)}<span>${d === 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${d} Tagen`}</span>`;
+    const d = Math.floor(S.day + 1e-6), mins = Math.floor((((S.day % 1) + 1) % 1) * 24 * 60 + 1e-3);
+    const clock = `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(Math.floor(mins / 15) * 15 % 60).padStart(2, '0')}`;
+    const html = `${fmtDay(d)}<span>${d === 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${d} Tagen`} · ${clock}</span>`;
+    if (html !== timeUI.html) { timeUI.html = html; $('#tday').innerHTML = html; }
     tr.value = S.day; tr.style.setProperty('--p', (S.day / 10) * 100 + '%');
     $('#seaten').textContent = S.eaten; $('#sbin').textContent = S.binned;
     $('#sleft').textContent = PRODUCTS.filter((p) => !p.out).length;
-    if (d !== timeUI.last) { timeUI.last = d; notify(); }
+    // the reminder comes every day at 18:00 (the chapter opens at 18:00 on day 0)
+    const r = Math.floor(S.day - REMIND + 1e-6);
+    if (r !== timeUI.last) { timeUI.last = r; if (r >= 0) notify(); }
   }
   let notifT = 0, notifIn = 0;
   function notify() {
@@ -462,8 +467,8 @@
   }
   tr.addEventListener('input', () => { S.day = +tr.value; S.playing = false; playIcon(); timeUI(); });
   const playIcon = () => ($('#tplayi').innerHTML = S.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>');
-  $('#tplay').onclick = () => { if (S.day >= 10) S.day = 0; S.playing = !S.playing; playIcon(); };
-  function resetTime() { S.day = 0; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -1; playIcon(); }
+  $('#tplay').onclick = () => { if (S.day >= 10) S.day = REMIND; S.playing = !S.playing; playIcon(); };
+  function resetTime() { S.day = REMIND; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -2; playIcon(); }
   HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
