@@ -2412,7 +2412,7 @@ window.FrugioWorld = function (ctx) {
     pickables.length = 0;
     PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
     if (SNAP) window.__merged = saved;
-    if (SNAP) window.__scene = scene;
+    if (SNAP) { window.__scene = scene; window.__R = R; }
   }
 
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
