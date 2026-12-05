@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frugio · Notizen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Speaker notes for the showcase. Opened with «N» from the presentation; both tabs stay in sync over a
+   BroadcastChannel. Arrow keys here step through the presentation as well. */
+:root{color-scheme:dark;--ink:#fafaf7;--muted:#9a9a96;--dim:#5c5c59;--line:rgba(255,255,255,.1);--basil:#6fd49a;--amber:#ffc35a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#000;color:var(--ink);font:18px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+/* one slim row: the notes below are what matters */
+header{display:flex;align-items:center;gap:18px;padding:10px clamp(20px,4vw,48px);border-bottom:1px solid var(--line)}
+.where{flex:1;min-width:0;display:flex;align-items:baseline;gap:14px}
+.where small{flex:none;font:600 14px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted)}
+.where h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;gap:5px;align-self:center;flex:none}
+.dots i{width:16px;height:4px;border-radius:2px;background:#262624;transition:background .25s}
+.dots i.on{background:var(--basil)}
+.clock{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;line-height:1}
+#watch{font-size:30px;font-weight:700;color:var(--ink);transition:color .3s}
+#watch.idle{color:var(--dim)}
+#now{font-size:18px;font-weight:500;color:var(--muted)}
+.sep{width:1px;height:24px;background:var(--line)}
+/* the whole script as one list: the current note is bright and sits at the top, the rest stays faint */
+main{overflow:auto;position:relative;padding:0 clamp(20px,4vw,48px)}
+#list{padding:clamp(24px,4vh,48px) 0 85vh;max-width:1150px}
+.nt{margin:0 0 clamp(28px,5vh,52px);opacity:.2;transition:opacity .45s ease,color .45s ease;cursor:pointer}
+.nt.past{opacity:.12}
+.nt.cur{opacity:1;cursor:default}
+.nt h2{margin:0 0 6px;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);transition:color .45s}
+.nt.cur h2{color:var(--basil)}
+.nt p{margin:0;font-size:clamp(26px,2.9vw,40px);line-height:1.42;font-weight:500;color:var(--ink);text-wrap:pretty}
+footer{display:flex;align-items:center;gap:18px;padding:18px clamp(20px,4vw,48px);border-top:1px solid var(--line);color:var(--muted);font-size:16px}
+footer .nx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer .nx b{color:var(--ink);font-weight:700}
+footer kbd{font:500 13px 'JetBrains Mono',monospace;padding:2px 7px;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
+button{font:600 14px Figtree,system-ui,sans-serif;color:var(--ink);background:#151514;border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
+button:hover{background:#222220}
+#off{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.92);text-align:center;padding:24px;font-size:20px;color:var(--muted)}
+#off b{display:block;color:var(--amber);font-size:26px;margin-bottom:8px}
+body.offline #off{display:grid}
+/* slide menu: drops down from the top, for jumping back when there are questions */
+#menubtn{display:flex;align-items:center;gap:8px;flex:none;padding:6px 14px}
+#menubtn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
+#scrimm{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
+#menu{position:fixed;left:0;right:0;top:0;max-height:88vh;overflow:auto;background:#0e0e0d;border-bottom:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.6);padding:20px clamp(20px,4vw,48px) 28px;transform:translateY(-102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:6}
+body.menu #menu{transform:none}
+body.menu #scrimm{opacity:1;pointer-events:auto}
+#menu .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.cc{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#151514;cursor:pointer;transition:background .15s,border-color .15s}
+.cc:hover{background:#1f1f1d}
+.cc.cur{border-color:var(--basil)}
+.cc .n{font:600 12px 'JetBrains Mono',monospace;color:var(--dim)}
+.cc .t{font-size:20px;font-weight:700;margin:1px 0 4px}
+.cc.cur .t{color:var(--basil)}
+.cc .x{font-size:13px;line-height:1.35;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cc .ss{display:flex;gap:6px;margin-top:10px}
+.cc .ss button{padding:3px 10px;font-size:13px}
+.cc .ss button.on{background:var(--basil);color:#000;border-color:var(--basil)}
+/* speakers: each one has a colour, used on their notes, in the header, the menu and for handovers */
+.nt.has{border-left:4px solid var(--pc);padding-left:18px;margin-left:-22px}
+.nt.cur h2{color:var(--pc,var(--basil))}
+.who{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--pc)}
+.who::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--pc)}
+.nt h2 .who{margin-left:10px;letter-spacing:.04em}
+#who{flex:none;align-self:center;font-size:15px;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--pc) 16%,transparent)}
+#who:empty{display:none}
+.hand{color:var(--pc);font-weight:700}
+.cc.has{box-shadow:inset 4px 0 0 var(--pc)}
+.cc .ws{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:13px}
+.cc .ss button.on{background:var(--pc,var(--basil));border-color:var(--pc,var(--basil))}
+.cc .ss button{box-shadow:inset 0 -3px 0 var(--sc,transparent)}
+/* right before a handover: one small line where the note ends, only its dot pulses */
+#handover{display:none;align-items:center;gap:7px;margin-top:12px;font-size:15px;font-weight:700;letter-spacing:.02em;color:var(--pc)}
+#handover.on{display:flex}
+#handover em{font-style:normal;font-weight:600;color:var(--muted)}
+#handover svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#handover i{width:9px;height:9px;border-radius:50%;background:var(--pc);animation:handdot 2.4s ease-in-out infinite}
+@keyframes handdot{0%,100%{opacity:.35}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#handover i{animation:none}}
+#back{display:none;background:var(--basil);color:#000;border-color:var(--basil)}
+#back:hover{background:#8fe2b2}
+body.away #back{display:inline-block}
+</style>
+</head>
+<body>
+<header>
+  <button id="menubtn" title="Folien (M)"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Folien</button>
+  <div class="where">
+    <small id="pos">–</small>
+    <h1 id="title">Verbinde …</h1>
+    <div class="dots" id="dots"></div>
+    <span class="who" id="who" title="Spricht jetzt"></span>
+  </div>
+  <div class="clock" title="Vortragszeit (startet mit dem ersten Blättern, R setzt zurück)"><div id="watch" class="idle">00:00</div></div>
+  <div class="sep"></div>
+  <div class="clock" title="Uhrzeit"><div id="now">--:--</div></div>
+</header>
+<main id="main"><div id="list"></div></main>
+<div id="handover" role="status"><em>Übergabe an</em><i></i><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6"/></svg></div>
+<footer>
+  <div class="nx" id="next"></div>
+  <button id="back" title="Zurück zur Stelle vor dem Sprung (Z)"></button>
+  <span><kbd>←</kbd> <kbd>→</kbd> blättern · <kbd>M</kbd> Folien</span>
+  <button id="reset" title="Stoppuhr zurücksetzen (R)">Stoppuhr zurücksetzen</button>
+</footer>
+<div id="scrimm"></div>
+<nav id="menu" aria-label="Folien"><div class="top"><span>Zu einer Folie springen</span><button id="menuclose">Schliessen (Esc)</button></div><div id="grid"></div></nav>
+<div id="off"><div><b>Keine Präsentation gefunden</b>Die Präsentation im anderen Tab öffnen (gleiche Adresse) oder dort «N» drücken.</div></div>
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const bc = new BroadcastChannel('frugio-notes');
+  let st = null, lastSeen = 0, listKey = '', entries = [], curIdx = -1;
+  let away = null; // where the talk was before jumping back for a question: {ch, step}
+  const before = (a, b) => a.ch < b.ch || (a.ch === b.ch && a.step < b.step);
+  // jump to a slide; remember the place in the talk when jumping backwards, to return there afterwards
+  function jump(ch, step) {
+    if (!st) return;
+    const here = { ch: st.ch, step: st.step };
+    if (!away && before({ ch, step }, here)) away = here;
+    bc.postMessage({ type: 'goto', ch, step });
+    closeMenu();
+  }
+  function renderBack() {
+    if (away && st && !before({ ch: st.ch, step: st.step }, away)) away = null; // reached it again by stepping
+    document.body.classList.toggle('away', !!away);
+    if (away) { const c = st.chapters[away.ch]; $('#back').textContent = `↩ Zurück zu ${away.ch + 1} · ${c.title}` + (c.steps > 1 ? ` (Schritt ${away.step + 1})` : ''); }
+  }
+  // speakers: from the presentation's PRESENTERS; colours from this palette unless set there
+  const PALETTE = ['#5ab8ff', '#ff8a65', '#c792ea', '#ffd166', '#4dd0c8', '#f48fb1'];
+  function who(id) {
+    const ps = (st && st.presenters) || {}, ids = Object.keys(ps);
+    if (!id || !ps[id]) return null;
+    return { id, name: ps[id].name || id, color: ps[id].color || PALETTE[ids.indexOf(id) % PALETTE.length] };
+  }
+  const byAt = (c, i) => (Array.isArray(c.by) ? c.by[Math.min(i, c.by.length - 1)] : c.by) || null;
+  function whoEl(p) { const s = document.createElement('span'); s.className = 'who'; s.style.setProperty('--pc', p.color); s.textContent = p.name; return s; }
+  const noteText = (c) => (Array.isArray(c.notes) ? c.notes[0] : c.notes) || '';
+  function renderMenu() {
+    if (!st) return;
+    const grid = $('#grid'); grid.textContent = '';
+    st.chapters.forEach((c, ch) => {
+      const el = document.createElement('div'); el.className = 'cc' + (ch === st.ch ? ' cur' : '');
+      const ps = [...new Set(Array.from({ length: c.steps }, (_, i) => byAt(c, i)))].map(who).filter(Boolean);
+      if (ps.length) { el.classList.add('has'); el.style.setProperty('--pc', ps[0].color); }
+      el.innerHTML = '<div class="n"></div><div class="t"></div><div class="x"></div>';
+      el.querySelector('.n').textContent = pad(ch + 1);
+      el.querySelector('.t').textContent = c.title;
+      el.querySelector('.x').textContent = noteText(c);
+      el.onclick = () => jump(ch, 0);
+      if (ps.length) { const ws = document.createElement('div'); ws.className = 'ws'; ps.forEach((p) => ws.append(whoEl(p))); el.append(ws); }
+      if (c.steps > 1) {
+        const ss = document.createElement('div'); ss.className = 'ss';
+        for (let i = 0; i < c.steps; i++) {
+          const b = document.createElement('button'); b.textContent = i + 1; b.title = `Schritt ${i + 1}`;
+          if (ch === st.ch && i === st.step) b.className = 'on';
+          const sp = who(byAt(c, i)); if (sp && ps.length > 1) { b.style.setProperty('--sc', sp.color); b.style.setProperty('--pc', sp.color); }
+          b.onclick = (e) => { e.stopPropagation(); jump(ch, i); };
+          ss.append(b);
+        }
+        el.append(ss);
+      }
+      grid.append(el);
+    });
+  }
+  const menuOpen = () => document.body.classList.contains('menu');
+  function openMenu() { renderMenu(); document.body.classList.add('menu'); const cur = $('#grid .cur'); if (cur) cur.scrollIntoView({ block: 'nearest' }); }
+  function closeMenu() { document.body.classList.remove('menu'); if (document.activeElement) document.activeElement.blur(); }
+
+  const pad = (n) => String(n).padStart(2, '0');
+  function fmt(ms) {
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s % 60);
+  }
+  function render() {
+    if (!st) return;
+    const c = st.chapters[st.ch], n = st.chapters[st.ch + 1];
+    $('#pos').textContent = `${st.ch + 1}/${st.chapters.length}`;
+    $('#dots').title = c.steps > 1 ? `Schritt ${st.step + 1} von ${c.steps}` : '';
+    $('#title').textContent = c.title;
+    $('#dots').innerHTML = c.steps > 1 ? Array.from({ length: c.steps }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('') : '';
+    renderList();
+    renderBack();
+    if (menuOpen()) renderMenu();
+    const now = who(byAt(c, st.step)), wh = $('#who');
+    wh.textContent = now ? now.name : ''; if (now) wh.style.setProperty('--pc', now.color);
+    const more = c.steps - 1 - st.step;
+    $('#next').innerHTML = '';
+    const b = document.createElement('b');
+    // the steps left in this chapter are already in the header (dots), so only the next chapter here
+    if (n) { b.textContent = n.title; $('#next').append(more > 0 ? 'Danach: ' : 'Als Nächstes: ', b); }
+    else $('#next').textContent = more > 0 ? 'Letztes Kapitel' : 'Letzte Folie';
+    // the next speaker change, so the handover does not come as a surprise
+    const nx = entries.slice(curIdx + 1).find((en) => en.by && en.by !== byAt(c, st.step));
+    const np = nx && who(nx.by);
+    // the next press goes to another speaker: show the pulsing hint under the current note
+    const ho = $('#handover'), cur = entries[curIdx];
+    const soon = np && cur && nx === entries[curIdx + 1] && st.step === cur.to;
+    ho.classList.toggle('on', !!soon);
+    if (soon) { ho.style.setProperty('--pc', np.color); ho.querySelector('span').textContent = np.name; ho.title = `Übergabe: Als Nächstes spricht ${np.name}`; cur.el.append(ho); }
+    if (np && !soon) { // an imminent handover is shown by the arrow in the note's heading
+      const h = document.createElement('span'); h.className = 'hand'; h.style.setProperty('--pc', np.color);
+      h.textContent = `${np.name} übernimmt bei ${nx.ch + 1} · ${st.chapters[nx.ch].title}` + (st.chapters[nx.ch].steps > 1 ? `, Schritt ${nx.from + 1}` : '');
+      $('#next').append(' · ', h);
+    }
+    document.title = `${c.title} · Notizen`;
+  }
+  // A chapter's notes are one text, or an array with one text per step (the last one covers the remaining steps).
+  // Each text becomes one entry of the list.
+  function renderList() {
+    const key = JSON.stringify([st.presenters, st.chapters.map((c) => [c.title, c.notes, c.steps, c.by])]);
+    if (key !== listKey) {
+      listKey = key; entries = []; curIdx = -1;
+      st.chapters.forEach((c, ch) => {
+        // one entry per run of steps with the same text and the same speaker
+        const parts = Array.isArray(c.notes) ? c.notes : [c.notes], runs = [];
+        for (let i = 0; i < c.steps; i++) {
+          const ni = Math.min(i, parts.length - 1), by = byAt(c, i), last = runs[runs.length - 1];
+          if (last && last.ni === ni && last.by === by) last.to = i; else runs.push({ ni, by, from: i, to: i });
+        }
+        runs.forEach((r) => entries.push({ ch, from: r.from, to: r.to, by: r.by, text: parts[r.ni],
+          label: `${ch + 1} · ${c.title}` + (runs.length > 1 ? ` · Schritt ${r.from + 1}` + (r.to > r.from ? `–${r.to + 1}` : '') : '') }));
+      });
+      const list = $('#list'); document.body.append($('#handover')); list.textContent = '';
+      entries.forEach((en) => {
+        const el = document.createElement('section'); el.className = 'nt';
+        const h = document.createElement('h2'); h.textContent = en.label;
+        const t = document.createElement('p'); t.textContent = en.text;
+        const p = who(en.by);
+        if (p) { el.classList.add('has'); el.style.setProperty('--pc', p.color); h.append(whoEl(p)); }
+        el.append(h, t); list.append(el); en.el = el;
+        el.onclick = () => { if (!el.classList.contains('cur')) jump(en.ch, en.from); };
+      });
+    }
+    const idx = entries.findIndex((en) => en.ch === st.ch && st.step >= en.from && st.step <= en.to);
+    entries.forEach((en, i) => { en.el.classList.toggle('cur', i === idx); en.el.classList.toggle('past', i < idx); });
+    if (idx !== curIdx && idx >= 0) {
+      const first = curIdx < 0; curIdx = idx;
+      const main = $('#main'), top = entries[idx].el.offsetTop - parseFloat(getComputedStyle($('#list')).paddingTop);
+      main.scrollTo({ top, behavior: first || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  }
+  function tick() {
+    const d = new Date();
+    $('#now').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    const w = $('#watch'), started = st && st.startedAt;
+    w.textContent = started ? fmt(Math.max(0, Date.now() - st.startedAt)) : '00:00';
+    w.classList.toggle('idle', !started);
+    // the presentation answers every «hello»; without an answer for a while it is closed
+    document.body.classList.toggle('offline', performance.now() - lastSeen > 3000);
+  }
+
+  bc.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type !== 'state') return;
+    st = m; lastSeen = performance.now(); render(); tick();
+  };
+  const hello = () => bc.postMessage({ type: 'hello' });
+  hello();
+  setInterval(hello, 1000);
+  setInterval(tick, 250);
+  tick();
+
+  // same keys as in the presentation: they are sent over and the presentation steps
+  const NAV = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'ArrowLeft', 'ArrowUp', 'PageUp', 'Home', 'End'];
+  const reset = () => bc.postMessage({ type: 'reset' });
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (NAV.includes(e.key)) { e.preventDefault(); bc.postMessage({ type: 'key', key: e.key }); }
+    else if (e.key === 'r' || e.key === 'R') reset();
+    else if (e.key === 'm' || e.key === 'M') menuOpen() ? closeMenu() : openMenu();
+    else if (e.key === 'Escape') closeMenu();
+    else if ((e.key === 'z' || e.key === 'Z') && away) $('#back').click();
+  });
+  $('#menubtn').onclick = (e) => { e.currentTarget.blur(); openMenu(); };
+  $('#menuclose').onclick = closeMenu;
+  $('#scrimm').onclick = closeMenu;
+  $('#back').onclick = (e) => { e.currentTarget.blur(); if (away) { const a = away; away = null; bc.postMessage({ type: 'goto', ch: a.ch, step: a.step }); renderBack(); } };
+  $('#reset').onclick = (e) => { reset(); e.currentTarget.blur(); };
+})();
+</script>
+</body>
+</html>
