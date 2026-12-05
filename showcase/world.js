@@ -3084,7 +3084,10 @@ window.FrugioWorld = function (ctx) {
       try { bakeInfo = await bakeLighting(nextFrame); if (SNAP) window.__bake = bakeInfo; } catch (e) { console.warn('light bake failed, staying real-time', e); }
     }
     onStep('Shader werden vorbereitet …'); await nextFrame();
-    const shown = []; scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } });
+    // every hidden object is shown, but lights keep the setup they have at runtime: the number of visible lights is
+    // part of every program, so compiling with lights that are off at runtime (the bounce fills on the lower quality
+    // levels) would compile programs that are never used and leave the real ones for the first frames
+    const shown = []; scene.traverse((o) => { if (!o.visible && !o.isLight) { shown.push(o); o.visible = true; } });
     const saved = { door: pivot.rotation.y, dis: [prodDis.value, dishDis.value] };
     pivot.rotation.y = -1.92; prodDis.value = 0.5; dishDis.value = 0.5; // states that use every code path
     scene.traverse((o) => [].concat(o.material || []).forEach(karisPatch)); // bright-edge compression (see sceneRT)
@@ -3092,17 +3095,20 @@ window.FrugioWorld = function (ctx) {
     // blocking the page, instead of checking each program synchronously one after another
     const pext = gl.getExtension('KHR_parallel_shader_compile');
     if (pext && !SNAP) R.debug.checkShaderErrors = false;
-    scene.updateMatrixWorld(); R.compile(scene, cam);
     // the fridge's area light is switched on and off with the door: compile the scene for both light setups
-    if (area) { const av = area.visible; area.visible = !av; R.compile(scene, cam); area.visible = av; }
-    if (pext) {
-      const tc = performance.now();
-      while (performance.now() - tc < 20000) {
-        const progs = R.info.programs, done = progs.filter((p) => gl.getProgramParameter(p.program, pext.COMPLETION_STATUS_KHR)).length;
-        if (done >= progs.length) break;
-        onStep(`Shader werden vorbereitet … ${done} / ${progs.length}`); await nextFrame();
+    const compileAll = async () => {
+      scene.updateMatrixWorld(); R.compile(scene, cam);
+      if (area) { const av = area.visible; area.visible = !av; R.compile(scene, cam); area.visible = av; }
+      if (pext) {
+        const tc = performance.now();
+        while (performance.now() - tc < 20000) {
+          const progs = R.info.programs, done = progs.filter((p) => gl.getProgramParameter(p.program, pext.COMPLETION_STATUS_KHR)).length;
+          if (done >= progs.length) break;
+          onStep(`Shader werden vorbereitet … ${done} / ${progs.length}`); await nextFrame();
+        }
       }
-    }
+    };
+    await compileAll();
     onStep('Texturen werden hochgeladen …'); await nextFrame();
     const seen = new Set();
     scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); R.initTexture(v); } } }); });
@@ -3133,6 +3139,9 @@ window.FrugioWorld = function (ctx) {
         }
       }
     }
+    // the quality level may have changed the light setup (bounce fills): compile for the one it runs with, both door
+    // states, and the post passes that go with it (programs that already exist cost nothing here)
+    await compileAll(); if (area) { const av = area.visible; area.visible = !av; markAllShadows(); composer.render(0.016); area.visible = av; markAllShadows(); composer.render(0.016); }
     cam.position.copy(camSaved[0]); cam.quaternion.copy(camSaved[1]);
     shown.forEach((o) => { o.visible = false; });
     pivot.rotation.y = saved.door; prodDis.value = saved.dis[0]; dishDis.value = saved.dis[1];
