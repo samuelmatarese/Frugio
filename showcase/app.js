@@ -50,6 +50,7 @@
     ch: 0, step: 0,
     day: 0, playing: false, eaten: 0, binned: 0,
     ruleCat: 'crit', hover: null, open: null,
+    scan: { on: false, t0: 0, dur: 0, state: [], rev: 0, done: false }, buyKeep: null, // the receipt scan and the reviewed purchase (3D)
     screen: 0, pointer: { x: 0, y: 0 },
   };
 
@@ -75,12 +76,20 @@
     { id: 'idee', title: 'Idee', views: [
         fr({ tags: 'urgent' }), fr({ tags: 'urgent', yaw: 0.34 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6 })],
       notes: 'Drei Wege zu erfassen, ein gemeinsamer Ablauf: erfassen, prüfen, im Inventar sehen. Die Farbe zeigt, wie bald etwas abläuft.' },
-    { id: 'foto', title: 'Foto', html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: -0.5, pitch: 0.08, shift: 0, door: 0, veil: 1, scrim: 0 })),
-      notes: 'Die Edge Function schickt das Bild an Apertus und prüft die JSON-Antwort mit zod. Nicht-Lebensmittel wie Tragtasche oder Abwaschmittel fallen weg. Der Ablauf hier ist mit der Mock-KI nachgestellt.' },
+    // the core flow in the kitchen: the phone photographs the receipt on the worktop (cam), the products rise out of
+    // it (rise), and after the review they are put away into the fridge and the pantry corner (store)
+    { id: 'foto', title: 'Foto', views: [
+        fr({ f: [0.95, 1.0, 0.05], d: 0.85, yaw: 0.15, pitch: 0.85, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
+        fr({ f: [0.95, 1.0, 0.05], d: 0.8, yaw: 0.18, pitch: 0.88, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
+        fr({ f: [0.88, 0.95, -0.03], d: 1.5, yaw: 0.1, pitch: 0.42, shift: 0.15, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
+      notes: 'Das Handy fotografiert den Bon auf der Arbeitsplatte. Die Edge Function schickt das Bild an Apertus und prüft die JSON-Antwort mit zod. Nicht-Lebensmittel wie Tragtasche oder Abwaschmittel fallen weg. Im dritten Schritt steigen die erkannten Produkte aus dem Bon. Der Ablauf ist mit der Mock-KI nachgestellt.' },
+    { id: 'pruefen', title: 'Prüfen', html: true, views: [
+        fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
+        fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
+        fr({ f: [0.62, 0.86, -0.02], d: 3.0, yaw: 0.36, pitch: 0.16, shift: 0.24, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.12 })],
+      notes: 'Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst. «Artikel hinzufügen» speichert: Der Kühlschrank geht auf, Gekühltes fliegt hinein, der Rest in den Vorrat. Gelöschte Artikel kommen nicht mit.' },
     { id: 'sprache', title: 'Sprache', html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, door: 0, veil: 1, scrim: 0 })),
       notes: 'Schweizerdeutsch ist eine Qualitätsanforderung (Nr. 9). In Phase 5 vergleichen wir Audio direkt an Apertus mit der Spracherkennung des Handys.' },
-    { id: 'pruefen', title: 'Prüfen', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.2, yaw: 0.1, pitch: 0.06, shift: 0, veil: 1, scrim: 0 })),
-      notes: 'Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst.' },
     { id: 'regel', title: 'Regel', views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, tags: 'rule' })],
       notes: 'Sicherheit gehört nicht in ein Sprachmodell. isCritical() ist eine Zeile Code und mit Jest getestet. Die Datumsbegriffe folgen der LIV.' },
     { id: 'zeit', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, tags: 'time' })], // wide enough to see the room change from night to day
@@ -100,6 +109,7 @@
       notes: 'Danke. Im zweiten Schritt drehen sich die Mosaikkacheln hinter der Arbeitsplatte in einer Welle um: Ihre goldenen Rückseiten ergeben einen QR-Code zum Web-Prototyp (Mock-Daten). Er hing die ganze Zeit an der Wand. Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
+  const chIndex = (id) => CH.findIndex((c) => c.id === id);
   const view = () => CH[S.ch].views[Math.min(S.step, CH[S.ch].views.length - 1)];
 
   // ---------------------------------------------------------------- HUD & navigation
@@ -119,6 +129,7 @@
     const prevStep = changed ? -1 : S.step;
     S.ch = ci; S.step = si; go.did = true;
     c.el.dataset.step = si;
+    if (changed) c.el.scrollTop = 0; // phones: each chapter starts with the scene in view
     CH.forEach((x, i) => x.el.classList.toggle('on', i === ci));
     $$('[data-s]', c.el).forEach((el) => el.classList.toggle('vis', +el.dataset.s <= si));
     $$('#prog button').forEach((b, i) => { b.querySelector('i').style.width = i < ci ? '100%' : i === ci ? `${((si + 1) / c.views.length) * 100}%` : '0%'; });
@@ -227,13 +238,14 @@
 
   // Photo: receipt scan with streamed JSON
   const RECEIPT = [
-    ['RINDSHACKFL. 500G', '7.95', { name: 'Rindshackfleisch 500 g', quantity: 1, category: 'meat', storageLocation: 'fridge' }],
-    ['RAHMJOG. NAT. 180G 2x1.40', '2.80', { name: 'Rahmjoghurt Nature', quantity: 2, category: 'dairy', storageLocation: 'fridge' }],
-    ['VOLLMILCH UHT 1L', '1.65', { name: 'Vollmilch UHT 1 l', quantity: 1, category: 'dairy', storageLocation: 'pantry' }],
-    ['RUEBLI 1KG', '2.20', { name: 'Rüebli 1 kg', quantity: 1, category: 'vegetables', storageLocation: 'fridge' }],
+    // [line, price, recognised product (null = no food), 3D model in the kitchen]
+    ['RINDSHACKFL. 500G', '7.95', { name: 'Rindshackfleisch 500 g', quantity: 1, category: 'meat', storageLocation: 'fridge' }, 'hack'],
+    ['RAHMJOG. NAT. 180G 2x1.40', '2.80', { name: 'Rahmjoghurt Nature', quantity: 2, category: 'dairy', storageLocation: 'fridge' }, 'yogurt2'],
+    ['VOLLMILCH UHT 1L', '1.65', { name: 'Vollmilch UHT 1 l', quantity: 1, category: 'dairy', storageLocation: 'pantry' }, 'milk'],
+    ['RUEBLI 1KG', '2.20', { name: 'Rüebli 1 kg', quantity: 1, category: 'vegetables', storageLocation: 'fridge' }, 'carrots'],
     ['AKT. -20% RUEBLI', '-0.44', null],
-    ['GALA AEPFEL 4ST', '3.90', { name: 'Gala-Äpfel', quantity: 4, category: 'fruit', storageLocation: 'pantry' }],
-    ['SPAGHETTI 500G', '1.85', { name: 'Spaghetti 500 g', quantity: 1, category: 'other', storageLocation: 'pantry' }],
+    ['GALA AEPFEL 4ST', '3.90', { name: 'Gala-Äpfel', quantity: 4, category: 'fruit', storageLocation: 'pantry' }, 'apples'],
+    ['SPAGHETTI 500G', '1.85', { name: 'Spaghetti 500 g', quantity: 1, category: 'other', storageLocation: 'pantry' }, 'spaghetti'],
     ['ABWASCHMITTEL 500ML', '2.95', null],
     ['TRAGTASCHE', '0.50', null],
   ];
@@ -254,9 +266,11 @@
     $('#rcpt').classList.remove('flat');
     $('#aip').classList.remove('busy');
     Object.assign(foto, { target: '', shown: 0, done: false });
+    Object.assign(S.scan, { on: false, done: false, state: RECEIPT.map(() => 0), rev: S.scan.rev + 1 });
   }
+  const scan3D = () => !!(three && three.scanLines && three.scanLines.length === RECEIPT.length);
   function fotoType() {
-    if (S.ch !== 3) return;
+    if (S.ch !== chIndex('foto')) return;
     if (foto.shown < foto.target.length) {
       foto.shown = Math.min(foto.target.length, foto.shown + 4);
       const pre = $('#json');
@@ -281,21 +295,26 @@
     const dur = reduce ? 1200 : 4200;
     beam.style.cssText = `opacity:1;top:-30px;transition:top ${dur}ms linear`;
     requestAnimationFrame(() => (beam.style.top = rc.clientHeight + 'px'));
-    const tStart = performance.now();
+    const tStart = performance.now(), in3D = scan3D();
+    // in the kitchen the beam runs over the 3D receipt (world.js), timed from the same start
+    Object.assign(S.scan, { on: true, t0: tStart, dur, done: false });
     for (const ln of lines) {
-      const at = ((ln.offsetTop + 10) / rc.clientHeight) * dur;
+      const i = +ln.dataset.i, at = (in3D ? three.scanLines[i] : (ln.offsetTop + 10) / rc.clientHeight) * dur;
       await wait(Math.max(0, at - (performance.now() - tStart)));
       if (id !== runId) return;
-      const r = RECEIPT[+ln.dataset.i];
+      const r = RECEIPT[i];
       if (r[2]) { ln.classList.add('hit'); foto.target += jsonItem(r[2]); } else ln.classList.add('skip');
+      S.scan.state[i] = r[2] ? 1 : 2; S.scan.rev++;
     }
     await wait(500);
     if (id !== runId) return;
+    Object.assign(S.scan, { on: false, done: true, rev: S.scan.rev + 1 });
     foto.target = foto.target.replace(/,\n$/, '\n') + jsonTail;
     foto.done = true;
     beam.style.opacity = 0;
     $('#aip').classList.remove('busy');
-    if (S.step < 2) setTimeout(() => { if (id === runId && S.ch === 3 && S.step === 1) go(3, 2); }, 900);
+    const fi = chIndex('foto');
+    if (S.step < 2) setTimeout(() => { if (id === runId && S.ch === fi && S.step === 1) go(fi, 2); }, 900);
   }
   function fotoCards() {
     $('#pcards').innerHTML = RECEIPT.filter((r) => r[2]).map((r) => r[2]).sort((a, b) => isCritical(b.category) - isCritical(a.category))
@@ -305,6 +324,7 @@
     runId++;
     $('#rcpt').classList.add('flat');
     $$('.rl[data-i]').forEach((ln) => ln.classList.add(RECEIPT[+ln.dataset.i][2] ? 'hit' : 'skip'));
+    Object.assign(S.scan, { on: false, done: true, state: RECEIPT.map((r) => (r[2] ? 1 : 2)), rev: S.scan.rev + 1 });
     if (!foto.done) {
       const t = foto.t0 ? ((performance.now() - foto.t0) / 1000).toFixed(1) : '4.7';
       $('#rtimer').textContent = $('#st-time').textContent = t + ' s';
@@ -343,7 +363,7 @@
   }
   function voicePlay() { voice.t0 = performance.now(); $$('#trans .w').forEach((w) => { w.classList.remove('said', 'ent', 'crit'); w.style.setProperty('--a', 0); w.querySelectorAll('.l').forEach((l) => { l.style.setProperty('--q', 0); l._q = undefined; }); w._p = w._a = undefined; }); cancelAnimationFrame(voice.raf); voice.raf = requestAnimationFrame(voiceLoop); }
   function voiceLoop(now) {
-    if (S.ch !== 4) return;
+    if (S.ch !== chIndex('sprache')) return;
     const t = (now - voice.t0) / 1000;
     const words = $$('#trans .w');
     let active = -1;
@@ -394,11 +414,14 @@
     step(s) { if (s >= 1) $$('#trans .w').forEach((w) => { w.classList.add('said'); w.style.setProperty('--a', 0); w._p = '1.000'; w.querySelectorAll('.l').forEach((l) => { l.style.setProperty('--q', 1); l._q = '1.000'; }); }); },
     leave() { cancelAnimationFrame(voice.raf); },
   };
-  $('#replay').onclick = () => { if (S.step > 0) go(4, 0); voicePlay(); };
+  $('#replay').onclick = () => { if (S.step > 0) go(chIndex('sprache'), 0); voicePlay(); };
 
   // Review: the app's review screen, interactive
   const shelf = (cat, loc) => (SHELF[cat] && SHELF[cat][loc]) || [7, 'bestBefore'];
   const REVIEW = RECEIPT.filter((r) => r[2]).map((r, i) => ({ ...r[2], key: 'r' + i }));
+  // the same products as 3D models in the kitchen; the review decides which of them are put away
+  const PURCHASE = RECEIPT.filter((r) => r[2]).map((r, i) => ({ key: 'r' + i, name: r[2].name, cat: r[2].category, loc: r[2].storageLocation, model: r[3] }));
+  const keepSync = () => (S.buyKeep = new Set(review.map((p) => p.key)));
   const EXTRA = [{ name: 'Eier, 6 Stk.', quantity: 1, category: 'dairy', storageLocation: 'fridge' }, { name: 'Blattspinat 200 g', quantity: 1, category: 'vegetables', storageLocation: 'fridge' }, { name: 'Toastbrot', quantity: 1, category: 'other', storageLocation: 'pantry', days: 4 }];
   let review = [], extraI = 0;
   function itemHtml(p) {
@@ -409,6 +432,7 @@
   }
   function reviewRender() {
     const crit = review.filter((p) => isCritical(p.category)), rest = review.filter((p) => !isCritical(p.category));
+    keepSync();
     $('#rlist').innerHTML = `<div class="app-sec w">⚠ Datum prüfen · ${crit.length} Artikel</div>${crit.map(itemHtml).join('')}<div class="app-sec">Datum geschätzt · ${rest.length} Artikel</div>${rest.map(itemHtml).join('')}`;
     reviewCount();
   }
@@ -417,11 +441,20 @@
     const b = e.target.closest('.del'); if (!b) return;
     const it = b.closest('.it'); it.classList.add('gone');
     review = review.filter((p) => p.key !== it.dataset.k);
+    keepSync();
     reviewCount();
     setTimeout(reviewRender, 420);
   });
   $('#radd').onclick = () => { const x = EXTRA[extraI++ % EXTRA.length]; review.push({ ...x, key: 'x' + extraI }); reviewRender(); const el = $(`[data-k="x${extraI}"]`); if (el) { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.animate([{ background: '#e2efe6' }, { background: '#fff' }], 1200); } };
-  $('#rsave').onclick = () => { const t = $('#rtoast'); t.textContent = `${review.length} Artikel im Kühlschrank gespeichert.`; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); };
+  // saving the review puts the purchase away: the next step opens the fridge and the products fly to their places
+  const savedCount = () => ($('#saved-n').textContent = PURCHASE.filter((p) => S.buyKeep.has(p.key)).length);
+  $('#rsave').onclick = () => {
+    const t = $('#rtoast'), pi = chIndex('pruefen');
+    t.textContent = `${review.length} Artikel gespeichert.`; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200);
+    savedCount();
+    setTimeout(() => { if (S.ch === pi && S.step < 2) go(pi, 2); }, 700);
+  };
+  HOOKS.pruefen = { step(s) { if (s === 2) savedCount(); } };
   review = REVIEW.slice(); reviewRender();
 
   // Rule: category chips drive the 3D highlight
@@ -530,11 +563,19 @@
     el.querySelector('.bin').onclick = () => { p.out = 'discarded'; S.binned++; S.open = null; timeUI(); };
   });
 
+  PURCHASE.forEach((p) => {
+    const el = document.createElement('div');
+    el.className = 'tag';
+    el.innerHTML = '<div class="pill"><i></i><span class="n"></span><em></em></div><div class="stem"></div>';
+    tagsEl.appendChild(el);
+    p.tag = el;
+  });
+
   // ---------------------------------------------------------------- 3D (see world.js)
   let three = null;
   function init3D() {
     if (!window.THREE || !THREE.RoomEnvironment || !THREE.RoundedBoxGeometry || !THREE.EffectComposer || !window.FrugioWorld) throw new Error('three.js not loaded');
-    three = window.FrugioWorld({ S, PRODUCTS, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH });
+    three = window.FrugioWorld({ S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH });
   }
 
   // ---------------------------------------------------------------- boot
@@ -552,6 +593,6 @@
       .catch((e) => console.warn('prewarm skipped:', e))
       .then(() => { three.start(); done(); });
   }
-  const fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px Figtree'), document.fonts.load('600 20px Figtree'), document.fonts.load('700 40px Caveat')]) : Promise.resolve();
+  const fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px Figtree'), document.fonts.load('600 20px Figtree'), document.fonts.load('700 40px Caveat'), document.fonts.load("500 20px 'JetBrains Mono'"), document.fonts.load("700 20px 'JetBrains Mono'")]) : Promise.resolve();
   Promise.race([fontsReady, wait(2500)]).then(boot, boot);
 })();
