@@ -45,10 +45,33 @@ button:hover{background:#222220}
 #off{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.92);text-align:center;padding:24px;font-size:20px;color:var(--muted)}
 #off b{display:block;color:var(--amber);font-size:26px;margin-bottom:8px}
 body.offline #off{display:grid}
+/* slide menu: drops down from the top, for jumping back when there are questions */
+#menubtn{display:flex;align-items:center;gap:8px;flex:none}
+#menubtn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
+#scrimm{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
+#menu{position:fixed;left:0;right:0;top:0;max-height:88vh;overflow:auto;background:#0e0e0d;border-bottom:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.6);padding:20px clamp(20px,4vw,48px) 28px;transform:translateY(-102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:6}
+body.menu #menu{transform:none}
+body.menu #scrimm{opacity:1;pointer-events:auto}
+#menu .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.cc{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#151514;cursor:pointer;transition:background .15s,border-color .15s}
+.cc:hover{background:#1f1f1d}
+.cc.cur{border-color:var(--basil)}
+.cc .n{font:600 12px 'JetBrains Mono',monospace;color:var(--dim)}
+.cc .t{font-size:20px;font-weight:700;margin:1px 0 4px}
+.cc.cur .t{color:var(--basil)}
+.cc .x{font-size:13px;line-height:1.35;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cc .ss{display:flex;gap:6px;margin-top:10px}
+.cc .ss button{padding:3px 10px;font-size:13px}
+.cc .ss button.on{background:var(--basil);color:#000;border-color:var(--basil)}
+#back{display:none;background:var(--basil);color:#000;border-color:var(--basil)}
+#back:hover{background:#8fe2b2}
+body.away #back{display:inline-block}
 </style>
 </head>
 <body>
 <header>
+  <button id="menubtn" title="Folien (M)"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Folien</button>
   <div class="where">
     <small id="pos">–</small>
     <h1 id="title">Verbinde …</h1>
@@ -61,9 +84,12 @@ body.offline #off{display:grid}
 <main id="main"><div id="list"></div></main>
 <footer>
   <div class="nx" id="next"></div>
-  <span><kbd>←</kbd> <kbd>→</kbd> blättern</span>
+  <button id="back" title="Zurück zur Stelle vor dem Sprung (Z)"></button>
+  <span><kbd>←</kbd> <kbd>→</kbd> blättern · <kbd>M</kbd> Folien</span>
   <button id="reset" title="Stoppuhr zurücksetzen (R)">Stoppuhr zurücksetzen</button>
 </footer>
+<div id="scrimm"></div>
+<nav id="menu" aria-label="Folien"><div class="top"><span>Zu einer Folie springen</span><button id="menuclose">Schliessen (Esc)</button></div><div id="grid"></div></nav>
 <div id="off"><div><b>Keine Präsentation gefunden</b>Die Präsentation im anderen Tab öffnen (gleiche Adresse) oder dort «N» drücken.</div></div>
 <script>
 (() => {
@@ -71,6 +97,48 @@ body.offline #off{display:grid}
   const $ = (s) => document.querySelector(s);
   const bc = new BroadcastChannel('frugio-notes');
   let st = null, lastSeen = 0, listKey = '', entries = [], curIdx = -1;
+  let away = null; // where the talk was before jumping back for a question: {ch, step}
+  const before = (a, b) => a.ch < b.ch || (a.ch === b.ch && a.step < b.step);
+  // jump to a slide; remember the place in the talk when jumping backwards, to return there afterwards
+  function jump(ch, step) {
+    if (!st) return;
+    const here = { ch: st.ch, step: st.step };
+    if (!away && before({ ch, step }, here)) away = here;
+    bc.postMessage({ type: 'goto', ch, step });
+    closeMenu();
+  }
+  function renderBack() {
+    if (away && st && !before({ ch: st.ch, step: st.step }, away)) away = null; // reached it again by stepping
+    document.body.classList.toggle('away', !!away);
+    if (away) { const c = st.chapters[away.ch]; $('#back').textContent = `↩ Zurück zu ${away.ch + 1} · ${c.title}` + (c.steps > 1 ? ` (Schritt ${away.step + 1})` : ''); }
+  }
+  const noteText = (c) => (Array.isArray(c.notes) ? c.notes[0] : c.notes) || '';
+  function renderMenu() {
+    if (!st) return;
+    const grid = $('#grid'); grid.textContent = '';
+    st.chapters.forEach((c, ch) => {
+      const el = document.createElement('div'); el.className = 'cc' + (ch === st.ch ? ' cur' : '');
+      el.innerHTML = '<div class="n"></div><div class="t"></div><div class="x"></div>';
+      el.querySelector('.n').textContent = pad(ch + 1);
+      el.querySelector('.t').textContent = c.title;
+      el.querySelector('.x').textContent = noteText(c);
+      el.onclick = () => jump(ch, 0);
+      if (c.steps > 1) {
+        const ss = document.createElement('div'); ss.className = 'ss';
+        for (let i = 0; i < c.steps; i++) {
+          const b = document.createElement('button'); b.textContent = i + 1; b.title = `Schritt ${i + 1}`;
+          if (ch === st.ch && i === st.step) b.className = 'on';
+          b.onclick = (e) => { e.stopPropagation(); jump(ch, i); };
+          ss.append(b);
+        }
+        el.append(ss);
+      }
+      grid.append(el);
+    });
+  }
+  const menuOpen = () => document.body.classList.contains('menu');
+  function openMenu() { renderMenu(); document.body.classList.add('menu'); const cur = $('#grid .cur'); if (cur) cur.scrollIntoView({ block: 'nearest' }); }
+  function closeMenu() { document.body.classList.remove('menu'); if (document.activeElement) document.activeElement.blur(); }
 
   const pad = (n) => String(n).padStart(2, '0');
   function fmt(ms) {
@@ -84,6 +152,8 @@ body.offline #off{display:grid}
     $('#title').textContent = c.title;
     $('#dots').innerHTML = c.steps > 1 ? Array.from({ length: c.steps }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('') : '';
     renderList();
+    renderBack();
+    if (menuOpen()) renderMenu();
     const more = c.steps - 1 - st.step;
     $('#next').innerHTML = '';
     const b = document.createElement('b');
@@ -108,7 +178,7 @@ body.offline #off{display:grid}
         const h = document.createElement('h2'); h.textContent = en.label;
         const t = document.createElement('p'); t.textContent = en.text;
         el.append(h, t); list.append(el); en.el = el;
-        el.onclick = () => { if (!el.classList.contains('cur')) bc.postMessage({ type: 'goto', ch: en.ch, step: en.from }); };
+        el.onclick = () => { if (!el.classList.contains('cur')) jump(en.ch, en.from); };
       });
     }
     const idx = entries.findIndex((en) => en.ch === st.ch && st.step >= en.from && st.step <= en.to);
@@ -147,7 +217,14 @@ body.offline #off{display:grid}
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (NAV.includes(e.key)) { e.preventDefault(); bc.postMessage({ type: 'key', key: e.key }); }
     else if (e.key === 'r' || e.key === 'R') reset();
+    else if (e.key === 'm' || e.key === 'M') menuOpen() ? closeMenu() : openMenu();
+    else if (e.key === 'Escape') closeMenu();
+    else if ((e.key === 'z' || e.key === 'Z') && away) $('#back').click();
   });
+  $('#menubtn').onclick = (e) => { e.currentTarget.blur(); openMenu(); };
+  $('#menuclose').onclick = closeMenu;
+  $('#scrimm').onclick = closeMenu;
+  $('#back').onclick = (e) => { e.currentTarget.blur(); if (away) { const a = away; away = null; bc.postMessage({ type: 'goto', ch: a.ch, step: a.step }); renderBack(); } };
   $('#reset').onclick = (e) => { reset(); e.currentTarget.blur(); };
 })();
 </script>
