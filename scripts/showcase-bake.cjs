@@ -8,7 +8,7 @@
 // them (and computes on the device as before) until this script runs again.
 //
 // Usage: node scripts/showcase-bake.cjs [--three <dir>] [--q "n=1024&gi=1024&..."]
-// Takes a while (about an hour on four cores with software WebGL). Needs Playwright with Chromium, as
+// Takes about 6 minutes on four cores with software WebGL. Needs Playwright with Chromium, as
 // scripts/showcase-thumbs.cjs. --three serves three.js r147 from a local copy of the npm package instead of jsDelivr.
 // Sample counts (URL parameters of the page): n, nd (shadow maps for lamp/window and with the door open),
 // map (shadow map size), gi, gi2 (rays per texel, first and second bounce), ao, aor (rays, reach in m), pr (probe rays).
