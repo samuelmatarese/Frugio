@@ -14,19 +14,19 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:#000;color:var(--ink);font:18px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
-header{display:flex;align-items:center;gap:24px;padding:22px clamp(20px,4vw,48px);border-bottom:1px solid var(--line)}
-.where{flex:1;min-width:0}
-.where small{display:block;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.where h1{margin:2px 0 0;font-size:clamp(26px,3.2vw,40px);font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dots{display:flex;gap:6px;margin-top:10px}
-.dots i{width:22px;height:5px;border-radius:3px;background:#262624;transition:background .25s}
+/* one slim row: the notes below are what matters */
+header{display:flex;align-items:center;gap:18px;padding:10px clamp(20px,4vw,48px);border-bottom:1px solid var(--line)}
+.where{flex:1;min-width:0;display:flex;align-items:baseline;gap:14px}
+.where small{flex:none;font:600 14px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted)}
+.where h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;gap:5px;align-self:center;flex:none}
+.dots i{width:16px;height:4px;border-radius:2px;background:#262624;transition:background .25s}
 .dots i.on{background:var(--basil)}
-.clock{text-align:right;font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
-.clock small{display:block;font:600 13px Figtree,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-#watch{font-size:clamp(40px,5.5vw,68px);font-weight:700;line-height:1.05;color:var(--ink);transition:color .3s}
+.clock{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;line-height:1}
+#watch{font-size:30px;font-weight:700;color:var(--ink);transition:color .3s}
 #watch.idle{color:var(--dim)}
-#now{font-size:clamp(22px,2.4vw,30px);font-weight:500;color:var(--muted);line-height:1.05;margin-top:6px}
-.sep{width:1px;align-self:stretch;background:var(--line)}
+#now{font-size:18px;font-weight:500;color:var(--muted)}
+.sep{width:1px;height:24px;background:var(--line)}
 /* the whole script as one list: the current note is bright and sits at the top, the rest stays faint */
 main{overflow:auto;position:relative;padding:0 clamp(20px,4vw,48px)}
 #list{padding:clamp(24px,4vh,48px) 0 85vh;max-width:1150px}
@@ -46,7 +46,7 @@ button:hover{background:#222220}
 #off b{display:block;color:var(--amber);font-size:26px;margin-bottom:8px}
 body.offline #off{display:grid}
 /* slide menu: drops down from the top, for jumping back when there are questions */
-#menubtn{display:flex;align-items:center;gap:8px;flex:none}
+#menubtn{display:flex;align-items:center;gap:8px;flex:none;padding:6px 14px}
 #menubtn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
 #scrimm{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
 #menu{position:fixed;left:0;right:0;top:0;max-height:88vh;overflow:auto;background:#0e0e0d;border-bottom:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.6);padding:20px clamp(20px,4vw,48px) 28px;transform:translateY(-102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:6}
@@ -77,9 +77,9 @@ body.away #back{display:inline-block}
     <h1 id="title">Verbinde …</h1>
     <div class="dots" id="dots"></div>
   </div>
-  <div class="clock"><small>Vortragszeit</small><div id="watch" class="idle">00:00</div></div>
+  <div class="clock" title="Vortragszeit (startet mit dem ersten Blättern, R setzt zurück)"><div id="watch" class="idle">00:00</div></div>
   <div class="sep"></div>
-  <div class="clock"><small>Uhrzeit</small><div id="now">--:--</div></div>
+  <div class="clock" title="Uhrzeit"><div id="now">--:--</div></div>
 </header>
 <main id="main"><div id="list"></div></main>
 <footer>
@@ -148,7 +148,8 @@ body.away #back{display:inline-block}
   function render() {
     if (!st) return;
     const c = st.chapters[st.ch], n = st.chapters[st.ch + 1];
-    $('#pos').textContent = `Kapitel ${st.ch + 1} von ${st.chapters.length}` + (c.steps > 1 ? ` · Schritt ${st.step + 1} von ${c.steps}` : '');
+    $('#pos').textContent = `${st.ch + 1}/${st.chapters.length}`;
+    $('#dots').title = c.steps > 1 ? `Schritt ${st.step + 1} von ${c.steps}` : '';
     $('#title').textContent = c.title;
     $('#dots').innerHTML = c.steps > 1 ? Array.from({ length: c.steps }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('') : '';
     renderList();
