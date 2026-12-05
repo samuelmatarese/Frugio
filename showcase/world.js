@@ -80,7 +80,7 @@ window.FrugioWorld = function (ctx) {
   }
   const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   // One pass produces colour, height and roughness. fn(u,v) -> { c:[r,g,b], h, r }
-  // Procedural textures are cached in the bake (img/bake/tex.bin): with the files, surface() and normalCanvas() draw
+  // Procedural textures are cached in the bake (img/bake/tex/): with the files, surface() and normalCanvas() draw
   // the stored pixels instead of evaluating noise per pixel. Calls are matched by their order (the code is the same,
   // the hash says so) and size. A texture whose recipe draws random numbers is never cached, so the random sequence
   // that everything after it (geometry, scratches, fingerprints) depends on stays exactly the same.
@@ -3067,7 +3067,7 @@ window.FrugioWorld = function (ctx) {
     const day = daylight.k > 0.002 ? 1 : 0; if (day === dyn.day) return 1;
     dyn.day = day; PK.day.value = day; return 2;
   }
-  // L: { entries: { name: { w, h, type, data } }, meta } as read from img/bake/light.bin (or made by the offline bake)
+  // L: { entries: { name: { w, h, type, data } }, meta } as read from img/bake/light.txt (or made by the offline bake)
   function applyPack(L) {
     if (!R.capabilities.isWebGL2) return false;
     const E = L.entries, meta = L.meta, get = (k) => { if (!E[k]) throw new Error('bake entry missing: ' + k); return E[k]; };
@@ -3765,8 +3765,9 @@ window.FrugioWorld.sceneHash = (ctx) => {
   for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
 };
-// Loads img/bake/ before the scene is built: the texture cache (PNG images, decoded off the main thread) and the
-// light pack (gzip of raw arrays: lightmaps, probes, reflections). Resolves to null when anything is missing,
+// Loads img/bake/ before the scene is built: the texture cache (tex/*.png, decoded off the main thread) and the
+// light pack (light.txt: base64 of the gzip of raw arrays: lightmaps, probes, reflections; text and PNG only, so any
+// static host and a claude.ai artifact serve it). Resolves to null when anything is missing,
 // stale, too slow or unsupported; the page then works exactly as without a bake.
 window.FrugioWorld.preload = (ctx, base = 'img/bake/') => {
   if (/[?&](bake=1|nobake)/.test(location.search) || typeof DecompressionStream !== 'function' || typeof createImageBitmap !== 'function') return Promise.resolve(null);
@@ -3774,15 +3775,17 @@ window.FrugioWorld.preload = (ctx, base = 'img/bake/') => {
     const man = await (await fetch(base + 'manifest.json', { cache: 'no-cache' })).json();
     const hash = window.FrugioWorld.sceneHash(ctx);
     if (man.hash !== hash) { console.info(`img/bake/ was made for another version of the scene (${man.hash}, this one is ${hash}): computing on this device`); return null; }
-    const get = async (f) => { const r = await fetch(base + f + '?' + man.hash); if (!r.ok) throw new Error(f + ': ' + r.status); return r.arrayBuffer(); };
-    const [texBuf, lightBuf] = await Promise.all([get(man.tex.file), get(man.light.file)]);
-    const bmp = (o) => createImageBitmap(new Blob([new Uint8Array(texBuf, o[0], o[1])], { type: 'image/png' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const get = async (f) => { const r = await fetch(base + f + '?' + man.hash); if (!r.ok) throw new Error(f + ': ' + r.status); return r; };
+    const bmp = async (f) => createImageBitmap(await (await get(f)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const lightTxt = get(man.light.file).then((r) => r.text());
     const tex = { s: [], n: [] };
     await Promise.all(man.tex.entries.map(async (e) => {
       const t = { w: e.w, h: e.h };
       if (e.k === 's') { if (e.col && e.rough) { [t.col, t.rough] = await Promise.all([bmp(e.col), bmp(e.rough)]); } tex.s[e.i] = t; } else { t.img = await bmp(e.img); tex.n[e.i] = t; }
     }));
-    const raw = new Uint8Array(await new Response(new Blob([lightBuf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const b64 = atob((await lightTxt).trim()), gz = new Uint8Array(b64.length);
+    for (let i = 0; i < b64.length; i++) gz[i] = b64.charCodeAt(i);
+    const raw = new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     const entries = {};
     for (const e of man.light.entries) {
       let data = raw.slice(e.off, e.off + e.len);

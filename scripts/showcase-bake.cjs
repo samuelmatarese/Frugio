@@ -1,9 +1,9 @@
-// Offline bake of the showcase kitchen: writes showcase/img/bake/ (manifest.json, tex.bin, light.bin).
+// Offline bake of the showcase kitchen: writes showcase/img/bake/ (manifest.json, tex/*.png, light.txt).
 // Opens the presentation with ?bake=1 in a headless Chromium. The page renders the direct light with many
 // hundreds of jittered shadow maps, path traces indirect light, ambient occlusion and light probes on the CPU
 // (showcase/bake.js, in web workers), captures the reflections, and hands everything over. This script packs it:
-//   tex.bin    the procedural textures as PNG (lossless), so visitors skip computing them
-//   light.bin  gzip of lightmaps, probes and reflections (RGBE / 8 bit / float), byte-delta filtered
+//   tex/       the procedural textures as PNG (lossless), so visitors skip computing them
+//   light.txt  base64 of the gzip of lightmaps, probes and reflections (RGBE / 8 bit / float), byte-delta filtered
 // The files carry a hash of the scene code; after any change to world.js or the slide data the page ignores
 // them (and computes on the device as before) until this script runs again.
 //
@@ -83,13 +83,13 @@ const server = http.createServer((req, res) => {
   }
   await browser.close(); server.close();
 
-  // tex.bin: PNGs back to back
-  fs.mkdirSync(OUT, { recursive: true });
-  const texParts = []; let off = 0;
-  const put = (s) => { if (!s) return null; const b = Buffer.from(s, 'base64'); texParts.push(b); const r = [off, b.length]; off += b.length; return r; };
-  const texEntries = tex.map((t) => (t.k === 's' ? { k: 's', i: t.i, w: t.w, h: t.h, col: put(t.col), rough: put(t.rough) } : { k: 'n', i: t.i, w: t.w, h: t.h, img: put(t.img) }));
-  fs.writeFileSync(path.join(OUT, 'tex.bin'), Buffer.concat(texParts));
-  // light.bin: entries 4-byte aligned (float views), byte delta with stride 4 (neighbouring texels are similar), gzip
+  // textures: one PNG file each in img/bake/tex/ (only types a static host or a claude.ai artifact serves)
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(path.join(OUT, 'tex'), { recursive: true });
+  const put = (s, name) => { if (!s) return null; fs.writeFileSync(path.join(OUT, 'tex', name), Buffer.from(s, 'base64')); return 'tex/' + name; };
+  const texEntries = tex.map((t) => (t.k === 's' ? { k: 's', i: t.i, w: t.w, h: t.h, col: put(t.col, `s${t.i}-col.png`), rough: put(t.rough, `s${t.i}-rough.png`) } : { k: 'n', i: t.i, w: t.w, h: t.h, img: put(t.img, `n${t.i}.png`) }));
+  // light.txt: entries 4-byte aligned (float views), byte delta with stride 4 (neighbouring texels are similar), gzip,
+  // then base64 so that it is a text file every host serves (the host's own compression wins most of the base64 back)
   const parts = []; let loff = 0;
   const lightEntries = light.map((e) => {
     const b = Buffer.from(e.buf), filter = e.type === 'f32' ? null : 'sub';
@@ -97,8 +97,8 @@ const server = http.createServer((req, res) => {
     const pad = (4 - (b.length % 4)) % 4, r = { name: e.name, w: e.w, h: e.h, type: e.type, off: loff, len: b.length, filter };
     parts.push(b, Buffer.alloc(pad)); loff += b.length + pad; return r;
   });
-  fs.writeFileSync(path.join(OUT, 'light.bin'), zlib.gzipSync(Buffer.concat(parts), { level: 9 }));
-  fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({ hash, tex: { file: 'tex.bin', entries: texEntries }, light: { file: 'light.bin', entries: lightEntries, meta } }));
+  fs.writeFileSync(path.join(OUT, 'light.txt'), zlib.gzipSync(Buffer.concat(parts), { level: 9 }).toString('base64'));
+  fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({ hash, tex: { entries: texEntries }, light: { file: 'light.txt', entries: lightEntries, meta } }));
   const kb = (f) => Math.round(fs.statSync(path.join(OUT, f)).size / 1024) + ' KB';
-  console.log(`img/bake/: tex.bin ${kb('tex.bin')} (${tex.length} textures), light.bin ${kb('light.bin')} (${light.length} entries), hash ${hash}`);
+  console.log(`img/bake/: ${tex.length} textures in tex/, light.txt ${kb('light.txt')} (${light.length} entries), hash ${hash}`);
 })().catch((e) => { console.error(e); process.exit(1); });
