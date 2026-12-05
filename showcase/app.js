@@ -57,6 +57,14 @@
   // ---------------------------------------------------------------- chapters
   const PH = [-1.25, 1.12, 0.95]; // phone position in the 3D kitchen
   const fr = (o) => Object.assign({ f: [0, 1, 0.1], d: 2.5, yaw: 0.25, pitch: 0.06, shift: 0.32, door: 1, veil: 0, scrim: 1, tags: 'none', fly: 0, phone: 0, cook: 0, dof: 0.25 }, o);
+  // Speakers for the notes tab (notes.html): id → name and an optional colour (otherwise one from the palette there).
+  // Assign them per chapter with `by: 'id'`, or per step with an array (`by: ['a', 'a', 'b']`, the last one covers the
+  // remaining steps). Chapters without `by` stay unassigned.
+  // ASSUMPTION: names and the split are filled in by the team; until then nothing is coloured.
+  const PRESENTERS = {
+    // a: { name: 'Anna' },
+    // b: { name: 'Ben', color: '#5ab8ff' },
+  };
   const CH = [
     { id: 'start', title: 'Start', views: [fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
       notes: 'Kurz begrüssen. Frugio ist ein Prototyp: Er soll unsere Anforderungen mit echten Nutzenden testen, nicht in den App Store.' },
@@ -84,7 +92,7 @@
       notes: 'Schweizerdeutsch ist eine Qualitätsanforderung (Nr. 9). In Phase 5 vergleichen wir Audio direkt an Apertus mit der Spracherkennung des Handys.' },
     { id: 'regel', title: 'Regel', views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, tags: 'rule' })],
       notes: 'Sicherheit gehört nicht in ein Sprachmodell. isCritical() ist eine Zeile Code und mit Jest getestet. Die Datumsbegriffe folgen der LIV.' },
-    { id: 'zeit', title: 'Zeit', views: [fr({ d: 2.55, yaw: 0.3, pitch: 0.07, shift: 0.3, tags: 'time' })],
+    { id: 'zeit', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, tags: 'time' })], // wide enough to see the room change from night to day
       notes: 'Regler ziehen oder abspielen. Die Erinnerung kommt lokal über expo-notifications, ohne Server. Ein Schild antippen und austragen (Nr. 13).' },
     { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
       notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
@@ -126,7 +134,7 @@
     $$('[data-s]', c.el).forEach((el) => el.classList.toggle('vis', +el.dataset.s <= si));
     $$('#prog button').forEach((b, i) => { b.querySelector('i').style.width = i < ci ? '100%' : i === ci ? `${((si + 1) / c.views.length) * 100}%` : '0%'; });
     $('#lbl').textContent = `${ci + 1} / ${CH.length} · ${c.title}`;
-    $('#notest').textContent = c.notes;
+    $('#notest').textContent = Array.isArray(c.notes) ? c.notes[Math.min(si, c.notes.length - 1)] : c.notes; // one text, or one per step
     const v = view();
     $('#veil').style.opacity = v.veil;
     // the veil blurs the 3D behind it; hidden entirely when clear, so the browser stops re-blurring every frame
@@ -139,21 +147,57 @@
       if (h.step) h.step(si, prevStep, dir);
       if (changed && h.leave) hooksLeave = h.leave;
     }
+    notesSync();
   }
   // a chapter can take the «next» press itself (the timeline uses it to start playback before moving on)
   const next = () => { const c = CH[S.ch], h = HOOKS[c.id]; if (h && h.next && h.next()) return; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < CH.length - 1) go(S.ch + 1, 0); };
   const prev = () => { if (S.step > 0) go(S.ch, S.step - 1, -1); else if (S.ch > 0) go(S.ch - 1, CH[S.ch - 1].views.length - 1, -1); };
+
+  // ---------------------------------------------------------------- speaker notes in a separate tab (notes.html)
+  // Both tabs talk over a BroadcastChannel (same origin only). This tab owns the state; the notes tab
+  // only shows it and sends back the keys pressed there. The stopwatch starts with the first navigation key.
+  const NAV_FWD = ['ArrowRight', 'ArrowDown', 'PageDown', ' '], NAV_BACK = ['ArrowLeft', 'ArrowUp', 'PageUp'];
+  let watchStart = null; // epoch ms, null until the first navigation key
+  const bc = 'BroadcastChannel' in window ? new BroadcastChannel('frugio-notes') : null;
+  const notesState = () => ({
+    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart,
+    presenters: PRESENTERS,
+    chapters: CH.map((c) => ({ title: c.title, notes: c.notes, steps: c.views.length, by: c.by || null })),
+  });
+  const notesSync = () => { if (bc) try { bc.postMessage(notesState()); } catch (e) { /* closed */ } };
+  function navKey(k) {
+    const fwd = NAV_FWD.includes(k), back = NAV_BACK.includes(k);
+    if ((fwd || back) && watchStart === null) watchStart = Date.now();
+    if (fwd) next();
+    else if (back) prev();
+    else if (k === 'Home') go(0, 0);
+    else if (k === 'End') go(CH.length - 1, 0);
+    else return false;
+    notesSync();
+    return true;
+  }
+  if (bc) bc.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'hello') notesSync();
+    else if (m.type === 'key') navKey(m.key);
+    else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
+    else if (m.type === 'reset') { watchStart = null; notesSync(); }
+  };
+  function openNotes() {
+    let w = null;
+    if (bc) try { w = window.open('notes.html', 'frugio-notes'); } catch (e) { /* sandboxed */ }
+    if (!w) $('#notes').classList.toggle('show'); // no popup possible (e.g. as artifact): inline notes instead
+  }
 
   const typing = (t) => t && (t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName));
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typing(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
     const k = e.key;
-    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(k)) { e.preventDefault(); next(); }
-    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k)) { e.preventDefault(); prev(); }
-    else if (k === 'Home') go(0, 0);
-    else if (k === 'End') go(CH.length - 1, 0);
-    else if (k === 'n' || k === 'N') $('#notes').classList.toggle('show');
+    if (NAV_FWD.includes(k) || NAV_BACK.includes(k)) { e.preventDefault(); navKey(k); }
+    else if (k === 'Home' || k === 'End') navKey(k);
+    else if (k === 'n') openNotes();
+    else if (k === 'N') $('#notes').classList.toggle('show');
     else if (k === 'f' || k === 'F') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (er) { /* not allowed */ } }
   });
   let wheelAcc = 0, wheelLock = 0;
@@ -426,14 +470,19 @@
 
   // Time machine
   const tr = $('#trange');
+  const REMIND = 0.75; // 18:00 as a fraction of the day
   const left = (p) => p.days - Math.floor(S.day + 1e-6);
   function timeUI() {
-    const d = Math.floor(S.day + 1e-6);
-    $('#tday').innerHTML = `${fmtDay(d)}<span>${d === 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${d} Tagen`}</span>`;
+    const d = Math.floor(S.day + 1e-6), mins = Math.floor((((S.day % 1) + 1) % 1) * 24 * 60 + 1e-3);
+    const clock = `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(Math.floor(mins / 15) * 15 % 60).padStart(2, '0')}`;
+    const html = `${fmtDay(d)}<span>${d === 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${d} Tagen`} · ${clock}</span>`;
+    if (html !== timeUI.html) { timeUI.html = html; $('#tday').innerHTML = html; }
     tr.value = S.day; tr.style.setProperty('--p', (S.day / 10) * 100 + '%');
     $('#seaten').textContent = S.eaten; $('#sbin').textContent = S.binned;
     $('#sleft').textContent = PRODUCTS.filter((p) => !p.out).length;
-    if (d !== timeUI.last) { timeUI.last = d; notify(); }
+    // the reminder comes every day at 18:00 (the chapter opens at 18:00 on day 0)
+    const r = Math.floor(S.day - REMIND + 1e-6);
+    if (r !== timeUI.last) { timeUI.last = r; if (r >= 0) notify(); }
   }
   let notifT = 0, notifIn = 0;
   function notify() {
@@ -451,8 +500,8 @@
   }
   tr.addEventListener('input', () => { S.day = +tr.value; S.playing = false; playIcon(); timeUI(); });
   const playIcon = () => ($('#tplayi').innerHTML = S.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>');
-  $('#tplay').onclick = () => { if (S.day >= 10) S.day = 0; S.playing = !S.playing; playIcon(); };
-  function resetTime() { S.day = 0; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -1; playIcon(); }
+  $('#tplay').onclick = () => { if (S.day >= 10) S.day = REMIND; S.playing = !S.playing; playIcon(); };
+  function resetTime() { S.day = REMIND; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -2; playIcon(); }
   HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
