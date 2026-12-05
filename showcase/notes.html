@@ -64,6 +64,26 @@ body.menu #scrimm{opacity:1;pointer-events:auto}
 .cc .ss{display:flex;gap:6px;margin-top:10px}
 .cc .ss button{padding:3px 10px;font-size:13px}
 .cc .ss button.on{background:var(--basil);color:#000;border-color:var(--basil)}
+/* speakers: each one has a colour, used on their notes, in the header, the menu and for handovers */
+.nt.has{border-left:4px solid var(--pc);padding-left:18px;margin-left:-22px}
+.nt.cur h2{color:var(--pc,var(--basil))}
+.who{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--pc)}
+.who::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--pc)}
+.nt h2 .who{margin-left:10px;letter-spacing:.04em}
+#who{flex:none;align-self:center;font-size:15px;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--pc) 16%,transparent)}
+#who:empty{display:none}
+.hand{color:var(--pc);font-weight:700}
+.cc.has{box-shadow:inset 4px 0 0 var(--pc)}
+.cc .ws{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:13px}
+.cc .ss button.on{background:var(--pc,var(--basil));border-color:var(--pc,var(--basil))}
+.cc .ss button{box-shadow:inset 0 -3px 0 var(--sc,transparent)}
+/* right before a handover: a gently pulsing hint below the current note */
+#handover{display:none;align-items:center;gap:10px;margin-top:18px;padding:9px 18px 9px 14px;border-radius:999px;font-size:18px;font-weight:700;color:var(--pc);background:color-mix(in srgb,var(--pc) 14%,transparent);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);animation:hand 2.4s ease-in-out infinite;cursor:default}
+#handover.on{display:inline-flex}
+#handover i{width:10px;height:10px;border-radius:50%;background:var(--pc);animation:handdot 2.4s ease-in-out infinite}
+@keyframes hand{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pc) 0%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--pc) 22%,transparent)}}
+@keyframes handdot{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){#handover,#handover i{animation:none}}
 #back{display:none;background:var(--basil);color:#000;border-color:var(--basil)}
 #back:hover{background:#8fe2b2}
 body.away #back{display:inline-block}
@@ -76,12 +96,14 @@ body.away #back{display:inline-block}
     <small id="pos">–</small>
     <h1 id="title">Verbinde …</h1>
     <div class="dots" id="dots"></div>
+    <span class="who" id="who" title="Spricht jetzt"></span>
   </div>
   <div class="clock" title="Vortragszeit (startet mit dem ersten Blättern, R setzt zurück)"><div id="watch" class="idle">00:00</div></div>
   <div class="sep"></div>
   <div class="clock" title="Uhrzeit"><div id="now">--:--</div></div>
 </header>
 <main id="main"><div id="list"></div></main>
+<div id="handover" role="status"><i></i><span></span></div>
 <footer>
   <div class="nx" id="next"></div>
   <button id="back" title="Zurück zur Stelle vor dem Sprung (Z)"></button>
@@ -112,22 +134,35 @@ body.away #back{display:inline-block}
     document.body.classList.toggle('away', !!away);
     if (away) { const c = st.chapters[away.ch]; $('#back').textContent = `↩ Zurück zu ${away.ch + 1} · ${c.title}` + (c.steps > 1 ? ` (Schritt ${away.step + 1})` : ''); }
   }
+  // speakers: from the presentation's PRESENTERS; colours from this palette unless set there
+  const PALETTE = ['#5ab8ff', '#ff8a65', '#c792ea', '#ffd166', '#4dd0c8', '#f48fb1'];
+  function who(id) {
+    const ps = (st && st.presenters) || {}, ids = Object.keys(ps);
+    if (!id || !ps[id]) return null;
+    return { id, name: ps[id].name || id, color: ps[id].color || PALETTE[ids.indexOf(id) % PALETTE.length] };
+  }
+  const byAt = (c, i) => (Array.isArray(c.by) ? c.by[Math.min(i, c.by.length - 1)] : c.by) || null;
+  function whoEl(p) { const s = document.createElement('span'); s.className = 'who'; s.style.setProperty('--pc', p.color); s.textContent = p.name; return s; }
   const noteText = (c) => (Array.isArray(c.notes) ? c.notes[0] : c.notes) || '';
   function renderMenu() {
     if (!st) return;
     const grid = $('#grid'); grid.textContent = '';
     st.chapters.forEach((c, ch) => {
       const el = document.createElement('div'); el.className = 'cc' + (ch === st.ch ? ' cur' : '');
+      const ps = [...new Set(Array.from({ length: c.steps }, (_, i) => byAt(c, i)))].map(who).filter(Boolean);
+      if (ps.length) { el.classList.add('has'); el.style.setProperty('--pc', ps[0].color); }
       el.innerHTML = '<div class="n"></div><div class="t"></div><div class="x"></div>';
       el.querySelector('.n').textContent = pad(ch + 1);
       el.querySelector('.t').textContent = c.title;
       el.querySelector('.x').textContent = noteText(c);
       el.onclick = () => jump(ch, 0);
+      if (ps.length) { const ws = document.createElement('div'); ws.className = 'ws'; ps.forEach((p) => ws.append(whoEl(p))); el.append(ws); }
       if (c.steps > 1) {
         const ss = document.createElement('div'); ss.className = 'ss';
         for (let i = 0; i < c.steps; i++) {
           const b = document.createElement('button'); b.textContent = i + 1; b.title = `Schritt ${i + 1}`;
           if (ch === st.ch && i === st.step) b.className = 'on';
+          const sp = who(byAt(c, i)); if (sp && ps.length > 1) { b.style.setProperty('--sc', sp.color); b.style.setProperty('--pc', sp.color); }
           b.onclick = (e) => { e.stopPropagation(); jump(ch, i); };
           ss.append(b);
         }
@@ -155,29 +190,52 @@ body.away #back{display:inline-block}
     renderList();
     renderBack();
     if (menuOpen()) renderMenu();
+    const now = who(byAt(c, st.step)), wh = $('#who');
+    wh.textContent = now ? now.name : ''; if (now) wh.style.setProperty('--pc', now.color);
     const more = c.steps - 1 - st.step;
     $('#next').innerHTML = '';
     const b = document.createElement('b');
     if (more > 0) { b.textContent = `noch ${more} Schritt${more > 1 ? 'e' : ''}`; $('#next').append('In diesem Kapitel ', b, n ? `, dann ${n.title}` : ''); }
     else if (n) { b.textContent = n.title; $('#next').append('Als Nächstes: ', b); }
     else $('#next').textContent = 'Letzte Folie';
+    // the next speaker change, so the handover does not come as a surprise
+    const nx = entries.slice(curIdx + 1).find((en) => en.by && en.by !== byAt(c, st.step));
+    const np = nx && who(nx.by);
+    // the next press goes to another speaker: show the pulsing hint under the current note
+    const ho = $('#handover'), cur = entries[curIdx];
+    const soon = np && cur && nx === entries[curIdx + 1] && st.step === cur.to;
+    ho.classList.toggle('on', !!soon);
+    if (soon) { ho.style.setProperty('--pc', np.color); ho.querySelector('span').textContent = `Übergabe: Als Nächstes spricht ${np.name}`; cur.el.append(ho); }
+    if (np) {
+      const h = document.createElement('span'); h.className = 'hand'; h.style.setProperty('--pc', np.color);
+      h.textContent = nx === entries[curIdx + 1] ? `Danach übernimmt ${np.name}` : `${np.name} übernimmt bei ${nx.ch + 1} · ${st.chapters[nx.ch].title}` + (st.chapters[nx.ch].steps > 1 ? `, Schritt ${nx.from + 1}` : '');
+      $('#next').append(' · ', h);
+    }
     document.title = `${c.title} · Notizen`;
   }
   // A chapter's notes are one text, or an array with one text per step (the last one covers the remaining steps).
   // Each text becomes one entry of the list.
   function renderList() {
-    const key = JSON.stringify(st.chapters.map((c) => [c.title, c.notes, c.steps]));
+    const key = JSON.stringify([st.presenters, st.chapters.map((c) => [c.title, c.notes, c.steps, c.by])]);
     if (key !== listKey) {
       listKey = key; entries = []; curIdx = -1;
       st.chapters.forEach((c, ch) => {
-        const parts = Array.isArray(c.notes) ? c.notes : [c.notes];
-        parts.forEach((text, i) => entries.push({ ch, from: i, to: i === parts.length - 1 ? c.steps - 1 : i, text, label: `${ch + 1} · ${c.title}` + (parts.length > 1 ? ` · Schritt ${i + 1}` : '') }));
+        // one entry per run of steps with the same text and the same speaker
+        const parts = Array.isArray(c.notes) ? c.notes : [c.notes], runs = [];
+        for (let i = 0; i < c.steps; i++) {
+          const ni = Math.min(i, parts.length - 1), by = byAt(c, i), last = runs[runs.length - 1];
+          if (last && last.ni === ni && last.by === by) last.to = i; else runs.push({ ni, by, from: i, to: i });
+        }
+        runs.forEach((r) => entries.push({ ch, from: r.from, to: r.to, by: r.by, text: parts[r.ni],
+          label: `${ch + 1} · ${c.title}` + (runs.length > 1 ? ` · Schritt ${r.from + 1}` + (r.to > r.from ? `–${r.to + 1}` : '') : '') }));
       });
-      const list = $('#list'); list.textContent = '';
+      const list = $('#list'); document.body.append($('#handover')); list.textContent = '';
       entries.forEach((en) => {
         const el = document.createElement('section'); el.className = 'nt';
         const h = document.createElement('h2'); h.textContent = en.label;
         const t = document.createElement('p'); t.textContent = en.text;
+        const p = who(en.by);
+        if (p) { el.classList.add('has'); el.style.setProperty('--pc', p.color); h.append(whoEl(p)); }
         el.append(h, t); list.append(el); en.el = el;
         el.onclick = () => { if (!el.classList.contains('cur')) jump(en.ch, en.from); };
       });

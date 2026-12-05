@@ -56,6 +56,14 @@
   // ---------------------------------------------------------------- chapters
   const PH = [-1.25, 1.12, 0.95]; // phone position in the 3D kitchen
   const fr = (o) => Object.assign({ f: [0, 1, 0.1], d: 2.5, yaw: 0.25, pitch: 0.06, shift: 0.32, door: 1, veil: 0, scrim: 1, tags: 'none', fly: 0, phone: 0, cook: 0, dof: 0.25 }, o);
+  // Speakers for the notes tab (notes.html): id → name and an optional colour (otherwise one from the palette there).
+  // Assign them per chapter with `by: 'id'`, or per step with an array (`by: ['a', 'a', 'b']`, the last one covers the
+  // remaining steps). Chapters without `by` stay unassigned.
+  // ASSUMPTION: names and the split are filled in by the team; until then nothing is coloured.
+  const PRESENTERS = {
+    // a: { name: 'Anna' },
+    // b: { name: 'Ben', color: '#5ab8ff' },
+  };
   const CH = [
     { id: 'start', title: 'Start', views: [fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
       notes: 'Kurz begrüssen. Frugio ist ein Prototyp: Er soll unsere Anforderungen mit echten Nutzenden testen, nicht in den App Store.' },
@@ -142,7 +150,8 @@
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('frugio-notes') : null;
   const notesState = () => ({
     type: 'state', ch: S.ch, step: S.step, startedAt: watchStart,
-    chapters: CH.map((c) => ({ title: c.title, notes: c.notes, steps: c.views.length })),
+    presenters: PRESENTERS,
+    chapters: CH.map((c) => ({ title: c.title, notes: c.notes, steps: c.views.length, by: c.by || null })),
   });
   const notesSync = () => { if (bc) try { bc.postMessage(notesState()); } catch (e) { /* closed */ } };
   function navKey(k) {
