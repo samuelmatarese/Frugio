@@ -27,8 +27,15 @@ header{display:flex;align-items:center;gap:24px;padding:22px clamp(20px,4vw,48px
 #watch.idle{color:var(--dim)}
 #now{font-size:clamp(22px,2.4vw,30px);font-weight:500;color:var(--muted);line-height:1.05;margin-top:6px}
 .sep{width:1px;align-self:stretch;background:var(--line)}
-main{overflow:auto;padding:clamp(24px,4vh,48px) clamp(20px,4vw,48px)}
-#text{margin:0;max-width:62ch;font-size:clamp(26px,2.9vw,40px);line-height:1.42;font-weight:500;color:var(--ink);text-wrap:pretty}
+/* the whole script as one list: the current note is bright and sits at the top, the rest stays faint */
+main{overflow:auto;position:relative;padding:0 clamp(20px,4vw,48px)}
+#list{padding:clamp(24px,4vh,48px) 0 85vh;max-width:1150px}
+.nt{margin:0 0 clamp(28px,5vh,52px);opacity:.2;transition:opacity .45s ease,color .45s ease;cursor:pointer}
+.nt.past{opacity:.12}
+.nt.cur{opacity:1;cursor:default}
+.nt h2{margin:0 0 6px;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);transition:color .45s}
+.nt.cur h2{color:var(--basil)}
+.nt p{margin:0;font-size:clamp(26px,2.9vw,40px);line-height:1.42;font-weight:500;color:var(--ink);text-wrap:pretty}
 footer{display:flex;align-items:center;gap:18px;padding:18px clamp(20px,4vw,48px);border-top:1px solid var(--line);color:var(--muted);font-size:16px}
 footer .nx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 footer .nx b{color:var(--ink);font-weight:700}
@@ -51,7 +58,7 @@ body.offline #off{display:grid}
   <div class="sep"></div>
   <div class="clock"><small>Uhrzeit</small><div id="now">--:--</div></div>
 </header>
-<main><p id="text"></p></main>
+<main id="main"><div id="list"></div></main>
 <footer>
   <div class="nx" id="next"></div>
   <span><kbd>←</kbd> <kbd>→</kbd> blättern</span>
@@ -63,7 +70,7 @@ body.offline #off{display:grid}
   'use strict';
   const $ = (s) => document.querySelector(s);
   const bc = new BroadcastChannel('frugio-notes');
-  let st = null, lastSeen = 0;
+  let st = null, lastSeen = 0, listKey = '', entries = [], curIdx = -1;
 
   const pad = (n) => String(n).padStart(2, '0');
   function fmt(ms) {
@@ -76,7 +83,7 @@ body.offline #off{display:grid}
     $('#pos').textContent = `Kapitel ${st.ch + 1} von ${st.chapters.length}` + (c.steps > 1 ? ` · Schritt ${st.step + 1} von ${c.steps}` : '');
     $('#title').textContent = c.title;
     $('#dots').innerHTML = c.steps > 1 ? Array.from({ length: c.steps }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('') : '';
-    $('#text').textContent = c.notes;
+    renderList();
     const more = c.steps - 1 - st.step;
     $('#next').innerHTML = '';
     const b = document.createElement('b');
@@ -84,6 +91,33 @@ body.offline #off{display:grid}
     else if (n) { b.textContent = n.title; $('#next').append('Als Nächstes: ', b); }
     else $('#next').textContent = 'Letzte Folie';
     document.title = `${c.title} · Notizen`;
+  }
+  // A chapter's notes are one text, or an array with one text per step (the last one covers the remaining steps).
+  // Each text becomes one entry of the list.
+  function renderList() {
+    const key = JSON.stringify(st.chapters.map((c) => [c.title, c.notes, c.steps]));
+    if (key !== listKey) {
+      listKey = key; entries = []; curIdx = -1;
+      st.chapters.forEach((c, ch) => {
+        const parts = Array.isArray(c.notes) ? c.notes : [c.notes];
+        parts.forEach((text, i) => entries.push({ ch, from: i, to: i === parts.length - 1 ? c.steps - 1 : i, text, label: `${ch + 1} · ${c.title}` + (parts.length > 1 ? ` · Schritt ${i + 1}` : '') }));
+      });
+      const list = $('#list'); list.textContent = '';
+      entries.forEach((en) => {
+        const el = document.createElement('section'); el.className = 'nt';
+        const h = document.createElement('h2'); h.textContent = en.label;
+        const t = document.createElement('p'); t.textContent = en.text;
+        el.append(h, t); list.append(el); en.el = el;
+        el.onclick = () => { if (!el.classList.contains('cur')) bc.postMessage({ type: 'goto', ch: en.ch, step: en.from }); };
+      });
+    }
+    const idx = entries.findIndex((en) => en.ch === st.ch && st.step >= en.from && st.step <= en.to);
+    entries.forEach((en, i) => { en.el.classList.toggle('cur', i === idx); en.el.classList.toggle('past', i < idx); });
+    if (idx !== curIdx && idx >= 0) {
+      const first = curIdx < 0; curIdx = idx;
+      const main = $('#main'), top = entries[idx].el.offsetTop - parseFloat(getComputedStyle($('#list')).paddingTop);
+      main.scrollTo({ top, behavior: first || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
   }
   function tick() {
     const d = new Date();

@@ -115,7 +115,7 @@
     $$('[data-s]', c.el).forEach((el) => el.classList.toggle('vis', +el.dataset.s <= si));
     $$('#prog button').forEach((b, i) => { b.querySelector('i').style.width = i < ci ? '100%' : i === ci ? `${((si + 1) / c.views.length) * 100}%` : '0%'; });
     $('#lbl').textContent = `${ci + 1} / ${CH.length} · ${c.title}`;
-    $('#notest').textContent = c.notes;
+    $('#notest').textContent = Array.isArray(c.notes) ? c.notes[Math.min(si, c.notes.length - 1)] : c.notes; // one text, or one per step
     const v = view();
     $('#veil').style.opacity = v.veil;
     // the veil blurs the 3D behind it; hidden entirely when clear, so the browser stops re-blurring every frame
@@ -160,6 +160,7 @@
     const m = e.data || {};
     if (m.type === 'hello') notesSync();
     else if (m.type === 'key') navKey(m.key);
+    else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
     else if (m.type === 'reset') { watchStart = null; notesSync(); }
   };
   function openNotes() {
