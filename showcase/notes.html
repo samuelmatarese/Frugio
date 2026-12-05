@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frugio · Notizen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Speaker notes for the showcase. Opened with «N» from the presentation; both tabs stay in sync over a
+   BroadcastChannel. Arrow keys here step through the presentation as well. */
+:root{color-scheme:dark;--ink:#fafaf7;--muted:#9a9a96;--dim:#5c5c59;--line:rgba(255,255,255,.1);--basil:#6fd49a;--amber:#ffc35a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#000;color:var(--ink);font:18px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+header{display:flex;align-items:center;gap:24px;padding:22px clamp(20px,4vw,48px);border-bottom:1px solid var(--line)}
+.where{flex:1;min-width:0}
+.where small{display:block;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.where h1{margin:2px 0 0;font-size:clamp(26px,3.2vw,40px);font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;gap:6px;margin-top:10px}
+.dots i{width:22px;height:5px;border-radius:3px;background:#262624;transition:background .25s}
+.dots i.on{background:var(--basil)}
+.clock{text-align:right;font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.clock small{display:block;font:600 13px Figtree,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#watch{font-size:clamp(40px,5.5vw,68px);font-weight:700;line-height:1.05;color:var(--ink);transition:color .3s}
+#watch.idle{color:var(--dim)}
+#now{font-size:clamp(22px,2.4vw,30px);font-weight:500;color:var(--muted);line-height:1.05;margin-top:6px}
+.sep{width:1px;align-self:stretch;background:var(--line)}
+main{overflow:auto;padding:clamp(24px,4vh,48px) clamp(20px,4vw,48px)}
+#text{margin:0;max-width:62ch;font-size:clamp(26px,2.9vw,40px);line-height:1.42;font-weight:500;color:var(--ink);text-wrap:pretty}
+footer{display:flex;align-items:center;gap:18px;padding:18px clamp(20px,4vw,48px);border-top:1px solid var(--line);color:var(--muted);font-size:16px}
+footer .nx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer .nx b{color:var(--ink);font-weight:700}
+footer kbd{font:500 13px 'JetBrains Mono',monospace;padding:2px 7px;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
+button{font:600 14px Figtree,system-ui,sans-serif;color:var(--ink);background:#151514;border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
+button:hover{background:#222220}
+#off{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.92);text-align:center;padding:24px;font-size:20px;color:var(--muted)}
+#off b{display:block;color:var(--amber);font-size:26px;margin-bottom:8px}
+body.offline #off{display:grid}
+</style>
+</head>
+<body>
+<header>
+  <div class="where">
+    <small id="pos">–</small>
+    <h1 id="title">Verbinde …</h1>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="clock"><small>Vortragszeit</small><div id="watch" class="idle">00:00</div></div>
+  <div class="sep"></div>
+  <div class="clock"><small>Uhrzeit</small><div id="now">--:--</div></div>
+</header>
+<main><p id="text"></p></main>
+<footer>
+  <div class="nx" id="next"></div>
+  <span><kbd>←</kbd> <kbd>→</kbd> blättern</span>
+  <button id="reset" title="Stoppuhr zurücksetzen (R)">Stoppuhr zurücksetzen</button>
+</footer>
+<div id="off"><div><b>Keine Präsentation gefunden</b>Die Präsentation im anderen Tab öffnen (gleiche Adresse) oder dort «N» drücken.</div></div>
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const bc = new BroadcastChannel('frugio-notes');
+  let st = null, lastSeen = 0;
+
+  const pad = (n) => String(n).padStart(2, '0');
+  function fmt(ms) {
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s % 60);
+  }
+  function render() {
+    if (!st) return;
+    const c = st.chapters[st.ch], n = st.chapters[st.ch + 1];
+    $('#pos').textContent = `Kapitel ${st.ch + 1} von ${st.chapters.length}` + (c.steps > 1 ? ` · Schritt ${st.step + 1} von ${c.steps}` : '');
+    $('#title').textContent = c.title;
+    $('#dots').innerHTML = c.steps > 1 ? Array.from({ length: c.steps }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('') : '';
+    $('#text').textContent = c.notes;
+    const more = c.steps - 1 - st.step;
+    $('#next').innerHTML = '';
+    const b = document.createElement('b');
+    if (more > 0) { b.textContent = `noch ${more} Schritt${more > 1 ? 'e' : ''}`; $('#next').append('In diesem Kapitel ', b, n ? `, dann ${n.title}` : ''); }
+    else if (n) { b.textContent = n.title; $('#next').append('Als Nächstes: ', b); }
+    else $('#next').textContent = 'Letzte Folie';
+    document.title = `${c.title} · Notizen`;
+  }
+  function tick() {
+    const d = new Date();
+    $('#now').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    const w = $('#watch'), started = st && st.startedAt;
+    w.textContent = started ? fmt(Math.max(0, Date.now() - st.startedAt)) : '00:00';
+    w.classList.toggle('idle', !started);
+    // the presentation answers every «hello»; without an answer for a while it is closed
+    document.body.classList.toggle('offline', performance.now() - lastSeen > 3000);
+  }
+
+  bc.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type !== 'state') return;
+    st = m; lastSeen = performance.now(); render(); tick();
+  };
+  const hello = () => bc.postMessage({ type: 'hello' });
+  hello();
+  setInterval(hello, 1000);
+  setInterval(tick, 250);
+  tick();
+
+  // same keys as in the presentation: they are sent over and the presentation steps
+  const NAV = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'ArrowLeft', 'ArrowUp', 'PageUp', 'Home', 'End'];
+  const reset = () => bc.postMessage({ type: 'reset' });
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (NAV.includes(e.key)) { e.preventDefault(); bc.postMessage({ type: 'key', key: e.key }); }
+    else if (e.key === 'r' || e.key === 'R') reset();
+  });
+  $('#reset').onclick = (e) => { reset(); e.currentTarget.blur(); };
+})();
+</script>
+</body>
+</html>

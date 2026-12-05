@@ -23,7 +23,7 @@ cp "$OUT/app/index.html" "$OUT/404.html"
   cat showcase/index.html
   printf '\n</body>\n</html>\n'
 } > "$OUT/index.html"
-cp showcase/app.js showcase/world.js "$OUT/"
+cp showcase/app.js showcase/world.js showcase/notes.html "$OUT/"
 cp -r showcase/img "$OUT/img"
 
 # GitHub Pages: serve files as they are (no Jekyll processing)

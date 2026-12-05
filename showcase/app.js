@@ -128,21 +128,55 @@
       if (h.step) h.step(si, prevStep, dir);
       if (changed && h.leave) hooksLeave = h.leave;
     }
+    notesSync();
   }
   // a chapter can take the «next» press itself (the timeline uses it to start playback before moving on)
   const next = () => { const c = CH[S.ch], h = HOOKS[c.id]; if (h && h.next && h.next()) return; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < CH.length - 1) go(S.ch + 1, 0); };
   const prev = () => { if (S.step > 0) go(S.ch, S.step - 1, -1); else if (S.ch > 0) go(S.ch - 1, CH[S.ch - 1].views.length - 1, -1); };
+
+  // ---------------------------------------------------------------- speaker notes in a separate tab (notes.html)
+  // Both tabs talk over a BroadcastChannel (same origin only). This tab owns the state; the notes tab
+  // only shows it and sends back the keys pressed there. The stopwatch starts with the first navigation key.
+  const NAV_FWD = ['ArrowRight', 'ArrowDown', 'PageDown', ' '], NAV_BACK = ['ArrowLeft', 'ArrowUp', 'PageUp'];
+  let watchStart = null; // epoch ms, null until the first navigation key
+  const bc = 'BroadcastChannel' in window ? new BroadcastChannel('frugio-notes') : null;
+  const notesState = () => ({
+    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart,
+    chapters: CH.map((c) => ({ title: c.title, notes: c.notes, steps: c.views.length })),
+  });
+  const notesSync = () => { if (bc) try { bc.postMessage(notesState()); } catch (e) { /* closed */ } };
+  function navKey(k) {
+    const fwd = NAV_FWD.includes(k), back = NAV_BACK.includes(k);
+    if ((fwd || back) && watchStart === null) watchStart = Date.now();
+    if (fwd) next();
+    else if (back) prev();
+    else if (k === 'Home') go(0, 0);
+    else if (k === 'End') go(CH.length - 1, 0);
+    else return false;
+    notesSync();
+    return true;
+  }
+  if (bc) bc.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'hello') notesSync();
+    else if (m.type === 'key') navKey(m.key);
+    else if (m.type === 'reset') { watchStart = null; notesSync(); }
+  };
+  function openNotes() {
+    let w = null;
+    if (bc) try { w = window.open('notes.html', 'frugio-notes'); } catch (e) { /* sandboxed */ }
+    if (!w) $('#notes').classList.toggle('show'); // no popup possible (e.g. as artifact): inline notes instead
+  }
 
   const typing = (t) => t && (t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName));
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typing(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
     const k = e.key;
-    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(k)) { e.preventDefault(); next(); }
-    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k)) { e.preventDefault(); prev(); }
-    else if (k === 'Home') go(0, 0);
-    else if (k === 'End') go(CH.length - 1, 0);
-    else if (k === 'n' || k === 'N') $('#notes').classList.toggle('show');
+    if (NAV_FWD.includes(k) || NAV_BACK.includes(k)) { e.preventDefault(); navKey(k); }
+    else if (k === 'Home' || k === 'End') navKey(k);
+    else if (k === 'n') openNotes();
+    else if (k === 'N') $('#notes').classList.toggle('show');
     else if (k === 'f' || k === 'F') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (er) { /* not allowed */ } }
   });
   let wheelAcc = 0, wheelLock = 0;
