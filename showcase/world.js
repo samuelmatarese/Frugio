@@ -2587,7 +2587,7 @@ window.FrugioWorld = function (ctx) {
     if (S.playing && S.ch === 7) { S.day = Math.min(10, S.day + dt * 0.3); if (S.day >= 10) { S.playing = false; playIcon(); } timeUI(); }
     const tDay = S.ch === 7 ? S.day : 0;
     { const hr = ((S.day % 1) + 1) % 1 * 24, dk = S.ch === 7 ? dayAt(hr) : 0; applyDaylight(SNAP ? dk : damp(daylight.k, dk, 10, dt)); if (aimWindow(daylight.k, hr)) daylight.moved = true;
-      const ch = S.ch === 7 ? hr : 18; clockHands.h.rotation.z = -((ch % 12) / 12) * Math.PI * 2; clockHands.m.rotation.z = -(ch % 1) * Math.PI * 2; if (envTex.night) setEnv(daylight.k > 0.5 ? envTex.day : envTex.night); }
+      const now = new Date(), ch = S.ch === 7 ? hr : now.getHours() + now.getMinutes() / 60; /* outside the time chapter the clock shows the viewer's own time */ clockHands.h.rotation.z = -((ch % 12) / 12) * Math.PI * 2; clockHands.m.rotation.z = -(ch % 1) * Math.PI * 2; if (envTex.night) setEnv(daylight.k > 0.5 ? envTex.day : envTex.night); }
     C.fly = damp(C.fly, v.fly, 1.8, dt);
     // transformation, ~3 s on smooth curves: the two ingredients glide together and settle, dissolve from the top
     // with a hairline warm edge, and the plated dish builds up from the plate, rising gently into place
