@@ -75,7 +75,7 @@
       notes: 'Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst.' },
     { id: 'regel', title: 'Regel', views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, tags: 'rule' })],
       notes: 'Sicherheit gehört nicht in ein Sprachmodell. isCritical() ist eine Zeile Code und mit Jest getestet. Die Datumsbegriffe folgen der LIV.' },
-    { id: 'zeit', title: 'Zeit', views: [fr({ d: 2.55, yaw: 0.3, pitch: 0.07, shift: 0.3, tags: 'time' })],
+    { id: 'zeit', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, tags: 'time' })], // wide enough to see the room change from night to day
       notes: 'Regler ziehen oder abspielen. Die Erinnerung kommt lokal über expo-notifications, ohne Server. Ein Schild antippen und austragen (Nr. 13).' },
     { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
       notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
