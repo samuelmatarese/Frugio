@@ -573,15 +573,17 @@
 
   // ---------------------------------------------------------------- 3D (see world.js)
   let three = null;
-  function init3D() {
+  function init3D(pack) {
     if (!window.THREE || !THREE.RoomEnvironment || !THREE.RoundedBoxGeometry || !THREE.EffectComposer || !window.FrugioWorld) throw new Error('three.js not loaded');
-    three = window.FrugioWorld({ S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH });
+    three = window.FrugioWorld({ S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack });
   }
 
   // ---------------------------------------------------------------- boot
-  function boot() {
-    let ok = true;
-    try { init3D(); } catch (e) { ok = false; console.warn('3D disabled:', e); document.body.classList.add('no3d'); }
+  async function boot() {
+    let ok = true, pack = null;
+    // light, reflections and textures computed offline (img/bake/), if they match this version of the scene
+    if (window.FrugioWorld && window.FrugioWorld.preload) { const m = $('#loadmsg'); if (m) m.textContent = 'Vorberechnetes Licht wird geladen …'; pack = await window.FrugioWorld.preload({ PRODUCTS, PURCHASE, RECEIPT, PH }); }
+    try { init3D(pack); } catch (e) { ok = false; console.warn('3D disabled:', e); document.body.classList.add('no3d'); }
     const h = (location.hash || '').slice(1);
     const ci = Math.max(0, CH.findIndex((c) => c.id === h));
     go(ci, 0);
