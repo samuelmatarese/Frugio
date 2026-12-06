@@ -2650,6 +2650,7 @@ window.FrugioWorld = function (ctx) {
           #include <opaque_fragment>`);
     };
     stoneM.customProgramCacheKey = () => 'stone-planar-refl';
+    stoneM.userData.planarRefl = true; // kept by the baked copies (pkMaterial clones userData)
     const setSize = (w2, h2) => rt.setSize(Math.max(2, Math.floor(w2 / 3)), Math.max(2, Math.floor(h2 / 3))); // blurred in the shader anyway
     let every = 1, tick = 0;
     const baked = { night: null, day: null };
@@ -2677,11 +2678,13 @@ window.FrugioWorld = function (ctx) {
       q.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
       clip.multiplyScalar(2 / clip.dot(q));
       e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - 0.003; e[14] = clip.w;
-      if (!reflHide) { reflHide = []; scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.transmission > 0) reflHide.push(o); }); }
-      counterTop.visible = false; fx.forEach(hideR); reflHide.forEach(hideR);
+      // hide glass and every stone surface: the second counter run shares stoneM, and a mesh that samples reflMap while
+      // the reflection renders into it forms a WebGL feedback loop (the draw is dropped)
+      if (!reflHide) { reflHide = []; scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material) && (o.material.transmission > 0 || o.material.userData.planarRefl)) reflHide.push(o); }); }
+      fx.forEach(hideR); reflHide.forEach(hideR);
       R.shadowMap.needsUpdate = false;
       R.setRenderTarget(rt); R.clear(); KARIS.value = 0; R.render(scene, rCam); KARIS.value = 1; R.setRenderTarget(null);
-      counterTop.visible = true; fx.forEach(showR); reflHide.forEach(showR);
+      fx.forEach(showR); reflHide.forEach(showR);
     };
     return { update, setSize, setQuality, setBaked, dayNight };
   })();
