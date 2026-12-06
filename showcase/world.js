@@ -2003,24 +2003,48 @@ window.FrugioWorld = function (ctx) {
   };
   goldM.customProgramCacheKey = () => 'gold-leaf';
   const edgeM = noTint(std('#2f3d36', 0.7));
-  const flipTiles = new T.InstancedMesh(new T.BoxGeometry(TILE, TILE, 0.004), [edgeM, edgeM, edgeM, edgeM, tileM, goldM], MCOLS * QQ);
-  flipTiles.receiveShadow = true; flipTiles.castShadow = false;
-  const flips = [], tM = new T.Matrix4(), tQ = new T.Quaternion(), tP = new V3(), tS = new V3(1, 1, 1), yAxis = new V3(0, 1, 0), tCol = new T.Color();
+  // At rest the whole splashback is one flat, mipmapped surface (static, so its light is baked): thousands of
+  // separate little boxes alias into moiré and show their side faces through sub-pixel seams. Only the tiles that
+  // turn over are real 3D tiles, and only while the code shows; then the surface leaves their cells open.
+  const tileCol = [], flips = [], tCol = new T.Color();
   for (let j = 0; j < QQ; j++) for (let i = 0; i < MCOLS; i++) {
-    const k = j * MCOLS + i, P = new V3(MOS.x0 + (i + 0.5) * TILE, MOS.y0 + MOS.h - (j + 0.5) * TILE, MOS.z + 0.0021);
-    tCol.setRGB(0.006, 0.019, 0.012).lerp(new T.Color(0.014, 0.052, 0.032), 0.25 + 0.6 * rand()); flipTiles.setColorAt(k, tCol); // the wall tiles' greens (linear values; the wall texture is sRGB)
-    tQ.identity(); tM.compose(P, tQ, tS); flipTiles.setMatrixAt(k, tM);
+    const k = j * MCOLS + i;
+    tCol.setRGB(0.006, 0.019, 0.012).lerp(new T.Color(0.014, 0.052, 0.032), 0.25 + 0.6 * rand()); tileCol.push(tCol.clone()); // the wall tiles' greens (linear values)
     const c = i - QC0 - 4, r = j - 4;
-    if (i >= QC0 && i < QC0 + QQ && (r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c])) flips.push({ k, P, delay: (Math.hypot(i - QC0, j) / (QQ * Math.SQRT2)) * 0.62 + rand() * 0.05 }); // a wave radiating from the corner
+    if (i >= QC0 && i < QC0 + QQ && (r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c])) flips.push({ k, P: new V3(MOS.x0 + (i + 0.5) * TILE, MOS.y0 + MOS.h - (j + 0.5) * TILE, MOS.z + 0.0021), delay: (Math.hypot(i - QC0, j) / (QQ * Math.SQRT2)) * 0.62 + rand() * 0.05 }); // a wave radiating from the corner
   }
+  const MPX = 16, lin2s = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+  const mosSurf = surface(MCOLS * MPX, QQ * MPX, (u, v) => {
+    const fx = u * MCOLS, fy = (1 - v) * QQ, i = Math.min(MCOLS - 1, Math.floor(fx)), j = Math.min(QQ - 1, Math.floor(fy));
+    const lu = fx - i, lv = fy - j, e = Math.min(lu, 1 - lu, lv, 1 - lv), grout = e < 0.06, n = fbm(lu, lv, 3, 3, 2), tc = tileCol[j * MCOLS + i];
+    const g = grout ? 0.04 : 1; // grout: the tile face's grey, under the same tint as the glaze
+    return { c: [lin2s(tc.r * g), lin2s(tc.g * g), lin2s(tc.b * g)], h: grout ? 0 : Math.min(1, e / 0.14) * 0.6 + 0.4 + n * 0.05, r: grout ? 0.9 : 0.16 + 0.06 * n };
+  });
+  const mosFlip = { value: 0 }, mosMask = new T.DataTexture(new Uint8Array(MCOLS * QQ * 4), MCOLS, QQ);
+  flips.forEach((f) => { const i = f.k % MCOLS, j = (f.k / MCOLS) | 0; mosMask.image.data[((QQ - 1 - j) * MCOLS + i) * 4] = 255; }); mosMask.needsUpdate = true;
+  const mosM = std('#ffffff', 1, 0, Object.assign(pbr(mosSurf, 0.5), { normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.55 }));
+  mosM.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { mosFlip, mosMask: { value: mosMask } });
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float mosFlip; uniform sampler2D mosMask;')
+      .replace('#include <map_fragment>', '#if defined(USE_MAP)\nif (mosFlip > 0.5 && texelFetch(mosMask, ivec2(vMapUv * vec2(textureSize(mosMask, 0))), 0).r > 0.5) discard;\n#endif\n#include <map_fragment>');
+  };
+  mosM.customProgramCacheKey = () => 'mosaic';
+  const mosaic = mk(new T.PlaneGeometry(MCOLS * TILE, QQ * TILE), mosM, MOS.x0 + MCOLS * TILE / 2, MOS.y0 + MOS.h - QQ * TILE / 2, MOS.z + 0.0041, scene, false);
+  mosaic.receiveShadow = true;
+  const flipTiles = new T.InstancedMesh(new T.BoxGeometry(TILE, TILE, 0.004), [edgeM, edgeM, edgeM, edgeM, tileM, goldM], flips.length);
+  flipTiles.receiveShadow = true; flipTiles.castShadow = false; flipTiles.visible = false;
+  const tM = new T.Matrix4(), tQ = new T.Quaternion(), tP = new V3(), tS = new V3(1, 1, 1), yAxis = new V3(0, 1, 0);
+  flips.forEach((f, n) => { f.n = n; flipTiles.setColorAt(n, tileCol[f.k]); tM.compose(f.P, tQ.identity(), tS); flipTiles.setMatrixAt(n, tM); });
   scene.add(flipTiles);
   let tilesK = 0;
   function updateTiles(k) {
     if (Math.abs(k - tilesK) < 1e-4) return; tilesK = k;
+    const on = k > 1e-4; flipTiles.visible = on; mosFlip.value = on ? 1 : 0;
     for (const f of flips) {
       const p = clamp((k - f.delay) / 0.33, 0, 1), e = p * p * (3 - 2 * p);
       const ang = Math.PI * e + Math.sin(p * Math.PI) * 0.05, lift = Math.sin(p * Math.PI) * 0.018; // lift off clearly, turn, settle back (a hint of overshoot)
-      tP.copy(f.P); tP.z += lift; tQ.setFromAxisAngle(yAxis, ang); tM.compose(tP, tQ, tS); flipTiles.setMatrixAt(f.k, tM);
+      tP.copy(f.P); tP.z += lift; tQ.setFromAxisAngle(yAxis, ang); tM.compose(tP, tQ, tS); flipTiles.setMatrixAt(f.n, tM);
     }
     flipTiles.instanceMatrix.needsUpdate = true;
   }
