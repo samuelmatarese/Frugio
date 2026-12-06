@@ -10,15 +10,16 @@
 //   GI  indirect light, two bounces, separately for lamp, window and fridge (so day, night and the door still
 //       recolour it)
 // plus a grid of light probes (L1 spherical harmonics) for the things that move.
-// The fridge door is left out of the lamp and window terms: the page draws it into a small shadow map at its real
-// angle, so its shadow is right in every frame of the door animation.
+// The fridge door is left out of the lamp and window shadows: the page draws it into a small shadow map at its real
+// angle, so its shadow is right in every frame of the door animation. Occlusion and the lamp and window bounce light
+// see it closed, as it is most of the time (otherwise the fridge seems to float above the floor in front of it).
 // Units are what the screen shows: a white surface lit with irradiance E shows E, so E = cos * colour * intensity
 // * attenuation. (three.js multiplies point, spot and directional colours by PI and divides by PI again in the
 // Lambert term; the page adds the baked indirect light as E * albedo, and the probes as PI * E into that term.)
 // Area lights: colour * form factor, as three's LTC evaluation.
 window.FrugioBakeTracer = function (api) {
   'use strict';
-  const { T, log, nextFrame, PROBE, lights, rays, room, items, door, gobo } = api;
+  const { T, log, nextFrame, PROBE, lights, rays, room, items, door, doorShut, fridgeInside, gobo } = api;
   const AW = 2048, PAD = 4;
 
   // ------------------------------------------------------------------ materials: mean albedo, cut-out masks
@@ -220,7 +221,7 @@ window.FrugioBakeTracer = function (api) {
   // ------------------------------------------------------------------ triangles for tracing
   // kind 1: triangle of the atlas (corner uv in half-resolution texels + its chart rectangle), for the second bounce
   // kind 2: triangle of a per-vertex mesh (its three vertex ids); kind 0: no stored light (door, window frame)
-  function collect(withDoor) {
+  function collect(doorItems) {
     const pos = [], flags = [], meshOf = [], alb = [], alphaOf = [], uvs = [], tk = [], td = [];
     const add = (it, flagBase, cacheFn) => {
       const P = it.pos, I = it.index, nt = I.length / 3, mids = new Map();
@@ -243,7 +244,7 @@ window.FrugioBakeTracer = function (api) {
     }));
     vxItems.forEach((it, k) => add(it, 0, (t) => [2, [vxBase[k] + it.index[t * 3], vxBase[k] + it.index[t * 3 + 1], vxBase[k] + it.index[t * 3 + 2], 0, 0, 0, 0, 0, 0, 0]]));
     if (gobo) add(gobo, 1, null);
-    if (withDoor) door.forEach((it) => add(it, 0, null));
+    if (doorItems) doorItems.forEach((it) => add(it, 0, null));
     return { pos: new Float32Array(pos), flags: new Uint8Array(flags), meshOf: new Uint32Array(meshOf), alb: new Float32Array(alb), alphaOf: new Int32Array(alphaOf), uvs: new Float32Array(uvs), tk: new Uint8Array(tk), td: new Float32Array(td) };
   }
 
@@ -407,7 +408,7 @@ window.FrugioBakeTracer = function (api) {
     const Lo = new Float32Array(9);
     function shade(dx, dy, dz, ox, oy, oz, open, second) {
       Lo.fill(0);
-      const B = open ? S.open : S.stat;
+      const B = open ? S.open : S.near;
       if (!trace(B, ox, oy, oz, dx, dy, dz, 1e4, false)) return 0;
       const k = hI, b = k * 9, f = B.tf[k], u = hU, v = hV;
       let nx = B.tv[b + 4] * B.tv[b + 8] - B.tv[b + 5] * B.tv[b + 7], ny = B.tv[b + 5] * B.tv[b + 6] - B.tv[b + 3] * B.tv[b + 8], nz = B.tv[b + 3] * B.tv[b + 7] - B.tv[b + 4] * B.tv[b + 6];
@@ -425,7 +426,7 @@ window.FrugioBakeTracer = function (api) {
     onmessage = (ev) => {
       const j = ev.data;
       if (j.type === 'init') {
-        S = { stat: j.stat, open: j.open, lights: j.lights, cache: null };
+        S = { stat: j.stat, open: j.open, shut: j.shut, near: j.stat, inside: j.inside, lights: j.lights, cache: null };
         for (const g of Object.values(S.lights)) for (const L of g) if (L.type === 'dir') { basis(L.d[0], L.d[1], L.d[2]); L.u = [tx, ty, tz]; L.w = [bx, by, bz]; }
         postMessage({ id: j.id }); return;
       }
@@ -435,6 +436,8 @@ window.FrugioBakeTracer = function (api) {
         seed(j.base + i);
         const ox = P[i * 6], oy = P[i * 6 + 1], oz = P[i * 6 + 2], nx = P[i * 6 + 3], ny = P[i * 6 + 4], nz = P[i * 6 + 5];
         const r1 = rnd(), r2 = rnd(), o = i * j.stride;
+        // occlusion and lamp/window bounce see the door closed, except inside the fridge, which is only shown open
+        const fi = S.inside; S.near = fi && ox > fi.min[0] && ox < fi.max[0] && oy > fi.min[1] && oy < fi.max[1] && oz > fi.min[2] && oz < fi.max[2] ? S.stat : S.shut;
         if (j.type === 'direct') {
           // lamp: soft shadow x cone x falloff, no cosine (the page applies the lamp with the real normal)
           const K = S.lights.K[0]; let k = 0;
@@ -464,7 +467,7 @@ window.FrugioBakeTracer = function (api) {
           basis(nx, ny, nz); let occ = 0, back = 0, cnt = 0;
           for (let s = 0; s < j.NAO; s++) {
             hemiDir(nx, ny, nz, (r1 + s * R2a) % 1, (r2 + s * R2b) % 1);
-            if (trace(S.stat, ox, oy, oz, lx, ly, lz, j.R, false)) { const q = hT / j.R; occ += 1 - q * q; if (hBack && !(S.stat.tf[hI] & 2)) back++; }
+            if (trace(S.near, ox, oy, oz, lx, ly, lz, j.R, false)) { const q = hT / j.R; occ += 1 - q * q; if (hBack && !(S.near.tf[hI] & 2)) back++; }
             cnt++;
             if (s === 63 && occ === 0) break; // open space: nothing within reach
           }
@@ -576,9 +579,9 @@ window.FrugioBakeTracer = function (api) {
     const t0 = performance.now();
     log(`Atlas ${AW}×${AH} (${charts.length} Karten, ${dens.toFixed(0)} px/m), ${lmItems.length} Flächen-Meshes, ${vxItems.length} Meshes pro Ecke (${nVx} Ecken)`);
     await nextFrame();
-    const stat = buildBVH(collect(false)), open = buildBVH(collect(true));
+    const stat = buildBVH(collect(null)), open = buildBVH(collect(door)), shut = buildBVH(collect(doorShut));
     log(`Dreiecke: ${stat.tris} (ohne Tür), ${open.tris} (Tür offen), ${NW} Worker`);
-    await Promise.all(workers.map((w) => call(w, { type: 'init', stat, open, lights: lightGroups() })));
+    await Promise.all(workers.map((w) => call(w, { type: 'init', stat, open, shut, inside: fridgeInside, lights: lightGroups() })));
     const entries = {}, meta = { rays, tris: stat.tris, atlas: [AW, AH], density: dens, meshes: items.map((it) => ({ mode: it.mode, verts: it.verts, tris: it.tris })), probe: { min: PROBE.min.toArray(), max: PROBE.max.toArray(), dim: PROBE.dim } };
 
     // 1) direct light and occlusion: every texel of the atlas, every vertex

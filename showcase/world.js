@@ -3344,7 +3344,7 @@ window.FrugioWorld = function (ctx) {
   // indirect light from the probe grid, for every other lit material
   function probePatch(m) {
     if (!m.isMeshStandardMaterial || m.userData.pk || m.userData.probe) return; m.userData.probe = true;
-    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey(), floor = !!m.userData.floorAO;
     m.onBeforeCompile = (sh, r) => {
       if (prev) prev.call(m, sh, r);
       Object.assign(sh.uniforms, { pbTex: PK.pbTex, pbMin: PK.pbMin, pbInv: PK.pbInv, pbDim: PK.pbDim });
@@ -3368,8 +3368,22 @@ window.FrugioWorld = function (ctx) {
           }`)
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
           irradiance += PI * pbE(vPbW, inverseTransformDirection(normal, viewMatrix));`);
+      // the fridge door stands on the floor but is not in the bake (it turns): the floor's occlusion, as the bake
+      // measures it (cosine-weighted, 0.5 m reach), from height and facing alone, since turning changes neither.
+      // Without it the door's lower edge catches full ambient light and reflection and the fridge seems to float
+      if (floor) sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+          { float fh = 1.0 - clamp(vPbW.y / 0.5, 0.0, 1.0), fy = inverseTransformDirection(normal, viewMatrix).y;
+            float fAO = 1.0 - 0.85 * fh * fh * clamp(0.5 - 0.5 * fy, 0.0, 1.0);
+            reflectedLight.indirectDiffuse *= fAO;
+            #if defined( USE_CLEARCOAT )
+            clearcoatSpecularIndirect *= fAO;
+            #endif
+            #if defined( USE_SHEEN )
+            sheenSpecularIndirect *= fAO;
+            #endif
+            reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), fAO, material.roughness); }`);
     };
-    m.customProgramCacheKey = () => prevKey + '|probe';
+    m.customProgramCacheKey = () => prevKey + (floor ? '|probe-floor' : '|probe');
     m.needsUpdate = true;
   }
   // GPU helper: RGBE bytes -> half float
@@ -3534,6 +3548,8 @@ window.FrugioWorld = function (ctx) {
     const t0 = performance.now();
     pivot.rotation.y = 0; pivot.updateMatrix(); scene.updateMatrixWorld(true);
     const items = staticMeshes().map(meshItem);
+    // the door, closed (as it is most of the time): it occludes the floor and the bounce light in front of the fridge
+    const doorShutItems = doorMeshes().map(meshItem);
     // the door, open (it is in the fridge's light; for lamp and window it is a moving shadow caster instead)
     pivot.rotation.y = -1.92; pivot.updateMatrix(); scene.updateMatrixWorld(true);
     const doorItems = doorMeshes().map(meshItem);
@@ -3555,7 +3571,7 @@ window.FrugioWorld = function (ctx) {
     // moonlit band high on the back wall comes from there), so the bake treats points outside it the same way
     moon.updateMatrixWorld(true); moon.target.updateMatrixWorld(true); moon.shadow.updateMatrices(moon);
     const mc = moon.shadow.camera, moonBox = { m: mc.matrixWorldInverse.elements.slice(), l: mc.left, r: mc.right, b: mc.bottom, t: mc.top, f: mc.far };
-    const tracer = window.FrugioBakeTracer({ T, log, nextFrame, PROBE, room: ROOM, items, door: doorItems, gobo: goboItem,
+    const tracer = window.FrugioBakeTracer({ T, log, nextFrame, PROBE, room: ROOM, items, door: doorItems, doorShut: doorShutItems, fridgeInside: { min: [-0.37, 0.09, -0.35], max: [0.37, 1.81, 0.37] }, gobo: goboItem,
       lights: { key: keyL, moonDir: moonDir.toArray(), moonR: Math.tan(0.03), moonBox, fridge: fridgeLights },
       rays: { k: q('k', 128), m: q('m', 64), f: q('f', 32), ao: q('ao', 256), aoRange: q('aor', 0.5), gi: q('gi', 512), gif: q('gif', 256), gi2: q('gi2', 128), probe: q('pr', 2048), density: q('dens', 150), lmMin: q('lm', 5e-4) } });
     const L = await tracer.run();
@@ -4080,7 +4096,10 @@ window.FrugioWorld = function (ctx) {
     const shown = []; scene.traverse((o) => { if (!o.visible && !o.isLight) { shown.push(o); o.visible = true; } });
     const saved = { door: pivot.rotation.y, dis: [prodDis.value, dishDis.value] };
     pivot.rotation.y = -1.92; prodDis.value = 0.5; dishDis.value = 0.5; // states that use every code path
-    if (packOn) scene.traverse((o) => [].concat(o.material || []).forEach(probePatch)); // indirect light from the baked probes
+    if (packOn) {
+      doorMeshes().forEach((o) => [].concat(o.material).forEach((m) => { m.userData.floorAO = true; })); // see probePatch
+      scene.traverse((o) => [].concat(o.material || []).forEach(probePatch)); // indirect light from the baked probes
+    }
     scene.traverse((o) => [].concat(o.material || []).forEach(karisPatch)); // bright-edge compression (see sceneRT)
     // compile in parallel on the driver's threads (KHR_parallel_shader_compile) and wait for completion without
     // blocking the page, instead of checking each program synchronously one after another
