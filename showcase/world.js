@@ -221,51 +221,25 @@ window.FrugioWorld = function (ctx) {
   const linerTex = surface(256, 256, (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v); const ao = 1 - 0.5 * Math.pow(1 - sstep(0, 0.26, e), 2); const n = 0.97 + 0.03 * fbm(u, v, 8, 8, 2); return { c: [0.9 * ao * n, 0.885 * ao * n, 0.85 * ao * n], h: fbm(u, v, 64, 64, 2), r: 0.42 + 0.08 * fbm(u, v, 4, 4, 2) }; });
   const liner = std('#ffffff', 1, 0, Object.assign(pbr(linerTex, 0.6), { normalScale: new T.Vector2(0.15, 0.15), emissive: new T.Color('#fff3dc'), emissiveIntensity: 0 }));
 
-  // walnut floor
-  const PLANK_ROWS = 10;
-  const wood = surface(1024, 1024, (u, v) => {
-    const row = Math.floor(v * PLANK_ROWS), off = hash1(row) * 0.9;
-    const uu = (u + off) % 1, seg = Math.floor(uu * 2), id = row * 2 + seg;
-    const pv = (v * PLANK_ROWS) % 1, pu = (uu * 2) % 1;
-    const gap = Math.min(sstep(0, 0.02, pv), sstep(0, 0.02, 1 - pv), sstep(0, 0.006, pu), sstep(0, 0.006, 1 - pu));
-    const g1 = fbm(u + id * 0.37, v, 2, 64, 4);
-    const rings = 0.5 + 0.5 * Math.sin(g1 * 46 + id);
-    const fine = vn(u * 32, v * 512, 32, 512); // fine pores run along the plank, like the rings
-    const tone = hash1(id * 3 + 1);
-    let c = mix3([0.13, 0.08, 0.05], [0.33, 0.21, 0.13], clamp(tone * 0.55 + rings * 0.28 + fine * 0.17, 0, 1));
-    c = c.map((x) => x * (0.28 + 0.72 * gap));
-    const wear = fbm(u, v, 3, 3, 3);
-    return { c, h: gap * 1 + rings * 0.06 + fine * 0.04, r: lerp(0.3, 0.62, wear) * (gap < 0.5 ? 1.4 : 1) };
-  });
-  const woodSet = pbr(wood, 6, [5, 5]);
-  (() => { const g = wood.rough.getContext('2d'); scratches(g, 1024, 1024, 260, 0.35); woodSet.roughnessMap.needsUpdate = true; })();
+  // scanned materials from ambientCG (CC0): colour, roughness and normal maps, seamless, loaded as JPEG.
+  // `rep` is the texture repeat on the mesh's 0..1 UVs; the colour maps are tinted with the material colour
+  const ld = new T.TextureLoader();
+  const scan = (f, srgb, rep) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = ld.load(`img/${f}`, done, undefined, done); t2.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(rep[0], rep[1]); t2.anisotropy = ANISO; return t2; };
+  const scanSet = (id, rep, col = true) => Object.assign(col ? { map: scan(`${id}_color.jpg`, true, rep) } : {}, { roughnessMap: scan(`${id}_rough.jpg`, false, rep), normalMap: scan(`${id}_normal.jpg`, false, rep) });
 
-  // glazed subway tiles (4 x 8 per texture)
-  const tiles = surface(512, 512, (u, v) => {
-    const row = Math.floor(v * 8), uu = (u + (row % 2 ? 0.125 : 0)) % 1;
-    const col = Math.floor(uu * 4), pu = (uu * 4) % 1, pv = (v * 8) % 1;
-    const d = Math.min(Math.min(pu, 1 - pu) * 128, Math.min(pv, 1 - pv) * 64);
-    const id = row * 4 + col, tone = hash1(id * 5 + 2);
-    if (d < 2.6) return { c: [0.055, 0.062, 0.058], h: 0, r: 0.92 };
-    const pillow = sstep(2.6, 10, d);
-    const glaze = fbm(u, v, 12, 12, 3);
-    const k = 0.82 + 0.3 * tone + 0.12 * (glaze - 0.5);
-    const c = mix3([0.07, 0.15, 0.11], [0.12, 0.25, 0.19], clamp(k - 0.6 + (1 - pillow) * 0.25, 0, 1));
-    return { c, h: 0.35 + 0.65 * pillow + 0.05 * glaze, r: 0.13 + 0.08 * fbm(u, v, 6, 6, 2) + (1 - pillow) * 0.1 }; // a touch rougher: avoids sparkling highlights at distance
-  });
-  const tileSet = pbr(tiles, 7, [18, 7]);
+  // oak plank floor («WoodFloor051»): one texture covers 3.6 m (boards of about 15 cm) on the 16 m floor,
+  // stained towards walnut by the material colour
+  const woodSet = scanSet('woodfloor051', [16 / 3.6, 16 / 3.6]);
 
-  // the worktop: a scanned white marble (ambientCG «Marble001», CC0) with soft grey-green veins; one texture
-  // repeat covers about 66 cm of the 2.64 m worktop, the maps are seamless
-  const stoneSet = (() => {
-    const ld = new T.TextureLoader();
-    const tex = (f, srgb) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = ld.load(`img/${f}`, done, undefined, done); t2.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(4, 1); t2.anisotropy = ANISO; return t2; };
-    return { map: tex('marble001_color.jpg', true), roughnessMap: tex('marble001_rough.jpg'), normalMap: tex('marble001_normal.jpg') };
-  })();
+  // glazed green subway tiles («Tiles032», 4 x 12 per texture): one texture covers 0.9 m, tiles of 22.5 x 7.5 cm
+  const tileSet = scanSet('tiles032', [10.8 / 0.9, 4.2 / 0.9]);
 
-  const paint = surface(256, 256, (u, v) => ({ c: [1, 1, 1], h: fbm(u, v, 48, 48, 2), r: 0.38 + 0.14 * fbm(u, v, 3, 3, 3) }));
-  const paintSet = pbr(paint, 0.8);
-  delete paintSet.map;
+  // the worktop: a scanned white marble («Marble001») with soft grey-green veins; one texture repeat covers
+  // about 66 cm of the 2.64 m worktop
+  const stoneSet = scanSet('marble001', [4, 1]);
+
+  // painted wood («PaintedWood009A»): only its brush relief and roughness, the cabinets keep their own colour
+  const paintSet = scanSet('paintedwood009a', [2, 2], false);
 
   // contact shadow textures (alpha)
   const blobA = grayTex(128, 128, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.pow(clamp(1 - d, 0, 1), 1.6); });
@@ -314,7 +288,7 @@ window.FrugioWorld = function (ctx) {
   const FONT = 'Figtree, system-ui, sans-serif';
 
   // ------------------------------------------------------------------ room
-  const floor = mk(new T.PlaneGeometry(16, 16), std('#ffffff', 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
+  const floor = mk(new T.PlaneGeometry(16, 16), std(new T.Color(0.2, 0.12, 0.075), 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
   // lived-in floor: one non-repeating grime map over the kitchen area (R dust, G scuffs, B worn varnish),
   // applied in world space so nothing tiles. Dust gathers along the wall, toe kicks and around the fridge.
   {
@@ -363,10 +337,10 @@ window.FrugioWorld = function (ctx) {
     floor.material.customProgramCacheKey = () => 'floor-grime';
   }
   floor.rotation.x = -Math.PI / 2;
-  const wall = mk(new T.PlaneGeometry(10.8, 4.2), std('#ffffff', 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
+  const wall = mk(new T.PlaneGeometry(10.8, 4.2), std(new T.Color(0.72, 0.48, 0.54), 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
 
-  const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.2, 0.2), envMapIntensity: 0.14 }));
-  const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.2, 0.2), envMapIntensity: 0.16 }));
+  const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.14 }));
+  const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.16 }));
   // polished, sealed stone: a thin clear coat gives the crisp lamp highlight, the planar reflection below gives the mirror image
   const stoneM = phys(Object.assign({ color: '#ffffff', roughness: 1, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }, stoneSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.4 }));
   mk(new T.BoxGeometry(2.6, 0.82, 0.6), cab, 1.73, 0.47, -0.12, scene);
