@@ -2504,6 +2504,34 @@ window.FrugioWorld = function (ctx) {
   const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && (o.material === chrome || o.material === chromeGrip)) chromeMeshes.push(o); });
   let envCaptured = false;
   const envTex = { night: null, day: null, cur: null };
+  // box projection: the capture shows the room from one point; a reflection seen from elsewhere follows its ray to
+  // the room's walls (an axis-aligned box) and looks that point up from the capture's centre. So the chrome next to
+  // the window mirrors the window, not what lies in that direction from the capture point
+  const BOX = { bpMin: { value: new V3(-5.4, 0, -0.42) }, bpMax: { value: new V3(5.4, 4.2, 4.2) }, bpCap: { value: new V3(0.3, 1.25, 0.95) } };
+  function boxProject(m) {
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(m, sh, r);
+      Object.assign(sh.uniforms, BOX);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vBpW;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          { vec4 bpw = vec4(transformed, 1.0);
+            #ifdef USE_INSTANCING
+            bpw = instanceMatrix * bpw;
+            #endif
+            vBpW = (modelMatrix * bpw).xyz; }`);
+      const from = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', chunk = T.ShaderChunk.envmap_physical_pars_fragment;
+      if (!chunk.includes(from)) throw new Error('three.js chunk envmap_physical_pars_fragment changed');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 bpMin, bpMax, bpCap; varying vec3 vBpW;')
+        .replace('#include <envmap_physical_pars_fragment>', chunk.replace(from, `${from}
+          { vec3 bt = max((bpMax - vBpW) / reflectVec, (bpMin - vBpW) / reflectVec); reflectVec = normalize(vBpW + reflectVec * min(min(bt.x, bt.y), bt.z) - bpCap); }`));
+    };
+    m.customProgramCacheKey = () => prevKey + '|box';
+    m.needsUpdate = true;
+  }
+  [chrome, chromeGrip, phoneBody.material].forEach(boxProject);
   function captureEnv() {
     envCaptured = true;
     // two captures for the time chapter's day and night; the reflections switch over at twilight
@@ -2518,7 +2546,7 @@ window.FrugioWorld = function (ctx) {
   }
   function captureEnvOnce() {
     const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
-    const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.set(0.3, 1.25, 0.95); scene.add(cc3);
+    const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.copy(BOX.bpCap.value); scene.add(cc3);
     const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
     markAllShadows(); scene.updateMatrixWorld(); KARIS.value = 0; cc3.update(R, scene); KARIS.value = 1; // reflections stay uncompressed
     hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
@@ -3208,7 +3236,7 @@ window.FrugioWorld = function (ctx) {
       for (let i = 0; i < 6; i++) R.readRenderTargetPixels(rt3, 0, 0, n, n, f.subarray(i * n * n * 4, (i + 1) * n * n * 4), i);
       rt3.dispose(); return { w: n, h: n * 6, type: 'rgbe', cube: true, data: window.FrugioBakeTracer.rgbe(f) };
     };
-    const envPos = new V3(0.3, 1.25, 0.95), reflPos = new V3(1.6, 1.35, 0.6);
+    const envPos = BOX.bpCap.value.clone(), reflPos = new V3(1.6, 1.35, 0.6);
     for (const [k, dk] of [['night', 0], ['day', 1]]) {
       applyDaylight(dk); packFrame(); renderDyn(); updateProbes();
       L.entries['ENV:' + k] = capture(envPos);
