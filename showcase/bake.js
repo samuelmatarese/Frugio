@@ -77,6 +77,7 @@ window.FrugioBakeTracer = function (api) {
   // and the wall (which run far beyond the view) only spend texels where they can be seen.
   const charts = [];
   let dens = rays.density || 150;
+  const FOCUS = rays.focus || 3, WORKTOP = [0.85, 1.0];
   function unwrap(it) {
     const P = it.pos, I = it.index, nt = I.length / 3, nv = P.length / 3;
     const wid = new Int32Array(nv), wmap = new Map();
@@ -102,7 +103,7 @@ window.FrugioBakeTracer = function (api) {
       if (o === undefined) edges.set(k, t); else { const ra = find(o), rb = find(t); if (ra !== rb) par[ra] = rb; }
     }
     const byRoot = new Map();
-    for (let t = 0; t < nt; t++) { const r = find(t); let c = byRoot.get(r); if (!c) { c = { it, axis: cls[t] >> 1, tris: [] }; byRoot.set(r, c); charts.push(c); } c.tris.push(t); }
+    for (let t = 0; t < nt; t++) { const r = find(t); let c = byRoot.get(r); if (!c) { c = { it, axis: cls[t] >> 1, neg: cls[t] & 1, tris: [] }; byRoot.set(r, c); charts.push(c); } c.tris.push(t); }
     it.charts = [...byRoot.values()];
   }
   function sizeChart(c) {
@@ -110,7 +111,10 @@ window.FrugioBakeTracer = function (api) {
     let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
     for (const t of c.tris) for (let e = 0; e < 3; e++) { const v = I[t * 3 + e]; lo[0] = Math.min(lo[0], P[v * 3 + ia]); hi[0] = Math.max(hi[0], P[v * 3 + ia]); lo[1] = Math.min(lo[1], P[v * 3 + ja]); hi[1] = Math.max(hi[1], P[v * 3 + ja]); }
     lo = [Math.max(lo[0], room.min[ia]), Math.max(lo[1], room.min[ja])]; hi = [Math.max(lo[0], Math.min(hi[0], room.max[ia])), Math.max(lo[1], Math.min(hi[1], room.max[ja]))];
-    let d = dens;
+    // worktop tops (facing up, at worktop height) get FOCUS times the texel density: that is where things stand
+    // (bowl, plant, phone, receipt, products), and their contact shadows were the softest detail in view
+    const v0 = I[c.tris[0] * 3], up = a === 1 && !c.neg, h = P[v0 * 3 + 1];
+    let d = dens * (up && h > WORKTOP[0] && h < WORKTOP[1] ? FOCUS : 1);
     const fit = (AW - 2 * PAD - 4) / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-6); if (d > fit) d = fit;
     const even = (x) => Math.max(2 * PAD + 2, Math.ceil(x / 2) * 2);
     Object.assign(c, { ia, ja, lo, hi, d, w: even((hi[0] - lo[0]) * d + 2 * PAD), h: even((hi[1] - lo[1]) * d + 2 * PAD) });
