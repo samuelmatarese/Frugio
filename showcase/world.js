@@ -1,6 +1,6 @@
 // Frugio showcase: the real-time 3D kitchen.
 // Everything is procedural: geometry, PBR textures (colour, normal, roughness), lighting and the camera pipeline.
-// Requires three.js r147 (UMD) and its examples/js postprocessing scripts.
+// Requires three.js r187 and its addons, gathered into one THREE global by index.html (r147 light units restored there).
 window.FrugioWorld = function (ctx) {
   'use strict';
   const { S, PRODUCTS, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp } = ctx;
@@ -27,7 +27,7 @@ window.FrugioWorld = function (ctx) {
   { const gdbs = R.getDrawingBufferSize.bind(R); R.getDrawingBufferSize = (target) => { const v = gdbs(target); if (halfTransmission) v.set(Math.max(1, Math.floor(v.x / 2)), Math.max(1, Math.floor(v.y / 2))); return v; }; }
   let PR = Math.max(0.75, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.7e6 / Math.max(1, innerWidth * innerHeight)))); // pixel budget of the high level (see tierPR)
   R.setPixelRatio(PR);
-  R.outputEncoding = T.LinearEncoding; // the grading pass does ACES + sRGB
+  R.outputColorSpace = T.LinearSRGBColorSpace; // the grading pass does the tone curve + sRGB
   R.toneMapping = T.NoToneMapping;
   R.shadowMap.enabled = true;
   R.shadowMap.type = T.VSMShadowMap; // blurred shadow maps: soft penumbras like real light through a window
@@ -37,7 +37,29 @@ window.FrugioWorld = function (ctx) {
   scene.background = new T.Color('#05080a');
   scene.fog = new T.Fog(0x05080a, 6, 14);
   const pm = new T.PMREMGenerator(R);
-  scene.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture;
+  // three.js' studio room (RoomEnvironment, MIT) as it was in r147: later versions changed its layout and light
+  // units, which made every reflection about twice as bright. Copied here so the reflections stay as tuned
+  const studio = (() => {
+    const g = new T.Scene(), box = new T.BoxGeometry(); box.deleteAttribute('uv');
+    const add = (mat, p, s, ry = 0) => { const m = new T.Mesh(box, mat); m.position.set(...p); m.scale.set(...s); m.rotation.y = ry; g.add(m); };
+    const light = new T.PointLight(0xffffff, 5, 28, 2); light.position.set(0.418, 16.199, 0.3); g.add(light);
+    add(new T.MeshStandardMaterial({ side: T.BackSide }), [-0.757, 13.219, 0.717], [31.713, 28.305, 28.591]);
+    const bm = new T.MeshStandardMaterial();
+    [[[-10.906, 2.009, 1.846], [2.328, 7.905, 4.651], -0.195], [[-5.607, -0.754, -0.758], [1.97, 1.534, 3.955], 0.994], [[6.167, 0.857, 7.803], [3.927, 6.285, 3.687], 0.561],
+      [[-2.017, 0.018, 6.124], [2.002, 4.566, 2.064], 0.333], [[2.291, -0.756, -2.621], [1.546, 1.552, 1.496], -0.286], [[-2.193, -0.369, -5.547], [3.875, 3.487, 2.986], 0.516]].forEach(([p2, s2, r2]) => add(bm, p2, s2, r2));
+    const lamp = (i) => { const m = new T.MeshBasicMaterial(); m.color.setScalar(i); return m; };
+    [[50, [-16.116, 14.37, 8.208], [0.1, 2.428, 2.739]], [50, [-16.109, 18.021, -8.207], [0.1, 2.425, 2.751]], [17, [14.904, 12.198, -1.832], [0.15, 4.265, 6.331]],
+      [43, [-0.462, 8.89, 14.52], [4.38, 5.441, 0.088]], [20, [3.235, 11.486, -12.541], [2.5, 2, 0.1]], [100, [0, 20, 0], [1, 0.1, 1]]].forEach(([i, p2, s2]) => add(lamp(i), p2, s2));
+    return g;
+  })();
+  scene.environment = pm.fromScene(studio, 0.04).texture;
+  // Since r16x three.js prefilters environments into a mipmapped cube. It is closer to the true light than r147's
+  // (r147 over-lit surfaces facing the studio's lamps and under-lit those facing away), but the kitchen was tuned
+  // with r147, and most of its surfaces face sideways. Scaled to the levels measured in r147 on this scene: the
+  // studio's reflections to 0.48, its diffuse fill to 0.48 * 0.76
+  scene.environmentIntensity = 0.48;
+  const ibl = T.ShaderChunk.envmap_physical_pars_fragment, iblFrom = 'return PI * envMapColor.rgb * envMapIntensity;';
+  if (ibl.includes(iblFrom)) T.ShaderChunk.envmap_physical_pars_fragment = ibl.replace(iblFrom, 'return PI * envMapColor.rgb * envMapIntensity * 0.76;');
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
   const ENV = 0.26;
@@ -123,7 +145,7 @@ window.FrugioWorld = function (ctx) {
   }
   function tx(c, o = {}) {
     const t = new T.CanvasTexture(c);
-    t.encoding = o.srgb ? T.sRGBEncoding : T.LinearEncoding;
+    t.colorSpace = o.srgb ? T.SRGBColorSpace : T.NoColorSpace;
     t.anisotropy = ANISO;
     t.wrapS = t.wrapT = T.RepeatWrapping;
     if (o.rep) t.repeat.set(o.rep[0], o.rep[1]);
@@ -237,7 +259,7 @@ window.FrugioWorld = function (ctx) {
   // repeat covers about 66 cm of the 2.64 m worktop, the maps are seamless
   const stoneSet = (() => {
     const ld = new T.TextureLoader();
-    const tex = (f, srgb) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = ld.load(`img/${f}`, done, undefined, done); t2.encoding = srgb ? T.sRGBEncoding : T.LinearEncoding; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(4, 1); t2.anisotropy = ANISO; return t2; };
+    const tex = (f, srgb) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = ld.load(`img/${f}`, done, undefined, done); t2.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(4, 1); t2.anisotropy = ANISO; return t2; };
     return { map: tex('marble001_color.jpg', true), roughnessMap: tex('marble001_rough.jpg'), normalMap: tex('marble001_normal.jpg') };
   })();
 
@@ -443,11 +465,11 @@ window.FrugioWorld = function (ctx) {
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         uniform vec3 sssColor; uniform float sssStrength;
         // fast translucency: light that enters the back of the blade and exits towards the viewer
-        void RE_Direct_Leaf(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-          RE_Direct_Physical(directLight, geometry, material, reflectedLight);
-          vec3 H = normalize(directLight.direction + geometry.normal * 0.45);
-          float through = pow(saturate(dot(geometry.viewDir, -H)), 3.0);
-          float back = saturate(dot(-geometry.normal, directLight.direction));
+        void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          vec3 H = normalize(directLight.direction + geometryNormal * 0.45);
+          float through = pow(saturate(dot(geometryViewDir, -H)), 3.0);
+          float back = saturate(dot(-geometryNormal, directLight.direction));
           reflectedLight.directDiffuse += directLight.color * sssColor * material.diffuseColor * (through * 3.0 + back * 1.2) * sssStrength;
         }
         #undef RE_Direct
@@ -466,12 +488,12 @@ window.FrugioWorld = function (ctx) {
       sh.uniforms.fsssColor = { value: new T.Color(color) }; sh.uniforms.fsssStrength = { value: strength }; sh.uniforms.fsssWrap = { value: wrap };
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         uniform vec3 fsssColor; uniform float fsssStrength, fsssWrap;
-        void RE_Direct_Food(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-          RE_Direct_Physical(directLight, geometry, material, reflectedLight);
-          float nl = dot(geometry.normal, directLight.direction);
+        void RE_Direct_Food(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          float nl = dot(geometryNormal, directLight.direction);
           float wrapped = saturate((nl + fsssWrap) / (1.0 + fsssWrap)) - saturate(nl);          // only the band past the terminator
-          float edge = 1.0 - saturate(dot(geometry.normal, geometry.viewDir));
-          float behind = pow(saturate(dot(geometry.viewDir, -directLight.direction)), 6.0) * edge * edge * edge; // back-lit rims only
+          float edge = 1.0 - saturate(dot(geometryNormal, geometryViewDir));
+          float behind = pow(saturate(dot(geometryViewDir, -directLight.direction)), 6.0) * edge * edge * edge; // back-lit rims only
           reflectedLight.directDiffuse += directLight.color * fsssColor * BRDF_Lambert(material.diffuseColor) * (wrapped + behind * 0.8) * fsssStrength;
         }
         #undef RE_Direct
@@ -532,7 +554,7 @@ window.FrugioWorld = function (ctx) {
     }
   }
   tmpRoot.updateMatrixWorld(true);
-  const bake = (meshes, withTint) => T.BufferGeometryUtils.mergeBufferGeometries(meshes.map((m) => {
+  const bake = (meshes, withTint) => T.BufferGeometryUtils.mergeGeometries(meshes.map((m) => {
     const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
     if (withTint) { const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set(m.userData.tint, i * 3); g.setAttribute('color', new T.BufferAttribute(col, 3)); }
     return g;
@@ -901,7 +923,7 @@ window.FrugioWorld = function (ctx) {
       parts.push(gg.applyMatrix4(place(i)));
     }
     const mat = phys(Object.assign({ color: wilted ? '#9fb08a' : '#ffffff', roughness: 1, alphaMap: spinachTex.alpha, alphaTest: 0.5, alphaToCoverage: true, side: T.DoubleSide, clearcoat: wilted ? 0.7 : 0.3, clearcoatRoughness: wilted ? 0.15 : 0.3, sheen: 0.2, sheenColor: new T.Color('#8fc070') }, spinachTex.set, { normalScale: new T.Vector2(0.6, 0.6) }));
-    return { geo: T.BufferGeometryUtils.mergeBufferGeometries(parts), mat, alpha: spinachTex.alpha };
+    return { geo: T.BufferGeometryUtils.mergeGeometries(parts), mat, alpha: spinachTex.alpha };
   };
 
   // ---- invented product labels for the jars (no real brands), drawn to look printed
@@ -1414,7 +1436,7 @@ window.FrugioWorld = function (ctx) {
       const isPlate = (x, y) => { const [r, g, b] = rgb(x, y); return b >= g - 0.012 && 0.3 * r + 0.59 * g + 0.11 * b < 0.33; };
       const onPlate = (x, y) => Math.hypot((x - CX) * PX, (y - CY) * PX) < 0.1; // keep food inside the plate's flat well
       const isGreen = (x, y) => { const [r, g, b] = rgb(x, y); return onPlate(x, y) && !isPlate(x, y) && !isChicken(x, y) && 0.3 * r + 0.59 * g + 0.11 * b > 0.1; };
-      const photoTex = new T.CanvasTexture(pc); photoTex.encoding = T.sRGBEncoding; photoTex.anisotropy = ANISO; photoTex.wrapS = photoTex.wrapT = T.ClampToEdgeWrapping;
+      const photoTex = new T.CanvasTexture(pc); photoTex.colorSpace = T.SRGBColorSpace; photoTex.anisotropy = ANISO; photoTex.wrapS = photoTex.wrapT = T.ClampToEdgeWrapping;
       const LUM = new Float32Array(W0 * H0); for (let i = 0; i < W0 * H0; i++) LUM[i] = (0.3 * D[i * 4] + 0.59 * D[i * 4 + 1] + 0.11 * D[i * 4 + 2]) / 255;
       const photoN = tx(normalCanvas(LUM, W0, H0, 2.5)); photoN.wrapS = photoN.wrapT = T.ClampToEdgeWrapping;
       const relief = (x0, y0, x1, y1, maskFn, hMax, dMax, opts) => {
@@ -1457,7 +1479,7 @@ window.FrugioWorld = function (ctx) {
       // the seven whole chicken pieces in the photo (crop rectangles in photo pixels)
       const crops = [[330, 30, 438, 110, 0.013], [438, 46, 548, 150, 0.014], [236, 80, 382, 160, 0.012], [180, 146, 268, 276, 0.013], [360, 143, 454, 242, 0.014], [464, 202, 574, 296, 0.013], [310, 290, 426, 374, 0.011]];
       const chickenGeos = crops.map(([x0, y0, x1, y1, hm]) => relief(x0, y0, x1, y1, isChicken, hm * 0.85, 30, { largest: true, detail: 0.0015, inset: 3 })); // gentle domes: the photo already carries the rounded shading
-      mk(T.BufferGeometryUtils.mergeBufferGeometries(chickenGeos), foodPhoto({}), 0, 0, 0, dishSpin);
+      mk(T.BufferGeometryUtils.mergeGeometries(chickenGeos), foodPhoto({}), 0, 0, 0, dishSpin);
       // the sautéed greens: thin relief with stems standing a little proud of the leaves, oily and glossy
       const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 2, minSize: 14, detail: 0.004, inset: 1 });
       mk(greens, foodPhoto({ roughness: 0.42, clearcoat: 0.75, clearcoatRoughness: 0.15, emissiveIntensity: 0.36 }), 0, 0, 0, dishSpin);
@@ -1586,7 +1608,7 @@ window.FrugioWorld = function (ctx) {
   const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0.025, blending: T.AdditiveBlending, depthWrite: false }));
   halo.scale.set(1.5, 1.9, 1); halo.position.z = -0.12; phone.add(halo); fx.push(halo);
   const loader = new T.TextureLoader();
-  const screenTex = SCREENS.map(([id]) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loader.load(`img/screen-${id}.jpg`, done, undefined, done); t2.encoding = T.sRGBEncoding; t2.anisotropy = ANISO; return t2; });
+  const screenTex = SCREENS.map(([id]) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loader.load(`img/screen-${id}.jpg`, done, undefined, done); t2.colorSpace = T.SRGBColorSpace; t2.anisotropy = ANISO; return t2; });
   scrMats[0].emissiveMap = screenTex[0]; scrMats[0].needsUpdate = true;
   let shownScreen = 0, fade = 1;
   phone.scale.setScalar(0.001); phone.visible = false;
@@ -1661,7 +1683,7 @@ window.FrugioWorld = function (ctx) {
   const RECEIPT = ctx.RECEIPT || [], PURCHASE = ctx.PURCHASE || [];
   const RCPT = new V3(0.95, 0.921, 0.04), RCPT_W = 0.12, RCPT_L = 0.27, RCPT_ROT = 0.1;
   const RC_W = 512, RC_H = Math.round(RC_W * RCPT_L / RCPT_W);
-  const rcCanvas = mkCanvas(RC_W, RC_H), rcTex = new T.CanvasTexture(rcCanvas); rcTex.encoding = T.sRGBEncoding; rcTex.anisotropy = ANISO;
+  const rcCanvas = mkCanvas(RC_W, RC_H), rcTex = new T.CanvasTexture(rcCanvas); rcTex.colorSpace = T.SRGBColorSpace; rcTex.anisotropy = ANISO;
   const scanLines = []; // vertical position of each item line on the receipt (0 = top, 1 = bottom), for the JSON stream
   const MONO = "'JetBrains Mono', ui-monospace, monospace";
   function drawReceipt(state) {
@@ -1721,7 +1743,7 @@ window.FrugioWorld = function (ctx) {
 
   // the viewfinder on the phone's screen: the camera image of the receipt, the frame it found, the scan and a status
   const VF_W = 512, VF_H = Math.round(VF_W * 1688 / 780);
-  const vfCanvas = mkCanvas(VF_W, VF_H), vfTex = new T.CanvasTexture(vfCanvas); vfTex.encoding = T.sRGBEncoding; vfTex.anisotropy = ANISO;
+  const vfCanvas = mkCanvas(VF_W, VF_H), vfTex = new T.CanvasTexture(vfCanvas); vfTex.colorSpace = T.SRGBColorSpace; vfTex.anisotropy = ANISO;
   let vfKey = '';
   function drawViewfinder(p, st) {
     const key = `${p.toFixed(3)}|${st}|${S.scan ? S.scan.rev : 0}`;
@@ -2154,12 +2176,13 @@ window.FrugioWorld = function (ctx) {
       sh.uniforms.uKaris = KARIS;
       let f = sh.fragmentShader;
       // refraction samples the opaque scene, which was written compressed too
-      if (f.includes('#include <transmission_pars_fragment>')) f = f.replace('#include <transmission_pars_fragment>', T.ShaderChunk.transmission_pars_fragment.replace('vec4 transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );', 'vec4 transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );\n transmittedLight.rgb /= max(1.0 - uKaris * max(max(transmittedLight.r, transmittedLight.g), transmittedLight.b), 1e-3);'));
+      if (f.includes('#include <transmission_pars_fragment>')) f = f.replace('#include <transmission_pars_fragment>', T.ShaderChunk.transmission_pars_fragment.replace('transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );', 'transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );\n transmittedLight.rgb /= max(1.0 - uKaris * max(max(transmittedLight.r, transmittedLight.g), transmittedLight.b), 1e-3);'));
       // point lights are soft fills here (bounce light, fridge fills): diffuse only, no specular glint (a real fill
       // comes from a large surface, so it never shows as a sharp dot in glossy tiles or chrome), and cheaper
       if (f.includes('#include <lights_fragment_begin>') && /STANDARD|PHYSICAL/.test(f)) {
-        const lfb = T.ShaderChunk.lights_fragment_begin, at = lfb.indexOf('RE_Direct( directLight, geometry, material, reflectedLight );');
-        f = f.replace('#include <lights_fragment_begin>', lfb.slice(0, at) + 'reflectedLight.directDiffuse += saturate( dot( geometry.normal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );' + lfb.slice(at + 'RE_Direct( directLight, geometry, material, reflectedLight );'.length));
+        const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', lfb = T.ShaderChunk.lights_fragment_begin, at = lfb.indexOf(call); // the first call is the point-light loop
+        if (at < 0) throw new Error('three.js lights_fragment_begin changed');
+        f = f.replace('#include <lights_fragment_begin>', lfb.slice(0, at) + 'reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );' + lfb.slice(at + call.length));
       }
       const i = f.lastIndexOf('}');
       sh.fragmentShader = 'uniform float uKaris;\n' + f.slice(0, i) + '\n  gl_FragColor.rgb /= 1.0 + uKaris * max(max(gl_FragColor.r, gl_FragColor.g), max(gl_FragColor.b, 0.0));\n' + f.slice(i);
@@ -2268,7 +2291,7 @@ window.FrugioWorld = function (ctx) {
     bokeh.uniforms.tColor.value = readBuffer.texture; bokeh.uniforms.tDepth.value = sceneRT.depthTexture; bokeh.materialBokeh.uniforms.dofTexel.value = 1 / Math.max(1, readBuffer.width);
     bokeh.uniforms.nearClip.value = cam.near; bokeh.uniforms.farClip.value = cam.far;
     r.setRenderTarget(bokeh.renderToScreen ? null : writeBuffer); if (!bokeh.renderToScreen && bokeh.clear) r.clear();
-    bokeh.fsQuad.render(r);
+    bokeh._fsQuad.render(r);
   };
   composer.addPass(bokeh);
   const bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.5, 0.6, 1.1);
@@ -2341,8 +2364,8 @@ window.FrugioWorld = function (ctx) {
         .replace('#include <common>', '#include <common>\nuniform mat4 reflTexMatrix; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvReflUv = reflTexMatrix * vec4(transformed, 1.0); vReflUp = normal.y; vReflW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D reflMap, reflBake; uniform float reflStrength, reflBakeOn; uniform vec3 reflBoxMin, reflBoxMax, reflCap; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
-        .replace('#include <output_fragment>', `
+        .replace('#include <common>', '#include <common>\nuniform sampler2D reflMap; uniform samplerCube reflBake; uniform float reflStrength, reflBakeOn; uniform vec3 reflBoxMin, reflBoxMax, reflCap; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
+        .replace('#include <opaque_fragment>', `
           {
             float top = smoothstep(0.85, 0.98, vReflUp);
             vec3 Vv = normalize(vViewPosition);
@@ -2354,13 +2377,13 @@ window.FrugioWorld = function (ctx) {
             float rad = mix(0.003, 0.016, rough);
             float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
             vec3 r;
-            #ifdef ENVMAP_TYPE_CUBE_UV
+            #ifdef ENVMAP_TYPE_PMREM
             if (reflBakeOn > 0.5) {
               // baked room, box-projected: the reflected ray is traced to the room's walls, then looked up from the capture point
               vec3 Rw = reflect(normalize(vReflW - cameraPosition), inverseTransformDirection(normal, viewMatrix));
               vec3 t1 = (reflBoxMax - vReflW) / Rw, t2 = (reflBoxMin - vReflW) / Rw, tf = max(t1, t2);
               vec3 hit = vReflW + Rw * min(min(tf.x, tf.y), tf.z);
-              r = textureCubeUV(reflBake, normalize(hit - reflCap), mix(0.05, 0.35, rough)).rgb;
+              r = textureLod(reflBake, normalize(hit - reflCap), roughnessToMip(mix(0.05, 0.35, rough))).rgb;
             } else
             #endif
             {
@@ -2375,7 +2398,7 @@ window.FrugioWorld = function (ctx) {
             // energy conservation: what the polished surface mirrors is no longer scattered diffusely
             outgoingLight = outgoingLight * (1.0 - 0.7 * k) + r * k;
           }
-          #include <output_fragment>`);
+          #include <opaque_fragment>`);
     };
     stoneM.customProgramCacheKey = () => 'stone-planar-refl';
     const setSize = (w2, h2) => rt.setSize(Math.max(2, Math.floor(w2 / 3)), Math.max(2, Math.floor(h2 / 3))); // blurred in the shader anyway
@@ -2453,7 +2476,7 @@ window.FrugioWorld = function (ctx) {
     let saved = 0;
     for (const list of groups.values()) {
       if (list.length < 2) { if (insideTest) list[0].ch.userData.interior = list[0].inside === 'in'; continue; }
-      const geo = T.BufferGeometryUtils.mergeBufferGeometries(list.map(({ ch }) => { const g = ch.geometry.clone(); g.clearGroups(); return g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, ch.matrixWorld)); }));
+      const geo = T.BufferGeometryUtils.mergeGeometries(list.map(({ ch }) => { const g = ch.geometry.clone(); g.clearGroups(); return g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, ch.matrixWorld)); }));
       if (!geo) continue;
       const first = list[0].ch, mesh = new T.Mesh(geo, first.material);
       mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; Object.assign(mesh.userData, first.userData);
@@ -2621,12 +2644,12 @@ window.FrugioWorld = function (ctx) {
             float mO = texture2D(bakeC, vBakeUv).r;
             irradiance += (bA.rgb + bB.rgb * bakeDoor) * PI + bakeSky;
             directLight.visible = true;
-            directLight.direction = normalize((viewMatrix * vec4(bakeKeyPos, 1.0)).xyz - geometry.position);
+            directLight.direction = normalize((viewMatrix * vec4(bakeKeyPos, 1.0)).xyz - geometryPosition);
             directLight.color = bakeKeyCol * (bA.a * bakeN.x);
-            RE_Direct_Physical(directLight, geometry, material, reflectedLight);
+            RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
             directLight.direction = normalize((viewMatrix * vec4(bakeMoonDir, 0.0)).xyz);
             directLight.color = bakeMoonCol * mix(bB.a * bakeN.y, mO * bakeN.z, bakeDoor);
-            RE_Direct_Physical(directLight, geometry, material, reflectedLight);
+            RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }`);
     };
     m.customProgramCacheKey = () => prevKey + '-baked';
@@ -2642,25 +2665,25 @@ window.FrugioWorld = function (ctx) {
       sh.vertexShader = sh.vertexShader.replace('vBakeUv = (vec2(dot(bw, bakeAx), dot(bw, bakeAy)) - bakeBox.xy) / bakeBox.zw; }', 'vBakeUv = (vec2(dot(bw, bakeAx), dot(bw, bakeAy)) - bakeBox.xy) / bakeBox.zw; gl_Position = vec4(vBakeUv * 2.0 - 1.0, 0.0, 1.0); }');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec4 bakeMask; uniform float bakeScalar;')
-        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;')
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
           #undef RE_Direct
           #define RE_Direct RE_Direct_Bake
           // diffuse with a white surface, plus the bare incoming light (no cosine) for the visibility channels
-          void RE_Direct_Bake(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-            reflectedLight.directDiffuse += saturate(dot(geometry.normal, directLight.direction)) * directLight.color * BRDF_Lambert(material.diffuseColor);
+          void RE_Direct_Bake(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+            reflectedLight.directDiffuse += saturate(dot(geometryNormal, directLight.direction)) * directLight.color * BRDF_Lambert(material.diffuseColor);
             reflectedLight.directSpecular += directLight.color;
           }
           #if NUM_RECT_AREA_LIGHTS > 0
           #undef RE_Direct_RectArea
           #define RE_Direct_RectArea RE_Direct_RectArea_Bake
-          void RE_Direct_RectArea_Bake(const in RectAreaLight L, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-            vec3 n = geometry.normal;
+          void RE_Direct_RectArea_Bake(const in RectAreaLight L, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+            vec3 n = geometryNormal;
             vec3 v = normalize(n + normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)))); // any view: the diffuse integral ignores it
             vec3 rc[4];
             rc[0] = L.position + L.halfWidth - L.halfHeight; rc[1] = L.position - L.halfWidth - L.halfHeight;
             rc[2] = L.position - L.halfWidth + L.halfHeight; rc[3] = L.position + L.halfWidth + L.halfHeight;
-            reflectedLight.directDiffuse += L.color * material.diffuseColor * LTC_Evaluate(n, v, geometry.position, mat3(1.0), rc);
+            reflectedLight.directDiffuse += L.color * material.diffuseColor * LTC_Evaluate(n, v, geometryPosition, mat3(1.0), rc);
           }
           #endif`)
         .replace('#include <dithering_fragment>', 'gl_FragColor = mix(vec4(reflectedLight.directDiffuse, 0.0), vec4(reflectedLight.directSpecular.g), bakeScalar) * bakeMask;');
@@ -2831,7 +2854,7 @@ window.FrugioWorld = function (ctx) {
       }
       parts.push(g);
     }
-    const merged = T.BufferGeometryUtils.mergeBufferGeometries(parts);
+    const merged = T.BufferGeometryUtils.mergeGeometries(parts);
     return twoSided(o) ? doubleSided(merged) : merged;
   }
   // the bake's view of a mesh: world positions and normals, uvs (for cut-outs), triangles and their materials
@@ -2922,18 +2945,18 @@ window.FrugioWorld = function (ctx) {
           // shadow lookups of the moving things nor the light itself are needed (below 1/2000 of full light)
           float pkK = pv.r * pv.r, pkM = mix(pv.g * pv.g, 1.0, pkDay);
           if (pkK > 0.0005 && pkKeyCol.r + pkKeyCol.g + pkKeyCol.b > 0.0) {
-            directLight.direction = normalize((viewMatrix * vec4(pkKeyPos, 1.0)).xyz - geometry.position);
+            directLight.direction = normalize((viewMatrix * vec4(pkKeyPos, 1.0)).xyz - geometryPosition);
             directLight.color = pkKeyCol * (PI * pkK * pkDyn(pkDynK, pkDynKM, 0.0022));
-            PK_DIRECT(directLight, geometry, material, reflectedLight);
+            PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }
           if (pkM > 0.0005 && pkMoonCol.r + pkMoonCol.g + pkMoonCol.b > 0.0) {
             directLight.direction = normalize((viewMatrix * vec4(pkMoonDir, 0.0)).xyz);
             directLight.color = pkMoonCol * (PI * pkM * pkDyn(pkDynM, pkDynMM, 0.0012));
-            PK_DIRECT(directLight, geometry, material, reflectedLight);
+            PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }
           directLight.direction = normalize((viewMatrix * vec4(pkRimDir, 0.0)).xyz);
           directLight.color = pkRimCol;
-          PK_DIRECT(directLight, geometry, material, reflectedLight);
+          PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           // the dish's two spots (recipe chapter), without shadows
           for (int i = 0; i < 2; i++) {
             if (pkDishCol[i].r + pkDishCol[i].g + pkDishCol[i].b <= 0.0) continue;
@@ -2942,11 +2965,11 @@ window.FrugioWorld = function (ctx) {
             if (sa <= 0.0) continue;
             directLight.direction = normalize((viewMatrix * vec4(Lw, 0.0)).xyz);
             directLight.color = pkDishCol[i] * (PI * sa);
-            PK_DIRECT(directLight, geometry, material, reflectedLight);
+            PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }`)
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           reflectedLight.indirectDiffuse *= pkAO;
-          reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometry.normal, geometry.viewDir)), pkAO, material.roughness);
+          reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), pkAO, material.roughness);
           reflectedLight.indirectDiffuse += pkE * material.diffuseColor;`)
         // the baked occlusion travels in alpha to the screen-space occlusion pass, which then only adds what is missing
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = max(pkAO, 0.04);');
@@ -2995,25 +3018,21 @@ window.FrugioWorld = function (ctx) {
     m.customProgramCacheKey = () => prevKey + '|probe';
     m.needsUpdate = true;
   }
-  // GPU helpers: RGBE bytes -> half float render target, any texture -> float pixels (offline bake only)
+  // GPU helper: RGBE bytes -> half float
   const fsq = new T.FullScreenQuad(null);
   const rgbeMat = new T.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c = floor(texture2D(t, vUv) * 255.0 + 0.5); gl_FragColor = vec4(c.a > 0.0 ? (c.rgb + 0.5) * exp2(c.a - 136.0) : vec3(0.0), 1.0); }' });
-  function decodeRGBE(e, cubeUV) {
-    const src = new T.DataTexture(e.data, e.w, e.h, T.RGBAFormat, T.UnsignedByteType); src.needsUpdate = true;
-    const rt = new T.WebGLRenderTarget(e.w, e.h, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-    if (cubeUV) rt.texture.mapping = T.CubeUVReflectionMapping;
-    rgbeMat.uniforms.t.value = src; fsq.material = rgbeMat; const prev = R.getRenderTarget(); R.setRenderTarget(rt); fsq.render(R); R.setRenderTarget(prev);
-    src.dispose(); return rt.texture;
-  }
-  const copyF = new T.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }' });
-  function readTex(tex, w, h) {
-    const rt = new T.WebGLRenderTarget(w, h, { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
-    copyF.uniforms.t.value = tex; fsq.material = copyF; R.setRenderTarget(rt); fsq.render(R);
-    const out = new Float32Array(w * h * 4); R.readRenderTargetPixels(rt, 0, 0, w, h, out); R.setRenderTarget(null); rt.dispose(); return out;
+  // a baked cube capture (6 RGBE faces stacked) -> half-float cube on the GPU -> prefiltered reflection map
+  function decodeEnv(e) {
+    const n = e.w, cube = new T.WebGLCubeRenderTarget(n, { type: T.HalfFloatType, depthBuffer: false });
+    const prev = R.getRenderTarget(); fsq.material = rgbeMat;
+    for (let i = 0; i < 6; i++) {
+      const src = new T.DataTexture(e.data.subarray(i * n * n * 4, (i + 1) * n * n * 4), n, n, T.RGBAFormat, T.UnsignedByteType); src.needsUpdate = true;
+      rgbeMat.uniforms.t.value = src; R.setRenderTarget(cube, i); fsq.render(R); src.dispose();
+    }
+    R.setRenderTarget(prev);
+    const t = pm.fromCubemap(cube.texture).texture; cube.dispose(); return t;
   }
   // probes: K, M, F blocks (12 floats per probe: R, G, B rows of [dc, x, y, z]) combined with the current light colours
   const probe = { K: null, M: null, F: null, tex: null, sig: '' };
@@ -3119,9 +3138,9 @@ window.FrugioWorld = function (ctx) {
     PK.pbTex.value = probe.tex; probe.sig = '';
     // reflections: chrome and phone (env), and the worktop on the levels without its real-time mirror
     if (E['ENV:night']) {
-      envTex.night = decodeRGBE(E['ENV:night'], true); envTex.day = decodeRGBE(E['ENV:day'], true); envTex.cur = null; envCaptured = true;
+      envTex.night = decodeEnv(E['ENV:night']); envTex.day = decodeEnv(E['ENV:day']); envTex.cur = null; envCaptured = true;
       setEnv(daylight.k > 0.5 ? envTex.day : envTex.night);
-      refl.setBaked(decodeRGBE(E['REFL:night'], true), decodeRGBE(E['REFL:day'], true));
+      refl.setBaked(decodeEnv(E['REFL:night']), decodeEnv(E['REFL:day']));
     }
     // lights that the bake replaces, painted stand-ins
     bounceLights.forEach((l) => { l.visible = false; scene.remove(l); });
@@ -3192,25 +3211,28 @@ window.FrugioWorld = function (ctx) {
     log('Spiegelungen');
     const hide = dynamicRoots().filter((o) => o !== pivot);
     hide.forEach((o) => { o.userData.bv = o.visible; o.visible = false; });
+    // the raw cube capture is stored (6 faces, RGBE) and prefiltered on the visitor's page: three.js' prefiltered
+    // format has changed between versions, the cube faces stay the same
     const capture = (pos) => {
-      const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+      const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.FloatType });
       const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.copy(pos); scene.add(cc3);
       const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
       markAllShadows(); scene.updateMatrixWorld(); KARIS.value = 0; cc3.update(R, scene); KARIS.value = 1;
       hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
-      const t = pm.fromCubemap(rt3.texture).texture; rt3.dispose(); return t;
+      const n = 256, f = new Float32Array(n * n * 4 * 6);
+      for (let i = 0; i < 6; i++) R.readRenderTargetPixels(rt3, 0, 0, n, n, f.subarray(i * n * n * 4, (i + 1) * n * n * 4), i);
+      rt3.dispose(); return { w: n, h: n * 6, type: 'rgbe', cube: true, data: window.FrugioBakeTracer.rgbe(f) };
     };
     const envPos = new V3(0.3, 1.25, 0.95), reflPos = new V3(1.6, 1.35, 0.6);
-    const rgbeOf = (t) => { const w = t.image.width, h = t.image.height; return { w, h, type: 'rgbe', data: window.FrugioBakeTracer.rgbe(readTex(t, w, h)) }; };
     for (const [k, dk] of [['night', 0], ['day', 1]]) {
       applyDaylight(dk); packFrame(); renderDyn(); updateProbes();
-      L.entries['ENV:' + k] = rgbeOf(capture(envPos));
-      L.entries['REFL:' + k] = rgbeOf(capture(reflPos));
+      L.entries['ENV:' + k] = capture(envPos);
+      L.entries['REFL:' + k] = capture(reflPos);
     }
     applyDaylight(0); packFrame(); renderDyn();
     hide.forEach((o) => { o.visible = o.userData.bv; });
-    envTex.night = decodeRGBE(L.entries['ENV:night'], true); envTex.day = decodeRGBE(L.entries['ENV:day'], true); envTex.cur = null; setEnv(envTex.night);
-    refl.setBaked(decodeRGBE(L.entries['REFL:night'], true), decodeRGBE(L.entries['REFL:day'], true));
+    envTex.night = decodeEnv(L.entries['ENV:night']); envTex.day = decodeEnv(L.entries['ENV:day']); envTex.cur = null; setEnv(envTex.night);
+    refl.setBaked(decodeEnv(L.entries['REFL:night']), decodeEnv(L.entries['REFL:day']));
     // hand over: light pack and texture cache
     L.meta.seconds = Math.round((performance.now() - t0) / 1000);
     window.__bakeOut = { hash: SCENE_HASH, light: L, tex: texLog };

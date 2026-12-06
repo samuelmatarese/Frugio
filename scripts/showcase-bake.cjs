@@ -7,9 +7,10 @@
 // The files carry a hash of the scene code; after any change to world.js or the slide data the page ignores
 // them (and computes on the device as before) until this script runs again.
 //
-// Usage: node scripts/showcase-bake.cjs [--three <dir>] [--q "n=1024&gi=1024&..."]
+// Usage: node scripts/showcase-bake.cjs [--three <dir>]... [--q "n=1024&gi=1024&..."]
 // Takes about 6 minutes on four cores with software WebGL. Needs Playwright with Chromium, as
-// scripts/showcase-thumbs.cjs. --three serves three.js r147 from a local copy of the npm package instead of jsDelivr.
+// scripts/showcase-thumbs.cjs. --three serves three.js from a local copy of the npm package instead of jsDelivr (give it once per version the
+// page loads: r187, and r147 for the bloom pass).
 // Sample counts (URL parameters of the page): n, nd (shadow maps for lamp/window and with the door open),
 // map (shadow map size), gi, gi2 (rays per texel, first and second bounce), ao, aor (rays, reach in m), pr (probe rays).
 const fs = require('fs');
@@ -20,7 +21,7 @@ const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
-const threeDir = opt('--three');
+const threeDirs = []; for (let d; (d = opt('--three'));) threeDirs.push(d);
 const extra = opt('--q') || '';
 const ROOT = path.join(__dirname, '..', 'showcase');
 const OUT = path.join(ROOT, 'img', 'bake');
@@ -45,10 +46,14 @@ const server = http.createServer((req, res) => {
   const port = server.address().port;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--max-old-space-size=8192'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  if (threeDir) {
-    await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.147\.0\//, (r) => r.fulfill({
-      path: path.join(threeDir, new URL(r.request().url()).pathname.replace('/npm/three@0.147.0/', '')), contentType: 'text/javascript',
-    }));
+  if (threeDirs.length) {
+    // each --three is a local copy of the npm package; requests go to the copy of the version they ask for
+    const byVersion = Object.fromEntries(threeDirs.map((d) => [JSON.parse(fs.readFileSync(path.join(d, 'package.json'))).version, d]));
+    await page.route(/cdn\.jsdelivr\.net\/npm\/three@/, (r) => {
+      const u = new URL(r.request().url()).pathname, v = /three@([\d.]+)\//.exec(u)[1];
+      if (!byVersion[v]) return r.continue();
+      return r.fulfill({ path: path.join(byVersion[v], u.replace(/\/npm\/three@[\d.]+\//, '')), contentType: 'text/javascript' });
+    });
   }
   page.on('console', (m) => { const t = m.text(); if (t.startsWith('[bake]') || m.type() === 'error') console.log(t); });
   page.on('pageerror', (e) => console.error('page error:', e.message));

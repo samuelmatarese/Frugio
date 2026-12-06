@@ -27,7 +27,7 @@ window.FrugioBakeTracer = function (api) {
     const img = tex && tex.image; if (!img || !(img.width > 0)) return [1, 1, 1];
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
     try { g.drawImage(img, 0, 0, 16, 16); } catch (e) { return [1, 1, 1]; }
-    const d = g.getImageData(0, 0, 16, 16).data, s = [0, 0, 0], lin = tex.encoding === T.sRGBEncoding;
+    const d = g.getImageData(0, 0, 16, 16).data, s = [0, 0, 0], lin = tex.colorSpace === T.SRGBColorSpace;
     for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += lin ? srgb(d[i + k] / 255) : d[i + k] / 255;
     return s.map((x) => x / 256);
   };
