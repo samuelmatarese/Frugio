@@ -58,8 +58,14 @@ window.FrugioWorld = function (ctx) {
   // with r147, and most of its surfaces face sideways. Scaled to the levels measured in r147 on this scene: the
   // studio's reflections to 0.48, its diffuse fill to 0.48 * 0.76
   scene.environmentIntensity = 0.48;
+  // Once the kitchen is captured (setEnv), it replaces the studio as every surface's environment: reflections at
+  // their true strength (intensity 1), the diffuse part raised by ENV_FILL, since the capture only holds the light
+  // that reaches the capture point and the dark corners would otherwise drop to black. ?env=studio keeps the old
+  // look for comparison, ?envk= tunes the fill
+  const ENV_STUDIO = /[?&]env=studio/.test(location.search);
+  const ENV_FILL = ENV_STUDIO ? 0.76 : +((/[?&]envk=([\d.]+)/.exec(location.search) || [])[1] || 1.9);
   const ibl = T.ShaderChunk.envmap_physical_pars_fragment, iblFrom = 'return PI * envMapColor.rgb * envMapIntensity;';
-  if (ibl.includes(iblFrom)) T.ShaderChunk.envmap_physical_pars_fragment = ibl.replace(iblFrom, 'return PI * envMapColor.rgb * envMapIntensity * 0.76;');
+  if (ibl.includes(iblFrom)) T.ShaderChunk.envmap_physical_pars_fragment = ibl.replace(iblFrom, `return PI * envMapColor.rgb * envMapIntensity * ${ENV_FILL.toFixed(3)};`);
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
   const ENV = 0.26;
@@ -2816,8 +2822,11 @@ window.FrugioWorld = function (ctx) {
     const dk0 = daylight.k; applyDaylight(1); envTex.day = captureEnvOnce(); applyDaylight(0); envTex.night = captureEnvOnce(); applyDaylight(dk0);
     envTex.cur = null; setEnv(dk0 > 0.5 ? envTex.day : envTex.night);
   }
+  // every other surface reflects the kitchen too: the studio's softboxes do not exist in this room, and their sheen
+  // on fronts, enamel and tiles gave the scene away as rendered (see ENV_FILL)
   function setEnv(t) {
     if (!t || envTex.cur === t) return; envTex.cur = t;
+    if (!ENV_STUDIO) { scene.environment = t; scene.environmentIntensity = 1; }
     chrome.envMap = t; chrome.needsUpdate = true; chromeGrip.envMap = t; chromeGrip.needsUpdate = true;
     FLOOR_REFL.floorEnv.value = t.userData.cube || null; FLOOR_REFL.floorGloss.value = t.userData.cube ? 1 : 0;
     // the phone frame reflects the same kitchen instead of the bright studio environment
