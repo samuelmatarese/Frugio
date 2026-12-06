@@ -297,6 +297,8 @@ window.FrugioWorld = function (ctx) {
   const FONT = 'Figtree, system-ui, sans-serif';
 
   // ------------------------------------------------------------------ room
+  // the floor's glossy reflection (set once the kitchen capture exists, see setEnv); the projection box is the room's
+  const FLOOR_REFL = { floorEnv: { value: null }, floorGloss: { value: 0 }, fbMin: { value: new V3(-5.4, 0, -0.42) }, fbMax: { value: new V3(5.4, 4.2, 4.2) }, fbCap: { value: new V3(0.3, 1.25, 0.95) } };
   const floor = mk(new T.PlaneGeometry(16, 16), std(new T.Color(0.2, 0.12, 0.075), 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
   // lived-in floor: one non-repeating grime map over the kitchen area (R dust, G scuffs, B worn varnish),
   // applied in world space so nothing tiles. Dust gathers along the wall, toe kicks and around the fridge.
@@ -331,9 +333,10 @@ window.FrugioWorld = function (ctx) {
     floor.material.onBeforeCompile = (sh) => {
       sh.uniforms.grimeMap = { value: grime };
       sh.uniforms.grimeBox = { value: new T.Vector4(GX0, GZ0, GX1 - GX0, GZ1 - GZ0) };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrimeXZ;').replace('#include <project_vertex>', '#include <project_vertex>\nvGrimeXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      Object.assign(sh.uniforms, FLOOR_REFL);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrimeXZ; varying vec3 vFloorW;').replace('#include <project_vertex>', '#include <project_vertex>\nvFloorW = (modelMatrix * vec4(transformed, 1.0)).xyz; vGrimeXZ = vFloorW.xz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D grimeMap; uniform vec4 grimeBox; varying vec2 vGrimeXZ;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D grimeMap; uniform vec4 grimeBox; varying vec2 vGrimeXZ; varying vec3 vFloorW;\nuniform samplerCube floorEnv; uniform float floorGloss; uniform vec3 fbMin, fbMax, fbCap;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 guv = (vGrimeXZ - grimeBox.xy) / grimeBox.zw; guv.y = 1.0 - guv.y;
           float gIn = step(0.0, guv.x) * step(guv.x, 1.0) * step(0.0, guv.y) * step(guv.y, 1.0);
@@ -341,7 +344,19 @@ window.FrugioWorld = function (ctx) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.27, 0.24), gr.r * 0.6);          // grey dust
           diffuseColor.rgb *= 1.0 - gr.g * 0.6;                                                  // dark rubber scuffs
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.18 + 0.015, gr.b * 0.5); // worn, sun-bleached varnish`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + gr.r * 0.5 + gr.b * 0.22 - gr.g * 0.08, 0.0, 1.0);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + gr.r * 0.5 + gr.b * 0.22 - gr.g * 0.08, 0.0, 1.0);')
+        // soft glossy varnish: the kitchen capture (its plain mipmapped cube), box-projected like the chrome's, blurred
+        // by a coarse mip, weighted by Fresnel and dulled where dust lies and where shoes have worn the varnish.
+        // One lookup instead of a second mirror render.
+        .replace('#include <opaque_fragment>', `if (floorGloss > 0.0) {
+            vec3 fN = normalize(inverseTransformDirection(normal, viewMatrix)), fV = normalize(vFloorW - cameraPosition), fR = reflect(fV, fN);
+            fR.y = max(fR.y, 0.02);
+            vec3 ft = max((fbMax - vFloorW) / fR, (fbMin - vFloorW) / fR); fR = normalize(vFloorW + fR * min(min(ft.x, ft.y), ft.z) - fbCap);
+            float fF = min(0.04 + 0.96 * pow(1.0 - clamp(dot(fN, -fV), 0.0, 1.0), 5.0), 0.3); // capped: varnish over wood, not a mirror
+            float fK = floorGloss * (1.0 - 0.8 * gr.r) * (1.0 - 0.6 * gr.b);
+            outgoingLight += textureLod(floorEnv, fR, 2.6 + 1.5 * gr.b).rgb * fF * fK * 0.6;
+          }
+          #include <opaque_fragment>`);
     };
     floor.material.customProgramCacheKey = () => 'floor-grime';
   }
@@ -2629,7 +2644,7 @@ window.FrugioWorld = function (ctx) {
   // box projection: the capture shows the room from one point; a reflection seen from elsewhere follows its ray to
   // the room's walls (an axis-aligned box) and looks that point up from the capture's centre. So the chrome next to
   // the window mirrors the window, not what lies in that direction from the capture point
-  const BOX = { bpMin: { value: new V3(-5.4, 0, -0.42) }, bpMax: { value: new V3(5.4, 4.2, 4.2) }, bpCap: { value: new V3(0.3, 1.25, 0.95) } };
+  const BOX = { bpMin: FLOOR_REFL.fbMin, bpMax: FLOOR_REFL.fbMax, bpCap: FLOOR_REFL.fbCap }; // the same box as the floor's
   function boxProject(m) {
     const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
     m.onBeforeCompile = (sh, r) => {
@@ -2663,6 +2678,7 @@ window.FrugioWorld = function (ctx) {
   function setEnv(t) {
     if (!t || envTex.cur === t) return; envTex.cur = t;
     chrome.envMap = t; chrome.needsUpdate = true; chromeGrip.envMap = t; chromeGrip.needsUpdate = true;
+    FLOOR_REFL.floorEnv.value = t.userData.cube || null; FLOOR_REFL.floorGloss.value = t.userData.cube ? 1 : 0;
     // the phone frame reflects the same kitchen instead of the bright studio environment
     phoneBody.material.envMap = t; phoneBody.material.envMapIntensity = 1; phoneBody.material.needsUpdate = true;
   }
@@ -2672,7 +2688,7 @@ window.FrugioWorld = function (ctx) {
     const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
     markAllShadows(); scene.updateMatrixWorld(); KARIS.value = 0; cc3.update(R, scene); KARIS.value = 1; // reflections stay uncompressed
     hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
-    const t = pm.fromCubemap(rt3.texture).texture; rt3.dispose(); return t;
+    const t = pm.fromCubemap(rt3.texture).texture; t.userData.cube = rt3.texture; return t; // the cube stays for the floor
   }
 
   // ------------------------------------------------------------------ day and night (time chapter)
@@ -3160,14 +3176,14 @@ window.FrugioWorld = function (ctx) {
     fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c = floor(texture2D(t, vUv) * 255.0 + 0.5); gl_FragColor = vec4(c.a > 0.0 ? (c.rgb + 0.5) * exp2(c.a - 136.0) : vec3(0.0), 1.0); }' });
   // a baked cube capture (6 RGBE faces stacked) -> half-float cube on the GPU -> prefiltered reflection map
   function decodeEnv(e) {
-    const n = e.w, cube = new T.WebGLCubeRenderTarget(n, { type: T.HalfFloatType, depthBuffer: false });
+    const n = e.w, cube = new T.WebGLCubeRenderTarget(n, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
     const prev = R.getRenderTarget(); fsq.material = rgbeMat;
     for (let i = 0; i < 6; i++) {
       const src = new T.DataTexture(e.data.subarray(i * n * n * 4, (i + 1) * n * n * 4), n, n, T.RGBAFormat, T.UnsignedByteType); src.needsUpdate = true;
       rgbeMat.uniforms.t.value = src; R.setRenderTarget(cube, i); fsq.render(R); src.dispose();
     }
     R.setRenderTarget(prev);
-    const t = pm.fromCubemap(cube.texture).texture; cube.dispose(); return t;
+    const t = pm.fromCubemap(cube.texture).texture; t.userData.cube = cube.texture; return t; // the cube stays for the floor
   }
   // probes: K, M, F blocks (12 floats per probe: R, G, B rows of [dc, x, y, z]) combined with the current light colours
   const probe = { K: null, M: null, F: null, tex: null, sig: '' };
