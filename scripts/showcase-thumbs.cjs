@@ -6,14 +6,14 @@
 //   node scripts/showcase-thumbs.cjs http://localhost:3000/Frugio/
 // Needs Playwright with Chromium (not a project dependency: `npx -y playwright install chromium` once,
 // then run with NODE_PATH pointing at it, or wherever Playwright is already installed).
-// Option: --three <dir> serves three.js r147 from a local copy of the npm package instead of jsDelivr.
+// Option: --three <dir> serves three.js from a local copy of the npm package instead of jsDelivr; once per version
+// the page loads (r187, and r147 for the bloom pass).
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
-const threeAt = args.indexOf('--three');
-const threeDir = threeAt >= 0 ? args.splice(threeAt, 2)[1] : null;
+const threeDirs = []; for (let i; (i = args.indexOf('--three')) >= 0;) threeDirs.push(args.splice(i, 2)[1]);
 const base = args[0];
 if (!base) { console.error('Usage: node scripts/showcase-thumbs.cjs <presentation URL> [--three <dir>]'); process.exit(1); }
 const OUT = path.join(__dirname, '..', 'showcase', 'img', 'slides');
@@ -23,10 +23,14 @@ const OUT = path.join(__dirname, '..', 'showcase', 'img', 'slides');
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   // 1280×800 at half density gives 640×400 pictures
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 0.5 });
-  if (threeDir) {
-    await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.147\.0\//, (r) => r.fulfill({
-      path: path.join(threeDir, new URL(r.request().url()).pathname.replace('/npm/three@0.147.0/', '')), contentType: 'text/javascript',
-    }));
+  if (threeDirs.length) {
+    // each --three is a local copy of the npm package; requests go to the copy of the version they ask for
+    const byVersion = Object.fromEntries(threeDirs.map((d) => [JSON.parse(fs.readFileSync(path.join(d, 'package.json'))).version, d]));
+    await page.route(/cdn\.jsdelivr\.net\/npm\/three@/, (r) => {
+      const u = new URL(r.request().url()).pathname, v = /three@([\d.]+)\//.exec(u)[1];
+      if (!byVersion[v]) return r.continue();
+      return r.fulfill({ path: path.join(byVersion[v], u.replace(/\/npm\/three@[\d.]+\//, '')), contentType: 'text/javascript' });
+    });
   }
   const url = new URL(base);
   url.searchParams.set('snap', '1'); // settles animations fast

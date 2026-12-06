@@ -1,15 +1,16 @@
-// Offline bake of the showcase kitchen: writes showcase/img/bake/ (manifest.json, tex.bin, light.bin).
+// Offline bake of the showcase kitchen: writes showcase/img/bake/ (manifest.json, tex/*.png, light.txt).
 // Opens the presentation with ?bake=1 in a headless Chromium. The page renders the direct light with many
 // hundreds of jittered shadow maps, path traces indirect light, ambient occlusion and light probes on the CPU
 // (showcase/bake.js, in web workers), captures the reflections, and hands everything over. This script packs it:
-//   tex.bin    the procedural textures as PNG (lossless), so visitors skip computing them
-//   light.bin  gzip of lightmaps, probes and reflections (RGBE / 8 bit / float), byte-delta filtered
+//   tex/       the procedural textures as PNG (lossless), so visitors skip computing them
+//   light.txt  base64 of the gzip of lightmaps, probes and reflections (RGBE / 8 bit / float), byte-delta filtered
 // The files carry a hash of the scene code; after any change to world.js or the slide data the page ignores
 // them (and computes on the device as before) until this script runs again.
 //
-// Usage: node scripts/showcase-bake.cjs [--three <dir>] [--q "n=1024&gi=1024&..."]
-// Takes a while (about an hour on four cores with software WebGL). Needs Playwright with Chromium, as
-// scripts/showcase-thumbs.cjs. --three serves three.js r147 from a local copy of the npm package instead of jsDelivr.
+// Usage: node scripts/showcase-bake.cjs [--three <dir>]... [--q "n=1024&gi=1024&..."]
+// Takes about 6 minutes on four cores with software WebGL. Needs Playwright with Chromium, as
+// scripts/showcase-thumbs.cjs. --three serves three.js from a local copy of the npm package instead of jsDelivr (give it once per version the
+// page loads: r187, and r147 for the bloom pass).
 // Sample counts (URL parameters of the page): n, nd (shadow maps for lamp/window and with the door open),
 // map (shadow map size), gi, gi2 (rays per texel, first and second bounce), ao, aor (rays, reach in m), pr (probe rays).
 const fs = require('fs');
@@ -20,7 +21,7 @@ const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
-const threeDir = opt('--three');
+const threeDirs = []; for (let d; (d = opt('--three'));) threeDirs.push(d);
 const extra = opt('--q') || '';
 const ROOT = path.join(__dirname, '..', 'showcase');
 const OUT = path.join(ROOT, 'img', 'bake');
@@ -45,10 +46,14 @@ const server = http.createServer((req, res) => {
   const port = server.address().port;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--max-old-space-size=8192'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  if (threeDir) {
-    await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.147\.0\//, (r) => r.fulfill({
-      path: path.join(threeDir, new URL(r.request().url()).pathname.replace('/npm/three@0.147.0/', '')), contentType: 'text/javascript',
-    }));
+  if (threeDirs.length) {
+    // each --three is a local copy of the npm package; requests go to the copy of the version they ask for
+    const byVersion = Object.fromEntries(threeDirs.map((d) => [JSON.parse(fs.readFileSync(path.join(d, 'package.json'))).version, d]));
+    await page.route(/cdn\.jsdelivr\.net\/npm\/three@/, (r) => {
+      const u = new URL(r.request().url()).pathname, v = /three@([\d.]+)\//.exec(u)[1];
+      if (!byVersion[v]) return r.continue();
+      return r.fulfill({ path: path.join(byVersion[v], u.replace(/\/npm\/three@[\d.]+\//, '')), contentType: 'text/javascript' });
+    });
   }
   page.on('console', (m) => { const t = m.text(); if (t.startsWith('[bake]') || m.type() === 'error') console.log(t); });
   page.on('pageerror', (e) => console.error('page error:', e.message));
@@ -83,13 +88,13 @@ const server = http.createServer((req, res) => {
   }
   await browser.close(); server.close();
 
-  // tex.bin: PNGs back to back
-  fs.mkdirSync(OUT, { recursive: true });
-  const texParts = []; let off = 0;
-  const put = (s) => { if (!s) return null; const b = Buffer.from(s, 'base64'); texParts.push(b); const r = [off, b.length]; off += b.length; return r; };
-  const texEntries = tex.map((t) => (t.k === 's' ? { k: 's', i: t.i, w: t.w, h: t.h, col: put(t.col), rough: put(t.rough) } : { k: 'n', i: t.i, w: t.w, h: t.h, img: put(t.img) }));
-  fs.writeFileSync(path.join(OUT, 'tex.bin'), Buffer.concat(texParts));
-  // light.bin: entries 4-byte aligned (float views), byte delta with stride 4 (neighbouring texels are similar), gzip
+  // textures: one PNG file each in img/bake/tex/ (only types a static host or a claude.ai artifact serves)
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(path.join(OUT, 'tex'), { recursive: true });
+  const put = (s, name) => { if (!s) return null; fs.writeFileSync(path.join(OUT, 'tex', name), Buffer.from(s, 'base64')); return 'tex/' + name; };
+  const texEntries = tex.map((t) => (t.k === 's' ? { k: 's', i: t.i, w: t.w, h: t.h, col: put(t.col, `s${t.i}-col.png`), rough: put(t.rough, `s${t.i}-rough.png`) } : { k: 'n', i: t.i, w: t.w, h: t.h, img: put(t.img, `n${t.i}.png`) }));
+  // light.txt: entries 4-byte aligned (float views), byte delta with stride 4 (neighbouring texels are similar), gzip,
+  // then base64 so that it is a text file every host serves (the host's own compression wins most of the base64 back)
   const parts = []; let loff = 0;
   const lightEntries = light.map((e) => {
     const b = Buffer.from(e.buf), filter = e.type === 'f32' ? null : 'sub';
@@ -97,8 +102,8 @@ const server = http.createServer((req, res) => {
     const pad = (4 - (b.length % 4)) % 4, r = { name: e.name, w: e.w, h: e.h, type: e.type, off: loff, len: b.length, filter };
     parts.push(b, Buffer.alloc(pad)); loff += b.length + pad; return r;
   });
-  fs.writeFileSync(path.join(OUT, 'light.bin'), zlib.gzipSync(Buffer.concat(parts), { level: 9 }));
-  fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({ hash, tex: { file: 'tex.bin', entries: texEntries }, light: { file: 'light.bin', entries: lightEntries, meta } }));
+  fs.writeFileSync(path.join(OUT, 'light.txt'), zlib.gzipSync(Buffer.concat(parts), { level: 9 }).toString('base64'));
+  fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({ hash, tex: { entries: texEntries }, light: { file: 'light.txt', entries: lightEntries, meta } }));
   const kb = (f) => Math.round(fs.statSync(path.join(OUT, f)).size / 1024) + ' KB';
-  console.log(`img/bake/: tex.bin ${kb('tex.bin')} (${tex.length} textures), light.bin ${kb('light.bin')} (${light.length} entries), hash ${hash}`);
+  console.log(`img/bake/: ${tex.length} textures in tex/, light.txt ${kb('light.txt')} (${light.length} entries), hash ${hash}`);
 })().catch((e) => { console.error(e); process.exit(1); });

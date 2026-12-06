@@ -289,10 +289,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 #loader{position:fixed;inset:0;display:grid;place-items:center;background:var(--night);z-index:20;transition:opacity 1.2s ease .2s}
 #loader.done{opacity:0;pointer-events:none}
 #loader div{font-weight:800;font-size:28px;letter-spacing:-.02em;display:flex;align-items:center;gap:12px}
-#loader div img{width:40px;animation:bob 1.4s ease-in-out infinite}
+#loader div img{width:40px;animation:bob 1.4s ease-in-out infinite;will-change:transform}
 #loader p{margin:14px 0 0;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 #loader span{display:block;height:2px;width:160px;margin:18px auto 0;background:rgba(255,255,255,.1);overflow:hidden;border-radius:2px}
-#loader span i{display:block;height:100%;width:40%;background:var(--basil);animation:load 1.2s ease-in-out infinite}
+#loader span i{display:block;height:100%;width:40%;background:var(--basil);animation:load 1.2s ease-in-out infinite;will-change:transform}
 @keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
 @keyframes bob{50%{transform:translateY(-5px)}}
 
@@ -596,21 +596,43 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 <aside id="notes"><b>Notizen für die Präsentation</b><div id="notest"></div></aside>
 <div id="loader"><div><img src="img/mascot.svg" alt="">Frugio</div><span><i></i></span><p id="loadmsg">Wird geladen …</p></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/renderers/CSS3DRenderer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/lights/RectAreaLightUniformsLib.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/BokehShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/BokehPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/SMAAShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/SMAAPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
-<script src="world.js"></script>
-<script src="app.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+<script type="module">
+// three.js r187 comes as ES modules; world.js and app.js are plain scripts that use one THREE global (as with r147's
+// UMD build), so the modules are gathered here into that global and the two scripts are loaded afterwards
+import * as CORE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { CopyShader } from 'three/addons/shaders/CopyShader.js';
+import { LuminosityHighPassShader } from 'three/addons/shaders/LuminosityHighPassShader.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+const T = Object.assign({}, CORE, {
+  RoomEnvironment, CSS3DRenderer, CSS3DObject, RoundedBoxGeometry, RectAreaLightUniformsLib,
+  EffectComposer, RenderPass, ShaderPass, CopyShader, LuminosityHighPassShader, BokehPass, SMAAPass, Pass, FullScreenQuad, BufferGeometryUtils,
+});
+// The kitchen is lit and baked in r147's light units: punctual, ambient and hemisphere lights there were scaled by
+// pi (the Lambert term divides it out again) and fell off as (1 - d / distance) ^ decay. Since r165 three.js only
+// has physical units; these patches put the old units back in its shader, so every intensity, every tuned light and
+// the baked light (showcase/bake.js) keep meaning what they meant
+const C = T.ShaderChunk;
+const swap = (k, a, b) => { if (!C[k].includes(a)) throw new Error('three.js chunk ' + k + ' changed: ' + a); C[k] = C[k].replace(a, b); };
+swap('lights_pars_begin', 'float distanceFalloff = 1.0 / max( pow( lightDistance, decayExponent ), 0.01 );',
+  'if ( cutoffDistance > 0.0 && decayExponent > 0.0 ) return PI * pow( saturate( 1.0 - lightDistance / cutoffDistance ), decayExponent );\n\treturn PI;\n\tfloat distanceFalloff = 1.0;');
+swap('lights_pars_begin', 'light.color = directionalLight.color;', 'light.color = directionalLight.color * PI;');
+swap('lights_pars_begin', 'vec3 irradiance = ambientLightColor;', 'vec3 irradiance = ambientLightColor * PI;');
+swap('lights_pars_begin', 'vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );', 'vec3 irradiance = PI * mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );');
+T.ColorManagement.enabled = false; // colours as written are linear values, as in r147
+window.THREE = T;
+const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
+// the bloom as tuned in r147 (8-bit buffers, its blur widths): r187's version blooms much stronger
+await load('https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js');
+await load('world.js'); await load('app.js');
+</script>

@@ -1,6 +1,6 @@
 // Frugio showcase: the real-time 3D kitchen.
 // Everything is procedural: geometry, PBR textures (colour, normal, roughness), lighting and the camera pipeline.
-// Requires three.js r147 (UMD) and its examples/js postprocessing scripts.
+// Requires three.js r187 and its addons, gathered into one THREE global by index.html (r147 light units restored there).
 window.FrugioWorld = function (ctx) {
   'use strict';
   const { S, PRODUCTS, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp } = ctx;
@@ -27,7 +27,7 @@ window.FrugioWorld = function (ctx) {
   { const gdbs = R.getDrawingBufferSize.bind(R); R.getDrawingBufferSize = (target) => { const v = gdbs(target); if (halfTransmission) v.set(Math.max(1, Math.floor(v.x / 2)), Math.max(1, Math.floor(v.y / 2))); return v; }; }
   let PR = Math.max(0.75, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.7e6 / Math.max(1, innerWidth * innerHeight)))); // pixel budget of the high level (see tierPR)
   R.setPixelRatio(PR);
-  R.outputEncoding = T.LinearEncoding; // the grading pass does ACES + sRGB
+  R.outputColorSpace = T.LinearSRGBColorSpace; // the grading pass does the tone curve + sRGB
   R.toneMapping = T.NoToneMapping;
   R.shadowMap.enabled = true;
   R.shadowMap.type = T.VSMShadowMap; // blurred shadow maps: soft penumbras like real light through a window
@@ -37,7 +37,29 @@ window.FrugioWorld = function (ctx) {
   scene.background = new T.Color('#05080a');
   scene.fog = new T.Fog(0x05080a, 6, 14);
   const pm = new T.PMREMGenerator(R);
-  scene.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture;
+  // three.js' studio room (RoomEnvironment, MIT) as it was in r147: later versions changed its layout and light
+  // units, which made every reflection about twice as bright. Copied here so the reflections stay as tuned
+  const studio = (() => {
+    const g = new T.Scene(), box = new T.BoxGeometry(); box.deleteAttribute('uv');
+    const add = (mat, p, s, ry = 0) => { const m = new T.Mesh(box, mat); m.position.set(...p); m.scale.set(...s); m.rotation.y = ry; g.add(m); };
+    const light = new T.PointLight(0xffffff, 5, 28, 2); light.position.set(0.418, 16.199, 0.3); g.add(light);
+    add(new T.MeshStandardMaterial({ side: T.BackSide }), [-0.757, 13.219, 0.717], [31.713, 28.305, 28.591]);
+    const bm = new T.MeshStandardMaterial();
+    [[[-10.906, 2.009, 1.846], [2.328, 7.905, 4.651], -0.195], [[-5.607, -0.754, -0.758], [1.97, 1.534, 3.955], 0.994], [[6.167, 0.857, 7.803], [3.927, 6.285, 3.687], 0.561],
+      [[-2.017, 0.018, 6.124], [2.002, 4.566, 2.064], 0.333], [[2.291, -0.756, -2.621], [1.546, 1.552, 1.496], -0.286], [[-2.193, -0.369, -5.547], [3.875, 3.487, 2.986], 0.516]].forEach(([p2, s2, r2]) => add(bm, p2, s2, r2));
+    const lamp = (i) => { const m = new T.MeshBasicMaterial(); m.color.setScalar(i); return m; };
+    [[50, [-16.116, 14.37, 8.208], [0.1, 2.428, 2.739]], [50, [-16.109, 18.021, -8.207], [0.1, 2.425, 2.751]], [17, [14.904, 12.198, -1.832], [0.15, 4.265, 6.331]],
+      [43, [-0.462, 8.89, 14.52], [4.38, 5.441, 0.088]], [20, [3.235, 11.486, -12.541], [2.5, 2, 0.1]], [100, [0, 20, 0], [1, 0.1, 1]]].forEach(([i, p2, s2]) => add(lamp(i), p2, s2));
+    return g;
+  })();
+  scene.environment = pm.fromScene(studio, 0.04).texture;
+  // Since r16x three.js prefilters environments into a mipmapped cube. It is closer to the true light than r147's
+  // (r147 over-lit surfaces facing the studio's lamps and under-lit those facing away), but the kitchen was tuned
+  // with r147, and most of its surfaces face sideways. Scaled to the levels measured in r147 on this scene: the
+  // studio's reflections to 0.48, its diffuse fill to 0.48 * 0.76
+  scene.environmentIntensity = 0.48;
+  const ibl = T.ShaderChunk.envmap_physical_pars_fragment, iblFrom = 'return PI * envMapColor.rgb * envMapIntensity;';
+  if (ibl.includes(iblFrom)) T.ShaderChunk.envmap_physical_pars_fragment = ibl.replace(iblFrom, 'return PI * envMapColor.rgb * envMapIntensity * 0.76;');
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
   const ENV = 0.26;
@@ -80,7 +102,7 @@ window.FrugioWorld = function (ctx) {
   }
   const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   // One pass produces colour, height and roughness. fn(u,v) -> { c:[r,g,b], h, r }
-  // Procedural textures are cached in the bake (img/bake/tex.bin): with the files, surface() and normalCanvas() draw
+  // Procedural textures are cached in the bake (img/bake/tex/): with the files, surface() and normalCanvas() draw
   // the stored pixels instead of evaluating noise per pixel. Calls are matched by their order (the code is the same,
   // the hash says so) and size. A texture whose recipe draws random numbers is never cached, so the random sequence
   // that everything after it (geometry, scratches, fingerprints) depends on stays exactly the same.
@@ -123,7 +145,7 @@ window.FrugioWorld = function (ctx) {
   }
   function tx(c, o = {}) {
     const t = new T.CanvasTexture(c);
-    t.encoding = o.srgb ? T.sRGBEncoding : T.LinearEncoding;
+    t.colorSpace = o.srgb ? T.SRGBColorSpace : T.NoColorSpace;
     t.anisotropy = ANISO;
     t.wrapS = t.wrapT = T.RepeatWrapping;
     if (o.rep) t.repeat.set(o.rep[0], o.rep[1]);
@@ -197,53 +219,36 @@ window.FrugioWorld = function (ctx) {
 
   // liner plastic with baked corner occlusion (each box face maps 0..1)
   const linerTex = surface(256, 256, (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v); const ao = 1 - 0.5 * Math.pow(1 - sstep(0, 0.26, e), 2); const n = 0.97 + 0.03 * fbm(u, v, 8, 8, 2); return { c: [0.9 * ao * n, 0.885 * ao * n, 0.85 * ao * n], h: fbm(u, v, 64, 64, 2), r: 0.42 + 0.08 * fbm(u, v, 4, 4, 2) }; });
-  const liner = std('#ffffff', 1, 0, Object.assign(pbr(linerTex, 0.6), { normalScale: new T.Vector2(0.15, 0.15), emissive: new T.Color('#fff3dc'), emissiveIntensity: 0 }));
+  const liner = std('#ffffff', 1, 0, Object.assign(pbr(linerTex, 0.6), { normalScale: new T.Vector2(0.15, 0.15), emissive: new T.Color('#fff3dc'), emissiveIntensity: 0, envMapIntensity: 0.1 })); // enclosed: hardly any room light reaches in
 
-  // walnut floor
-  const PLANK_ROWS = 10;
-  const wood = surface(1024, 1024, (u, v) => {
-    const row = Math.floor(v * PLANK_ROWS), off = hash1(row) * 0.9;
-    const uu = (u + off) % 1, seg = Math.floor(uu * 2), id = row * 2 + seg;
-    const pv = (v * PLANK_ROWS) % 1, pu = (uu * 2) % 1;
-    const gap = Math.min(sstep(0, 0.02, pv), sstep(0, 0.02, 1 - pv), sstep(0, 0.006, pu), sstep(0, 0.006, 1 - pu));
-    const g1 = fbm(u + id * 0.37, v, 2, 64, 4);
-    const rings = 0.5 + 0.5 * Math.sin(g1 * 46 + id);
-    const fine = vn(u * 32, v * 512, 32, 512); // fine pores run along the plank, like the rings
-    const tone = hash1(id * 3 + 1);
-    let c = mix3([0.13, 0.08, 0.05], [0.33, 0.21, 0.13], clamp(tone * 0.55 + rings * 0.28 + fine * 0.17, 0, 1));
-    c = c.map((x) => x * (0.28 + 0.72 * gap));
-    const wear = fbm(u, v, 3, 3, 3);
-    return { c, h: gap * 1 + rings * 0.06 + fine * 0.04, r: lerp(0.3, 0.62, wear) * (gap < 0.5 ? 1.4 : 1) };
-  });
-  const woodSet = pbr(wood, 6, [5, 5]);
-  (() => { const g = wood.rough.getContext('2d'); scratches(g, 1024, 1024, 260, 0.35); woodSet.roughnessMap.needsUpdate = true; })();
+  // scanned materials from ambientCG (CC0): colour, roughness and normal maps, seamless, loaded as JPEG.
+  // `rep` is the texture repeat on the mesh's 0..1 UVs; the colour maps are tinted with the material colour
+  // decoded off the main thread (ImageBitmap), so large JPEGs do not freeze the loading screen when uploaded
+  const ld = typeof createImageBitmap === 'function' ? new T.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) : null, ldImg = new T.TextureLoader();
+  const loadTex = (url, done) => {
+    if (!ld) return ldImg.load(url, done, undefined, done);
+    const t2 = new T.Texture(); t2.flipY = false; // the bitmap is already flipped
+    ld.load(url, (bm) => { t2.image = bm; t2.needsUpdate = true; done(); }, undefined, done);
+    return t2;
+  };
+  const scan = (f, srgb, rep) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loadTex(`img/${f}`, done); t2.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(rep[0], rep[1]); t2.anisotropy = ANISO; return t2; };
+  const scanSet = (id, rep, col = true) => Object.assign(col ? { map: scan(`${id}_color.jpg`, true, rep) } : {}, { roughnessMap: scan(`${id}_rough.jpg`, false, rep), normalMap: scan(`${id}_normal.jpg`, false, rep) });
 
-  // glazed subway tiles (4 x 8 per texture)
-  const tiles = surface(512, 512, (u, v) => {
-    const row = Math.floor(v * 8), uu = (u + (row % 2 ? 0.125 : 0)) % 1;
-    const col = Math.floor(uu * 4), pu = (uu * 4) % 1, pv = (v * 8) % 1;
-    const d = Math.min(Math.min(pu, 1 - pu) * 128, Math.min(pv, 1 - pv) * 64);
-    const id = row * 4 + col, tone = hash1(id * 5 + 2);
-    if (d < 2.6) return { c: [0.055, 0.062, 0.058], h: 0, r: 0.92 };
-    const pillow = sstep(2.6, 10, d);
-    const glaze = fbm(u, v, 12, 12, 3);
-    const k = 0.82 + 0.3 * tone + 0.12 * (glaze - 0.5);
-    const c = mix3([0.07, 0.15, 0.11], [0.12, 0.25, 0.19], clamp(k - 0.6 + (1 - pillow) * 0.25, 0, 1));
-    return { c, h: 0.35 + 0.65 * pillow + 0.05 * glaze, r: 0.13 + 0.08 * fbm(u, v, 6, 6, 2) + (1 - pillow) * 0.1 }; // a touch rougher: avoids sparkling highlights at distance
-  });
-  const tileSet = pbr(tiles, 7, [18, 7]);
+  // oak plank floor («WoodFloor051»): one texture covers 3.6 m (boards of about 15 cm) on the 16 m floor,
+  // stained towards walnut by the material colour
+  const woodSet = scanSet('woodfloor051', [16 / 3.6, 16 / 3.6]);
 
-  // the worktop: a scanned white marble (ambientCG «Marble001», CC0) with soft grey-green veins; one texture
-  // repeat covers about 66 cm of the 2.64 m worktop, the maps are seamless
-  const stoneSet = (() => {
-    const ld = new T.TextureLoader();
-    const tex = (f, srgb) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = ld.load(`img/${f}`, done, undefined, done); t2.encoding = srgb ? T.sRGBEncoding : T.LinearEncoding; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(4, 1); t2.anisotropy = ANISO; return t2; };
-    return { map: tex('marble001_color.jpg', true), roughnessMap: tex('marble001_rough.jpg'), normalMap: tex('marble001_normal.jpg') };
-  })();
+  // glazed green subway tiles («Tiles032», 4 x 12 per texture): one texture covers 0.9 m, tiles of 22.5 x 7.5 cm.
+  // The scan's tiles are nearly flat; its normal map has a rounded cushion edge added (about 1/7 of the tile
+  // height) so each tile catches the lamp along its edges like real glazed tiles, and its grout is darkened
+  const tileSet = scanSet('tiles032', [10.8 / 0.9, 4.2 / 0.9]);
 
-  const paint = surface(256, 256, (u, v) => ({ c: [1, 1, 1], h: fbm(u, v, 48, 48, 2), r: 0.38 + 0.14 * fbm(u, v, 3, 3, 3) }));
-  const paintSet = pbr(paint, 0.8);
-  delete paintSet.map;
+  // the worktop: a scanned white marble («Marble001») with soft grey-green veins; one texture repeat covers
+  // about 66 cm of the 2.64 m worktop
+  const stoneSet = scanSet('marble001', [4, 1]);
+
+  // painted wood («PaintedWood009A»): only its brush relief and roughness, the cabinets keep their own colour
+  const paintSet = scanSet('paintedwood009a', [2, 2], false);
 
   // contact shadow textures (alpha)
   const blobA = grayTex(128, 128, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.pow(clamp(1 - d, 0, 1), 1.6); });
@@ -292,18 +297,20 @@ window.FrugioWorld = function (ctx) {
   const FONT = 'Figtree, system-ui, sans-serif';
 
   // ------------------------------------------------------------------ room
-  const floor = mk(new T.PlaneGeometry(16, 16), std('#ffffff', 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
+  // the floor's glossy reflection (set once the kitchen capture exists, see setEnv); the projection box is the room's
+  const FLOOR_REFL = { floorEnv: { value: null }, floorGloss: { value: 0 }, fbMin: { value: new V3(-5.4, 0, -0.42) }, fbMax: { value: new V3(5.4, 4.2, 4.2) }, fbCap: { value: new V3(0.3, 1.25, 0.95) } };
+  const floor = mk(new T.PlaneGeometry(16, 16), std(new T.Color(0.2, 0.12, 0.075), 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
   // lived-in floor: one non-repeating grime map over the kitchen area (R dust, G scuffs, B worn varnish),
   // applied in world space so nothing tiles. Dust gathers along the wall, toe kicks and around the fridge.
   {
-    const GX0 = -2.2, GX1 = 3.6, GZ0 = -0.42, GZ1 = 3.2, GS = 1024;
+    const GX0 = -2.9, GX1 = 3.6, GZ0 = -0.42, GZ1 = 3.2, GS = 1024;
     const gc = mkCanvas(GS, GS), g2 = gc.getContext('2d'), im = g2.createImageData(GS, GS);
     const wx = (u) => GX0 + u * (GX1 - GX0), wz = (v) => GZ0 + v * (GZ1 - GZ0);
     const distBox = (x, z, x0, x1, z0, z1) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
     for (let y = 0; y < GS; y++) for (let x = 0; x < GS; x++) {
       const u = x / GS, v = y / GS, X = wx(u), Z = wz(v);
       const n = fbm(u, v, 12, 8, 4), fine = vn(u * 400, v * 400, 400, 400);
-      const edge = Math.min(distBox(X, Z, -0.39, 0.39, -0.37, 0.37), distBox(X, Z, 0.43, 3.03, -0.42, 0.18), distBox(X, Z, -1.03, -0.43, -0.42, 0.2), Z - GZ0);
+      const edge = Math.min(distBox(X, Z, -0.39, 0.39, -0.37, 0.37), distBox(X, Z, 0.43, 3.03, -0.42, 0.18), distBox(X, Z, -1.03, -0.43, -0.42, 0.2), distBox(X, Z, -2.62, -1.08, -0.42, 0.18), Z - GZ0);
       let dust = Math.exp(-edge / 0.05) * (0.55 + 0.6 * n) + 0.07 * n;
       dust += fine > 0.975 ? 0.18 : 0; // sparse fine specks
       dust += Math.exp(-edge / 0.12) * 0.25 * fbm(u, v, 40, 40, 2); // fluffy film creeping out from the edges
@@ -326,9 +333,10 @@ window.FrugioWorld = function (ctx) {
     floor.material.onBeforeCompile = (sh) => {
       sh.uniforms.grimeMap = { value: grime };
       sh.uniforms.grimeBox = { value: new T.Vector4(GX0, GZ0, GX1 - GX0, GZ1 - GZ0) };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrimeXZ;').replace('#include <project_vertex>', '#include <project_vertex>\nvGrimeXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      Object.assign(sh.uniforms, FLOOR_REFL);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrimeXZ; varying vec3 vFloorW;').replace('#include <project_vertex>', '#include <project_vertex>\nvFloorW = (modelMatrix * vec4(transformed, 1.0)).xyz; vGrimeXZ = vFloorW.xz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D grimeMap; uniform vec4 grimeBox; varying vec2 vGrimeXZ;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D grimeMap; uniform vec4 grimeBox; varying vec2 vGrimeXZ; varying vec3 vFloorW;\nuniform samplerCube floorEnv; uniform float floorGloss; uniform vec3 fbMin, fbMax, fbCap;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 guv = (vGrimeXZ - grimeBox.xy) / grimeBox.zw; guv.y = 1.0 - guv.y;
           float gIn = step(0.0, guv.x) * step(guv.x, 1.0) * step(0.0, guv.y) * step(guv.y, 1.0);
@@ -336,18 +344,87 @@ window.FrugioWorld = function (ctx) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.27, 0.24), gr.r * 0.6);          // grey dust
           diffuseColor.rgb *= 1.0 - gr.g * 0.6;                                                  // dark rubber scuffs
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.18 + 0.015, gr.b * 0.5); // worn, sun-bleached varnish`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + gr.r * 0.5 + gr.b * 0.22 - gr.g * 0.08, 0.0, 1.0);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + gr.r * 0.5 + gr.b * 0.22 - gr.g * 0.08, 0.0, 1.0);')
+        // soft glossy varnish: the kitchen capture (its plain mipmapped cube), box-projected like the chrome's, blurred
+        // by a coarse mip, weighted by Fresnel and dulled where dust lies and where shoes have worn the varnish.
+        // One lookup instead of a second mirror render.
+        .replace('#include <opaque_fragment>', `if (floorGloss > 0.0) {
+            vec3 fN = normalize(inverseTransformDirection(normal, viewMatrix)), fV = normalize(vFloorW - cameraPosition), fR = reflect(fV, fN);
+            fR.y = max(fR.y, 0.02);
+            vec3 ft = max((fbMax - vFloorW) / fR, (fbMin - vFloorW) / fR); fR = normalize(vFloorW + fR * min(min(ft.x, ft.y), ft.z) - fbCap);
+            float fF = min(0.04 + 0.96 * pow(1.0 - clamp(dot(fN, -fV), 0.0, 1.0), 5.0), 0.3); // capped: varnish over wood, not a mirror
+            float fK = floorGloss * (1.0 - 0.8 * gr.r) * (1.0 - 0.6 * gr.b);
+            outgoingLight += textureLod(floorEnv, fR, 2.6 + 1.5 * gr.b).rgb * fF * fK * 0.6;
+          }
+          #include <opaque_fragment>`);
     };
     floor.material.customProgramCacheKey = () => 'floor-grime';
   }
   floor.rotation.x = -Math.PI / 2;
-  const wall = mk(new T.PlaneGeometry(10.8, 4.2), std('#ffffff', 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
+  const wall = mk(new T.PlaneGeometry(10.8, 4.2), std(new T.Color(0.72, 0.48, 0.54), 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
 
-  const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.2, 0.2), envMapIntensity: 0.14 }));
-  const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.2, 0.2), envMapIntensity: 0.16 }));
+  const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.14 }));
+  const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.16 }));
+  // wear on the painted cabinets, in world space so nothing repeats: the paint varies in broad cloudy patches, the
+  // rounded edges are rubbed through to a lighter undercoat, the fronts carry greasy prints and rubbed paint around
+  // the handles and scuffs along the bottom from feet and the mop. Own random sequence (wr), so the shared one stays.
+  {
+    let ws = 90210; const wr = () => (ws = (ws * 16807) % 2147483647) / 2147483647;
+    const WB = new T.Vector4(-2.7, 0, 5.8, 2.2), WW = 1536, WH = 512; // x0, y0, width, height of the fronts' wear map
+    const wc = mkCanvas(WW, WH), wg = wc.getContext('2d'); wg.fillStyle = '#000'; wg.fillRect(0, 0, WW, WH);
+    const px = (x) => ((x - WB.x) / WB.z) * WW, py = (y) => (1 - (y - WB.y) / WB.w) * WH;
+    wg.globalCompositeOperation = 'lighter';
+    const blob = (x, y, rx, ry, rgb, a) => { const g2 = wg.createRadialGradient(x, y, 0, x, y, rx); g2.addColorStop(0, `rgba(${rgb},${a})`); g2.addColorStop(1, `rgba(${rgb},0)`); wg.save(); wg.translate(x, y); wg.scale(1, ry / rx); wg.translate(-x, -y); wg.fillStyle = g2; wg.beginPath(); wg.arc(x, y, rx, 0, 7); wg.fill(); wg.restore(); };
+    // handles: [x, y] of the bar centres (counter doors, tall cabinet)
+    [[0.99, 0.72], [1.11, 0.72], [2.19, 0.72], [2.31, 0.72], [-0.48, 0.95], [-2.02, 0.81], [-2.02, 0.555], [-2.02, 0.3], [-1.175, 0.72]].forEach(([hx, hy]) => {
+      blob(px(hx), py(hy), 26, 40, '0,255,0', 0.35); // rubbed paint around the bar
+      for (let k = 0; k < 14; k++) { // greasy finger and thumb prints, mostly beside and below the bar
+        const x = px(hx + (wr() - 0.5) * 0.12), y = py(hy + (wr() - 0.65) * 0.2), r = 3 + wr() * 4;
+        blob(x, y, r, r * 1.3, '255,0,0', 0.5 + wr() * 0.4);
+        wg.strokeStyle = `rgba(255,0,0,${0.25 + wr() * 0.2})`; wg.lineWidth = 0.7; for (let i = 1; i < 4; i++) { wg.beginPath(); wg.ellipse(x, y, i * r * 0.3, i * r * 0.4, wr() * 3, 0, 6.28); wg.stroke(); }
+      }
+      blob(px(hx), py(hy), 60, 80, '255,0,0', 0.12); // a faint greasy zone
+    });
+    // scuffs along the bottom of the doors (feet, the mop)
+    wg.lineCap = 'round';
+    for (let k = 0; k < 80; k++) { const x = px(-2.6 + wr() * 5.6), y = py(0.1 + wr() * 0.14 * wr()); wg.strokeStyle = `rgba(0,0,255,${0.2 + wr() * 0.35})`; wg.lineWidth = 0.6 + wr() * 2; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + (wr() - 0.5) * 24, y + (wr() - 0.5) * 4); wg.stroke(); }
+    const wearMap = tx(wc); wearMap.wrapS = wearMap.wrapT = T.ClampToEdgeWrapping;
+    const cloudC = mkCanvas(128, 128), cc2 = cloudC.getContext('2d'), ci2 = cc2.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const v = fbm(x / 128, y / 128, 4, 4, 4) * 255, k = (y * 128 + x) * 4; ci2.data[k] = v; ci2.data[k + 1] = vn(x / 128 * 48, y / 128 * 48, 48, 48) * 255; ci2.data[k + 2] = 0; ci2.data[k + 3] = 255; }
+    cc2.putImageData(ci2, 0, 0); const cloud = tx(cloudC);
+    const WU = { wearMap: { value: wearMap }, wearBox: { value: WB }, wearCloud: { value: cloud } };
+    [cab, front].forEach((m) => {
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, WU);
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearW; varying vec3 vWearN;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvWearW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWearN = normalize(mat3(modelMatrix) * objectNormal);');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform sampler2D wearMap, wearCloud; uniform vec4 wearBox; varying vec3 vWearW; varying vec3 vWearN;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            vec3 wN = normalize(vWearN), wA = abs(wN);
+            vec2 wuv = (vWearW.xy - wearBox.xy) / wearBox.zw;
+            float wIn = step(0.5, wN.z) * step(0.0, wuv.x) * step(wuv.x, 1.0) * step(0.0, wuv.y) * step(wuv.y, 1.0);
+            vec3 wm = texture2D(wearMap, vec2(wuv.x, wuv.y)).rgb * wIn;
+            vec2 cuv = wA.z > 0.5 ? vWearW.xy : (wA.x > 0.5 ? vWearW.zy : vWearW.xz);
+            vec2 cl = texture2D(wearCloud, cuv * 0.45).rg;
+            float edge = 1.0 - smoothstep(0.9, 0.995, max(max(wA.x, wA.y), wA.z));          // the rounded edges of each board
+            float chip = edge * smoothstep(0.45, 0.7, texture2D(wearCloud, cuv * 3.1).g);    // only rubbed through in places
+            diffuseColor.rgb *= 0.9 + 0.2 * cl.r;                                            // uneven paint
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.21, 0.18), chip * 0.7);     // lighter undercoat on worn edges
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.45 + 0.01, wm.g);  // rubbed paint around the handles
+            diffuseColor.rgb *= 1.0 - wm.b * 0.55;                                           // scuffs at the bottom`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - wm.r * 0.4 + chip * 0.15 + (cl.r - 0.5) * 0.12, 0.05, 1.0);');
+      };
+      m.customProgramCacheKey = () => 'cab-wear';
+    });
+  }
   // polished, sealed stone: a thin clear coat gives the crisp lamp highlight, the planar reflection below gives the mirror image
   const stoneM = phys(Object.assign({ color: '#ffffff', roughness: 1, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }, stoneSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.4 }));
-  mk(new T.BoxGeometry(2.6, 0.82, 0.6), cab, 1.73, 0.47, -0.12, scene);
+  // carcass; the last cabinet holds the sink, so it is open at the top (a low box, an end panel and a front rail)
+  mk(new T.BoxGeometry(1.84, 0.82, 0.6), cab, 1.35, 0.47, -0.12, scene);
+  mk(new T.BoxGeometry(0.76, 0.64, 0.6), cab, 2.65, 0.38, -0.12, scene);
+  mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 3.02, 0.47, -0.12, scene);
+  mk(new T.BoxGeometry(0.74, 0.18, 0.02), cab, 2.64, 0.79, 0.17, scene);
   mk(new T.BoxGeometry(2.6, 0.08, 0.56), std('#090c0b', 0.85), 1.73, 0.04, -0.16, scene);
   for (let i = 0; i < 4; i++) {
     const x = 0.75 + i * 0.6;
@@ -356,7 +433,52 @@ window.FrugioWorld = function (ctx) {
     [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10), chrome, x + (i % 2 ? -0.24 : 0.24), y, 0.207, scene).rotation.x = Math.PI / 2);
   }
   // flat-topped slab (a low-segment rounded box bends its top normals, which would smear the reflection)
-  const counterTop = mk(new T.BoxGeometry(2.64, 0.04, 0.66), stoneM, 1.73, 0.9, -0.1, scene);
+  // the sink opening (world x, z) in the last cabinet; the basin sits under the stone (undermount)
+  const SINK = { x0: 2.34, x1: 2.76, z0: -0.27, z1: 0.11 };
+  const counterTop = mk((() => {
+    const sh = new T.Shape(); sh.moveTo(-1.32, -0.33); sh.lineTo(1.32, -0.33); sh.lineTo(1.32, 0.33); sh.lineTo(-1.32, 0.33); sh.lineTo(-1.32, -0.33);
+    // shape y is -z after the rotation below; the slab's centre is (1.73, -0.1)
+    const hx0 = SINK.x0 - 1.73, hx1 = SINK.x1 - 1.73, hy0 = -(SINK.z1 + 0.1), hy1 = -(SINK.z0 + 0.1), hole = new T.Path();
+    hole.moveTo(hx0, hy0); hole.lineTo(hx0, hy1); hole.lineTo(hx1, hy1); hole.lineTo(hx1, hy0); hole.lineTo(hx0, hy0); sh.holes.push(hole);
+    const g = new T.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.02, 0);
+    // the stone texture spans the slab once, like the box's faces did
+    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      if (Math.abs(N.getY(i)) > 0.5) U.setXY(i, (x + 1.32) / 2.64, 1 - (z + 0.33) / 0.66);
+      else if (Math.abs(N.getX(i)) > 0.5) U.setXY(i, (z + 0.33) / 0.66, (y + 0.02) / 0.66);
+      else U.setXY(i, (x + 1.32) / 2.64, (y + 0.02) / 2.64);
+    }
+    return g;
+  })(), stoneM, 1.73, 0.9, -0.1, scene);
+  {
+    // brushed steel basin (inner faces only), drain, and a chrome mixer tap behind it
+    const steelS = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.6 });
+    const bw = SINK.x1 - SINK.x0 + 0.02, bd = SINK.z1 - SINK.z0 + 0.02, bh = 0.15, g = new T.BoxGeometry(bw, bh, bd);
+    const idx = Array.from(g.index.array), keep = [];
+    g.groups.forEach((gr, gi) => { if (gi === 2) return; for (let i = gr.start; i < gr.start + gr.count; i += 3) keep.push(idx[i], idx[i + 2], idx[i + 1]); }); // no top, faces turned inwards
+    g.setIndex(keep); g.clearGroups();
+    const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+    const cx = (SINK.x0 + SINK.x1) / 2, cz = (SINK.z0 + SINK.z1) / 2;
+    mk(g, steelS, cx, 0.88 - bh / 2, cz, scene, false);
+    mk(new T.CircleGeometry(0.034, 32), std('#1a1b1b', 0.6, 0.5), cx, 0.881 - bh + 0.002, cz, scene, false).rotation.x = -Math.PI / 2;
+    mk(new T.TorusGeometry(0.036, 0.004, 8, 32), chrome, cx, 0.881 - bh + 0.003, cz, scene, false).rotation.x = -Math.PI / 2;
+    const tap = new T.Group(); tap.position.set(cx, 0.92, SINK.z0 - 0.075); scene.add(tap);
+    mk(new T.CylinderGeometry(0.024, 0.027, 0.03, 32), chrome, 0, 0.015, 0, tap);
+    const spout = new T.CatmullRomCurve3([new V3(0, 0.02, 0), new V3(0, 0.22, 0), new V3(0, 0.285, 0.035), new V3(0, 0.285, 0.1), new V3(0, 0.245, 0.15)]);
+    mk(new T.TubeGeometry(spout, 48, 0.011, 16, false), chrome, 0, 0, 0, tap);
+    mk(new T.CylinderGeometry(0.013, 0.013, 0.02, 20), chrome, 0, 0.237, 0.152, tap);
+    mk(RB(0.012, 0.012, 0.07, 0.004), chrome, 0.03, 0.07, -0.01, tap).rotation.x = 0.4; // lever
+    // dish soap at the end of the worktop, a green compost caddy («Grüngut») on the other side of the sink
+    const soap = new T.Group(); soap.position.set(2.9, 0.92, -0.34); scene.add(soap);
+    mk(RB(0.06, 0.17, 0.04, 0.012), phys({ color: '#7cc3e0', roughness: 0.2, transmission: 0, clearcoat: 0.6 }), 0, 0.085, 0, soap);
+    mk(new T.CylinderGeometry(0.012, 0.014, 0.025, 16), std('#f2f2f0', 0.4), 0, 0.182, 0, soap);
+    const caddy = new T.Group(); caddy.position.set(2.1, 0.92, -0.3); scene.add(caddy);
+    const caddyM = phys({ color: '#3f7f4c', roughness: 0.45, clearcoat: 0.3 });
+    mk(lathe([[0, 0], [0.065, 0], [0.072, 0.01], [0.08, 0.15], [0, 0.15]], 40), caddyM, 0, 0, 0, caddy);
+    mk(lathe(smooth([[0, 0.17], [0.05, 0.168], [0.084, 0.155], [0.086, 0.148], [0, 0.148]], 12), 40), caddyM, 0, 0, 0, caddy);
+    mk(new T.TorusGeometry(0.035, 0.004, 8, 24, Math.PI), std('#2b2d2c', 0.5), 0, 0.17, 0, caddy);
+  }
   // silicone joint where the worktop meets the tiled wall: a concave bead, slightly uneven, off-white and a little glossy
   {
     const r = 0.0065, len = 2.64, sh = new T.Shape();
@@ -381,9 +503,9 @@ window.FrugioWorld = function (ctx) {
     wallShadow(1.15, 2.2, 0, 1.0, -0.417, 0.55),
     wallShadow(2.8, 0.22, 1.73, 0.95, -0.417, 0.4),
   ];
-  // Swiss type 13 socket above the counter
+  // Swiss type 13 socket above the left worktop, for the coffee corner
   // socket about 6 cm above the worktop, typical for kitchens
-  const sock = new T.Group(); sock.position.set(2.05, 1.025, -0.414); scene.add(sock);
+  const sock = new T.Group(); sock.position.set(-1.15, 1.025, -0.414); scene.add(sock);
   mk(RB(0.085, 0.085, 0.012, 0.01), std('#eeebe3', 0.35), 0, 0, 0, sock);
   const holeM = std('#0a0a0a', 0.8);
   [[-0.011, 0.004], [0.011, 0.004], [0, -0.009]].forEach(([x, y]) => mk(new T.CylinderGeometry(0.0028, 0.0028, 0.004, 12), holeM, x, y, 0.006, sock).rotation.x = Math.PI / 2);
@@ -443,11 +565,11 @@ window.FrugioWorld = function (ctx) {
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         uniform vec3 sssColor; uniform float sssStrength;
         // fast translucency: light that enters the back of the blade and exits towards the viewer
-        void RE_Direct_Leaf(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-          RE_Direct_Physical(directLight, geometry, material, reflectedLight);
-          vec3 H = normalize(directLight.direction + geometry.normal * 0.45);
-          float through = pow(saturate(dot(geometry.viewDir, -H)), 3.0);
-          float back = saturate(dot(-geometry.normal, directLight.direction));
+        void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          vec3 H = normalize(directLight.direction + geometryNormal * 0.45);
+          float through = pow(saturate(dot(geometryViewDir, -H)), 3.0);
+          float back = saturate(dot(-geometryNormal, directLight.direction));
           reflectedLight.directDiffuse += directLight.color * sssColor * material.diffuseColor * (through * 3.0 + back * 1.2) * sssStrength;
         }
         #undef RE_Direct
@@ -466,12 +588,12 @@ window.FrugioWorld = function (ctx) {
       sh.uniforms.fsssColor = { value: new T.Color(color) }; sh.uniforms.fsssStrength = { value: strength }; sh.uniforms.fsssWrap = { value: wrap };
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         uniform vec3 fsssColor; uniform float fsssStrength, fsssWrap;
-        void RE_Direct_Food(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-          RE_Direct_Physical(directLight, geometry, material, reflectedLight);
-          float nl = dot(geometry.normal, directLight.direction);
+        void RE_Direct_Food(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          float nl = dot(geometryNormal, directLight.direction);
           float wrapped = saturate((nl + fsssWrap) / (1.0 + fsssWrap)) - saturate(nl);          // only the band past the terminator
-          float edge = 1.0 - saturate(dot(geometry.normal, geometry.viewDir));
-          float behind = pow(saturate(dot(geometry.viewDir, -directLight.direction)), 6.0) * edge * edge * edge; // back-lit rims only
+          float edge = 1.0 - saturate(dot(geometryNormal, geometryViewDir));
+          float behind = pow(saturate(dot(geometryViewDir, -directLight.direction)), 6.0) * edge * edge * edge; // back-lit rims only
           reflectedLight.directDiffuse += directLight.color * fsssColor * BRDF_Lambert(material.diffuseColor) * (wrapped + behind * 0.8) * fsssStrength;
         }
         #undef RE_Direct
@@ -532,20 +654,25 @@ window.FrugioWorld = function (ctx) {
     }
   }
   tmpRoot.updateMatrixWorld(true);
-  const bake = (meshes, withTint) => T.BufferGeometryUtils.mergeBufferGeometries(meshes.map((m) => {
+  const bake = (meshes, withTint) => T.BufferGeometryUtils.mergeGeometries(meshes.map((m) => {
     const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
     if (withTint) { const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set(m.userData.tint, i * 3); g.setAttribute('color', new T.BufferAttribute(col, 3)); }
     return g;
   }));
-  LEAF.forEach((t2, i) => { if (!leafParts[i].length) return; const m = mk(bake(leafParts[i], true), leafMat(t2), 0, 0, 0, plant); m.userData.leafAlpha = t2.alpha; });
-  mk(bake(stemParts, false), stemM, 0, 0, 0, plant);
+  // the foliage keeps live light even with the bake: its glow comes from the lamp shining through the leaves
+  // from behind, which a bake per leaf side cannot hold (the leaf itself blocks it)
+  const foliage = [];
+  LEAF.forEach((t2, i) => { if (!leafParts[i].length) return; const m = mk(bake(leafParts[i], true), leafMat(t2), 0, 0, 0, plant); m.userData.leafAlpha = t2.alpha; foliage.push(m); });
+  foliage.push(mk(bake(stemParts, false), stemM, 0, 0, 0, plant));
 
   // pendant lamp, light cone, moon through a window
   const lampX = 1.25, lampY = 2.2;
   mk(new T.CylinderGeometry(0.004, 0.004, 1.2, 6), std('#111', 0.6), lampX, lampY + 0.68, 0.02, scene, false);
   mk(lathe(smooth([[0.02, 0.2], [0.04, 0.17], [0.13, 0.04], [0.16, 0]], 20), 64), std('#24372c', 0.4, 0.6, { side: T.DoubleSide, roughnessMap: brushed }), lampX, lampY - 0.1, 0.02, scene, false);
-  const bulb = mk(new T.SphereGeometry(0.05, 24, 16), new T.MeshBasicMaterial({ color: new T.Color(9, 6.5, 3.8) }), lampX, lampY - 0.07, 0.02, scene, false);
-  const key = new T.SpotLight('#ffcf98', 3.4, 6, 0.58, 0.7, 1.4);
+  const bulb = mk(new T.SphereGeometry(0.05, 24, 16), new T.MeshBasicMaterial({ color: new T.Color(9, 5.8, 3.1) }), lampX, lampY - 0.07, 0.02, scene, false);
+  // a warm incandescent-like bulb (about 2700 K, half white-balanced like a photo would be) against the cool moonlight;
+  // the intensity keeps the brightness the lamp had in a more neutral white
+  const key = new T.SpotLight(new T.Color(1, 0.64, 0.36), 4.2, 6, 0.58, 0.7, 1.4);
   key.position.set(lampX, lampY - 0.08, 0.02); key.target.position.set(lampX, 0, 0.02); // straight down, same axis as the shade
   key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0002; key.shadow.radius = 6; key.shadow.blurSamples = 16;
   scene.add(key, key.target);
@@ -610,26 +737,26 @@ window.FrugioWorld = function (ctx) {
       c.strokeStyle = '#1d211f'; c.lineCap = 'butt';
       for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2, big = i % 5 === 0, r1 = w * 0.47, r2 = w * (big ? 0.39 : 0.44); c.lineWidth = big ? 10 : 3; c.beginPath(); c.moveTo(w / 2 + Math.sin(a) * r1, h / 2 - Math.cos(a) * r1); c.lineTo(w / 2 + Math.sin(a) * r2, h / 2 - Math.cos(a) * r2); c.stroke(); }
     }, { srgb: true });
-    const clockG = new T.Group(); clockG.position.set(-2.8, 1.8, -0.42); clockG.scale.setScalar(1.2); scene.add(clockG); // in view of the time chapter, above its heading
+    const clockG = new T.Group(); clockG.position.set(-1.85, 2.08, -0.42); clockG.scale.setScalar(1.2); scene.add(clockG); // above the shelf, in view of the time chapter
     const handM = std('#151816', 0.5, 0.2);
     mk(new T.CylinderGeometry(0.165, 0.165, 0.032, 64).rotateX(Math.PI / 2), std('#1b1d1c', 0.55, 0.1), 0, 0, 0.016, clockG);
     mk(new T.CircleGeometry(0.15, 64), std('#ffffff', 0.6, 0, { map: clockFace }), 0, 0, 0.0325, clockG, false);
     const hand = (len, wd, z) => { const g = new T.BoxGeometry(wd, len, 0.003); g.translate(0, len / 2 - 0.02, 0); return mk(g, handM, 0, 0, z, clockG); };
     clockHands.h = hand(0.09, 0.011, 0.036); clockHands.m = hand(0.13, 0.007, 0.04);
     mk(new T.CylinderGeometry(0.008, 0.008, 0.008, 20).rotateX(Math.PI / 2), handM, 0, 0, 0.042, clockG);
-    const calG = new T.Group(); calG.position.set(-1.42, 1.5, -0.414); scene.add(calG);
+    const calG = new T.Group(); calG.position.set(-2.94, 1.5, -0.414); scene.add(calG);
     mk(displace(new T.PlaneGeometry(0.28, 0.42, 6, 8), (p) => { const tt = (0.21 - p.y) / 0.42; p.z = 0.012 * tt * tt; }), calM, 0, 0, 0.002, calG, false);
     mk(new T.CylinderGeometry(0.0018, 0.0018, 0.02, 8), chrome, 0, 0.215, 0.008, calG).rotation.x = Math.PI / 2; // nail
-    // tea towel on a hook: linen with red stripes, hanging in soft folds
+    // tea towel on a bar on the sink cabinet door: linen with red stripes, hanging in soft folds
     const towelTex = surface(256, 512, (u, v) => { const wx = Math.sin(u * 300 * Math.PI) * 0.5 + 0.5, wy = Math.sin(v * 600 * Math.PI) * 0.5 + 0.5, s1 = Math.abs(u - 0.5) > 0.38 && Math.abs(u - 0.5) < 0.43; const k = 0.88 + 0.06 * fbm(u, v, 8, 16, 2) - 0.03 * wx * wy; return { c: s1 ? [0.62, 0.16, 0.14] : [k, k * 0.97, k * 0.92], h: wx * 0.4 + wy * 0.4, r: 0.95 }; });
     const towelM = std('#ffffff', 1, 0, Object.assign(pbr(towelTex, 1.2), { side: T.DoubleSide, normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.15 }));
-    // a chrome towel rail on two wall brackets, the towel draped over it: the short back part hangs between bar and
-    // wall, it curves over the bar, the longer front part falls in soft folds and flares a little at the hem
-    const RX = -2.02, RY = 1.18, RZ = -0.42 + 0.055, RR = 0.009, BACK = 0.2, FRONT = 0.34, WRAP = Math.PI * (RR + 0.004);
-    const bar = mk(new T.CylinderGeometry(RR, RR, 0.38, 24), chrome, RX, RY, RZ, scene); bar.rotation.z = Math.PI / 2;
-    [-0.17, 0.17].forEach((dx) => {
-      mk(new T.CylinderGeometry(0.006, 0.006, 0.052, 16), chrome, RX + dx, RY, RZ - 0.026, scene).rotation.x = Math.PI / 2; // bracket arm
-      mk(new T.CylinderGeometry(0.018, 0.02, 0.008, 24), chrome, RX + dx, RY, -0.42 + 0.004, scene).rotation.x = Math.PI / 2; // wall rose
+    // a short chrome bar on two posts near the top of the door, the towel draped over it: the short back part hangs
+    // between bar and door, it curves over the bar, the longer front part falls in soft folds and flares at the hem
+    const WZ = 0.2, RX = 2.55, RY = 0.79, RZ = WZ + 0.032, RR = 0.007, BACK = 0.09, FRONT = 0.3, WRAP = Math.PI * (RR + 0.004); // WZ: the door's face
+    const bar = mk(new T.CylinderGeometry(RR, RR, 0.3, 24), chrome, RX, RY, RZ, scene); bar.rotation.z = Math.PI / 2;
+    [-0.13, 0.13].forEach((dx) => {
+      mk(new T.CylinderGeometry(0.005, 0.005, 0.032, 16), chrome, RX + dx, RY, WZ + 0.016, scene).rotation.x = Math.PI / 2; // post
+      mk(new T.CylinderGeometry(0.011, 0.012, 0.005, 20), chrome, RX + dx, RY, WZ + 0.0025, scene).rotation.x = Math.PI / 2; // rose
     });
     const L = BACK + WRAP + FRONT;
     const tow = displace(new T.PlaneGeometry(0.24, L, 24, 60), (p) => {
@@ -642,10 +769,118 @@ window.FrugioWorld = function (ctx) {
       const fromBar = s2 < BACK ? BACK - s2 : s2 > BACK + WRAP ? s2 - BACK - WRAP : 0, sign = s2 < BACK ? -1 : 1;
       const fold = Math.sin(x * 48 + 0.6) * 0.007 + Math.sin(x * 21 + 2) * 0.004;
       z += sign * fold * Math.min(1, fromBar / 0.12) * (0.6 + fromBar * 1.5);
-      if (s2 < BACK) z = Math.max(z, -0.42 + 0.006); // never through the wall
+      if (s2 < BACK) z = Math.max(z, WZ + 0.006); // never through the door
       p.set(x * (1 + 0.12 * Math.max(0, fromBar - 0.15) * (sign > 0 ? 1 : 0.3)), y, z);
     });
     const towel = mk(tow, towelM, RX, 0, 0, scene, false); towel.castShadow = true;
+  }
+
+  // dust: a grey film on the tops nobody wipes (fridge, tall cabinet, the shelf), thicker towards the back and in
+  // fluffy clumps; a transparent sheet just above each top
+  const dustTex = (() => {
+    const n = 256, c = mkCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = x / n, v = y / n, k = (y * n + x) * 4, edge = Math.min(u, 1 - u, v, 1 - v);
+      const a = (0.35 + 0.65 * fbm(u, v, 6, 6, 4)) * (0.45 + 0.55 * (1 - v)) * sstep(0.0, 0.06, edge) + (vn(u * 180, v * 180, 180, 180) > 0.93 ? 0.35 : 0);
+      im.data[k] = 168; im.data[k + 1] = 163; im.data[k + 2] = 152; im.data[k + 3] = clamp(a, 0, 1) * 200;
+    }
+    g.putImageData(im, 0, 0); return tx(c, { srgb: true });
+  })();
+  const dustM = std('#ffffff', 0.95, 0, { map: dustTex, transparent: true, depthWrite: false, envMapIntensity: 0.1 });
+  const dust = (parent, w, d, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), dustM); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; parent.add(m); return m; };
+  dust(scene, 0.58, 0.6, -0.73, 2.101, -0.11);
+  // ------------------------------------------------------------------ the left run: base cabinets, an open shelf, the coffee corner
+  // a second base run left of the tall cabinet (open end unit with the vegetable crate, a drawer stack, a door), the
+  // same fronts and stone as the right counter; an oak shelf 60 cm above it with an LED strip lighting the worktop.
+  // Own hash instead of rand(): the shared random sequence (scratches, fingerprints further down) stays as it was.
+  const hr = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const oakSf = surface(512, 128, (u, v) => {
+    const wob = fbm(u, v, 3, 2, 3), g = Math.sin((v * 14 + wob * 3.5) * Math.PI * 2) * 0.5 + 0.5, pore = vn(u * 256, v * 24, 256, 24);
+    const k = 0.4 + 0.07 * g + 0.07 * fbm(u, v, 8, 2, 3) - (pore > 0.78 ? 0.06 : 0);
+    return { c: [k * 0.98, k * 0.68, k * 0.42], h: g * 0.25 - (pore > 0.78 ? 0.35 : 0), r: 0.5 + 0.12 * g + (pore > 0.78 ? 0.15 : 0) };
+  });
+  const oakM = std('#ffffff', 1, 0, Object.assign(pbr(oakSf, 1.2), { normalScale: new T.Vector2(0.4, 0.4), envMapIntensity: 0.3 }));
+  const LSX = -1.85, LSY = 1.5, LSD = 0.24, LSZ = -0.42 + LSD / 2; // shelf centre, height, depth
+  const shelfLed = new T.PointLight('#ffc78f', 2.2, 2.4, 2); shelfLed.position.set(LSX, LSY - 0.05, -0.3); scene.add(shelfLed);
+  {
+    mk(RB(1.4, 0.035, LSD, 0.004), oakM, LSX, LSY, LSZ, scene);
+    dust(scene, 1.38, LSD - 0.01, LSX, LSY + 0.0185, LSZ);
+    const steelBlack = std('#1c1d1c', 0.55, 0.6);
+    [-0.5, 0.5].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.098, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0205, LSZ - 0.01, scene); });
+    mk(new T.BoxGeometry(1.3, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.021, LSZ + 0.07, scene, false); // the LED strip itself
+    // storage jars: glass with a cork lid, filled with pasta, rice, red lentils and coffee
+    const grainSf = surface(128, 128, (u, v) => { const c = cells(u, v, 16); const k = 0.75 + 0.25 * (1 - sstep(0.15, 0.5, c.d)) * c.h; return { c: [k, k, k], h: 1 - sstep(0.1, 0.5, c.d), r: 0.8 }; });
+    const grainSet = pbr(grainSf, 3, [2, 3]), corkM = std('#9c7650', 0.85);
+    [[-2.44, 0.18, '#e6c77a'], [-2.31, 0.22, '#efece4'], [-2.18, 0.15, '#c8582f'], [-2.05, 0.19, '#3a2417']].forEach(([x, h, col], i) => {
+      const r = 0.05, g = new T.Group(); g.position.set(x, LSY + 0.0175, LSZ - 0.02 + (hr(i) - 0.5) * 0.03); scene.add(g);
+      mk(new T.CylinderGeometry(r, r, h, 40, 1, true), glassMat({ thickness: 0.004, roughness: 1 }), 0, h / 2, 0, g, false);
+      const fill = h * (0.55 + 0.3 * hr(i + 9));
+      mk(new T.CylinderGeometry(r - 0.004, r - 0.004, fill, 32), std(col, 1, 0, Object.assign({}, grainSet, { normalScale: new T.Vector2(0.8, 0.8) })), 0, fill / 2 + 0.003, 0, g);
+      mk(new T.CylinderGeometry(r + 0.002, r + 0.002, 0.022, 40), corkM, 0, h + 0.008, 0, g);
+    });
+    // three cookbooks, the last one leaning against the others
+    [['#7a2e26', 0.24, 0.032], ['#264a5a', 0.22, 0.026], ['#d9c9a3', 0.2, 0.03]].forEach(([col, h, d], i) => {
+      const b = mk(RB(d, h, 0.17, 0.003), std(col, 0.7), -1.72 + i * 0.036, LSY + 0.0175 + h / 2, LSZ - 0.01, scene);
+      if (i === 2) { b.rotation.z = -0.18; b.position.x += 0.018; b.position.y -= 0.01; }
+    });
+    // a cream stoneware jug
+    mk(lathe(smooth([[0, 0], [0.04, 0], [0.048, 0.02], [0.05, 0.07], [0.042, 0.11], [0.036, 0.13], [0.04, 0.15], [0.037, 0.151], [0.032, 0.13], [0, 0.13]], 24), 48), std('#e9e1d0', 0.35), -1.3, LSY + 0.0175, LSZ, scene);
+  }
+  {
+    const R0 = -2.62, R1 = -1.08, U1 = R0 + 0.3; // run from R0 to R1; the open end unit from R0 to U1
+    mk(new T.BoxGeometry(R1 - U1, 0.82, 0.6), cab, (U1 + R1) / 2, 0.47, -0.12, scene);
+    mk(new T.BoxGeometry(R1 - R0, 0.08, 0.56), std('#090c0b', 0.85), (R0 + R1) / 2, 0.04, -0.16, scene);
+    [R0 + 0.009, U1 - 0.009].forEach((x) => mk(new T.BoxGeometry(0.018, 0.82, 0.6), cab, x, 0.47, -0.12, scene));
+    mk(new T.BoxGeometry(0.282, 0.82, 0.012), cab, (R0 + U1) / 2, 0.47, -0.414, scene);
+    [0.09, 0.36, 0.62].forEach((y) => mk(new T.BoxGeometry(0.264, 0.018, 0.58), oakM, (R0 + U1) / 2, y, -0.12, scene));
+    mk(new T.BoxGeometry(R1 - R0 + 0.045, 0.04, 0.66), stoneM, (R0 + R1) / 2 - 0.0075, 0.9, -0.1, scene);
+    // drawer stack: three drawers with bar handles
+    [0.215, 0.47, 0.725].forEach((y) => {
+      mk(RB(0.585, 0.24, 0.02, 0.005), front, -2.02, y, 0.19, scene);
+      mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16).rotateZ(Math.PI / 2), chrome, -2.02, y + 0.085, 0.218, scene);
+      [-0.07, 0.07].forEach((dx) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), chrome, -2.02 + dx, y + 0.085, 0.207, scene));
+    });
+    // door next to the tall cabinet
+    mk(RB(0.585, 0.76, 0.02, 0.005), front, -1.415, 0.47, 0.19, scene);
+    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), chrome, -1.175, 0.72, 0.218, scene);
+    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), chrome, -1.175, y, 0.207, scene));
+    staticDecals.push(contact(scene, 1.65, 0.8, (R0 + R1) / 2, 0.002, -0.12, 0.75, true), wallShadow(1.6, 0.22, (R0 + R1) / 2, 0.95, -0.417, 0.4));
+  }
+  {
+    // slatted oak crate with potatoes and onions on the bottom shelf of the open end unit: dark and airy
+    const cr = new T.Group(); cr.position.set(-2.47, 0.099, -0.14); scene.add(cr);
+    const CW = 0.24, CD = 0.4, CH = 0.16;
+    mk(new T.BoxGeometry(CW, 0.012, CD), oakM, 0, 0.016, 0, cr);
+    [-1, 1].forEach((s) => {
+      mk(new T.BoxGeometry(CW, CH, 0.014), oakM, 0, CH / 2 + 0.01, s * (CD / 2 - 0.007), cr);
+      [0.04, 0.1].forEach((y) => mk(new T.BoxGeometry(0.012, 0.045, CD - 0.028), oakM, s * (CW / 2 - 0.006), y + 0.01, 0, cr));
+    });
+    const potM = std('#9a7148', 0.9, 0, { envMapIntensity: 0.2 }), onionM = phys({ color: '#b5732e', roughness: 0.45, sheen: 0.3, sheenColor: new T.Color('#f0c27a'), envMapIntensity: 0.4 });
+    for (let i = 0; i < 8; i++) {
+      const onion = i % 3 === 0, r = onion ? 0.034 : 0.028 + hr(i) * 0.01;
+      const geo = displace(new T.SphereGeometry(r, 20, 14), (p) => {
+        if (onion) { const t = p.y / r; p.y *= 1 + 0.25 * Math.max(0, t) ** 3; } // a pointed top
+        else { p.x *= 1.3; p.z *= 0.9; p.multiplyScalar(1 + 0.06 * Math.sin(p.x * 140 + i) * Math.sin(p.z * 120)); }
+      });
+      const m = mk(geo, onion ? onionM : potM, (hr(i + 3) - 0.5) * (CW - 0.09), 0.05 + (i > 5 ? 0.04 : 0) + r * 0.6, (hr(i + 7) - 0.5) * (CD - 0.1), cr);
+      m.rotation.set(hr(i + 11) * 3, hr(i + 13) * 6, 0);
+    }
+  }
+  {
+    // on the left worktop: a chopping board leaning on the splashback, a crock of wooden spoons, a kettle
+    const cb = new T.Group(); cb.position.set(-2.25, 0.92, -0.375); cb.rotation.set(-0.14, 0.03, 0); scene.add(cb);
+    mk(RB(0.38, 0.27, 0.02, 0.012), oakM, 0, 0.135, 0, cb);
+    const crock = new T.Group(); crock.position.set(-2.55, 0.92, -0.3); scene.add(crock);
+    mk(lathe(smooth([[0, 0], [0.045, 0], [0.05, 0.02], [0.052, 0.13], [0.056, 0.15], [0.05, 0.152], [0.046, 0.14], [0, 0.14]], 20), 40), std('#e8e0cf', 0.3), 0, 0, 0, crock);
+    [[0.012, 0.01, 0.12, 0.3], [-0.015, 0.006, -0.15, 0.27], [0.004, -0.016, 0.05, 0.31]].forEach(([x, z, tilt, len]) => {
+      const sp = mk(new T.CylinderGeometry(0.006, 0.007, len, 10), oakM, x, 0.03 + len / 2, z, crock); sp.rotation.z = tilt;
+    });
+    const kt = new T.Group(); kt.position.set(-1.95, 0.92, -0.22); kt.rotation.y = 0.5; scene.add(kt);
+    const ktSteel = std('#b8b9b6', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.85 }), ktBlack = std('#161716', 0.45, 0.1);
+    mk(new T.CylinderGeometry(0.085, 0.09, 0.018, 40), ktBlack, 0, 0.009, 0, kt); // base
+    mk(lathe(smooth([[0, 0.018], [0.08, 0.018], [0.086, 0.05], [0.08, 0.15], [0.06, 0.2], [0.04, 0.212], [0, 0.212]], 24), 48), ktSteel, 0, 0, 0, kt);
+    mk(new T.TorusGeometry(0.06, 0.009, 10, 24, Math.PI * 0.9).rotateZ(0.2), ktBlack, -0.075, 0.13, 0, kt); // handle
+    mk(new T.CylinderGeometry(0.012, 0.02, 0.07, 16).rotateZ(-1.0), ktSteel, 0.1, 0.13, 0, kt); // spout
   }
 
   // ------------------------------------------------------------------ fridge
@@ -656,6 +891,7 @@ window.FrugioWorld = function (ctx) {
   mk(RB(W, t, D, 0.02), enamel, 0, H - t / 2, 0, fridge);
   mk(RB(W, 0.1, D, 0.02), enamel, 0, 0.05, 0, fridge);
   mk(RB(W, H, t, 0.02), enamel, 0, H / 2, -D / 2 + t / 2, fridge);
+  dust(fridge, W - 0.03, D - 0.03, 0, H + 0.0008, 0);
   const grilleM = std('#0d100f', 0.6, 0.3);
   for (let i = 0; i < 7; i++) mk(new T.BoxGeometry(W - 0.12, 0.005, 0.012), grilleM, 0, 0.02 + i * 0.009, D / 2 + 0.004, fridge, false);
   mk(new T.BoxGeometry(W - 0.1, 0.07, 0.004), std('#030404', 0.9), 0, 0.045, D / 2 - 0.004, fridge, false);
@@ -686,6 +922,14 @@ window.FrugioWorld = function (ctx) {
   const shelfGlass = glassMat({ color: '#eef8f2', thickness: 0.008, attenuationColor: new T.Color('#9fd4b4'), attenuationDistance: 0.4 });
   const trimM = phys({ color: '#f5f3ec', roughness: 0.3, clearcoat: 0.4, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) });
   SHELVES.forEach((y) => { const g = mk(new T.BoxGeometry(W - 2 * t - 0.01, 0.008, 0.5), shelfGlass, 0, y, -0.07, fridge, false); g.receiveShadow = true; mk(RB(W - 2 * t - 0.008, 0.024, 0.016, 0.005), trimM, 0, y, 0.18, fridge); });
+  // moulded liner: shelf runners on both side walls (also at the empty heights) and the fan cover at the back,
+  // so the white walls catch small shadows instead of reading as one flat glowing surface
+  {
+    const mould = liner.clone(); mould.side = T.FrontSide; mould.emissiveIntensity = 0;
+    [...SHELVES.map((y) => y - 0.012), 0.64, 1.07, 1.5].forEach((y) => [-1, 1].forEach((sx) => mk(RB(0.012, 0.012, 0.52, 0.004), mould, sx * (W / 2 - t - 0.009), y, -0.07, fridge, false)));
+    mk(RB(0.22, 0.11, 0.016, 0.006), mould, 0, 1.6, -0.31, fridge, false);
+    for (let k = 0; k < 6; k++) mk(new T.BoxGeometry(0.16, 0.006, 0.004), std('#3a3c3b', 0.7), 0, 1.57 + k * 0.012, -0.301, fridge, false);
+  }
   // a lived-in fridge: a sticky ring where a jar stood, dried drips, a few crumbs
   {
     const marks = draw(512, 512, (g, w, h) => {
@@ -845,6 +1089,9 @@ window.FrugioWorld = function (ctx) {
   inSpot.position.set(0, H - t - 0.05, 0.22); inSpot.target.position.set(0, 0.1, -0.12); inSpot.castShadow = true;
   inSpot.shadow.mapSize.set(1024, 1024); inSpot.shadow.bias = -0.0005; inSpot.shadow.radius = 5; inSpot.shadow.blurSamples = 12; inSpot.shadow.camera.near = 0.05;
   fridge.add(inSpot, inSpot.target);
+  // the fridge's lights at full open (also what the bake uses). Kept modest: a real fridge lamp is weak, and the
+  // camera looks straight into it; brighter washes the white liner out into a glowing haze
+  const FRIDGE_I = { area: 4.4, spot: 0.72, fill: 0.18, door: 0.22, spill: 1.1 };
   const inFill = new T.PointLight('#fff0d6', 0, 1.6, 2); inFill.position.set(0, 0.6, 0.15); fridge.add(inFill);
   const doorFill = new T.PointLight('#ffeacc', 0, 1.6, 2); doorFill.position.set(W / 2, 1.0, -0.35); pivot.add(doorFill);
   const spill = new T.SpotLight('#ffe7c2', 0, 4.5, 0.95, 1, 1.4); spill.position.set(0, 1.25, 0.28); spill.target.position.set(0.05, 0, 1.9); fridge.add(spill, spill.target);
@@ -898,7 +1145,7 @@ window.FrugioWorld = function (ctx) {
       parts.push(gg.applyMatrix4(place(i)));
     }
     const mat = phys(Object.assign({ color: wilted ? '#9fb08a' : '#ffffff', roughness: 1, alphaMap: spinachTex.alpha, alphaTest: 0.5, alphaToCoverage: true, side: T.DoubleSide, clearcoat: wilted ? 0.7 : 0.3, clearcoatRoughness: wilted ? 0.15 : 0.3, sheen: 0.2, sheenColor: new T.Color('#8fc070') }, spinachTex.set, { normalScale: new T.Vector2(0.6, 0.6) }));
-    return { geo: T.BufferGeometryUtils.mergeBufferGeometries(parts), mat, alpha: spinachTex.alpha };
+    return { geo: T.BufferGeometryUtils.mergeGeometries(parts), mat, alpha: spinachTex.alpha };
   };
 
   // ---- invented product labels for the jars (no real brands), drawn to look printed
@@ -1385,6 +1632,10 @@ window.FrugioWorld = function (ctx) {
   deco(fridge, 0.25, SHELVES[0] + 0.004, -0.2, (g) => B.jar(g, '#b84a1b', '#2a2a2a', 'Sugo', 0.1, 0.034));
   deco(fridge, -0.02, SHELVES[2] + 0.004, -0.22, (g) => B.jar(g, '#e8dcc0', '#2e6b46', '', 0.06, 0.04));
   deco(fridge, 0.2, SHELVES[1] + 0.004, -0.21, (g) => { mk(RB(0.12, 0.05, 0.09, 0.01), plastic({ color: '#f2efe6' }), 0, 0.025, 0, g); mk(RB(0.124, 0.012, 0.094, 0.005), plastic({ color: '#c63b2f' }), 0, 0.054, 0, g); });
+  // fuller shelves: pickles, a cream carton and a covered tub in the free spots at the back
+  deco(fridge, -0.26, SHELVES[1] + 0.004, -0.23, (g) => B.jar(g, '#a9b26a', '#c8c3b5', 'Gurken', 0.12, 0.036));
+  deco(fridge, 0.1, SHELVES[2] + 0.004, -0.25, (g) => { mk(RB(0.06, 0.1, 0.06, 0.004), plastic({ color: '#f4f2ec' }), 0, 0.05, 0, g); mk(RB(0.061, 0.03, 0.061, 0.003), plastic({ color: '#2f5f9e' }), 0, 0.055, 0, g); });
+  deco(fridge, -0.27, SHELVES[0] + 0.004, -0.24, (g) => { mk(RB(0.1, 0.045, 0.1, 0.012), plastic({ color: '#e9eef0' }), 0, 0.0225, 0, g); mk(RB(0.104, 0.01, 0.104, 0.006), plastic({ color: '#5aa37a' }), 0, 0.049, 0, g); });
   // apples share the bowl's axis and sit on its inner floor: three in the hollow, one on top, all clear of the wall
   let mistCache = null;
   const mistTexEarly = () => mistCache || (mistCache = draw(128, 128, (g, w2) => { const gr = g.createRadialGradient(w2 / 2, w2 / 2, 0, w2 / 2, w2 / 2, w2 / 2); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w2, w2); }));
@@ -1411,7 +1662,7 @@ window.FrugioWorld = function (ctx) {
       const isPlate = (x, y) => { const [r, g, b] = rgb(x, y); return b >= g - 0.012 && 0.3 * r + 0.59 * g + 0.11 * b < 0.33; };
       const onPlate = (x, y) => Math.hypot((x - CX) * PX, (y - CY) * PX) < 0.1; // keep food inside the plate's flat well
       const isGreen = (x, y) => { const [r, g, b] = rgb(x, y); return onPlate(x, y) && !isPlate(x, y) && !isChicken(x, y) && 0.3 * r + 0.59 * g + 0.11 * b > 0.1; };
-      const photoTex = new T.CanvasTexture(pc); photoTex.encoding = T.sRGBEncoding; photoTex.anisotropy = ANISO; photoTex.wrapS = photoTex.wrapT = T.ClampToEdgeWrapping;
+      const photoTex = new T.CanvasTexture(pc); photoTex.colorSpace = T.SRGBColorSpace; photoTex.anisotropy = ANISO; photoTex.wrapS = photoTex.wrapT = T.ClampToEdgeWrapping;
       const LUM = new Float32Array(W0 * H0); for (let i = 0; i < W0 * H0; i++) LUM[i] = (0.3 * D[i * 4] + 0.59 * D[i * 4 + 1] + 0.11 * D[i * 4 + 2]) / 255;
       const photoN = tx(normalCanvas(LUM, W0, H0, 2.5)); photoN.wrapS = photoN.wrapT = T.ClampToEdgeWrapping;
       const relief = (x0, y0, x1, y1, maskFn, hMax, dMax, opts) => {
@@ -1454,7 +1705,7 @@ window.FrugioWorld = function (ctx) {
       // the seven whole chicken pieces in the photo (crop rectangles in photo pixels)
       const crops = [[330, 30, 438, 110, 0.013], [438, 46, 548, 150, 0.014], [236, 80, 382, 160, 0.012], [180, 146, 268, 276, 0.013], [360, 143, 454, 242, 0.014], [464, 202, 574, 296, 0.013], [310, 290, 426, 374, 0.011]];
       const chickenGeos = crops.map(([x0, y0, x1, y1, hm]) => relief(x0, y0, x1, y1, isChicken, hm * 0.85, 30, { largest: true, detail: 0.0015, inset: 3 })); // gentle domes: the photo already carries the rounded shading
-      mk(T.BufferGeometryUtils.mergeBufferGeometries(chickenGeos), foodPhoto({}), 0, 0, 0, dishSpin);
+      mk(T.BufferGeometryUtils.mergeGeometries(chickenGeos), foodPhoto({}), 0, 0, 0, dishSpin);
       // the sautéed greens: thin relief with stems standing a little proud of the leaves, oily and glossy
       const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 2, minSize: 14, detail: 0.004, inset: 1 });
       mk(greens, foodPhoto({ roughness: 0.42, clearcoat: 0.75, clearcoatRoughness: 0.15, emissiveIntensity: 0.36 }), 0, 0, 0, dishSpin);
@@ -1526,10 +1777,14 @@ window.FrugioWorld = function (ctx) {
   // dust in the lamp light and in the moon beam: drift is computed in the vertex shader (no per-frame CPU work or upload)
   const motesMat = new T.ShaderMaterial({
     uniforms: { map: { value: glowTex }, color: { value: new T.Color(1.6, 1.3, 1.0) }, opacity: { value: 0.6 }, time: { value: 0 }, scale: { value: 450 }, size: { value: 0.01 }, boxMin: { value: new V3() }, boxSize: { value: new V3(1, 1, 1) } },
-    vertexShader: `uniform float time, scale, size; uniform vec3 boxMin, boxSize; attribute vec3 vel; attribute float seed;
+    // a mote that drifts right up to the camera (some shots pass through the dust) fades out and is dropped:
+    // size / depth would otherwise blow up into a screen-sized point (or divide by zero) and smear the frame
+    vertexShader: `uniform float time, scale, size; uniform vec3 boxMin, boxSize; attribute vec3 vel; attribute float seed; varying float vFade;
       void main() { vec3 p = boxMin + mod(position - boxMin + vel * time, boxSize); p.y += sin(time + seed * 6.283) * 0.003;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; uniform vec3 color; uniform float opacity; void main() { vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(color * t.rgb, t.a * opacity); }`,
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = -mv.z; vFade = smoothstep(0.3, 0.6, d);
+        gl_PointSize = vFade > 0.0 ? min(size * scale / d, scale * 0.04) : 0.0;
+        gl_Position = vFade > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 color; uniform float opacity; varying float vFade; void main() { vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(color * t.rgb, t.a * opacity * vFade); }`,
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
   });
   const moteCloud = (n, place, bmin, bsize) => {
@@ -1578,8 +1833,7 @@ window.FrugioWorld = function (ctx) {
   [[0.13, 0.09], [0.07, 0.06], [-0.01, 0.06]].forEach(([y, l], i) => mk(RB(0.006, l, 0.012, 0.003), chrome, i ? -PW / 2 - 0.0015 : PW / 2 + 0.0015, y + 0.05, 0, phone));
   const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0.025, blending: T.AdditiveBlending, depthWrite: false }));
   halo.scale.set(1.5, 1.9, 1); halo.position.z = -0.12; phone.add(halo); fx.push(halo);
-  const loader = new T.TextureLoader();
-  const screenTex = SCREENS.map(([id]) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loader.load(`img/screen-${id}.jpg`, done, undefined, done); t2.encoding = T.sRGBEncoding; t2.anisotropy = ANISO; return t2; });
+  const screenTex = SCREENS.map(([id]) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loadTex(`img/screen-${id}.jpg`, done); t2.colorSpace = T.SRGBColorSpace; t2.anisotropy = ANISO; return t2; });
   scrMats[0].emissiveMap = screenTex[0]; scrMats[0].needsUpdate = true;
   let shownScreen = 0, fade = 1;
   phone.scale.setScalar(0.001); phone.visible = false;
@@ -1654,7 +1908,7 @@ window.FrugioWorld = function (ctx) {
   const RECEIPT = ctx.RECEIPT || [], PURCHASE = ctx.PURCHASE || [];
   const RCPT = new V3(0.95, 0.921, 0.04), RCPT_W = 0.12, RCPT_L = 0.27, RCPT_ROT = 0.1;
   const RC_W = 512, RC_H = Math.round(RC_W * RCPT_L / RCPT_W);
-  const rcCanvas = mkCanvas(RC_W, RC_H), rcTex = new T.CanvasTexture(rcCanvas); rcTex.encoding = T.sRGBEncoding; rcTex.anisotropy = ANISO;
+  const rcCanvas = mkCanvas(RC_W, RC_H), rcTex = new T.CanvasTexture(rcCanvas); rcTex.colorSpace = T.SRGBColorSpace; rcTex.anisotropy = ANISO;
   const scanLines = []; // vertical position of each item line on the receipt (0 = top, 1 = bottom), for the JSON stream
   const MONO = "'JetBrains Mono', ui-monospace, monospace";
   function drawReceipt(state) {
@@ -1714,7 +1968,7 @@ window.FrugioWorld = function (ctx) {
 
   // the viewfinder on the phone's screen: the camera image of the receipt, the frame it found, the scan and a status
   const VF_W = 512, VF_H = Math.round(VF_W * 1688 / 780);
-  const vfCanvas = mkCanvas(VF_W, VF_H), vfTex = new T.CanvasTexture(vfCanvas); vfTex.encoding = T.sRGBEncoding; vfTex.anisotropy = ANISO;
+  const vfCanvas = mkCanvas(VF_W, VF_H), vfTex = new T.CanvasTexture(vfCanvas); vfTex.colorSpace = T.SRGBColorSpace; vfTex.anisotropy = ANISO;
   let vfKey = '';
   function drawViewfinder(p, st) {
     const key = `${p.toFixed(3)}|${st}|${S.scan ? S.scan.rev : 0}`;
@@ -1998,24 +2252,48 @@ window.FrugioWorld = function (ctx) {
   };
   goldM.customProgramCacheKey = () => 'gold-leaf';
   const edgeM = noTint(std('#2f3d36', 0.7));
-  const flipTiles = new T.InstancedMesh(new T.BoxGeometry(TILE, TILE, 0.004), [edgeM, edgeM, edgeM, edgeM, tileM, goldM], MCOLS * QQ);
-  flipTiles.receiveShadow = true; flipTiles.castShadow = false;
-  const flips = [], tM = new T.Matrix4(), tQ = new T.Quaternion(), tP = new V3(), tS = new V3(1, 1, 1), yAxis = new V3(0, 1, 0), tCol = new T.Color();
+  // At rest the whole splashback is one flat, mipmapped surface (static, so its light is baked): thousands of
+  // separate little boxes alias into moiré and show their side faces through sub-pixel seams. Only the tiles that
+  // turn over are real 3D tiles, and only while the code shows; then the surface leaves their cells open.
+  const tileCol = [], flips = [], tCol = new T.Color();
   for (let j = 0; j < QQ; j++) for (let i = 0; i < MCOLS; i++) {
-    const k = j * MCOLS + i, P = new V3(MOS.x0 + (i + 0.5) * TILE, MOS.y0 + MOS.h - (j + 0.5) * TILE, MOS.z + 0.0021);
-    tCol.setRGB(0.006, 0.019, 0.012).lerp(new T.Color(0.014, 0.052, 0.032), 0.25 + 0.6 * rand()); flipTiles.setColorAt(k, tCol); // the wall tiles' greens (linear values; the wall texture is sRGB)
-    tQ.identity(); tM.compose(P, tQ, tS); flipTiles.setMatrixAt(k, tM);
+    const k = j * MCOLS + i;
+    tCol.setRGB(0.006, 0.019, 0.012).lerp(new T.Color(0.014, 0.052, 0.032), 0.25 + 0.6 * rand()); tileCol.push(tCol.clone()); // the wall tiles' greens (linear values)
     const c = i - QC0 - 4, r = j - 4;
-    if (i >= QC0 && i < QC0 + QQ && (r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c])) flips.push({ k, P, delay: (Math.hypot(i - QC0, j) / (QQ * Math.SQRT2)) * 0.62 + rand() * 0.05 }); // a wave radiating from the corner
+    if (i >= QC0 && i < QC0 + QQ && (r < 0 || c < 0 || r >= QN || c >= QN || !qr[r][c])) flips.push({ k, P: new V3(MOS.x0 + (i + 0.5) * TILE, MOS.y0 + MOS.h - (j + 0.5) * TILE, MOS.z + 0.0021), delay: (Math.hypot(i - QC0, j) / (QQ * Math.SQRT2)) * 0.62 + rand() * 0.05 }); // a wave radiating from the corner
   }
+  const MPX = 16, lin2s = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+  const mosSurf = surface(MCOLS * MPX, QQ * MPX, (u, v) => {
+    const fx = u * MCOLS, fy = (1 - v) * QQ, i = Math.min(MCOLS - 1, Math.floor(fx)), j = Math.min(QQ - 1, Math.floor(fy));
+    const lu = fx - i, lv = fy - j, e = Math.min(lu, 1 - lu, lv, 1 - lv), grout = e < 0.06, n = fbm(lu, lv, 3, 3, 2), tc = tileCol[j * MCOLS + i];
+    const g = grout ? 0.04 : 1; // grout: the tile face's grey, under the same tint as the glaze
+    return { c: [lin2s(tc.r * g), lin2s(tc.g * g), lin2s(tc.b * g)], h: grout ? 0 : Math.min(1, e / 0.14) * 0.6 + 0.4 + n * 0.05, r: grout ? 0.9 : 0.16 + 0.06 * n };
+  });
+  const mosFlip = { value: 0 }, mosMask = new T.DataTexture(new Uint8Array(MCOLS * QQ * 4), MCOLS, QQ);
+  flips.forEach((f) => { const i = f.k % MCOLS, j = (f.k / MCOLS) | 0; mosMask.image.data[((QQ - 1 - j) * MCOLS + i) * 4] = 255; }); mosMask.needsUpdate = true;
+  const mosM = std('#ffffff', 1, 0, Object.assign(pbr(mosSurf, 0.5), { normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.55 }));
+  mosM.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { mosFlip, mosMask: { value: mosMask } });
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float mosFlip; uniform sampler2D mosMask;')
+      .replace('#include <map_fragment>', '#if defined(USE_MAP)\nif (mosFlip > 0.5 && texelFetch(mosMask, ivec2(vMapUv * vec2(textureSize(mosMask, 0))), 0).r > 0.5) discard;\n#endif\n#include <map_fragment>');
+  };
+  mosM.customProgramCacheKey = () => 'mosaic';
+  const mosaic = mk(new T.PlaneGeometry(MCOLS * TILE, QQ * TILE), mosM, MOS.x0 + MCOLS * TILE / 2, MOS.y0 + MOS.h - QQ * TILE / 2, MOS.z + 0.0041, scene, false);
+  mosaic.receiveShadow = true;
+  const flipTiles = new T.InstancedMesh(new T.BoxGeometry(TILE, TILE, 0.004), [edgeM, edgeM, edgeM, edgeM, tileM, goldM], flips.length);
+  flipTiles.receiveShadow = true; flipTiles.castShadow = false; flipTiles.visible = false;
+  const tM = new T.Matrix4(), tQ = new T.Quaternion(), tP = new V3(), tS = new V3(1, 1, 1), yAxis = new V3(0, 1, 0);
+  flips.forEach((f, n) => { f.n = n; flipTiles.setColorAt(n, tileCol[f.k]); tM.compose(f.P, tQ.identity(), tS); flipTiles.setMatrixAt(n, tM); });
   scene.add(flipTiles);
   let tilesK = 0;
   function updateTiles(k) {
     if (Math.abs(k - tilesK) < 1e-4) return; tilesK = k;
+    const on = k > 1e-4; flipTiles.visible = on; mosFlip.value = on ? 1 : 0;
     for (const f of flips) {
       const p = clamp((k - f.delay) / 0.33, 0, 1), e = p * p * (3 - 2 * p);
       const ang = Math.PI * e + Math.sin(p * Math.PI) * 0.05, lift = Math.sin(p * Math.PI) * 0.018; // lift off clearly, turn, settle back (a hint of overshoot)
-      tP.copy(f.P); tP.z += lift; tQ.setFromAxisAngle(yAxis, ang); tM.compose(tP, tQ, tS); flipTiles.setMatrixAt(f.k, tM);
+      tP.copy(f.P); tP.z += lift; tQ.setFromAxisAngle(yAxis, ang); tM.compose(tP, tQ, tS); flipTiles.setMatrixAt(f.n, tM);
     }
     flipTiles.instanceMatrix.needsUpdate = true;
   }
@@ -2026,7 +2304,7 @@ window.FrugioWorld = function (ctx) {
     p.y += groove * 0.06 + Math.sin(p.x * 9) * 0.006;
   });
   const beanMat = phys({ color: '#2a170c', roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.3, normalMap: peelN, normalScale: new T.Vector2(0.15, 0.15) });
-  const BAG = new V3(2.12, 0.92, 0.1); // in front of the espresso machine
+  const BAG = new V3(-1.6, 0.92, 0.06); // in front of the espresso machine
   {
     const kraft = surface(256, 256, (u, v) => { const n = fbm(u, v, 30, 30, 3), fib = vn(u * 200, v * 30, 200, 30); return { c: [0.62 + 0.06 * n, 0.47 + 0.05 * n, 0.32 + 0.04 * n], h: fib * 0.4 + n * 0.3, r: 0.85 }; });
     const bag = new T.Group(); bag.position.copy(BAG); bag.rotation.y = 2.6; scene.add(bag);
@@ -2049,14 +2327,14 @@ window.FrugioWorld = function (ctx) {
   while (beanSpill.length < 46) {
     const a = rand() * 6.28, rr = Math.abs((rand() + rand() - 1) * 0.12);
     const P = new V3(mouth.x + Math.cos(a) * rr - 0.04, 0.92, mouth.z + Math.sin(a) * rr * 0.7 + 0.02);
-    if (P.z > 0.2 || P.z < -0.4 || P.x > 3.0) continue;
+    if (P.z > 0.2 || P.z < -0.4 || P.x > -1.1 || P.x < -2.6) continue;
     beanSpill.push(P);
   }
-  // an espresso machine in the right corner of the worktop (the coffee bag and the spilled beans belong to it):
+  // an espresso machine in the coffee corner of the left worktop (the coffee bag and the spilled beans belong to it):
   // brushed steel body, black details, pressure gauge, group head with the portafilter, drip tray with a cup,
   // steam wand, two cups upside down on the warmer, and its cable running along the wall to the socket
   {
-    const cm = new T.Group(); cm.position.set(2.42, 0.92, -0.25); cm.rotation.y = -0.1; scene.add(cm);
+    const cm = new T.Group(); cm.position.set(-1.38, 0.92, -0.25); cm.rotation.y = 0.08; scene.add(cm);
     const steel = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.85 }); // brushed stainless: darker than white, clearly metal
     const black = std('#151515', 0.45, 0.1), blackMatte = std('#1b1b1b', 0.8);
     const porcelain = phys({ color: '#f4f1ea', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.1 });
@@ -2101,9 +2379,9 @@ window.FrugioWorld = function (ctx) {
     // water tank at the back
     mk(RB(W - 0.06, H - 0.06, 0.05, 0.008), glassMat({ color: '#e6f2f5', thickness: 0.01 }), 0, 0.012 + H / 2, -Dp / 2 - 0.022, cm, false);
     // the cable: out of the back, along the wall to the socket, plug in
-    const cable = new T.CatmullRomCurve3([new V3(2.3, 0.935, -0.39), new V3(2.22, 0.927, -0.403), new V3(2.12, 0.93, -0.406), new V3(2.07, 0.965, -0.407), new V3(2.05, 1.005, -0.405)]);
+    const cable = new T.CatmullRomCurve3([new V3(-1.3, 0.935, -0.39), new V3(-1.24, 0.927, -0.403), new V3(-1.19, 0.93, -0.406), new V3(-1.16, 0.965, -0.407), new V3(-1.15, 1.005, -0.405)]);
     mk(new T.TubeGeometry(cable, 64, 0.003, 8, false), black, 0, 0, 0, scene);
-    mk(RB(0.026, 0.034, 0.02, 0.005), std('#ececea', 0.5), 2.05, 1.025, -0.396, scene); // plug in the socket
+    mk(RB(0.026, 0.034, 0.02, 0.005), std('#ececea', 0.5), -1.15, 1.025, -0.396, scene); // plug in the socket
   }
   const beans = new T.InstancedMesh(beanGeo, beanMat, beanSpill.length);
   {
@@ -2147,12 +2425,13 @@ window.FrugioWorld = function (ctx) {
       sh.uniforms.uKaris = KARIS;
       let f = sh.fragmentShader;
       // refraction samples the opaque scene, which was written compressed too
-      if (f.includes('#include <transmission_pars_fragment>')) f = f.replace('#include <transmission_pars_fragment>', T.ShaderChunk.transmission_pars_fragment.replace('vec4 transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );', 'vec4 transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );\n transmittedLight.rgb /= max(1.0 - uKaris * max(max(transmittedLight.r, transmittedLight.g), transmittedLight.b), 1e-3);'));
+      if (f.includes('#include <transmission_pars_fragment>')) f = f.replace('#include <transmission_pars_fragment>', T.ShaderChunk.transmission_pars_fragment.replace('transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );', 'transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );\n transmittedLight.rgb /= max(1.0 - uKaris * max(max(transmittedLight.r, transmittedLight.g), transmittedLight.b), 1e-3);'));
       // point lights are soft fills here (bounce light, fridge fills): diffuse only, no specular glint (a real fill
       // comes from a large surface, so it never shows as a sharp dot in glossy tiles or chrome), and cheaper
       if (f.includes('#include <lights_fragment_begin>') && /STANDARD|PHYSICAL/.test(f)) {
-        const lfb = T.ShaderChunk.lights_fragment_begin, at = lfb.indexOf('RE_Direct( directLight, geometry, material, reflectedLight );');
-        f = f.replace('#include <lights_fragment_begin>', lfb.slice(0, at) + 'reflectedLight.directDiffuse += saturate( dot( geometry.normal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );' + lfb.slice(at + 'RE_Direct( directLight, geometry, material, reflectedLight );'.length));
+        const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', lfb = T.ShaderChunk.lights_fragment_begin, at = lfb.indexOf(call); // the first call is the point-light loop
+        if (at < 0) throw new Error('three.js lights_fragment_begin changed');
+        f = f.replace('#include <lights_fragment_begin>', lfb.slice(0, at) + 'reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );' + lfb.slice(at + call.length));
       }
       const i = f.lastIndexOf('}');
       sh.fragmentShader = 'uniform float uKaris;\n' + f.slice(0, i) + '\n  gl_FragColor.rgb /= 1.0 + uKaris * max(max(gl_FragColor.r, gl_FragColor.g), max(gl_FragColor.b, 0.0));\n' + f.slice(i);
@@ -2261,7 +2540,7 @@ window.FrugioWorld = function (ctx) {
     bokeh.uniforms.tColor.value = readBuffer.texture; bokeh.uniforms.tDepth.value = sceneRT.depthTexture; bokeh.materialBokeh.uniforms.dofTexel.value = 1 / Math.max(1, readBuffer.width);
     bokeh.uniforms.nearClip.value = cam.near; bokeh.uniforms.farClip.value = cam.far;
     r.setRenderTarget(bokeh.renderToScreen ? null : writeBuffer); if (!bokeh.renderToScreen && bokeh.clear) r.clear();
-    bokeh.fsQuad.render(r);
+    bokeh._fsQuad.render(r);
   };
   composer.addPass(bokeh);
   const bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.5, 0.6, 1.1);
@@ -2334,8 +2613,8 @@ window.FrugioWorld = function (ctx) {
         .replace('#include <common>', '#include <common>\nuniform mat4 reflTexMatrix; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvReflUv = reflTexMatrix * vec4(transformed, 1.0); vReflUp = normal.y; vReflW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D reflMap, reflBake; uniform float reflStrength, reflBakeOn; uniform vec3 reflBoxMin, reflBoxMax, reflCap; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
-        .replace('#include <output_fragment>', `
+        .replace('#include <common>', '#include <common>\nuniform sampler2D reflMap; uniform samplerCube reflBake; uniform float reflStrength, reflBakeOn; uniform vec3 reflBoxMin, reflBoxMax, reflCap; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
+        .replace('#include <opaque_fragment>', `
           {
             float top = smoothstep(0.85, 0.98, vReflUp);
             vec3 Vv = normalize(vViewPosition);
@@ -2347,13 +2626,13 @@ window.FrugioWorld = function (ctx) {
             float rad = mix(0.003, 0.016, rough);
             float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
             vec3 r;
-            #ifdef ENVMAP_TYPE_CUBE_UV
+            #ifdef ENVMAP_TYPE_PMREM
             if (reflBakeOn > 0.5) {
               // baked room, box-projected: the reflected ray is traced to the room's walls, then looked up from the capture point
               vec3 Rw = reflect(normalize(vReflW - cameraPosition), inverseTransformDirection(normal, viewMatrix));
               vec3 t1 = (reflBoxMax - vReflW) / Rw, t2 = (reflBoxMin - vReflW) / Rw, tf = max(t1, t2);
               vec3 hit = vReflW + Rw * min(min(tf.x, tf.y), tf.z);
-              r = textureCubeUV(reflBake, normalize(hit - reflCap), mix(0.05, 0.35, rough)).rgb;
+              r = textureLod(reflBake, normalize(hit - reflCap), roughnessToMip(mix(0.05, 0.35, rough))).rgb;
             } else
             #endif
             {
@@ -2368,7 +2647,7 @@ window.FrugioWorld = function (ctx) {
             // energy conservation: what the polished surface mirrors is no longer scattered diffusely
             outgoingLight = outgoingLight * (1.0 - 0.7 * k) + r * k;
           }
-          #include <output_fragment>`);
+          #include <opaque_fragment>`);
     };
     stoneM.customProgramCacheKey = () => 'stone-planar-refl';
     const setSize = (w2, h2) => rt.setSize(Math.max(2, Math.floor(w2 / 3)), Math.max(2, Math.floor(h2 / 3))); // blurred in the shader anyway
@@ -2446,7 +2725,7 @@ window.FrugioWorld = function (ctx) {
     let saved = 0;
     for (const list of groups.values()) {
       if (list.length < 2) { if (insideTest) list[0].ch.userData.interior = list[0].inside === 'in'; continue; }
-      const geo = T.BufferGeometryUtils.mergeBufferGeometries(list.map(({ ch }) => { const g = ch.geometry.clone(); g.clearGroups(); return g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, ch.matrixWorld)); }));
+      const geo = T.BufferGeometryUtils.mergeGeometries(list.map(({ ch }) => { const g = ch.geometry.clone(); g.clearGroups(); return g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, ch.matrixWorld)); }));
       if (!geo) continue;
       const first = list[0].ch, mesh = new T.Mesh(geo, first.material);
       mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; Object.assign(mesh.userData, first.userData);
@@ -2500,6 +2779,34 @@ window.FrugioWorld = function (ctx) {
   const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && (o.material === chrome || o.material === chromeGrip)) chromeMeshes.push(o); });
   let envCaptured = false;
   const envTex = { night: null, day: null, cur: null };
+  // box projection: the capture shows the room from one point; a reflection seen from elsewhere follows its ray to
+  // the room's walls (an axis-aligned box) and looks that point up from the capture's centre. So the chrome next to
+  // the window mirrors the window, not what lies in that direction from the capture point
+  const BOX = { bpMin: FLOOR_REFL.fbMin, bpMax: FLOOR_REFL.fbMax, bpCap: FLOOR_REFL.fbCap }; // the same box as the floor's
+  function boxProject(m) {
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(m, sh, r);
+      Object.assign(sh.uniforms, BOX);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vBpW;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          { vec4 bpw = vec4(transformed, 1.0);
+            #ifdef USE_INSTANCING
+            bpw = instanceMatrix * bpw;
+            #endif
+            vBpW = (modelMatrix * bpw).xyz; }`);
+      const from = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', chunk = T.ShaderChunk.envmap_physical_pars_fragment;
+      if (!chunk.includes(from)) throw new Error('three.js chunk envmap_physical_pars_fragment changed');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 bpMin, bpMax, bpCap; varying vec3 vBpW;')
+        .replace('#include <envmap_physical_pars_fragment>', chunk.replace(from, `${from}
+          { vec3 bt = max((bpMax - vBpW) / reflectVec, (bpMin - vBpW) / reflectVec); reflectVec = normalize(vBpW + reflectVec * min(min(bt.x, bt.y), bt.z) - bpCap); }`));
+    };
+    m.customProgramCacheKey = () => prevKey + '|box';
+    m.needsUpdate = true;
+  }
+  [chrome, chromeGrip, phoneBody.material].forEach(boxProject);
   function captureEnv() {
     envCaptured = true;
     // two captures for the time chapter's day and night; the reflections switch over at twilight
@@ -2509,16 +2816,17 @@ window.FrugioWorld = function (ctx) {
   function setEnv(t) {
     if (!t || envTex.cur === t) return; envTex.cur = t;
     chrome.envMap = t; chrome.needsUpdate = true; chromeGrip.envMap = t; chromeGrip.needsUpdate = true;
+    FLOOR_REFL.floorEnv.value = t.userData.cube || null; FLOOR_REFL.floorGloss.value = t.userData.cube ? 1 : 0;
     // the phone frame reflects the same kitchen instead of the bright studio environment
     phoneBody.material.envMap = t; phoneBody.material.envMapIntensity = 1; phoneBody.material.needsUpdate = true;
   }
   function captureEnvOnce() {
     const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
-    const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.set(0.3, 1.25, 0.95); scene.add(cc3);
+    const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.copy(BOX.bpCap.value); scene.add(cc3);
     const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
     markAllShadows(); scene.updateMatrixWorld(); KARIS.value = 0; cc3.update(R, scene); KARIS.value = 1; // reflections stay uncompressed
     hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
-    const t = pm.fromCubemap(rt3.texture).texture; rt3.dispose(); return t;
+    const t = pm.fromCubemap(rt3.texture).texture; t.userData.cube = rt3.texture; return t; // the cube stays for the floor
   }
 
   // ------------------------------------------------------------------ day and night (time chapter)
@@ -2614,12 +2922,12 @@ window.FrugioWorld = function (ctx) {
             float mO = texture2D(bakeC, vBakeUv).r;
             irradiance += (bA.rgb + bB.rgb * bakeDoor) * PI + bakeSky;
             directLight.visible = true;
-            directLight.direction = normalize((viewMatrix * vec4(bakeKeyPos, 1.0)).xyz - geometry.position);
+            directLight.direction = normalize((viewMatrix * vec4(bakeKeyPos, 1.0)).xyz - geometryPosition);
             directLight.color = bakeKeyCol * (bA.a * bakeN.x);
-            RE_Direct_Physical(directLight, geometry, material, reflectedLight);
+            RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
             directLight.direction = normalize((viewMatrix * vec4(bakeMoonDir, 0.0)).xyz);
             directLight.color = bakeMoonCol * mix(bB.a * bakeN.y, mO * bakeN.z, bakeDoor);
-            RE_Direct_Physical(directLight, geometry, material, reflectedLight);
+            RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }`);
     };
     m.customProgramCacheKey = () => prevKey + '-baked';
@@ -2635,25 +2943,25 @@ window.FrugioWorld = function (ctx) {
       sh.vertexShader = sh.vertexShader.replace('vBakeUv = (vec2(dot(bw, bakeAx), dot(bw, bakeAy)) - bakeBox.xy) / bakeBox.zw; }', 'vBakeUv = (vec2(dot(bw, bakeAx), dot(bw, bakeAy)) - bakeBox.xy) / bakeBox.zw; gl_Position = vec4(vBakeUv * 2.0 - 1.0, 0.0, 1.0); }');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec4 bakeMask; uniform float bakeScalar;')
-        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;')
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
           #undef RE_Direct
           #define RE_Direct RE_Direct_Bake
           // diffuse with a white surface, plus the bare incoming light (no cosine) for the visibility channels
-          void RE_Direct_Bake(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-            reflectedLight.directDiffuse += saturate(dot(geometry.normal, directLight.direction)) * directLight.color * BRDF_Lambert(material.diffuseColor);
+          void RE_Direct_Bake(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+            reflectedLight.directDiffuse += saturate(dot(geometryNormal, directLight.direction)) * directLight.color * BRDF_Lambert(material.diffuseColor);
             reflectedLight.directSpecular += directLight.color;
           }
           #if NUM_RECT_AREA_LIGHTS > 0
           #undef RE_Direct_RectArea
           #define RE_Direct_RectArea RE_Direct_RectArea_Bake
-          void RE_Direct_RectArea_Bake(const in RectAreaLight L, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-            vec3 n = geometry.normal;
+          void RE_Direct_RectArea_Bake(const in RectAreaLight L, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+            vec3 n = geometryNormal;
             vec3 v = normalize(n + normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)))); // any view: the diffuse integral ignores it
             vec3 rc[4];
             rc[0] = L.position + L.halfWidth - L.halfHeight; rc[1] = L.position - L.halfWidth - L.halfHeight;
             rc[2] = L.position - L.halfWidth + L.halfHeight; rc[3] = L.position + L.halfWidth + L.halfHeight;
-            reflectedLight.directDiffuse += L.color * material.diffuseColor * LTC_Evaluate(n, v, geometry.position, mat3(1.0), rc);
+            reflectedLight.directDiffuse += L.color * material.diffuseColor * LTC_Evaluate(n, v, geometryPosition, mat3(1.0), rc);
           }
           #endif`)
         .replace('#include <dithering_fragment>', 'gl_FragColor = mix(vec4(reflectedLight.directDiffuse, 0.0), vec4(reflectedLight.directSpecular.g), bakeScalar) * bakeMask;');
@@ -2704,10 +3012,10 @@ window.FrugioWorld = function (ctx) {
     const white = new T.Color(1, 1, 1);
     // 1) soft static lights and 2) the fridge's lights at full open: no shadows involved, one sample each
     setDoor(false);
-    only(new Map([[rim, rim.intensity], ...(o.offline ? [] : bounceLights.filter((l) => l !== floorBounce)).map((l) => [l, l.intensity])]));
+    only(new Map([[rim, rim.intensity], [shelfLed, shelfLed.intensity], ...(o.offline ? [] : bounceLights.filter((l) => l !== floorBounce)).map((l) => [l, l.intensity])]));
     pass('A', [1, 1, 1, 0], 0);
     setDoor(true);
-    only(new Map([[area, 7], [inSpot, 0.9], [inFill, 0.25], [doorFill, 0.5], [spill, 1.4], [floorBounce, o.offline ? 0 : floorBounce.userData.full]].filter(([l]) => l)));
+    only(new Map([[area, FRIDGE_I.area], [inSpot, FRIDGE_I.spot], [inFill, FRIDGE_I.fill], [doorFill, FRIDGE_I.door], [spill, FRIDGE_I.spill], [floorBounce, o.offline ? 0 : floorBounce.userData.full]].filter(([l]) => l)));
     pass('B', [1, 1, 1, 0], 0, [inSpot]);
     // 3) lamp and moon visibility: jittered over the bulb (and the inside of the shade) and over the patch of sky
     // seen through the window, progressive (R2 sequence) until the time budget or the sample cap is reached
@@ -2751,127 +3059,226 @@ window.FrugioWorld = function (ctx) {
   }
 
   // ------------------------------------------------------------------ the bake on file (img/bake/)
-  // Built once, offline, at settings no visitor's device could afford (?bake=1, scripts/showcase-bake.cjs), and
-  // loaded with the page. Four flat surfaces carry all their light in textures: floor and wall (as the in-browser
-  // bake above does) and also the worktop and the cabinet fronts. Per texel:
-  //   V    lamp visibility, moon visibility (door shut), moon visibility (door open), ambient occlusion
-  //   SF   [rim light | fridge lights at full open]                          direct, diffuse
-  //   GI   [indirect light from the lamp | from the window | from the fridge] path traced, white unit lights
-  // Lamp and window are re-applied with their current colour, so the time chapter still turns night into day.
-  // Moving things (products, phone, dish, the open door) still shadow these surfaces through two small shadow maps
-  // that hold only them. Everything else that is lit reads its indirect light from a grid of probes (L1 spherical
-  // harmonics) baked the same way, so the moving things sit in the same light as the baked room. The four soft
-  // bounce lamps that used to fake this light are gone, and so are the painted contact shadows.
-  // The worktop and the fronts keep the real-time path for whatever is not part of the flat face (edges, handles
-  // are separate materials anyway) and switch to it entirely by day in the time chapter, where the sun turns.
+  // Built once, offline, at settings no visitor's device could afford (?bake=1, scripts/showcase-bake.cjs, path
+  // traced in showcase/bake.js), and loaded with the page. Everything that never moves carries its light with it:
+  // large simple meshes in a lightmap atlas (own UV set), finely tessellated ones per vertex. Per texel or vertex:
+  //   lamp: soft shadow, cone and falloff   window: soft shadow   fridge lights (door open)   ambient occlusion
+  //   indirect light (two bounces) from the lamp, from the window and from the fridge, kept apart
+  // Static materials get their own copy of the shader without the light loop and without a single shadow-map
+  // lookup: lamp and window are applied with their current colour and direction from the stored shadow (so
+  // normal maps and highlights still react to the view), indirect light is re-coloured, so the time chapter
+  // still turns night into day and the fridge light still fades in with the door. Rim and sky fills are added
+  // as before, the dish spots analytically.
+  // Moving things (door, drawer, phone, dish, products) shadow the static ones through two small shadow maps that
+  // hold only them; the bake leaves the door out, so its shadow is right at any angle. By day the sun turns, so
+  // the window's map then holds every caster (re-rendered only while the sun moves). Moving things themselves
+  // keep the real-time lights and read their indirect light from a grid of probes baked the same way. The four
+  // soft bounce lamps that used to fake indirect light are gone, and so are the painted contact shadows.
   const PROBE = { min: new V3(-1.7, 0.05, -0.38), max: new V3(3.3, 2.45, 1.82), dim: [26, 13, 12] };
-  const rectGeo = (rects, n) => T.BufferGeometryUtils.mergeBufferGeometries(rects.map(([a0, b0, a1, b1, c]) => {
-    const g = new T.PlaneGeometry(a1 - a0, b1 - b0);
-    if (n === 'y') { g.rotateX(-Math.PI / 2); g.translate((a0 + a1) / 2, c + 0.001, (b0 + b1) / 2); } else g.translate((a0 + a1) / 2, (b0 + b1) / 2, c + 0.001);
-    return g;
-  }));
-  // flat faces: worktop top (x, z at y), cabinet fronts (x, y at z)
-  const counterRects = [[0.41, -0.42, 3.05, 0.23, 0.92]];
-  const frontRects = [0, 1, 2, 3].map((i) => [0.75 + i * 0.6 - 0.2925, 0.09, 0.75 + i * 0.6 + 0.2925, 0.85, 0.2]).concat([[-1.02, 0.75, -0.44, 2.05, 0.21], [-1.02, 0.04, -0.44, 0.72, 0.21]]);
-  const packSurfaces = [
-    { name: 'floor', mesh: floor, mats: [floor.material], gated: false, ax: new V3(1, 0, 0), ay: new V3(0, 0, 1), box: new T.Vector4(-5.4, -0.42, 10.8, 4.6), n: new V3(0, 1, 0), d: 0, res: [2048, 1024], sf: [1024, 512], gi: [256, 110], ao: [1024, 512] },
-    { name: 'wall', mesh: wall, mats: [wall.material], gated: false, ax: new V3(1, 0, 0), ay: new V3(0, 1, 0), box: new T.Vector4(-5.4, 0, 10.8, 4.2), n: new V3(0, 0, 1), d: -0.42, res: [2048, 1024], sf: [1024, 512], gi: [256, 100], ao: [1024, 512] },
-    { name: 'counter', mats: [stoneM], gated: true, ax: new V3(1, 0, 0), ay: new V3(0, 0, 1), box: new T.Vector4(0.41, -0.43, 2.64, 0.66), n: new V3(0, 1, 0), d: 0.92, res: [1024, 256], sf: [512, 128], gi: [128, 32], ao: [1024, 256], rects: counterRects, axis: 'y', proxyGeo: rectGeo(counterRects, 'y') },
-    { name: 'fronts', mats: [front], gated: true, ax: new V3(1, 0, 0), ay: new V3(0, 1, 0), box: new T.Vector4(-1.04, 0, 4.09, 2.1), n: new V3(0, 0, 1), d: 0.205, res: [1024, 512], sf: [512, 256], gi: [128, 64], ao: [1024, 512], rects: frontRects, axis: 'z', proxyGeo: rectGeo(frontRects, 'z') },
-  ];
+  const ROOM = { min: [-5.4, 0, -0.45], max: [5.4, 4.2, 4.6] }; // where the camera can see: lightmaps stop here
   const PK = {
-    on: { value: 1 }, fridge: { value: 0 },
+    fridge: { value: 0 }, day: { value: 0 }, moonDir: { value: new V3() }, rimDir: { value: new V3() }, rimCol: { value: new T.Color() }, fCol: { value: new T.Color() },
+    V: { value: null }, G: { value: null }, giDir: { value: 0 }, size: { value: new T.Vector2(1, 1) }, scale: { value: new T.Vector4(1, 1, 1, 1) },
     dynK: { value: null }, dynKM: { value: new T.Matrix4() }, dynM: { value: null }, dynMM: { value: new T.Matrix4() },
     dishPos: { value: [new V3(), new V3()] }, dishDir: { value: [new V3(), new V3()] }, dishCol: { value: [new T.Color(0, 0, 0), new T.Color(0, 0, 0)] }, dishP: { value: [new T.Vector4(), new T.Vector4()] },
     pbTex: { value: null }, pbMin: { value: PROBE.min.clone() }, pbInv: { value: new V3(1, 1, 1).divide(PROBE.max.clone().sub(PROBE.min)) }, pbDim: { value: new V3(...PROBE.dim) },
   };
   let packOn = false;
-  // the point-light change karisPatch makes (diffuse-only fills); applied here where the light loop is replaced
-  const diffusePoints = (lfb) => { const k = 'RE_Direct( directLight, geometry, material, reflectedLight );', at = lfb.indexOf(k); return lfb.slice(0, at) + 'reflectedLight.directDiffuse += saturate( dot( geometry.normal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );' + lfb.slice(at + k.length); };
+  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, flipTiles, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
+  // what counts as static: lit, opaque, never moved. Decided the same way when baking and when loading (the bake
+  // records count and size of each, and the page refuses files that do not match).
+  const litOpaque = (o) => o.isMesh && [].concat(o.material).every((m) => m && m.isMeshStandardMaterial && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false && m.visible !== false);
+  function staticMeshes() {
+    const skip = new Set([...dynamicRoots(), ...fx]), out = [];
+    scene.traverse((o) => { if (!litOpaque(o)) return; for (let q = o; q; q = q.parent) if (skip.has(q)) return; out.push(o); });
+    return out;
+  }
+  function doorMeshes() {
+    const prod = new Set(PRODUCTS.map((p) => p.g)), out = [];
+    pivot.traverse((o) => { if (!litOpaque(o) || !o.visible) return; for (let q = o; q; q = q.parent) if (prod.has(q)) return; out.push(o); });
+    return out;
+  }
+  // a mesh's geometry with its instances written out (in world space); a plain mesh keeps its own (local space)
+  const IM = new T.Matrix4(), WM = new T.Matrix4();
+  const comp = (a, i, c) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
+  // a double-sided sheet (towel, calendar, bowl, lamp shade, leaves) is lit differently on its two sides, but has
+  // one place in the bake per triangle: the bake and the page use it as two one-sided layers, back to back
+  const twoSided = (o) => [].concat(o.material).some((m) => m && m.side === T.DoubleSide);
+  function doubleSided(g) {
+    const n = g.attributes.position.count, I = g.index ? g.index.array : Uint32Array.from({ length: n }, (_, i) => i), L = I.length;
+    const out = new T.BufferGeometry(), index = new Uint32Array(L * 2);
+    Object.keys(g.attributes).forEach((k) => {
+      const a = g.attributes[k], is = a.itemSize, arr = new a.array.constructor(n * is * 2);
+      for (let v = 0; v < n; v++) for (let c = 0; c < is; c++) { const x = comp(a, v, c); arr[v * is + c] = x; arr[(n + v) * is + c] = k === 'normal' ? -x : x; }
+      out.setAttribute(k, new T.BufferAttribute(arr, is, a.normalized));
+    });
+    for (let t = 0; t < L; t += 3) { index[t] = I[t]; index[t + 1] = I[t + 1]; index[t + 2] = I[t + 2]; index[L + t] = I[t] + n; index[L + t + 1] = I[t + 2] + n; index[L + t + 2] = I[t + 1] + n; }
+    out.setIndex(new T.BufferAttribute(index, 1));
+    g.groups.forEach((gr) => out.addGroup(gr.start, gr.count, gr.materialIndex));
+    g.groups.forEach((gr) => out.addGroup(L + gr.start, gr.count, gr.materialIndex));
+    return out;
+  }
+  function expandGeometry(o) {
+    if (!o.isInstancedMesh) return twoSided(o) ? doubleSided(o.geometry) : o.geometry;
+    o.updateMatrixWorld(true);
+    const parts = [];
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, IM); WM.multiplyMatrices(o.matrixWorld, IM);
+      const g = o.geometry.clone(); g.applyMatrix4(WM);
+      if (o.instanceColor) {
+        const n = g.attributes.position.count, c = new Float32Array(n * 3), src = g.attributes.color;
+        for (let v = 0; v < n; v++) for (let k = 0; k < 3; k++) c[v * 3 + k] = o.instanceColor.array[i * 3 + k] * (src ? comp(src, v, k) : 1);
+        g.setAttribute('color', new T.BufferAttribute(c, 3));
+      }
+      parts.push(g);
+    }
+    const merged = T.BufferGeometryUtils.mergeGeometries(parts);
+    return twoSided(o) ? doubleSided(merged) : merged;
+  }
+  // the bake's view of a mesh: world positions and normals, uvs (for cut-outs), triangles and their materials
+  function meshItem(o) {
+    const g = expandGeometry(o), P = g.attributes.position, Nm = g.attributes.normal, n = P.count;
+    const M = o.isInstancedMesh ? new T.Matrix4() : o.matrixWorld, NM = new T.Matrix3().getNormalMatrix(M), v = new V3();
+    const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M).toArray(pos, i * 3); if (Nm) v.fromBufferAttribute(Nm, i).applyMatrix3(NM).normalize().toArray(nrm, i * 3); }
+    const index = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
+    const mats = [].concat(o.material), triMat = new Uint8Array(index.length / 3);
+    if (Array.isArray(o.material)) g.groups.forEach((gr) => { for (let t = gr.start / 3; t < (gr.start + gr.count) / 3 && t < triMat.length; t++) triMat[t] = gr.materialIndex || 0; });
+    const col = g.attributes.color ? Float32Array.from({ length: n * 3 }, (_, i) => comp(g.attributes.color, (i / 3) | 0, i % 3)) : null;
+    const uv = g.attributes.uv ? Float32Array.from({ length: n * 2 }, (_, i) => comp(g.attributes.uv, (i / 2) | 0, i % 2)) : null;
+    return { pos, nrm, uv, col, index, triMat, mats, layered: twoSided(o) };
+  }
   const PK_FRAG = `
-    uniform sampler2D pkV, pkSF, pkGI; uniform vec2 pkW; uniform float pkOn, pkDoor, pkFridge;
-    uniform vec3 pkKeyCol, pkMoonCol, pkKeyPos, pkMoonDir, pkSky;
+    uniform sampler2D pkVT, pkGT; uniform vec2 pkSz; uniform vec4 pkS; uniform float pkFridge, pkDay, pkGiDir;
+    uniform vec3 pkKeyCol, pkMoonCol, pkKeyPos, pkMoonDir, pkSky, pkRimDir, pkRimCol, pkFCol;
     uniform sampler2D pkDynK, pkDynM; uniform mat4 pkDynKM, pkDynMM;
     uniform vec3 pkDishPos[2], pkDishDir[2], pkDishCol[2]; uniform vec4 pkDishP[2];
-    varying vec2 vPkUv; varying vec3 vPkW; varying float vPkGate;
-    // one region of a side-by-side atlas, clamped half a texel inside so its neighbours never bleed in
-    vec3 pkAtlas(sampler2D t, float k, float n, float w) { return texture2D(t, vec2((clamp(vPkUv.x, 0.5 / w, 1.0 - 0.5 / w) + k) / n, vPkUv.y)).rgb; }
-    // shadow of the moving things only: 12 taps on a rotated spiral
-    // same as three's unpackRGBAToDepth (<packing> comes later in some shaders)
+    varying vec3 vPkW, vPkN;
+    #ifdef PK_LM
+    varying vec2 vPkUv; varying vec4 vPkRect;
+    // stay inside the own chart (half a texel at the resolution read), so neighbouring charts never bleed in
+    vec2 pkUvIn(float texels) { vec2 h = texels * 0.5 / pkSz; return clamp(vPkUv, vPkRect.xy + h, vPkRect.zw - h); }
+    #else
+    varying vec4 vPkV; varying vec3 vPkGk, vPkGm, vPkGf;
+    #endif
     float pkDepth(vec4 v) { return dot(v, vec4(1.0 / 16777216.0, 1.0 / 65536.0, 1.0 / 256.0, 1.0)) * (255.0 / 256.0); }
+    // shadow of what the map holds (the moving things; by day, for the window, everything): 6 taps, rotated per pixel
     float pkDyn(sampler2D m, mat4 M, float rad) {
-      vec4 c = M * vec4(vPkW, 1.0); c.xyz /= c.w;
+      vec4 c = M * vec4(vPkW + vPkN * 0.006, 1.0); c.xyz /= c.w;
       if (c.w <= 0.0 || c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
       float a0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853, s = 0.0;
-      for (int i = 0; i < 12; i++) { float fi = float(i); float r = sqrt((fi + 0.5) / 12.0) * rad; float a = a0 + fi * 2.3999632;
-        s += step(c.z, pkDepth(texture2D(m, c.xy + vec2(cos(a), sin(a)) * r)) + 0.0008); }
-      return s / 12.0;
+      for (int i = 0; i < 6; i++) { float fi = float(i); float r = sqrt((fi + 0.5) / 6.0) * rad; float a = a0 + fi * 2.3999632;
+        s += step(c.z, pkDepth(texture2D(m, c.xy + vec2(cos(a), sin(a)) * r)) + 0.0006); }
+      return s / 6.0;
     }`;
-  function usePack(s, L) {
-    s.mats.forEach((m) => {
-      if (m.userData.pk) return; m.userData.pk = s.name; if (!s.gated) m.userData.pkFull = true;
-      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
-      const u = { pkAx: { value: s.ax }, pkAy: { value: s.ay }, pkBox: { value: s.box }, pkPlane: { value: new T.Vector4(s.n.x, s.n.y, s.n.z, s.d) },
-        pkV: { value: L.V }, pkSF: { value: L.SF }, pkGI: { value: L.GI }, pkW: { value: new T.Vector2(s.sf[0], s.gi[0]) },
-        pkOn: s.gated ? PK.on : { value: 1 }, pkDoor: bakeU.door, pkFridge: PK.fridge, pkKeyCol: bakeU.keyCol, pkMoonCol: bakeU.moonCol, pkKeyPos: bakeU.keyPos, pkMoonDir: bakeU.moonDir, pkSky: bakeU.sky,
-        pkDynK: PK.dynK, pkDynKM: PK.dynKM, pkDynM: PK.dynM, pkDynMM: PK.dynMM, pkDishPos: PK.dishPos, pkDishDir: PK.dishDir, pkDishCol: PK.dishCol, pkDishP: PK.dishP };
-      m.onBeforeCompile = (sh, r) => {
-        if (prev) prev.call(m, sh, r);
-        Object.assign(sh.uniforms, u);
-        sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nuniform vec3 pkAx; uniform vec3 pkAy; uniform vec4 pkBox; uniform vec4 pkPlane; varying vec2 vPkUv; varying vec3 vPkW; varying float vPkGate;')
-          .replace('#include <fog_vertex>', `#include <fog_vertex>
-            { vec4 pw = modelMatrix * vec4(transformed, 1.0); vPkW = pw.xyz; vPkUv = (vec2(dot(pw.xyz, pkAx), dot(pw.xyz, pkAy)) - pkBox.xy) / pkBox.zw;
-              vec3 wn = normalize(mat3(modelMatrix) * objectNormal);
-              vPkGate = (abs(dot(pw.xyz, pkPlane.xyz) - pkPlane.w) < 0.008 && dot(wn, pkPlane.xyz) > 0.999) ? 1.0 : 0.0; }`);
-        let lfb = diffusePoints(T.ShaderChunk.lights_fragment_begin);
-        if (s.gated) { const a = lfb.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'), b = lfb.indexOf('#if defined( RE_IndirectDiffuse )'); lfb = lfb.slice(0, a) + 'if (!pkHere) {\n' + lfb.slice(a, b) + '\n}\n' + lfb.slice(b); }
-        sh.fragmentShader = (s.gated ? '#define PK_GATED\n' : '') + sh.fragmentShader
-          .replace('#include <common>', '#include <common>\n' + PK_FRAG)
-          .replace('#include <lights_physical_pars_fragment>', s.gated ? '#include <lights_physical_pars_fragment>' : '#include <lights_physical_pars_fragment>\n#undef RE_Direct\n#undef RE_Direct_RectArea')
-          .replace('#include <lights_fragment_begin>', `bool pkHere = ${s.gated ? 'vPkGate > 0.999 && pkOn > 0.5' : 'true'};\n` + lfb)
-          .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-            vec3 pkE = vec3(0.0); float pkAO = 1.0;
-            if (pkHere) {
-              vec4 pv = texture2D(pkV, vPkUv); vec3 vis = pv.rgb * pv.rgb; pkAO = pv.a; // visibility is stored as its square root (finer steps in the dark)
-              vec3 pS = pkAtlas(pkSF, 0.0, 2.0, pkW.x), pF = pkAtlas(pkSF, 1.0, 2.0, pkW.x);
-              vec3 gk = pkAtlas(pkGI, 0.0, 3.0, pkW.y), gm = pkAtlas(pkGI, 1.0, 3.0, pkW.y), gf = pkAtlas(pkGI, 2.0, 3.0, pkW.y);
-              pkE = pS + (pF + gf) * pkFridge + gk * pkKeyCol + gm * pkMoonCol;
-              irradiance += pkSky;
-              directLight.visible = true;
-              directLight.direction = normalize((viewMatrix * vec4(pkKeyPos, 1.0)).xyz - geometry.position);
-              directLight.color = pkKeyCol * (PI * vis.r * pkDyn(pkDynK, pkDynKM, 0.0022));
-              RE_Direct_Physical(directLight, geometry, material, reflectedLight);
-              directLight.direction = normalize((viewMatrix * vec4(pkMoonDir, 0.0)).xyz);
-              directLight.color = pkMoonCol * (PI * mix(vis.g, vis.b, pkDoor) * pkDyn(pkDynM, pkDynMM, 0.0012));
-              RE_Direct_Physical(directLight, geometry, material, reflectedLight);
-              // the dish's two spots (recipe chapter), without shadows
-              for (int i = 0; i < 2; i++) {
-                if (pkDishCol[i].r + pkDishCol[i].g + pkDishCol[i].b <= 0.0) continue;
-                vec3 Lw = pkDishPos[i] - vPkW; float dl = length(Lw); Lw /= dl;
-                float sa = smoothstep(pkDishP[i].z, pkDishP[i].w, dot(Lw, pkDishDir[i])) * pow(saturate(1.0 - dl / pkDishP[i].x), pkDishP[i].y);
-                if (sa <= 0.0) continue;
-                directLight.direction = normalize((viewMatrix * vec4(Lw, 0.0)).xyz);
-                directLight.color = pkDishCol[i] * (PI * sa);
-                RE_Direct_Physical(directLight, geometry, material, reflectedLight);
-              }
-            }`)
-          .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-            if (pkHere) {
-              reflectedLight.indirectDiffuse *= pkAO;
-              reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometry.normal, geometry.viewDir)), pkAO, material.roughness);
-              reflectedLight.indirectDiffuse += pkE * material.diffuseColor;
-            }`)
-          // the baked occlusion travels in alpha to the screen-space occlusion pass, which then only adds what is missing
-          .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (pkHere) gl_FragColor.a = max(pkAO, 0.04);');
-      };
-      m.customProgramCacheKey = () => prevKey + '|pack-' + s.name;
-      m.needsUpdate = true;
+  const PK_VERT = `
+    varying vec3 vPkW, vPkN;
+    #ifdef PK_LM
+    attribute vec2 pkUv; attribute vec4 pkRect; varying vec2 vPkUv; varying vec4 vPkRect;
+    #else
+    attribute vec4 pkV, pkGk, pkGm, pkGf; varying vec4 vPkV; varying vec3 vPkGk, vPkGm, vPkGf;
+    #endif`;
+  // the static copy of a material: same look, light from the bake
+  const pkMats = new Map(), pkSync = [];
+  function pkMaterial(m, mode, front) {
+    const id = m.uuid + mode + (front ? 'f' : ''); if (pkMats.has(id)) return pkMats.get(id);
+    const c = m.clone(); c.userData = Object.assign({}, m.userData, { pk: mode });
+    if (front) c.side = T.FrontSide; // the geometry carries both sides as layers (doubleSided)
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
+    const u = { pkVT: PK.V, pkGT: PK.G, pkGiDir: PK.giDir, pkSz: PK.size, pkS: PK.scale, pkFridge: PK.fridge, pkDay: PK.day, pkKeyCol: bakeU.keyCol, pkMoonCol: bakeU.moonCol, pkKeyPos: bakeU.keyPos, pkMoonDir: PK.moonDir, pkSky: bakeU.sky,
+      pkRimDir: PK.rimDir, pkRimCol: PK.rimCol, pkFCol: PK.fCol, pkDynK: PK.dynK, pkDynKM: PK.dynKM, pkDynM: PK.dynM, pkDynMM: PK.dynMM, pkDishPos: PK.dishPos, pkDishDir: PK.dishDir, pkDishCol: PK.dishCol, pkDishP: PK.dishP };
+    c.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(c, sh, r);
+      Object.assign(sh.uniforms, u);
+      const def = mode === 'lm' ? '#define PK_LM\n' : '';
+      sh.vertexShader = def + sh.vertexShader
+        .replace('#include <common>', '#include <common>\n' + PK_VERT)
+        .replace('#include <fog_vertex>', `#include <fog_vertex>
+          vPkW = (modelMatrix * vec4(transformed, 1.0)).xyz; vPkN = normalize(mat3(modelMatrix) * objectNormal);
+          #ifdef PK_LM
+          vPkUv = pkUv; vPkRect = pkRect;
+          #else
+          vPkV = pkV; vPkGk = pkGk.rgb; vPkGm = pkGm.rgb; vPkGf = pkGf.rgb;
+          #endif`);
+      // the material's own direct-light function (a patch may extend RE_Direct_Physical), for the baked lights
+      const fns = [...sh.fragmentShader.matchAll(/#define RE_Direct\s+(RE_Direct_\w+)/g)], fn = fns.length ? fns[fns.length - 1][1] : 'RE_Direct_Physical';
+      sh.fragmentShader = def + '#define PK_DIRECT ' + fn + '\n' + sh.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + PK_FRAG)
+        // no light loop at all: every light that reaches a static surface is applied below. Undefined right before
+        // the loop, after any material patch (porcelain glow, leaf translucency) has put in its own RE_Direct
+        .replace('#include <lights_fragment_begin>', '#undef RE_Direct\n#undef RE_Direct_RectArea\n#include <lights_fragment_begin>')
+        .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+          #ifdef PK_LM
+          vec4 pv = texture2D(pkVT, pkUvIn(1.0)); vec2 gu = pkUvIn(2.0);
+          vec4 tk = texture2D(pkGT, vec2(gu.x, gu.y / 3.0)), tm = texture2D(pkGT, vec2(gu.x, (gu.y + 1.0) / 3.0)), tf = texture2D(pkGT, vec2(gu.x, (gu.y + 2.0) / 3.0));
+          vec3 gk = tk.rgb, gm = tm.rgb, gf = tf.rgb;
+          // directional indirect light: the bake stores the mean direction the bounce light comes from. Relative to
+          // the surface's own normal (where the bake measured it), a bumped normal facing that way gets more of it,
+          // one facing away less (as Unity's directional lightmaps). A direction of length 0 changes nothing
+          float pkGiF = 1.0;
+          if (pkGiDir > 0.5) {
+            // light arriving from below the surface cannot be: such texels (sampled from inside a closed body and
+            // filled from neighbours) fade back to plain light
+            vec3 pd = vec3(tk.a, tm.a, tf.a) * 2.0 - 1.0; float pdN = dot(normalize(vPkN), pd);
+            pkGiF = mix(1.0, max(dot(inverseTransformDirection(normal, viewMatrix), pd) + 0.5, 0.0) / (max(pdN, 0.0) + 0.5), smoothstep(0.05, 0.25, pdN));
+          }
+          #else
+          vec4 pv = vPkV; vec3 gk = vPkGk, gm = vPkGm, gf = vPkGf; float pkGiF = 1.0;
+          #endif
+          // stored as square roots (finer steps in the dark), scaled by the bake's maxima
+          float pkAO = pv.b;
+          vec3 pkE = (gk * gk * pkS.y * pkKeyCol + gm * gm * pkS.z * pkMoonCol + gf * gf * pkS.w * pkFridge) * pkGiF + pv.a * pv.a * pkS.x * pkFCol * pkFridge;
+          irradiance += pkSky;
+          directLight.visible = true;
+          // only where the bake says the light arrives (the lamp's cone, the moonlit patches): elsewhere neither the
+          // shadow lookups of the moving things nor the light itself are needed (below 1/2000 of full light)
+          float pkK = pv.r * pv.r, pkM = mix(pv.g * pv.g, 1.0, pkDay);
+          if (pkK > 0.0005 && pkKeyCol.r + pkKeyCol.g + pkKeyCol.b > 0.0) {
+            directLight.direction = normalize((viewMatrix * vec4(pkKeyPos, 1.0)).xyz - geometryPosition);
+            directLight.color = pkKeyCol * (PI * pkK * pkDyn(pkDynK, pkDynKM, 0.0022));
+            PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          }
+          if (pkM > 0.0005 && pkMoonCol.r + pkMoonCol.g + pkMoonCol.b > 0.0) {
+            directLight.direction = normalize((viewMatrix * vec4(pkMoonDir, 0.0)).xyz);
+            directLight.color = pkMoonCol * (PI * pkM * pkDyn(pkDynM, pkDynMM, 0.0012));
+            PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          }
+          directLight.direction = normalize((viewMatrix * vec4(pkRimDir, 0.0)).xyz);
+          directLight.color = pkRimCol;
+          PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          // the dish's two spots (recipe chapter), without shadows
+          for (int i = 0; i < 2; i++) {
+            if (pkDishCol[i].r + pkDishCol[i].g + pkDishCol[i].b <= 0.0) continue;
+            vec3 Lw = pkDishPos[i] - vPkW; float dl = length(Lw); Lw /= dl;
+            float sa = smoothstep(pkDishP[i].z, pkDishP[i].w, dot(Lw, pkDishDir[i])) * pow(saturate(1.0 - dl / pkDishP[i].x), pkDishP[i].y);
+            if (sa <= 0.0) continue;
+            directLight.direction = normalize((viewMatrix * vec4(Lw, 0.0)).xyz);
+            directLight.color = pkDishCol[i] * (PI * sa);
+            PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          }`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+          reflectedLight.indirectDiffuse *= pkAO;
+          reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), pkAO, material.roughness);
+          reflectedLight.indirectDiffuse += pkE * material.diffuseColor;`)
+        // the baked occlusion travels in alpha to the screen-space occlusion pass, which then only adds what is missing
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = max(pkAO, 0.04);');
+    };
+    c.customProgramCacheKey = () => prevKey + '|pk-' + mode;
+    // follow later changes made to the original (emissive panels, environment swaps ...), not the other way round
+    const keys = ['color', 'emissive', 'emissiveIntensity', 'opacity', 'envMap', 'envMapIntensity', 'roughness', 'metalness', 'map', 'visible'];
+    const seen = {}; const snap = () => keys.forEach((k) => { const v = m[k]; seen[k] = v && v.isColor ? v.getHex() : v; });
+    snap();
+    pkSync.push(() => {
+      for (const k of keys) {
+        const v = m[k], now = v && v.isColor ? v.getHex() : v; if (now === seen[k]) continue;
+        seen[k] = now; if (v && v.isColor) c[k].copy(v); else { if ((c[k] == null) !== (v == null)) c.needsUpdate = true; c[k] = v; }
+      }
     });
+    pkMats.set(id, c); return c;
   }
   // indirect light from the probe grid, for every other lit material
   function probePatch(m) {
-    if (!m.isMeshStandardMaterial || m.userData.pkFull || m.userData.probe) return; m.userData.probe = true;
+    if (!m.isMeshStandardMaterial || m.userData.pk || m.userData.probe) return; m.userData.probe = true;
     const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
     m.onBeforeCompile = (sh, r) => {
       if (prev) prev.call(m, sh, r);
@@ -2895,33 +3302,26 @@ window.FrugioWorld = function (ctx) {
             return max(vec3(dot(texture(pbTex, c), n4), dot(texture(pbTex, c + dx), n4), dot(texture(pbTex, c + 2.0 * dx), n4)), 0.0);
           }`)
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-          #ifdef PK_GATED
-          if (!pkHere)
-          #endif
           irradiance += PI * pbE(vPbW, inverseTransformDirection(normal, viewMatrix));`);
     };
     m.customProgramCacheKey = () => prevKey + '|probe';
     m.needsUpdate = true;
   }
-  // GPU helpers: RGBE bytes -> half float render target, any texture -> float pixels (offline bake only)
+  // GPU helper: RGBE bytes -> half float
   const fsq = new T.FullScreenQuad(null);
   const rgbeMat = new T.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c = floor(texture2D(t, vUv) * 255.0 + 0.5); gl_FragColor = vec4(c.a > 0.0 ? (c.rgb + 0.5) * exp2(c.a - 136.0) : vec3(0.0), 1.0); }' });
-  function decodeRGBE(e, cubeUV) {
-    const src = new T.DataTexture(e.data, e.w, e.h, T.RGBAFormat, T.UnsignedByteType); src.needsUpdate = true;
-    const rt = new T.WebGLRenderTarget(e.w, e.h, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-    if (cubeUV) rt.texture.mapping = T.CubeUVReflectionMapping;
-    rgbeMat.uniforms.t.value = src; fsq.material = rgbeMat; const prev = R.getRenderTarget(); R.setRenderTarget(rt); fsq.render(R); R.setRenderTarget(prev);
-    src.dispose(); return rt.texture;
-  }
-  const copyF = new T.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }' });
-  function readTex(tex, w, h) {
-    const rt = new T.WebGLRenderTarget(w, h, { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
-    const mf = tex.minFilter, gm = tex.generateMipmaps; copyF.uniforms.t.value = tex; fsq.material = copyF; R.setRenderTarget(rt); fsq.render(R);
-    const out = new Float32Array(w * h * 4); R.readRenderTargetPixels(rt, 0, 0, w, h, out); R.setRenderTarget(null); rt.dispose(); void mf; void gm; return out;
+  // a baked cube capture (6 RGBE faces stacked) -> half-float cube on the GPU -> prefiltered reflection map
+  function decodeEnv(e) {
+    const n = e.w, cube = new T.WebGLCubeRenderTarget(n, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    const prev = R.getRenderTarget(); fsq.material = rgbeMat;
+    for (let i = 0; i < 6; i++) {
+      const src = new T.DataTexture(e.data.subarray(i * n * n * 4, (i + 1) * n * n * 4), n, n, T.RGBAFormat, T.UnsignedByteType); src.needsUpdate = true;
+      rgbeMat.uniforms.t.value = src; R.setRenderTarget(cube, i); fsq.render(R); src.dispose();
+    }
+    R.setRenderTarget(prev);
+    const t = pm.fromCubemap(cube.texture).texture; t.userData.cube = cube.texture; return t; // the cube stays for the floor
   }
   // probes: K, M, F blocks (12 floats per probe: R, G, B rows of [dc, x, y, z]) combined with the current light colours
   const probe = { K: null, M: null, F: null, tex: null, sig: '' };
@@ -2937,51 +3337,87 @@ window.FrugioWorld = function (ctx) {
     }
     probe.tex.needsUpdate = true;
   }
-  // shadow maps of the moving things only (the static shadows are in the bake)
+  // shadow maps for the static surfaces: the moving things only (and by day, for the window, everything)
   const DYN = 7;
-  const dyn = { mat: new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), key: null, moon: null, door: [], doorOn: false };
+  const dyn = { key: null, moon: null, day: -1, mats: new Map() };
+  // depth material per original material, so cut-outs (leaves) cast the right shadow
+  const depthOf = (m) => {
+    let d = dyn.mats.get(m);
+    if (!d) { d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: m.side }); if (m.alphaTest > 0) { d.map = m.map; d.alphaMap = m.alphaMap; d.alphaTest = m.alphaTest; } dyn.mats.set(m, d); }
+    return d;
+  };
   function renderDyn() {
     const bg = scene.background, ac = R.autoClear, cc = R.getClearColor(new T.Color()), ca = R.getClearAlpha(), nu = R.shadowMap.needsUpdate;
-    scene.background = null; scene.overrideMaterial = dyn.mat; R.shadowMap.needsUpdate = false; R.autoClear = true; R.setClearColor(0xffffff, 1);
-    [[key, dyn.key, PK.dynKM], [moon, dyn.moon, PK.dynMM]].forEach(([l, rt, u]) => {
-      l.shadow.updateMatrices(l); const c = l.shadow.camera, lm = c.layers.mask; c.layers.set(DYN);
+    const swapped = [];
+    scene.traverse((o) => { if (o.isMesh && o.castShadow && o.material) { swapped.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(depthOf) : depthOf(o.material); } });
+    scene.background = null; R.shadowMap.needsUpdate = false; R.autoClear = true; R.setClearColor(0xffffff, 1);
+    [[key, dyn.key, PK.dynKM, false], [moon, dyn.moon, PK.dynMM, PK.day.value > 0.5]].forEach(([l, rt, u, all]) => {
+      l.shadow.updateMatrices(l); const c = l.shadow.camera, lm = c.layers.mask; if (all) c.layers.enableAll(); else c.layers.set(DYN);
       R.setRenderTarget(rt); R.render(scene, c); c.layers.mask = lm; u.value.copy(l.shadow.matrix);
     });
-    scene.background = bg; scene.overrideMaterial = null; R.shadowMap.needsUpdate = nu; R.autoClear = ac; R.setClearColor(cc, ca); R.setRenderTarget(null);
+    swapped.forEach(([o, m]) => { o.material = m; });
+    scene.background = bg; R.shadowMap.needsUpdate = nu; R.autoClear = ac; R.setClearColor(cc, ca); R.setRenderTarget(null);
   }
-  // per frame: dish spots, door in the moving-shadow set, the worktop and fronts by day, probe colours
-  const dishTmp = new V3();
-  function packFrame(dOpen) {
-    if (!packOn) return false;
+  // per frame: dish spots, light directions, day or night, probe colours, materials. 2 = shadow maps must be redrawn
+  const dishTmp = new V3(), pkVis = [];
+  function packFrame() {
+    if (!packOn) return 0;
     [dishKey, dishRim].forEach((l, i) => {
       if (!(l.intensity > 0) || !dish.visible) { PK.dishCol.value[i].setRGB(0, 0, 0); return; }
       PK.dishPos.value[i].setFromMatrixPosition(l.matrixWorld); dishTmp.setFromMatrixPosition(l.target.matrixWorld);
       PK.dishDir.value[i].copy(PK.dishPos.value[i]).sub(dishTmp).normalize(); PK.dishCol.value[i].copy(l.color).multiplyScalar(l.intensity);
       PK.dishP.value[i].set(l.distance, l.decay, Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra)));
     });
-    PK.on.value = daylight.k < 0.002 ? 1 : 0;
-    const doorOn = dOpen > 0.02;
-    if (doorOn !== dyn.doorOn) { dyn.doorOn = doorOn; dyn.door.forEach((o) => { if (doorOn) o.layers.enable(DYN); else o.layers.disable(DYN); }); }
+    PK.moonDir.value.copy(moon.position).sub(moon.target.position).normalize();
+    PK.rimDir.value.copy(rim.position).sub(rim.target.position).normalize(); PK.rimCol.value.copy(rim.color).multiplyScalar(rim.intensity * Math.PI);
+    pkSync.forEach((f) => f()); pkVis.forEach((f) => f());
     updateProbes();
-    return true;
+    const day = daylight.k > 0.002 ? 1 : 0; if (day === dyn.day) return 1;
+    dyn.day = day; PK.day.value = day; return 2;
   }
-  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
-  // L: { entries: { name: { w, h, d, type, data } }, meta } as read from img/bake/light.bin (or made by the offline bake)
+  // L: { entries: { name: { w, h, type, data } }, meta } as read from img/bake/light.txt (or made by the offline bake)
   function applyPack(L) {
     if (!R.capabilities.isWebGL2) return false;
-    const E = L.entries, get = (k) => { if (!E[k]) throw new Error('bake entry missing: ' + k); return E[k]; };
-    // check everything before changing anything: a broken pack leaves the scene as it was
-    const need = ['PK', 'PM', 'PF', ...packSurfaces.flatMap((s) => ['V:', 'SF:', 'GI:'].map((k) => k + s.name)), ...(BAKE ? [] : ['ENV:night', 'ENV:day', 'REFL:night', 'REFL:day'])];
-    need.forEach(get);
+    const E = L.entries, meta = L.meta, get = (k) => { if (!E[k]) throw new Error('bake entry missing: ' + k); return E[k]; };
+    // check and prepare everything before changing anything: a pack that does not fit leaves the scene as it was
+    const list = staticMeshes();
+    if (!meta || !meta.meshes || meta.meshes.length !== list.length) throw new Error('static meshes do not match the bake');
+    ['PK', 'PM', 'PF', 'LM:V', 'LM:G', ...(BAKE ? [] : ['ENV:night', 'ENV:day', 'REFL:night', 'REFL:day'])].forEach(get);
     const np = PROBE.dim[0] * PROBE.dim[1] * PROBE.dim[2] * 12;
     if (['PK', 'PM', 'PF'].some((k) => E[k].data.length !== np)) throw new Error('probe grid does not match');
-    packSurfaces.forEach((s) => { const v = E['V:' + s.name]; if (v.w !== s.res[0] || v.h !== s.res[1]) throw new Error('lightmap size does not match: ' + s.name); });
-    const tex = {};
-    packSurfaces.forEach((s) => {
-      const v = get('V:' + s.name), V = new T.DataTexture(v.data, v.w, v.h, T.RGBAFormat, T.UnsignedByteType);
-      V.generateMipmaps = true; V.minFilter = T.LinearMipmapLinearFilter; V.magFilter = T.LinearFilter; V.anisotropy = ANISO; V.needsUpdate = true;
-      tex[s.name] = { V, SF: decodeRGBE(get('SF:' + s.name)), GI: decodeRGBE(get('GI:' + s.name)) };
+    const attr = (src, remap) => {
+      const is = src.itemSize, a = new src.array.constructor(remap.length * is);
+      for (let k = 0; k < remap.length; k++) for (let c = 0; c < is; c++) a[k * is + c] = comp(src, remap[k], c);
+      return new T.BufferAttribute(a, is, src.normalized);
+    };
+    const plan = list.map((o, i) => {
+      const mm = meta.meshes[i], g = expandGeometry(o), n = g.attributes.position.count, tris = (g.index ? g.index.count : n) / 3;
+      if (mm.verts !== n || mm.tris !== tris) throw new Error('mesh ' + i + ' does not match the bake');
+      let ng;
+      if (mm.mode === 'lm') {
+        const remap = get(`M${i}:remap`).data, index = get(`M${i}:index`).data, uv = get(`M${i}:uv`).data, rect = get(`M${i}:rect`).data;
+        if (index.length !== tris * 3 || uv.length !== remap.length * 2) throw new Error('lightmap layout of mesh ' + i + ' does not match');
+        ng = new T.BufferGeometry();
+        Object.keys(g.attributes).forEach((k) => ng.setAttribute(k, attr(g.attributes[k], remap)));
+        ng.setIndex(new T.BufferAttribute(index, 1));
+        ng.setAttribute('pkUv', new T.BufferAttribute(uv, 2)); ng.setAttribute('pkRect', new T.BufferAttribute(rect, 4));
+        g.groups.forEach((gr) => ng.addGroup(gr.start, gr.count, gr.materialIndex));
+      } else {
+        const V = get(`M${i}:V`).data, G = get(`M${i}:G`).data;
+        if (V.length !== n * 4 || G.length !== n * 12) throw new Error('vertex light of mesh ' + i + ' does not match');
+        ng = g === o.geometry ? g.clone() : g;
+        ng.setAttribute('pkV', new T.BufferAttribute(V, 4, true));
+        ['pkGk', 'pkGm', 'pkGf'].forEach((k, j) => ng.setAttribute(k, new T.BufferAttribute(G.subarray(j * n * 4, (j + 1) * n * 4), 4, true)));
+      }
+      ng.computeBoundingSphere(); ng.computeBoundingBox();
+      return { o, ng, mode: mm.mode };
     });
+    // textures
+    const tex = (e) => { const t = new T.DataTexture(e.data, e.w, e.h, T.RGBAFormat, T.UnsignedByteType); t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
+    const vE = get('LM:V'); PK.V.value = tex(vE); PK.G.value = tex(get('LM:G')); PK.size.value.set(vE.w, vE.h);
+    PK.scale.value.set(meta.FS, meta.GS[0], meta.GS[1], meta.GS[2]); PK.giDir.value = meta.giDir ? 1 : 0;
+    // the fridge's light colour (the bake stores its brightness): mean colour of its lights, brightness 1
+    { const c = new T.Color(0, 0, 0); [area, inSpot, inFill, doorFill, spill].filter(Boolean).forEach((l) => c.add(l.color)); const y = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; PK.fCol.value.copy(c).multiplyScalar(1 / y); }
     // probes
     const [gx, gy, gz] = PROBE.dim;
     probe.K = get('PK').data; probe.M = get('PM').data; probe.F = get('PF').data;
@@ -2991,79 +3427,103 @@ window.FrugioWorld = function (ctx) {
     PK.pbTex.value = probe.tex; probe.sig = '';
     // reflections: chrome and phone (env), and the worktop on the levels without its real-time mirror
     if (E['ENV:night']) {
-      envTex.night = decodeRGBE(E['ENV:night'], true); envTex.day = decodeRGBE(E['ENV:day'], true); envTex.cur = null; envCaptured = true;
+      envTex.night = decodeEnv(E['ENV:night']); envTex.day = decodeEnv(E['ENV:day']); envTex.cur = null; envCaptured = true;
       setEnv(daylight.k > 0.5 ? envTex.day : envTex.night);
-      refl.setBaked(decodeRGBE(E['REFL:night'], true), decodeRGBE(E['REFL:day'], true));
+      refl.setBaked(decodeEnv(E['REFL:night']), decodeEnv(E['REFL:day']));
     }
     // lights that the bake replaces, painted stand-ins
     bounceLights.forEach((l) => { l.visible = false; scene.remove(l); });
+    shelfLed.visible = false; scene.remove(shelfLed);
     staticDecals.forEach((m) => { m.visible = false; });
-    // moving-shadow maps
+    // shadow maps of the moving things
     dyn.key = new T.WebGLRenderTarget(1024, 1024); dyn.moon = new T.WebGLRenderTarget(2048, 2048);
     PK.dynK.value = dyn.key.texture; PK.dynM.value = dyn.moon.texture;
-    const prodSet = new Set(PRODUCTS.map((p) => p.g));
-    dynamicRoots().forEach((r) => { if (r === pivot || r === rcG) return; r.traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && o.castShadow) o.layers.enable(DYN); }); });
-    const inProduct = (o) => { for (let q = o; q; q = q.parent) if (prodSet.has(q)) return true; return false; };
-    dyn.door = []; pivot.traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && o.castShadow && !inProduct(o)) dyn.door.push(o); }); dyn.doorOn = false;
+    dynamicRoots().forEach((r) => { if (r === rcG) return; r.traverse((o) => { if (o.isMesh && o.castShadow) o.layers.enable(DYN); }); });
+    // static meshes: new geometry and the baked copy of their material; instanced ones become one plain mesh
+    plan.forEach(({ o, ng, mode }) => {
+      const front = twoSided(o), mat = Array.isArray(o.material) ? o.material.map((m) => pkMaterial(m, mode, front)) : pkMaterial(o.material, mode, front);
+      if (o.isInstancedMesh) {
+        const m = new T.Mesh(ng, mat), parent = o.parent;
+        Object.assign(m, { castShadow: o.castShadow, receiveShadow: false, renderOrder: o.renderOrder, name: o.name });
+        m.layers.mask = o.layers.mask; parent.remove(o); scene.add(m);
+        // follows the original's visibility (chapters show and hide things by the original object)
+        pkVis.push(() => { let v = o.visible; for (let q = parent; q && v; q = q.parent) v = q.visible; m.visible = v; });
+      } else { o.geometry = ng; o.material = mat; o.receiveShadow = false; }
+    });
     // light in the shaders
-    bakeU.keyPos.value.copy(key.position); bakeU.moonDir.value.copy(moonDir);
+    bakeU.keyPos.value.copy(key.position);
     bakeInfo = bakeInfo || { pack: true }; daylight.applied = -1; applyDaylight(daylight.k);
-    packSurfaces.forEach((s) => usePack(s, tex[s.name]));
-    packOn = true;
+    packOn = true; dyn.day = -1;
     markAllShadows(); shadowDirty = true;
     return true;
   }
 
+  if (SNAP) window.__frugio = { T, scene, R, cam }; // for scripts/showcase-thumbs.cjs
   // ---- the offline bake itself (?bake=1): everything above at full quality, then handed to the bake script
   async function offlineBake(onStep, nextFrame) {
-    const q = (k, d) => +((new RegExp('[?&]' + k + '=([\\d.]+)').exec(location.search) || [])[1] || d);
+    window.__frugio = { T, scene, R, dynamicRoots, fx, pivot, interior, chromeMeshes, gobo, staticMeshes }; // for the bake script and its inspection
+    const q = (k, d) => +((new RegExp('[?&]' + k + '=([\\d.e-]+)').exec(location.search) || [])[1] || d);
     const log = (t) => { onStep(t); console.log('[bake] ' + t); };
     await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'bake.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-    applyDaylight(0); daylight.baking = true; daylight.applied = -1;
-    const hide = dynamicRoots().filter((o) => o !== pivot);
-    pivot.rotation.y = 0; pivot.updateMatrix(); pivot.updateMatrixWorld(true);
+    applyDaylight(0); daylight.baking = true;
     const t0 = performance.now();
-    // 1) direct light: lamp and moon jittered over their area, hundreds of shadow renders per light
-    const info = await bakeLighting(nextFrame, 1e9, { surfaces: packSurfaces, maxN: q('n', 1024), maxDoor: q('nd', 512), mapSize: q('map', 4096), hide, offline: true,
-      onProgress: (n, m) => { if (n % 32 === 0 || n === m) log(`Direktes Licht ${n} / ${m}`); } });
-    log(`direct light: ${info.samples} + ${info.door} samples in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
-    const direct = {};
-    packSurfaces.forEach((s) => {
-      const [w, h] = s.res;
-      direct[s.name] = { A: readTex(s.A.texture, w, h), B: readTex(s.B.texture, w, h), C: readTex(s.C.texture, w / 2, h / 2), nK: info.samples, nD: info.door };
-      ['A', 'B', 'C'].forEach((k) => { s[k].dispose(); s[k] = null; });
-    });
+    pivot.rotation.y = 0; pivot.updateMatrix(); scene.updateMatrixWorld(true);
+    const items = staticMeshes().map(meshItem);
+    // the door, open (it is in the fridge's light; for lamp and window it is a moving shadow caster instead)
+    pivot.rotation.y = -1.92; pivot.updateMatrix(); scene.updateMatrixWorld(true);
+    const doorItems = doorMeshes().map(meshItem);
+    const lightAt = (l, i) => {
+      const c = [l.color.r * i, l.color.g * i, l.color.b * i];
+      if (l.isRectAreaLight) {
+        const p = new V3().setFromMatrixPosition(l.matrixWorld), qq = new T.Quaternion(); l.getWorldQuaternion(qq);
+        return { type: 'rect', p: p.toArray(), n: new V3(0, 0, -1).applyQuaternion(qq).toArray(), hw: new V3(l.width / 2, 0, 0).applyQuaternion(qq).toArray(), hh: new V3(0, l.height / 2, 0).applyQuaternion(qq).toArray(), area: l.width * l.height, c };
+      }
+      const cp = c, p = new V3().setFromMatrixPosition(l.matrixWorld); // screen units, see bake.js (three's PI in the colour cancels against its 1/PI Lambert)
+      if (l.isSpotLight) { l.target.updateMatrixWorld(true); const d = new V3().setFromMatrixPosition(l.target.matrixWorld).sub(p).normalize(); return { type: 'spot', p: p.toArray(), d: d.toArray(), cone: Math.cos(l.angle), pen: Math.cos(l.angle * (1 - l.penumbra)), dist: l.distance, decay: l.decay, c: cp, r: 0 }; }
+      return { type: 'point', p: p.toArray(), dist: l.distance, decay: l.decay, c: cp, r: 0 };
+    };
+    const fridgeLights = [[area, FRIDGE_I.area], [inSpot, FRIDGE_I.spot], [inFill, FRIDGE_I.fill], [doorFill, FRIDGE_I.door], [spill, FRIDGE_I.spill]].filter(([l]) => l).map(([l, i]) => lightAt(l, i));
+    pivot.rotation.y = 0; pivot.updateMatrix(); scene.updateMatrixWorld(true);
+    const keyL = Object.assign(lightAt(key, 1), { r: 0.085 });
+    const goboItem = gobo && gobo.isMesh ? meshItem(gobo) : null;
+    // the window light's shadow map covers only a box around the window; beyond it three.js lights everything (the
+    // moonlit band high on the back wall comes from there), so the bake treats points outside it the same way
+    moon.updateMatrixWorld(true); moon.target.updateMatrixWorld(true); moon.shadow.updateMatrices(moon);
+    const mc = moon.shadow.camera, moonBox = { m: mc.matrixWorldInverse.elements.slice(), l: mc.left, r: mc.right, b: mc.bottom, t: mc.top, f: mc.far };
+    const tracer = window.FrugioBakeTracer({ T, log, nextFrame, PROBE, room: ROOM, items, door: doorItems, gobo: goboItem,
+      lights: { key: keyL, moonDir: moonDir.toArray(), moonR: Math.tan(0.03), moonBox, fridge: fridgeLights },
+      rays: { k: q('k', 128), m: q('m', 64), f: q('f', 32), ao: q('ao', 256), aoRange: q('aor', 0.5), gi: q('gi', 512), gif: q('gif', 256), gi2: q('gi2', 128), probe: q('pr', 2048), density: q('dens', 150), lmMin: q('lm', 5e-4) } });
+    const L = await tracer.run();
     daylight.baking = false;
-    // 2) indirect light, occlusion and probes: path traced on the CPU (bake.js)
-    const tracer = window.FrugioBakeTracer({ T, scene, R, log, nextFrame, pivot, gobo, fx, hide, interior, PROBE, surfaces: packSurfaces,
-      lights: { key, keyR: 0.085, moon, moonDir, moonR: Math.tan(0.03), rim, fridge: [[area, 7], [inSpot, 0.9], [inFill, 0.25], [doorFill, 0.5], [spill, 1.4]].filter(([l]) => l) },
-      rays: { gi: q('gi', 1024), gi2: q('gi2', 256), ao: q('ao', 512), probe: q('pr', 2048), aoRange: q('aor', 0.6) } });
-    const L = await tracer.run(direct);
-    // 3) the pack, applied exactly as a visitor's page applies it
+    // the pack, applied exactly as a visitor's page applies it
     applyPack(L);
-    // 4) reflections of the finished room: day and night for chrome and phone, and for the worktop on low
+    // reflections of the finished room: day and night for chrome and phone, and for the worktop on low
     log('Spiegelungen');
+    const hide = dynamicRoots().filter((o) => o !== pivot);
     hide.forEach((o) => { o.userData.bv = o.visible; o.visible = false; });
+    // the raw cube capture is stored (6 faces, RGBE) and prefiltered on the visitor's page: three.js' prefiltered
+    // format has changed between versions, the cube faces stay the same
     const capture = (pos) => {
-      const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+      const rt3 = new T.WebGLCubeRenderTarget(256, { type: T.FloatType });
       const cc3 = new T.CubeCamera(0.05, 30, rt3); cc3.position.copy(pos); scene.add(cc3);
       const hidden = chromeMeshes.concat(fx, [phone]); hidden.forEach((o) => { o.userData.cv = o.visible; o.visible = false; });
       markAllShadows(); scene.updateMatrixWorld(); KARIS.value = 0; cc3.update(R, scene); KARIS.value = 1;
       hidden.forEach((o) => { o.visible = o.userData.cv; }); scene.remove(cc3);
-      const t = pm.fromCubemap(rt3.texture).texture; rt3.dispose(); return t;
+      const n = 256, f = new Float32Array(n * n * 4 * 6);
+      for (let i = 0; i < 6; i++) R.readRenderTargetPixels(rt3, 0, 0, n, n, f.subarray(i * n * n * 4, (i + 1) * n * n * 4), i);
+      rt3.dispose(); return { w: n, h: n * 6, type: 'rgbe', cube: true, data: window.FrugioBakeTracer.rgbe(f) };
     };
-    const envPos = new V3(0.3, 1.25, 0.95), reflPos = new V3(1.6, 1.35, 0.6);
-    const rgbeOf = (t) => { const w = t.image.width, h = t.image.height; return { w, h, type: 'rgbe', data: window.FrugioBakeTracer.rgbe(readTex(t, w, h)) }; };
+    const envPos = BOX.bpCap.value.clone(), reflPos = new V3(1.6, 1.35, 0.6);
     for (const [k, dk] of [['night', 0], ['day', 1]]) {
-      applyDaylight(dk); packFrame(0); updateProbes();
-      L.entries['ENV:' + k] = rgbeOf(capture(envPos));
-      L.entries['REFL:' + k] = rgbeOf(capture(reflPos));
+      applyDaylight(dk); packFrame(); renderDyn(); updateProbes();
+      L.entries['ENV:' + k] = capture(envPos);
+      L.entries['REFL:' + k] = capture(reflPos);
     }
-    applyDaylight(0);
+    applyDaylight(0); packFrame(); renderDyn();
     hide.forEach((o) => { o.visible = o.userData.bv; });
-    envTex.night = decodeRGBE(L.entries['ENV:night'], true); envTex.day = decodeRGBE(L.entries['ENV:day'], true); envTex.cur = null; setEnv(envTex.night);
-    refl.setBaked(decodeRGBE(L.entries['REFL:night'], true), decodeRGBE(L.entries['REFL:day'], true));
-    // 5) hand over: light pack and texture cache
+    envTex.night = decodeEnv(L.entries['ENV:night']); envTex.day = decodeEnv(L.entries['ENV:day']); envTex.cur = null; setEnv(envTex.night);
+    refl.setBaked(decodeEnv(L.entries['REFL:night']), decodeEnv(L.entries['REFL:day']));
+    // hand over: light pack and texture cache
     L.meta.seconds = Math.round((performance.now() - t0) / 1000);
     window.__bakeOut = { hash: SCENE_HASH, light: L, tex: texLog };
     log(`fertig nach ${L.meta.seconds} s`);
@@ -3194,12 +3654,12 @@ window.FrugioWorld = function (ctx) {
     // glow belongs to the night (by day the room is crisp), and the scan close-up sits right in the lamp's pool on the
     // white marble: less bloom and exposure there, or it greys out. Less exposure for the code too: the glow of the lit
     // towel would grey out the beans
-    bloom.strength = 0.5 * (1 - 0.8 * daylight.k) * (1 - 0.8 * C.cam);
+    bloom.strength = 0.5 * (1 - 0.8 * daylight.k) * (1 - 0.8 * C.cam) * (1 - 0.45 * ease(clamp(C.door, 0, 1))); // the lit liner would bloom into a haze
     grade.uniforms.uExp.value = (1 - 0.22 * C.qr) * (1 - 0.15 * daylight.k) - 0.3 * C.cam;
     // haze shows in a dark room, hardly by day; none over the code, and none over receipt and phone in the scan close-up
     lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr) * daylight.lamp * (1 - 0.85 * C.cam);
     winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr) * (1 - 0.6 * daylight.k);
-    aogi.enabled = aoTier && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
+    aogi.enabled = aoTier && (!packOn || TIERS[Q.name].aoPack) && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
     grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
     cam.lookAt(C.tgt);
@@ -3215,13 +3675,13 @@ window.FrugioWorld = function (ctx) {
     C.door = damp(C.door, v.door, 2.4, dt);
     const dOpen = ease(clamp(C.door, 0, 1));
     pivot.rotation.y = -dOpen * 1.92; bakeU.door.value = dOpen; PK.fridge.value = dOpen * (1 - 0.5 * daylight.k);
-    if (area) area.intensity = dOpen * 7;
+    if (area) area.intensity = dOpen * FRIDGE_I.area;
     floorBounce.intensity = dOpen * floorBounce.userData.full;
     // the fridge's own area light only exists while the door is open (both light setups are compiled on load)
     if (area) { const on = dOpen > 0.001 && TIERS[Q.name].bounce && dbg.area; if (area.visible !== on) area.visible = on; }
     const fridgeDay = 1 - 0.5 * daylight.k; // next to daylight the fridge lamp looks weak
-    inSpot.intensity = dOpen * 0.9 * fridgeDay; inFill.intensity = dOpen * 0.25 * fridgeDay; doorFill.intensity = dOpen * 0.5 * fridgeDay; spill.intensity = dOpen * 1.4 * fridgeDay;
-    liner.emissiveIntensity = dOpen * 0.03; backLiner.emissiveIntensity = liner.emissiveIntensity;
+    inSpot.intensity = dOpen * FRIDGE_I.spot * fridgeDay; inFill.intensity = dOpen * FRIDGE_I.fill * fridgeDay; doorFill.intensity = dOpen * FRIDGE_I.door * fridgeDay; spill.intensity = dOpen * FRIDGE_I.spill * fridgeDay;
+    liner.emissiveIntensity = dOpen * 0.012; backLiner.emissiveIntensity = liner.emissiveIntensity;
     const wantHide = v.door === 0 && dOpen < 0.002 && C.fly < 0.001;
     if (wantHide !== interiorHidden) setInterior(wantHide);
     lightBar.material.color.setScalar(0.3 + dOpen * 3.2);
@@ -3356,7 +3816,7 @@ window.FrugioWorld = function (ctx) {
       if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
       if (dish.visible) dishKey.shadow.needsUpdate = true;
       R.shadowMap.needsUpdate = shadowLights.some((l) => l.shadow.needsUpdate);
-      if (packFrame(dOpen) && (R.shadowMap.needsUpdate || doorMoving || frameNo < 3)) renderDyn(); // moving things' shadows on the baked surfaces
+      { const pf = packFrame(); if (pf === 2 || (pf && (R.shadowMap.needsUpdate || doorMoving || frameNo < 3))) renderDyn(); } // moving things' shadows on the baked surfaces
       if (accumulating) accumulate(); else { composer.renderToScreen = true; composer.render(dt); }
     }
     updateTags(v, tDay);
@@ -3420,9 +3880,11 @@ window.FrugioWorld = function (ctx) {
   // ---- quality levels: chosen per device on the loading screen (timed frames), stepped down at runtime if needed,
   // or forced with ?q=high|medium|low. The image gets simpler, never broken.
   const TIERS = {
-    high: { label: 'hoch', pr: 1.75, px: 3.7e6, msaa: 4, ao: 12, aoScale: 0.5, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
-    medium: { label: 'mittel', pr: 1.25, px: 2.4e6, msaa: 2, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
-    low: { label: 'niedrig', pr: 1, px: 1.6e6, msaa: 2, ao: 0, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
+    // smaa: on top of MSAA only where MSAA is weak (2x) or off; aoPack: screen-space occlusion also when the light
+    // comes from img/bake/ (which holds occlusion and indirect light of everything static)
+    high: { label: 'hoch', pr: 1.75, px: 3.7e6, msaa: 4, smaa: false, aoPack: true, ao: 12, aoScale: 0.5, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
+    medium: { label: 'mittel', pr: 1.25, px: 2.4e6, msaa: 2, smaa: true, aoPack: false, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
+    low: { label: 'niedrig', pr: 1, px: 1.6e6, msaa: 0, smaa: true, aoPack: false, ao: 0, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
   };
   const qParam = (/[?&]q=(high|medium|low)/.exec(location.search) || [])[1];
   const Q = { name: 'high', auto: !qParam, source: qParam ? 'URL' : 'auto' };
@@ -3438,6 +3900,7 @@ window.FrugioWorld = function (ctx) {
     PR = tierPR(); prReduced = false;
     { const s = R.capabilities.isWebGL2 ? t.msaa : 0; if (sceneRT.samples !== s) { sceneRT.samples = s; sceneRT.dispose(); } }
     aoTier = t.ao > 0; aogi.enabled = aoTier; if (t.ao) aogi.setQuality(t.ao, t.aoScale);
+    if (smaa) smaa.enabled = t.smaa && dbg.smaa;
     bloomScale = t.bloom;
     C.noDof = !t.dof;
     refl.setQuality(t.refl);
@@ -3492,7 +3955,7 @@ window.FrugioWorld = function (ctx) {
       `Qualität: ${TIERS[Q.name].label} (${Q.auto ? 'automatisch' : Q.source})   1 hoch · 2 mittel · 3 niedrig · 0 auto`,
       `Auflösung ${PR.toFixed(2)}× = ${W2}×${H2}   MSAA ${TIERS[Q.name].msaa ? TIERS[Q.name].msaa + '×' : 'aus'}`,
       `Draw Calls ${prof.info.calls}   Dreiecke ${(prof.info.tris / 1e6).toFixed(2)} M`,
-      bakeInfo ? `Licht vorberechnet: ${bakeInfo.samples} + ${bakeInfo.door} Schattenproben in ${Math.round(bakeInfo.ms)} ms` : 'Licht: in Echtzeit (nicht vorberechnet)',
+      bakeInfo && bakeInfo.pack ? 'Licht vorberechnet: aus Datei (img/bake/)' : bakeInfo ? `Licht vorberechnet: ${bakeInfo.samples} + ${bakeInfo.door} Schattenproben in ${Math.round(bakeInfo.ms)} ms` : 'Licht: in Echtzeit (nicht vorberechnet)',
       `Schalter: A Verdeckung ${dbg.ao ? 'an' : 'aus'} · D Unschärfe ${dbg.dof ? 'an' : 'aus'} · B Bloom ${dbg.bloom ? 'an' : 'aus'} · M MSAA ${dbg.msaa ? 'an' : 'aus'} · R Spiegelung ${dbg.refl ? 'an' : 'aus'} · S SMAA ${dbg.smaa ? 'an' : 'aus'} · L Flächenlichter ${dbg.area ? 'an' : 'aus'}`,
       `GPU-Zeit pro Schritt (ms)${prof.ext ? '' : ', gemessen per Rücklesen (bremst die Bildrate selbst etwas)'}:`,
       ...rows,
@@ -3512,7 +3975,7 @@ window.FrugioWorld = function (ctx) {
     else if (prof.on && /^[admrsbl]$/i.test(e.key)) {
       const k = { a: 'ao', d: 'dof', b: 'bloom', m: 'msaa', r: 'refl', s: 'smaa', l: 'area' }[e.key.toLowerCase()]; dbg[k] = !dbg[k]; Q.auto = false;
       if (k === 'msaa') { const sm = dbg.msaa && R.capabilities.isWebGL2 ? TIERS[Q.name].msaa : 0; sceneRT.samples = sm; sceneRT.dispose(); }
-      if (k === 'smaa' && smaa) smaa.enabled = dbg.smaa;
+      if (k === 'smaa' && smaa) smaa.enabled = dbg.smaa && TIERS[Q.name].smaa;
       if (k === 'area') { const on = dbg.area && TIERS[Q.name].bounce; bounceLights.forEach((l) => { l.visible = on; }); } // bounce fills; the fridge's area light follows in the frame loop
     }
   });
@@ -3563,10 +4026,14 @@ window.FrugioWorld = function (ctx) {
     };
     await compileAll();
     onStep('Texturen werden hochgeladen …'); await nextFrame();
-    const seen = new Set();
-    scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); R.initTexture(v); } } }); });
-    onStep('Licht und Spiegelungen werden berechnet …'); await nextFrame();
-    captureEnv();
+    // a few textures per frame (about 12 ms of uploads), so the loading animation keeps moving
+    const seen = new Set(), texs = [];
+    scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); texs.push(v); } } }); });
+    let tu = performance.now();
+    for (const t2 of texs) { R.initTexture(t2); if (performance.now() - tu > 12) { await nextFrame(); tu = performance.now(); } }
+    // the baked files bring both reflection captures; only without them are they rendered here
+    if (!envCaptured) { onStep('Licht und Spiegelungen werden berechnet …'); await nextFrame(); captureEnv(); }
+    onStep('Erstes Bild wird gerechnet …'); await nextFrame();
     // one full offscreen frame from a viewpoint that sees fridge contents, dish and phone: exercises shadows,
     // refraction, reflection, occlusion, depth of field, bloom, grading and anti-aliasing passes
     const camSaved = [cam.position.clone(), cam.quaternion.clone()];
@@ -3614,8 +4081,9 @@ window.FrugioWorld.sceneHash = (ctx) => {
   for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
 };
-// Loads img/bake/ before the scene is built: the texture cache (PNG images, decoded off the main thread) and the
-// light pack (gzip of raw arrays: lightmaps, probes, reflections). Resolves to null when anything is missing,
+// Loads img/bake/ before the scene is built: the texture cache (tex/*.png, decoded off the main thread) and the
+// light pack (light.txt: base64 of the gzip of raw arrays: lightmaps, probes, reflections; text and PNG only, so any
+// static host and a claude.ai artifact serve it). Resolves to null when anything is missing,
 // stale, too slow or unsupported; the page then works exactly as without a bake.
 window.FrugioWorld.preload = (ctx, base = 'img/bake/') => {
   if (/[?&](bake=1|nobake)/.test(location.search) || typeof DecompressionStream !== 'function' || typeof createImageBitmap !== 'function') return Promise.resolve(null);
@@ -3623,22 +4091,38 @@ window.FrugioWorld.preload = (ctx, base = 'img/bake/') => {
     const man = await (await fetch(base + 'manifest.json', { cache: 'no-cache' })).json();
     const hash = window.FrugioWorld.sceneHash(ctx);
     if (man.hash !== hash) { console.info(`img/bake/ was made for another version of the scene (${man.hash}, this one is ${hash}): computing on this device`); return null; }
-    const get = async (f) => { const r = await fetch(base + f + '?' + man.hash); if (!r.ok) throw new Error(f + ': ' + r.status); return r.arrayBuffer(); };
-    const [texBuf, lightBuf] = await Promise.all([get(man.tex.file), get(man.light.file)]);
-    const bmp = (o) => createImageBitmap(new Blob([new Uint8Array(texBuf, o[0], o[1])], { type: 'image/png' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const get = async (f) => { const r = await fetch(base + f + '?' + man.hash); if (!r.ok) throw new Error(f + ': ' + r.status); return r; };
+    const bmp = async (f) => createImageBitmap(await (await get(f)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    // the light file is fetched, base64-decoded, unzipped and unfiltered in a worker: about 30 MB of byte work
+    // that would otherwise freeze the loading screen for a second or more
+    const lightUrl = new URL(base + man.light.file + '?' + man.hash, location.href).href;
+    const unpack = `onmessage = async (ev) => {
+      const { url, list } = ev.data;
+      try {
+        const r = await fetch(url); if (!r.ok) throw new Error('light: ' + r.status);
+        const txt = (await r.text()).trim();
+        const gz = Uint8Array.fromBase64 ? Uint8Array.fromBase64(txt) : new Uint8Array(await (await fetch('data:application/octet-stream;base64,' + txt)).arrayBuffer());
+        const raw = new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+        const out = list.map((e) => { const d = raw.slice(e.off, e.off + e.len); if (e.filter === 'sub') for (let i = 4; i < d.length; i++) d[i] += d[i - 4]; return d.buffer; }); // undo the byte delta (wraps like PNG's Sub filter)
+        postMessage({ out }, out);
+      } catch (e) { postMessage({ err: String(e && e.message) }); }
+    };`;
+    const lightBufs = new Promise((res, rej) => {
+      const wu = URL.createObjectURL(new Blob([unpack], { type: 'text/javascript' })), w = new Worker(wu);
+      w.onmessage = (ev) => { w.terminate(); URL.revokeObjectURL(wu); if (ev.data.err) rej(new Error(ev.data.err)); else res(ev.data.out); };
+      w.onerror = (e) => { w.terminate(); URL.revokeObjectURL(wu); rej(new Error(e.message || 'light worker failed')); };
+      w.postMessage({ url: lightUrl, list: man.light.entries.map((e) => ({ off: e.off, len: e.len, filter: e.filter })) });
+    });
     const tex = { s: [], n: [] };
     await Promise.all(man.tex.entries.map(async (e) => {
       const t = { w: e.w, h: e.h };
       if (e.k === 's') { if (e.col && e.rough) { [t.col, t.rough] = await Promise.all([bmp(e.col), bmp(e.rough)]); } tex.s[e.i] = t; } else { t.img = await bmp(e.img); tex.n[e.i] = t; }
     }));
-    const raw = new Uint8Array(await new Response(new Blob([lightBuf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-    const entries = {};
-    for (const e of man.light.entries) {
-      let data = raw.slice(e.off, e.off + e.len);
-      if (e.filter === 'sub') for (let i = 4; i < data.length; i++) data[i] += data[i - 4]; // undo the byte delta (wraps like PNG's Sub filter)
-      if (e.type === 'f32') data = new Float32Array(data.buffer);
+    const bufs = await lightBufs, entries = {};
+    man.light.entries.forEach((e, k) => {
+      const buf = bufs[k], data = e.type === 'f32' ? new Float32Array(buf) : e.type === 'u32' ? new Uint32Array(buf) : new Uint8Array(buf);
       entries[e.name] = { w: e.w, h: e.h, type: e.type, data };
-    }
+    });
     return { tex, light: { entries, meta: man.light.meta } };
   };
   return Promise.race([load(), new Promise((r) => setTimeout(() => r(null), 30000))])
