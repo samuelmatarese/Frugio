@@ -2545,7 +2545,9 @@ window.FrugioWorld = function (ctx) {
     bokeh._fsQuad.render(r);
   };
   composer.addPass(bokeh);
-  const bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.5, 0.6, 1.1);
+  // threshold 1.6: only emitters bloom (lamp, fridge light, screens); the lit marble under the lamp stays below it,
+  // which at 1.1 laid a milky veil over the worktop close-ups
+  const bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.5, 0.6, 1.6);
   let bloomScale = 1; const bloomSetSize = bloom.setSize.bind(bloom);
   bloom.setSize = (w2, h2) => bloomSetSize(Math.max(2, Math.round(w2 * bloomScale)), Math.max(2, Math.round(h2 * bloomScale)));
   composer.addPass(bloom);
