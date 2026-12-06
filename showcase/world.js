@@ -19,12 +19,6 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ renderer
   const canvas = $('#gl');
   const R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
-  // Glass with real refraction makes three.js render every opaque object a second time each frame (its transmission
-  // pass), at full canvas size, plus a mip chain. The refracted image behind thin glass is soft anyway: run that pass at
-  // half resolution on medium and low (a quarter of the pixels; full resolution on high). three sizes it from getDrawingBufferSize, which
-  // nothing else uses.
-  let halfTransmission = false;
-  { const gdbs = R.getDrawingBufferSize.bind(R); R.getDrawingBufferSize = (target) => { const v = gdbs(target); if (halfTransmission) v.set(Math.max(1, Math.floor(v.x / 2)), Math.max(1, Math.floor(v.y / 2))); return v; }; }
   let PR = Math.max(0.75, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.7e6 / Math.max(1, innerWidth * innerHeight)))); // pixel budget of the high level (see tierPR)
   R.setPixelRatio(PR);
   R.outputColorSpace = T.LinearSRGBColorSpace; // the grading pass does the tone curve + sRGB
@@ -2460,12 +2454,71 @@ window.FrugioWorld = function (ctx) {
   const KARIS = { value: 1 };
   const rt = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType });
   const composer = new T.EffectComposer(R, rt);
+  // Glass. three.js refracts by drawing every opaque object a second time each frame into a target of its own (plus
+  // a mip chain): about 40 % of a frame with the fridge open, and the same pass runs for two small jars at the back.
+  // That second drawing is the room this pass is about to draw anyway, so it is reused: (1) the room without glass
+  // and without transparent things, (2) its image copied into a mip-mapped texture, (3) the glass, refracting that
+  // texture, then the transparent things (mist, light beams), as three orders them. The resolve after
+  // (1) discards the multisampled colour (depth stays), so (3) starts with a quad that writes it back. three's own
+  // glass pass still runs in (3), with nothing to draw but that quad, at 1/32 size.
+  const GLASS_L = 6;
+  const opaque = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, depthBuffer: false });
+  const GLASS_SRC = { pkOpaque: { value: opaque.texture }, pkOpaqueSize: { value: new T.Vector2(1, 1) }, pkOpaqueOn: { value: 0 } };
+  const fsVert = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
+  const copyQ = new T.FullScreenQuad(new T.ShaderMaterial({ uniforms: { t: { value: sceneRT.texture } }, depthTest: false, depthWrite: false, vertexShader: fsVert,
+    fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor=texture2D(t,vUv); }' }));
+  const restore = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { t: { value: opaque.texture } }, depthTest: false, depthWrite: false, vertexShader: fsVert,
+    fragmentShader: 'uniform sampler2D t; void main(){ gl_FragColor=texelFetch(t,ivec2(gl_FragCoord.xy),0); }' }));
+  restore.frustumCulled = false; restore.renderOrder = -1e6; restore.layers.set(GLASS_L); scene.add(restore);
+  restore.material.userData.karis = true; // it writes back colour that is compressed already (see karisPatch)
+  let drawables = null, shadowCams = null;
+  const glassFr = new T.Frustum(), glassPM = new T.Matrix4();
+  const hasGlass = (o) => [].concat(o.material).some((m) => m && m.transmission > 0);
+  const isLate = (o) => [].concat(o.material).some((m) => m && (m.transmission > 0 || m.transparent));
+  const shown = (o) => { if (!o.visible) return false; for (let q = o.parent; q; q = q.parent) if (!q.visible) return false; return true; };
+  // what (3) draws: glass that three would draw this frame (refracting, shown, in view) decides whether the split
+  // is needed at all; then every shown glass and transparent thing the camera sees goes into (3)
+  function lateThisFrame() {
+    if (!drawables) {
+      drawables = []; shadowCams = []; scene.traverse((o) => {
+        if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o !== restore && o.layers.isEnabled(0)) { drawables.push(o); o.layers.enable(GLASS_L); }
+        if (o.isLight) o.layers.enable(GLASS_L); // three only lights with the lights the camera's layers see
+        if (o.isLight && o.shadow) shadowCams.push(o.shadow.camera);
+      });
+    }
+    glassFr.setFromProjectionMatrix(glassPM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    if (!drawables.some((o) => o.isMesh && hasGlass(o) && shown(o) && (!o.frustumCulled || glassFr.intersectsObject(o)))) return null;
+    return drawables.filter((o) => o.visible && isLate(o));
+  }
   const scenePass = (() => {
     const p = new T.Pass(); p.needsSwap = true;
     const q = new T.FullScreenQuad(new T.ShaderMaterial({ uniforms: { t: { value: sceneRT.texture } }, depthTest: false, depthWrite: false,
-      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      vertexShader: fsVert,
       fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c=texture2D(t,vUv); float m=max(max(c.r,c.g),c.b); if(m>0.995) c.rgb*=0.995/m; c.rgb/=1.0-min(m,0.995); gl_FragColor=c; }' }));
-    p.render = (r, writeBuffer) => { r.setRenderTarget(sceneRT); halfTransmission = Q.name !== 'high'; r.render(scene, cam); halfTransmission = false; r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r); };
+    p.render = (r, writeBuffer) => {
+      r.setRenderTarget(sceneRT);
+      cam.updateMatrixWorld(); const late = lateThisFrame();
+      if (!late) r.render(scene, cam);
+      else {
+        // (3) sees only its layer: everything else is kept out of it for that render
+        const early = drawables.filter((o) => o.visible && !isLate(o));
+        // the late things leave the camera's layer, not the scene: a shadow map redrawn in this render must still see
+        // them (without the glass shelves, cups on them throw shadows through the glass). Shadows test their own
+        // camera's layers when those name more than layer 0
+        const sm = shadowCams.map((c) => c.layers.mask);
+        shadowCams.forEach((c) => { c.layers.mask = 1 | (1 << GLASS_L); }); late.forEach((o) => { o.layers.disable(0); });
+        r.render(scene, cam);
+        late.forEach((o) => { o.layers.enable(0); }); shadowCams.forEach((c, i) => { c.layers.mask = sm[i]; });
+        if (opaque.width !== sceneRT.width || opaque.height !== sceneRT.height) { opaque.setSize(sceneRT.width, sceneRT.height); GLASS_SRC.pkOpaqueSize.value.set(sceneRT.width, sceneRT.height); }
+        r.setRenderTarget(opaque); copyQ.render(r); // its mips are made when the render ends
+        const bg = scene.background, ac = r.autoClear, lm = cam.layers.mask, ts = r.transmissionResolutionScale;
+        scene.background = null; r.autoClear = false; cam.layers.set(GLASS_L); r.transmissionResolutionScale = 1 / 32; GLASS_SRC.pkOpaqueOn.value = 1;
+        restore.visible = sceneRT.samples > 0; // without multisampling nothing was discarded
+        early.forEach((o) => { o.visible = false; }); r.setRenderTarget(sceneRT); r.render(scene, cam); early.forEach((o) => { o.visible = true; });
+        scene.background = bg; r.autoClear = ac; cam.layers.mask = lm; r.transmissionResolutionScale = ts; GLASS_SRC.pkOpaqueOn.value = 0;
+      }
+      r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r);
+    };
     return p;
   })();
   composer.addPass(scenePass);
@@ -2477,7 +2530,10 @@ window.FrugioWorld = function (ctx) {
       sh.uniforms.uKaris = KARIS;
       let f = sh.fragmentShader;
       // refraction samples the opaque scene, which was written compressed too
-      if (f.includes('#include <transmission_pars_fragment>')) f = f.replace('#include <transmission_pars_fragment>', T.ShaderChunk.transmission_pars_fragment.replace('transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );', 'transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );\n transmittedLight.rgb /= max(1.0 - uKaris * max(max(transmittedLight.r, transmittedLight.g), transmittedLight.b), 1e-3);'));
+      if (f.includes('#include <transmission_pars_fragment>')) { Object.assign(sh.uniforms, GLASS_SRC); f = f.replace('#include <transmission_pars_fragment>', T.ShaderChunk.transmission_pars_fragment
+        .replace('uniform sampler2D transmissionSamplerMap;', 'uniform sampler2D transmissionSamplerMap;\n uniform sampler2D pkOpaque; uniform vec2 pkOpaqueSize; uniform float pkOpaqueOn;')
+        .replace('float lod = log2( transmissionSamplerSize.x ) * applyIorToRoughness( roughness, ior );', 'if (pkOpaqueOn > 0.5) return textureBicubic( pkOpaque, fragCoord.xy, log2( pkOpaqueSize.x ) * applyIorToRoughness( roughness, ior ) );\n float lod = log2( transmissionSamplerSize.x ) * applyIorToRoughness( roughness, ior );')
+        .replace('transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );', 'transmittedLight = getTransmissionSample( refractionCoords, roughness, ior );\n transmittedLight.rgb /= max(1.0 - uKaris * max(max(transmittedLight.r, transmittedLight.g), transmittedLight.b), 1e-3);')); }
       // point lights are soft fills here (bounce light, fridge fills): diffuse only, no specular glint (a real fill
       // comes from a large surface, so it never shows as a sharp dot in glossy tiles or chrome), and cheaper
       if (f.includes('#include <lights_fragment_begin>') && /STANDARD|PHYSICAL/.test(f)) {
