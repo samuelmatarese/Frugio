@@ -2774,7 +2774,7 @@ window.FrugioWorld = function (ctx) {
   const ROOM = { min: [-5.4, 0, -0.45], max: [5.4, 4.2, 4.6] }; // where the camera can see: lightmaps stop here
   const PK = {
     fridge: { value: 0 }, day: { value: 0 }, moonDir: { value: new V3() }, rimDir: { value: new V3() }, rimCol: { value: new T.Color() }, fCol: { value: new T.Color() },
-    V: { value: null }, G: { value: null }, size: { value: new T.Vector2(1, 1) }, scale: { value: new T.Vector4(1, 1, 1, 1) },
+    V: { value: null }, G: { value: null }, giDir: { value: 0 }, size: { value: new T.Vector2(1, 1) }, scale: { value: new T.Vector4(1, 1, 1, 1) },
     dynK: { value: null }, dynKM: { value: new T.Matrix4() }, dynM: { value: null }, dynMM: { value: new T.Matrix4() },
     dishPos: { value: [new V3(), new V3()] }, dishDir: { value: [new V3(), new V3()] }, dishCol: { value: [new T.Color(0, 0, 0), new T.Color(0, 0, 0)] }, dishP: { value: [new T.Vector4(), new T.Vector4()] },
     pbTex: { value: null }, pbMin: { value: PROBE.min.clone() }, pbInv: { value: new V3(1, 1, 1).divide(PROBE.max.clone().sub(PROBE.min)) }, pbDim: { value: new V3(...PROBE.dim) },
@@ -2845,7 +2845,7 @@ window.FrugioWorld = function (ctx) {
     return { pos, nrm, uv, col, index, triMat, mats, layered: twoSided(o) };
   }
   const PK_FRAG = `
-    uniform sampler2D pkVT, pkGT; uniform vec2 pkSz; uniform vec4 pkS; uniform float pkFridge, pkDay;
+    uniform sampler2D pkVT, pkGT; uniform vec2 pkSz; uniform vec4 pkS; uniform float pkFridge, pkDay, pkGiDir;
     uniform vec3 pkKeyCol, pkMoonCol, pkKeyPos, pkMoonDir, pkSky, pkRimDir, pkRimCol, pkFCol;
     uniform sampler2D pkDynK, pkDynM; uniform mat4 pkDynKM, pkDynMM;
     uniform vec3 pkDishPos[2], pkDishDir[2], pkDishCol[2]; uniform vec4 pkDishP[2];
@@ -2881,7 +2881,7 @@ window.FrugioWorld = function (ctx) {
     const c = m.clone(); c.userData = Object.assign({}, m.userData, { pk: mode });
     if (front) c.side = T.FrontSide; // the geometry carries both sides as layers (doubleSided)
     const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
-    const u = { pkVT: PK.V, pkGT: PK.G, pkSz: PK.size, pkS: PK.scale, pkFridge: PK.fridge, pkDay: PK.day, pkKeyCol: bakeU.keyCol, pkMoonCol: bakeU.moonCol, pkKeyPos: bakeU.keyPos, pkMoonDir: PK.moonDir, pkSky: bakeU.sky,
+    const u = { pkVT: PK.V, pkGT: PK.G, pkGiDir: PK.giDir, pkSz: PK.size, pkS: PK.scale, pkFridge: PK.fridge, pkDay: PK.day, pkKeyCol: bakeU.keyCol, pkMoonCol: bakeU.moonCol, pkKeyPos: bakeU.keyPos, pkMoonDir: PK.moonDir, pkSky: bakeU.sky,
       pkRimDir: PK.rimDir, pkRimCol: PK.rimCol, pkFCol: PK.fCol, pkDynK: PK.dynK, pkDynKM: PK.dynKM, pkDynM: PK.dynM, pkDynMM: PK.dynMM, pkDishPos: PK.dishPos, pkDishDir: PK.dishDir, pkDishCol: PK.dishCol, pkDishP: PK.dishP };
     c.onBeforeCompile = (sh, r) => {
       if (prev) prev.call(c, sh, r);
@@ -2906,13 +2906,24 @@ window.FrugioWorld = function (ctx) {
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
           #ifdef PK_LM
           vec4 pv = texture2D(pkVT, pkUvIn(1.0)); vec2 gu = pkUvIn(2.0);
-          vec3 gk = texture2D(pkGT, vec2(gu.x, gu.y / 3.0)).rgb, gm = texture2D(pkGT, vec2(gu.x, (gu.y + 1.0) / 3.0)).rgb, gf = texture2D(pkGT, vec2(gu.x, (gu.y + 2.0) / 3.0)).rgb;
+          vec4 tk = texture2D(pkGT, vec2(gu.x, gu.y / 3.0)), tm = texture2D(pkGT, vec2(gu.x, (gu.y + 1.0) / 3.0)), tf = texture2D(pkGT, vec2(gu.x, (gu.y + 2.0) / 3.0));
+          vec3 gk = tk.rgb, gm = tm.rgb, gf = tf.rgb;
+          // directional indirect light: the bake stores the mean direction the bounce light comes from. Relative to
+          // the surface's own normal (where the bake measured it), a bumped normal facing that way gets more of it,
+          // one facing away less (as Unity's directional lightmaps). A direction of length 0 changes nothing
+          float pkGiF = 1.0;
+          if (pkGiDir > 0.5) {
+            // light arriving from below the surface cannot be: such texels (sampled from inside a closed body and
+            // filled from neighbours) fade back to plain light
+            vec3 pd = vec3(tk.a, tm.a, tf.a) * 2.0 - 1.0; float pdN = dot(normalize(vPkN), pd);
+            pkGiF = mix(1.0, max(dot(inverseTransformDirection(normal, viewMatrix), pd) + 0.5, 0.0) / (max(pdN, 0.0) + 0.5), smoothstep(0.05, 0.25, pdN));
+          }
           #else
-          vec4 pv = vPkV; vec3 gk = vPkGk, gm = vPkGm, gf = vPkGf;
+          vec4 pv = vPkV; vec3 gk = vPkGk, gm = vPkGm, gf = vPkGf; float pkGiF = 1.0;
           #endif
           // stored as square roots (finer steps in the dark), scaled by the bake's maxima
           float pkAO = pv.b;
-          vec3 pkE = gk * gk * pkS.y * pkKeyCol + gm * gm * pkS.z * pkMoonCol + (gf * gf * pkS.w + pv.a * pv.a * pkS.x * pkFCol) * pkFridge;
+          vec3 pkE = (gk * gk * pkS.y * pkKeyCol + gm * gm * pkS.z * pkMoonCol + gf * gf * pkS.w * pkFridge) * pkGiF + pv.a * pv.a * pkS.x * pkFCol * pkFridge;
           irradiance += pkSky;
           directLight.visible = true;
           // only where the bake says the light arrives (the lamp's cone, the moonlit patches): elsewhere neither the
@@ -3100,7 +3111,7 @@ window.FrugioWorld = function (ctx) {
     // textures
     const tex = (e) => { const t = new T.DataTexture(e.data, e.w, e.h, T.RGBAFormat, T.UnsignedByteType); t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
     const vE = get('LM:V'); PK.V.value = tex(vE); PK.G.value = tex(get('LM:G')); PK.size.value.set(vE.w, vE.h);
-    PK.scale.value.set(meta.FS, meta.GS[0], meta.GS[1], meta.GS[2]);
+    PK.scale.value.set(meta.FS, meta.GS[0], meta.GS[1], meta.GS[2]); PK.giDir.value = meta.giDir ? 1 : 0;
     // the fridge's light colour (the bake stores its brightness): mean colour of its lights, brightness 1
     { const c = new T.Color(0, 0, 0); [area, inSpot, inFill, doorFill, spill].filter(Boolean).forEach((l) => c.add(l.color)); const y = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; PK.fCol.value.copy(c).multiplyScalar(1 / y); }
     // probes

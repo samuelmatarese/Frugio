@@ -474,7 +474,12 @@ window.FrugioBakeTracer = function (api) {
               hemiDir(nx, ny, nz, (r1 + s * R2a) % 1, (r2 + s * R2b) % 1);
               const h = shade(lx, ly, lz, ox, oy, oz, open, j.second);
               if (h < 0 && !open) inside++;
-              if (h > 0) { if (open) { res[o + 6] += Lo[6] / Nn; res[o + 7] += Lo[7] / Nn; res[o + 8] += Lo[8] / Nn; } else for (let c = 0; c < 6; c++) res[o + c] += Lo[c] / Nn; }
+              if (h > 0) {
+                if (open) { res[o + 6] += Lo[6] / Nn; res[o + 7] += Lo[7] / Nn; res[o + 8] += Lo[8] / Nn; } else for (let c = 0; c < 6; c++) res[o + c] += Lo[c] / Nn;
+                // where the light comes from: the brightness-weighted mean direction (all three groups together)
+                let w = 0; for (let c = open ? 6 : 0; c < (open ? 9 : 6); c++) w += Lo[c]; w /= Nn;
+                res[o + 10] += lx * w; res[o + 11] += ly * w; res[o + 12] += lz * w; res[o + 13] += w;
+              }
             }
           }
           res[o + 9] = j.N ? inside / j.N : 0;
@@ -575,24 +580,26 @@ window.FrugioBakeTracer = function (api) {
     // 1) direct light and occlusion: every texel of the atlas, every vertex
     const D = await runJob('Direktes Licht und Verdeckung', 'direct', concat(fullPts, vxPts), 5, { NK: rays.k, NM: rays.m, NF: rays.f, NAO: rays.ao, R: rays.aoRange }, 512);
     // 2) indirect light, first bounce: half-resolution texels and vertices
-    const giPts = concat(Float32Array.from(halfPts), vxPts);
-    const G1 = await runJob('Indirektes Licht', 'gi', giPts, 10, { N: rays.gi, Nf: rays.gif, second: false }, 64);
+    const giPts = concat(Float32Array.from(halfPts), vxPts), GIS = 14; // per point: K, M, F (rgb), inside, direction sum (xyz, weight)
+    const G1 = await runJob('Indirektes Licht', 'gi', giPts, GIS, { N: rays.gi, Nf: rays.gif, second: false }, 64);
     const hmap = new Int32Array(GW * GH).fill(-1); charts.forEach((c, ci) => { for (let y = c.y0 / 2; y < (c.y0 + c.h) / 2; y++) hmap.fill(ci, y * GW + c.x0 / 2, y * GW + (c.x0 + c.w) / 2); });
     const split = (R, smooth) => {
       const A = {}, valid = new Uint8Array(GW * GH);
       ['K', 'M', 'F'].forEach((g) => { A[g] = new Float32Array(GW * GH * 3); A['v' + g] = new Float32Array(nVx * 3); });
-      halfIdx.forEach((hi, k) => { valid[hi] = R[k * 10 + 9] < 0.3 ? 1 : 0; for (let c = 0; c < 3; c++) { A.K[hi * 3 + c] = R[k * 10 + c]; A.M[hi * 3 + c] = R[k * 10 + 3 + c]; A.F[hi * 3 + c] = R[k * 10 + 6 + c]; } });
-      for (let v = 0; v < nVx; v++) { const k = (nHalf + v) * 10; for (let c = 0; c < 3; c++) { A.vK[v * 3 + c] = R[k + c]; A.vM[v * 3 + c] = R[k + 3 + c]; A.vF[v * 3 + c] = R[k + 6 + c]; } }
+      A.D = new Float32Array(GW * GH * 4);
+      halfIdx.forEach((hi, k) => { const r = k * GIS; valid[hi] = R[r + 9] < 0.3 ? 1 : 0; for (let c = 0; c < 3; c++) { A.K[hi * 3 + c] = R[r + c]; A.M[hi * 3 + c] = R[r + 3 + c]; A.F[hi * 3 + c] = R[r + 6 + c]; } for (let c = 0; c < 4; c++) A.D[hi * 4 + c] = R[r + 10 + c]; });
+      for (let v = 0; v < nVx; v++) { const k = (nHalf + v) * GIS; for (let c = 0; c < 3; c++) { A.vK[v * 3 + c] = R[k + c]; A.vM[v * 3 + c] = R[k + 3 + c]; A.vF[v * 3 + c] = R[k + 6 + c]; } }
       ['K', 'M', 'F'].forEach((g) => { blur(A[g], 3, valid, hmap, GW, GH, smooth); dilate(A[g], 3, valid, hmap, GW, GH); });
+      blur(A.D, 4, valid, hmap, GW, GH, smooth + 1); dilate(A.D, 4, valid, hmap, GW, GH);
       return A;
     };
     const first = split(G1, 1);
     // 3) second bounce: rays that land on a baked surface pick up its first-bounce light
     const cache = { gw: GW, gh: GH, K: first.K, M: first.M, F: first.F, vK: first.vK, vM: first.vM, vF: first.vF };
     await Promise.all(workers.map((w) => call(w, { type: 'cache', cache })));
-    const G2 = await runJob('Zweiter Lichtweg', 'gi', giPts, 10, { N: rays.gi2, Nf: rays.gi2 >> 1, second: true }, 128);
+    const G2 = await runJob('Zweiter Lichtweg', 'gi', giPts, GIS, { N: rays.gi2, Nf: rays.gi2 >> 1, second: true }, 128);
     const second = split(G2, 2);
-    ['K', 'M', 'F', 'vK', 'vM', 'vF'].forEach((g) => { for (let i = 0; i < first[g].length; i++) first[g][i] += second[g][i]; });
+    ['K', 'M', 'F', 'vK', 'vM', 'vF', 'D'].forEach((g) => { for (let i = 0; i < first[g].length; i++) first[g][i] += second[g][i]; });
     // 4) probes for the things that move
     {
       const [gx, gy, gz] = PROBE.dim, n = gx * gy * gz, pts = new Float32Array(n * 6);
@@ -631,7 +638,10 @@ window.FrugioBakeTracer = function (api) {
     for (let i = 0; i < N; i++) { if (chartOf[i] < 0) continue; V[i * 4] = q8(sq(full.K[i], 1)); V[i * 4 + 1] = q8(sq(full.M[i], 1)); V[i * 4 + 2] = q8(full.AO[i]); V[i * 4 + 3] = q8(sq(full.F[i], FS)); }
     entries['LM:V'] = { w: AW, h: AH, type: 'rgba8', data: V };
     const Gt = new Uint8Array(GW * GH * 3 * 4);
-    ['K', 'M', 'F'].forEach((g, k) => { const A = first[g]; for (let i = 0; i < GW * GH; i++) { const o = (k * GW * GH + i) * 4; for (let c = 0; c < 3; c++) Gt[o + c] = q8(sq(A[i * 3 + c], GS[k])); Gt[o + 3] = 255; } });
+    // alpha of the three rows: the mean direction of the indirect light (x, y, z; length 0 = from everywhere,
+    // 1 = from one direction), so normal maps respond to it. The page reads it only with meta.giDir
+    const Dn = first.D, dirOf = (i, c) => (Dn[i * 4 + 3] > 1e-9 ? Dn[i * 4 + c] / Dn[i * 4 + 3] : 0);
+    ['K', 'M', 'F'].forEach((g, k) => { const A = first[g]; for (let i = 0; i < GW * GH; i++) { const o = (k * GW * GH + i) * 4; for (let c = 0; c < 3; c++) Gt[o + c] = q8(sq(A[i * 3 + c], GS[k])); Gt[o + 3] = q8(dirOf(i, k) * 0.5 + 0.5); } });
     entries['LM:G'] = { w: GW, h: GH * 3, type: 'rgba8', data: Gt };
     lmItems.forEach((it) => {
       const i = it.id;
@@ -650,7 +660,7 @@ window.FrugioBakeTracer = function (api) {
       entries[`M${it.id}:V`] = { w: n, h: 1, type: 'u8', data: v8 };
       entries[`M${it.id}:G`] = { w: n * 3, h: 1, type: 'u8', data: g8 };
     });
-    Object.assign(meta, { FS, GS, seconds: Math.round((performance.now() - t0) / 1000) });
+    Object.assign(meta, { FS, GS, giDir: true, seconds: Math.round((performance.now() - t0) / 1000) });
     return { entries, meta };
   }
   return { run };
