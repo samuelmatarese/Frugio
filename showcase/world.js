@@ -3428,13 +3428,19 @@ window.FrugioWorld = function (ctx) {
   function renderDyn() {
     const bg = scene.background, ac = R.autoClear, cc = R.getClearColor(new T.Color()), ca = R.getClearAlpha(), nu = R.shadowMap.needsUpdate;
     const swapped = [];
-    scene.traverse((o) => { if (o.isMesh && o.castShadow && o.material) { swapped.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(depthOf) : depthOf(o.material); } });
+    // casters draw their depth; everything else stays out (by day the window light's map takes all layers, and a
+    // non-caster drawn with its own material would write colour into the map, or sample the map it is drawn into)
+    const muted = [];
+    scene.traverse((o) => {
+      if (o.isMesh && o.castShadow && o.material) { swapped.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(depthOf) : depthOf(o.material); }
+      else if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o.visible) { muted.push(o); o.visible = false; }
+    });
     scene.background = null; R.shadowMap.needsUpdate = false; R.autoClear = true; R.setClearColor(0xffffff, 1);
     [[key, dyn.key, PK.dynKM, false], [moon, dyn.moon, PK.dynMM, PK.day.value > 0.5]].forEach(([l, rt, u, all]) => {
       l.shadow.updateMatrices(l); const c = l.shadow.camera, lm = c.layers.mask; if (all) c.layers.enableAll(); else c.layers.set(DYN);
       R.setRenderTarget(rt); R.render(scene, c); c.layers.mask = lm; u.value.copy(l.shadow.matrix);
     });
-    swapped.forEach(([o, m]) => { o.material = m; });
+    swapped.forEach(([o, m]) => { o.material = m; }); muted.forEach((o) => { o.visible = true; });
     scene.background = bg; R.shadowMap.needsUpdate = nu; R.autoClear = ac; R.setClearColor(cc, ca); R.setRenderTarget(null);
   }
   // per frame: dish spots, light directions, day or night, probe colours, materials. 2 = shadow maps must be redrawn
