@@ -769,6 +769,14 @@ window.FrugioWorld = function (ctx) {
   const shelfGlass = glassMat({ color: '#eef8f2', thickness: 0.008, attenuationColor: new T.Color('#9fd4b4'), attenuationDistance: 0.4 });
   const trimM = phys({ color: '#f5f3ec', roughness: 0.3, clearcoat: 0.4, normalMap: peelN, normalScale: new T.Vector2(0.05, 0.05) });
   SHELVES.forEach((y) => { const g = mk(new T.BoxGeometry(W - 2 * t - 0.01, 0.008, 0.5), shelfGlass, 0, y, -0.07, fridge, false); g.receiveShadow = true; mk(RB(W - 2 * t - 0.008, 0.024, 0.016, 0.005), trimM, 0, y, 0.18, fridge); });
+  // moulded liner: shelf runners on both side walls (also at the empty heights) and the fan cover at the back,
+  // so the white walls catch small shadows instead of reading as one flat glowing surface
+  {
+    const mould = liner.clone(); mould.side = T.FrontSide; mould.emissiveIntensity = 0;
+    [...SHELVES.map((y) => y - 0.012), 0.64, 1.07, 1.5].forEach((y) => [-1, 1].forEach((sx) => mk(RB(0.012, 0.012, 0.52, 0.004), mould, sx * (W / 2 - t - 0.009), y, -0.07, fridge, false)));
+    mk(RB(0.22, 0.11, 0.016, 0.006), mould, 0, 1.6, -0.31, fridge, false);
+    for (let k = 0; k < 6; k++) mk(new T.BoxGeometry(0.16, 0.006, 0.004), std('#3a3c3b', 0.7), 0, 1.57 + k * 0.012, -0.301, fridge, false);
+  }
   // a lived-in fridge: a sticky ring where a jar stood, dried drips, a few crumbs
   {
     const marks = draw(512, 512, (g, w, h) => {
@@ -930,7 +938,7 @@ window.FrugioWorld = function (ctx) {
   fridge.add(inSpot, inSpot.target);
   // the fridge's lights at full open (also what the bake uses). Kept modest: a real fridge lamp is weak, and the
   // camera looks straight into it; brighter washes the white liner out into a glowing haze
-  const FRIDGE_I = { area: 4.4, spot: 0.72, fill: 0.18, door: 0.36, spill: 1.1 };
+  const FRIDGE_I = { area: 4.4, spot: 0.72, fill: 0.18, door: 0.22, spill: 1.1 };
   const inFill = new T.PointLight('#fff0d6', 0, 1.6, 2); inFill.position.set(0, 0.6, 0.15); fridge.add(inFill);
   const doorFill = new T.PointLight('#ffeacc', 0, 1.6, 2); doorFill.position.set(W / 2, 1.0, -0.35); pivot.add(doorFill);
   const spill = new T.SpotLight('#ffe7c2', 0, 4.5, 0.95, 1, 1.4); spill.position.set(0, 1.25, 0.28); spill.target.position.set(0.05, 0, 1.9); fridge.add(spill, spill.target);
@@ -1471,6 +1479,10 @@ window.FrugioWorld = function (ctx) {
   deco(fridge, 0.25, SHELVES[0] + 0.004, -0.2, (g) => B.jar(g, '#b84a1b', '#2a2a2a', 'Sugo', 0.1, 0.034));
   deco(fridge, -0.02, SHELVES[2] + 0.004, -0.22, (g) => B.jar(g, '#e8dcc0', '#2e6b46', '', 0.06, 0.04));
   deco(fridge, 0.2, SHELVES[1] + 0.004, -0.21, (g) => { mk(RB(0.12, 0.05, 0.09, 0.01), plastic({ color: '#f2efe6' }), 0, 0.025, 0, g); mk(RB(0.124, 0.012, 0.094, 0.005), plastic({ color: '#c63b2f' }), 0, 0.054, 0, g); });
+  // fuller shelves: pickles, a cream carton and a covered tub in the free spots at the back
+  deco(fridge, -0.26, SHELVES[1] + 0.004, -0.23, (g) => B.jar(g, '#a9b26a', '#c8c3b5', 'Gurken', 0.12, 0.036));
+  deco(fridge, 0.1, SHELVES[2] + 0.004, -0.25, (g) => { mk(RB(0.06, 0.1, 0.06, 0.004), plastic({ color: '#f4f2ec' }), 0, 0.05, 0, g); mk(RB(0.061, 0.03, 0.061, 0.003), plastic({ color: '#2f5f9e' }), 0, 0.055, 0, g); });
+  deco(fridge, -0.27, SHELVES[0] + 0.004, -0.24, (g) => { mk(RB(0.1, 0.045, 0.1, 0.012), plastic({ color: '#e9eef0' }), 0, 0.0225, 0, g); mk(RB(0.104, 0.01, 0.104, 0.006), plastic({ color: '#5aa37a' }), 0, 0.049, 0, g); });
   // apples share the bowl's axis and sit on its inner floor: three in the hollow, one on top, all clear of the wall
   let mistCache = null;
   const mistTexEarly = () => mistCache || (mistCache = draw(128, 128, (g, w2) => { const gr = g.createRadialGradient(w2 / 2, w2 / 2, 0, w2 / 2, w2 / 2, w2 / 2); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w2, w2); }));
