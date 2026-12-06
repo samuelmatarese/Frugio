@@ -303,14 +303,14 @@ window.FrugioWorld = function (ctx) {
   // lived-in floor: one non-repeating grime map over the kitchen area (R dust, G scuffs, B worn varnish),
   // applied in world space so nothing tiles. Dust gathers along the wall, toe kicks and around the fridge.
   {
-    const GX0 = -2.2, GX1 = 3.6, GZ0 = -0.42, GZ1 = 3.2, GS = 1024;
+    const GX0 = -2.9, GX1 = 3.6, GZ0 = -0.42, GZ1 = 3.2, GS = 1024;
     const gc = mkCanvas(GS, GS), g2 = gc.getContext('2d'), im = g2.createImageData(GS, GS);
     const wx = (u) => GX0 + u * (GX1 - GX0), wz = (v) => GZ0 + v * (GZ1 - GZ0);
     const distBox = (x, z, x0, x1, z0, z1) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
     for (let y = 0; y < GS; y++) for (let x = 0; x < GS; x++) {
       const u = x / GS, v = y / GS, X = wx(u), Z = wz(v);
       const n = fbm(u, v, 12, 8, 4), fine = vn(u * 400, v * 400, 400, 400);
-      const edge = Math.min(distBox(X, Z, -0.39, 0.39, -0.37, 0.37), distBox(X, Z, 0.43, 3.03, -0.42, 0.18), distBox(X, Z, -1.03, -0.43, -0.42, 0.2), Z - GZ0);
+      const edge = Math.min(distBox(X, Z, -0.39, 0.39, -0.37, 0.37), distBox(X, Z, 0.43, 3.03, -0.42, 0.18), distBox(X, Z, -1.03, -0.43, -0.42, 0.2), distBox(X, Z, -2.62, -1.08, -0.42, 0.18), Z - GZ0);
       let dust = Math.exp(-edge / 0.05) * (0.55 + 0.6 * n) + 0.07 * n;
       dust += fine > 0.975 ? 0.18 : 0; // sparse fine specks
       dust += Math.exp(-edge / 0.12) * 0.25 * fbm(u, v, 40, 40, 2); // fluffy film creeping out from the edges
@@ -370,13 +370,13 @@ window.FrugioWorld = function (ctx) {
   // the handles and scuffs along the bottom from feet and the mop. Own random sequence (wr), so the shared one stays.
   {
     let ws = 90210; const wr = () => (ws = (ws * 16807) % 2147483647) / 2147483647;
-    const WB = new T.Vector4(-1.1, 0, 4.2, 2.2), WW = 1024, WH = 512; // x0, y0, width, height of the fronts' wear map
+    const WB = new T.Vector4(-2.7, 0, 5.8, 2.2), WW = 1536, WH = 512; // x0, y0, width, height of the fronts' wear map
     const wc = mkCanvas(WW, WH), wg = wc.getContext('2d'); wg.fillStyle = '#000'; wg.fillRect(0, 0, WW, WH);
     const px = (x) => ((x - WB.x) / WB.z) * WW, py = (y) => (1 - (y - WB.y) / WB.w) * WH;
     wg.globalCompositeOperation = 'lighter';
     const blob = (x, y, rx, ry, rgb, a) => { const g2 = wg.createRadialGradient(x, y, 0, x, y, rx); g2.addColorStop(0, `rgba(${rgb},${a})`); g2.addColorStop(1, `rgba(${rgb},0)`); wg.save(); wg.translate(x, y); wg.scale(1, ry / rx); wg.translate(-x, -y); wg.fillStyle = g2; wg.beginPath(); wg.arc(x, y, rx, 0, 7); wg.fill(); wg.restore(); };
     // handles: [x, y] of the bar centres (counter doors, tall cabinet)
-    [[0.99, 0.72], [1.11, 0.72], [2.19, 0.72], [2.31, 0.72], [-0.48, 0.95]].forEach(([hx, hy]) => {
+    [[0.99, 0.72], [1.11, 0.72], [2.19, 0.72], [2.31, 0.72], [-0.48, 0.95], [-2.02, 0.81], [-2.02, 0.555], [-2.02, 0.3], [-1.175, 0.72]].forEach(([hx, hy]) => {
       blob(px(hx), py(hy), 26, 40, '0,255,0', 0.35); // rubbed paint around the bar
       for (let k = 0; k < 14; k++) { // greasy finger and thumb prints, mostly beside and below the bar
         const x = px(hx + (wr() - 0.5) * 0.12), y = py(hy + (wr() - 0.65) * 0.2), r = 3 + wr() * 4;
@@ -387,7 +387,7 @@ window.FrugioWorld = function (ctx) {
     });
     // scuffs along the bottom of the doors (feet, the mop)
     wg.lineCap = 'round';
-    for (let k = 0; k < 60; k++) { const x = px(-1.0 + wr() * 4.1), y = py(0.1 + wr() * 0.14 * wr()); wg.strokeStyle = `rgba(0,0,255,${0.2 + wr() * 0.35})`; wg.lineWidth = 0.6 + wr() * 2; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + (wr() - 0.5) * 24, y + (wr() - 0.5) * 4); wg.stroke(); }
+    for (let k = 0; k < 80; k++) { const x = px(-2.6 + wr() * 5.6), y = py(0.1 + wr() * 0.14 * wr()); wg.strokeStyle = `rgba(0,0,255,${0.2 + wr() * 0.35})`; wg.lineWidth = 0.6 + wr() * 2; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + (wr() - 0.5) * 24, y + (wr() - 0.5) * 4); wg.stroke(); }
     const wearMap = tx(wc); wearMap.wrapS = wearMap.wrapT = T.ClampToEdgeWrapping;
     const cloudC = mkCanvas(128, 128), cc2 = cloudC.getContext('2d'), ci2 = cc2.createImageData(128, 128);
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const v = fbm(x / 128, y / 128, 4, 4, 4) * 255, k = (y * 128 + x) * 4; ci2.data[k] = v; ci2.data[k + 1] = vn(x / 128 * 48, y / 128 * 48, 48, 48) * 255; ci2.data[k + 2] = 0; ci2.data[k + 3] = 255; }
@@ -420,7 +420,11 @@ window.FrugioWorld = function (ctx) {
   }
   // polished, sealed stone: a thin clear coat gives the crisp lamp highlight, the planar reflection below gives the mirror image
   const stoneM = phys(Object.assign({ color: '#ffffff', roughness: 1, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }, stoneSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.4 }));
-  mk(new T.BoxGeometry(2.6, 0.82, 0.6), cab, 1.73, 0.47, -0.12, scene);
+  // carcass; the last cabinet holds the sink, so it is open at the top (a low box, an end panel and a front rail)
+  mk(new T.BoxGeometry(1.84, 0.82, 0.6), cab, 1.35, 0.47, -0.12, scene);
+  mk(new T.BoxGeometry(0.76, 0.64, 0.6), cab, 2.65, 0.38, -0.12, scene);
+  mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 3.02, 0.47, -0.12, scene);
+  mk(new T.BoxGeometry(0.74, 0.18, 0.02), cab, 2.64, 0.79, 0.17, scene);
   mk(new T.BoxGeometry(2.6, 0.08, 0.56), std('#090c0b', 0.85), 1.73, 0.04, -0.16, scene);
   for (let i = 0; i < 4; i++) {
     const x = 0.75 + i * 0.6;
@@ -429,7 +433,52 @@ window.FrugioWorld = function (ctx) {
     [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10), chrome, x + (i % 2 ? -0.24 : 0.24), y, 0.207, scene).rotation.x = Math.PI / 2);
   }
   // flat-topped slab (a low-segment rounded box bends its top normals, which would smear the reflection)
-  const counterTop = mk(new T.BoxGeometry(2.64, 0.04, 0.66), stoneM, 1.73, 0.9, -0.1, scene);
+  // the sink opening (world x, z) in the last cabinet; the basin sits under the stone (undermount)
+  const SINK = { x0: 2.34, x1: 2.76, z0: -0.27, z1: 0.11 };
+  const counterTop = mk((() => {
+    const sh = new T.Shape(); sh.moveTo(-1.32, -0.33); sh.lineTo(1.32, -0.33); sh.lineTo(1.32, 0.33); sh.lineTo(-1.32, 0.33); sh.lineTo(-1.32, -0.33);
+    // shape y is -z after the rotation below; the slab's centre is (1.73, -0.1)
+    const hx0 = SINK.x0 - 1.73, hx1 = SINK.x1 - 1.73, hy0 = -(SINK.z1 + 0.1), hy1 = -(SINK.z0 + 0.1), hole = new T.Path();
+    hole.moveTo(hx0, hy0); hole.lineTo(hx0, hy1); hole.lineTo(hx1, hy1); hole.lineTo(hx1, hy0); hole.lineTo(hx0, hy0); sh.holes.push(hole);
+    const g = new T.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.02, 0);
+    // the stone texture spans the slab once, like the box's faces did
+    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      if (Math.abs(N.getY(i)) > 0.5) U.setXY(i, (x + 1.32) / 2.64, 1 - (z + 0.33) / 0.66);
+      else if (Math.abs(N.getX(i)) > 0.5) U.setXY(i, (z + 0.33) / 0.66, (y + 0.02) / 0.66);
+      else U.setXY(i, (x + 1.32) / 2.64, (y + 0.02) / 2.64);
+    }
+    return g;
+  })(), stoneM, 1.73, 0.9, -0.1, scene);
+  {
+    // brushed steel basin (inner faces only), drain, and a chrome mixer tap behind it
+    const steelS = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.6 });
+    const bw = SINK.x1 - SINK.x0 + 0.02, bd = SINK.z1 - SINK.z0 + 0.02, bh = 0.15, g = new T.BoxGeometry(bw, bh, bd);
+    const idx = Array.from(g.index.array), keep = [];
+    g.groups.forEach((gr, gi) => { if (gi === 2) return; for (let i = gr.start; i < gr.start + gr.count; i += 3) keep.push(idx[i], idx[i + 2], idx[i + 1]); }); // no top, faces turned inwards
+    g.setIndex(keep); g.clearGroups();
+    const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+    const cx = (SINK.x0 + SINK.x1) / 2, cz = (SINK.z0 + SINK.z1) / 2;
+    mk(g, steelS, cx, 0.88 - bh / 2, cz, scene, false);
+    mk(new T.CircleGeometry(0.034, 32), std('#1a1b1b', 0.6, 0.5), cx, 0.881 - bh + 0.002, cz, scene, false).rotation.x = -Math.PI / 2;
+    mk(new T.TorusGeometry(0.036, 0.004, 8, 32), chrome, cx, 0.881 - bh + 0.003, cz, scene, false).rotation.x = -Math.PI / 2;
+    const tap = new T.Group(); tap.position.set(cx, 0.92, SINK.z0 - 0.075); scene.add(tap);
+    mk(new T.CylinderGeometry(0.024, 0.027, 0.03, 32), chrome, 0, 0.015, 0, tap);
+    const spout = new T.CatmullRomCurve3([new V3(0, 0.02, 0), new V3(0, 0.22, 0), new V3(0, 0.285, 0.035), new V3(0, 0.285, 0.1), new V3(0, 0.245, 0.15)]);
+    mk(new T.TubeGeometry(spout, 48, 0.011, 16, false), chrome, 0, 0, 0, tap);
+    mk(new T.CylinderGeometry(0.013, 0.013, 0.02, 20), chrome, 0, 0.237, 0.152, tap);
+    mk(RB(0.012, 0.012, 0.07, 0.004), chrome, 0.03, 0.07, -0.01, tap).rotation.x = 0.4; // lever
+    // dish soap at the end of the worktop, a green compost caddy («Grüngut») on the other side of the sink
+    const soap = new T.Group(); soap.position.set(2.9, 0.92, -0.34); scene.add(soap);
+    mk(RB(0.06, 0.17, 0.04, 0.012), phys({ color: '#7cc3e0', roughness: 0.2, transmission: 0, clearcoat: 0.6 }), 0, 0.085, 0, soap);
+    mk(new T.CylinderGeometry(0.012, 0.014, 0.025, 16), std('#f2f2f0', 0.4), 0, 0.182, 0, soap);
+    const caddy = new T.Group(); caddy.position.set(2.1, 0.92, -0.3); scene.add(caddy);
+    const caddyM = phys({ color: '#3f7f4c', roughness: 0.45, clearcoat: 0.3 });
+    mk(lathe([[0, 0], [0.065, 0], [0.072, 0.01], [0.08, 0.15], [0, 0.15]], 40), caddyM, 0, 0, 0, caddy);
+    mk(lathe(smooth([[0, 0.17], [0.05, 0.168], [0.084, 0.155], [0.086, 0.148], [0, 0.148]], 12), 40), caddyM, 0, 0, 0, caddy);
+    mk(new T.TorusGeometry(0.035, 0.004, 8, 24, Math.PI), std('#2b2d2c', 0.5), 0, 0.17, 0, caddy);
+  }
   // silicone joint where the worktop meets the tiled wall: a concave bead, slightly uneven, off-white and a little glossy
   {
     const r = 0.0065, len = 2.64, sh = new T.Shape();
@@ -454,9 +503,9 @@ window.FrugioWorld = function (ctx) {
     wallShadow(1.15, 2.2, 0, 1.0, -0.417, 0.55),
     wallShadow(2.8, 0.22, 1.73, 0.95, -0.417, 0.4),
   ];
-  // Swiss type 13 socket above the counter
+  // Swiss type 13 socket above the left worktop, for the coffee corner
   // socket about 6 cm above the worktop, typical for kitchens
-  const sock = new T.Group(); sock.position.set(2.05, 1.025, -0.414); scene.add(sock);
+  const sock = new T.Group(); sock.position.set(-1.15, 1.025, -0.414); scene.add(sock);
   mk(RB(0.085, 0.085, 0.012, 0.01), std('#eeebe3', 0.35), 0, 0, 0, sock);
   const holeM = std('#0a0a0a', 0.8);
   [[-0.011, 0.004], [0.011, 0.004], [0, -0.009]].forEach(([x, y]) => mk(new T.CylinderGeometry(0.0028, 0.0028, 0.004, 12), holeM, x, y, 0.006, sock).rotation.x = Math.PI / 2);
@@ -688,26 +737,26 @@ window.FrugioWorld = function (ctx) {
       c.strokeStyle = '#1d211f'; c.lineCap = 'butt';
       for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2, big = i % 5 === 0, r1 = w * 0.47, r2 = w * (big ? 0.39 : 0.44); c.lineWidth = big ? 10 : 3; c.beginPath(); c.moveTo(w / 2 + Math.sin(a) * r1, h / 2 - Math.cos(a) * r1); c.lineTo(w / 2 + Math.sin(a) * r2, h / 2 - Math.cos(a) * r2); c.stroke(); }
     }, { srgb: true });
-    const clockG = new T.Group(); clockG.position.set(-2.8, 1.8, -0.42); clockG.scale.setScalar(1.2); scene.add(clockG); // in view of the time chapter, above its heading
+    const clockG = new T.Group(); clockG.position.set(-1.85, 2.08, -0.42); clockG.scale.setScalar(1.2); scene.add(clockG); // above the shelf, in view of the time chapter
     const handM = std('#151816', 0.5, 0.2);
     mk(new T.CylinderGeometry(0.165, 0.165, 0.032, 64).rotateX(Math.PI / 2), std('#1b1d1c', 0.55, 0.1), 0, 0, 0.016, clockG);
     mk(new T.CircleGeometry(0.15, 64), std('#ffffff', 0.6, 0, { map: clockFace }), 0, 0, 0.0325, clockG, false);
     const hand = (len, wd, z) => { const g = new T.BoxGeometry(wd, len, 0.003); g.translate(0, len / 2 - 0.02, 0); return mk(g, handM, 0, 0, z, clockG); };
     clockHands.h = hand(0.09, 0.011, 0.036); clockHands.m = hand(0.13, 0.007, 0.04);
     mk(new T.CylinderGeometry(0.008, 0.008, 0.008, 20).rotateX(Math.PI / 2), handM, 0, 0, 0.042, clockG);
-    const calG = new T.Group(); calG.position.set(-1.42, 1.5, -0.414); scene.add(calG);
+    const calG = new T.Group(); calG.position.set(-2.94, 1.5, -0.414); scene.add(calG);
     mk(displace(new T.PlaneGeometry(0.28, 0.42, 6, 8), (p) => { const tt = (0.21 - p.y) / 0.42; p.z = 0.012 * tt * tt; }), calM, 0, 0, 0.002, calG, false);
     mk(new T.CylinderGeometry(0.0018, 0.0018, 0.02, 8), chrome, 0, 0.215, 0.008, calG).rotation.x = Math.PI / 2; // nail
-    // tea towel on a hook: linen with red stripes, hanging in soft folds
+    // tea towel on a bar on the sink cabinet door: linen with red stripes, hanging in soft folds
     const towelTex = surface(256, 512, (u, v) => { const wx = Math.sin(u * 300 * Math.PI) * 0.5 + 0.5, wy = Math.sin(v * 600 * Math.PI) * 0.5 + 0.5, s1 = Math.abs(u - 0.5) > 0.38 && Math.abs(u - 0.5) < 0.43; const k = 0.88 + 0.06 * fbm(u, v, 8, 16, 2) - 0.03 * wx * wy; return { c: s1 ? [0.62, 0.16, 0.14] : [k, k * 0.97, k * 0.92], h: wx * 0.4 + wy * 0.4, r: 0.95 }; });
     const towelM = std('#ffffff', 1, 0, Object.assign(pbr(towelTex, 1.2), { side: T.DoubleSide, normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.15 }));
-    // a chrome towel rail on two wall brackets, the towel draped over it: the short back part hangs between bar and
-    // wall, it curves over the bar, the longer front part falls in soft folds and flares a little at the hem
-    const RX = -2.02, RY = 1.18, RZ = -0.42 + 0.055, RR = 0.009, BACK = 0.2, FRONT = 0.34, WRAP = Math.PI * (RR + 0.004);
-    const bar = mk(new T.CylinderGeometry(RR, RR, 0.38, 24), chrome, RX, RY, RZ, scene); bar.rotation.z = Math.PI / 2;
-    [-0.17, 0.17].forEach((dx) => {
-      mk(new T.CylinderGeometry(0.006, 0.006, 0.052, 16), chrome, RX + dx, RY, RZ - 0.026, scene).rotation.x = Math.PI / 2; // bracket arm
-      mk(new T.CylinderGeometry(0.018, 0.02, 0.008, 24), chrome, RX + dx, RY, -0.42 + 0.004, scene).rotation.x = Math.PI / 2; // wall rose
+    // a short chrome bar on two posts near the top of the door, the towel draped over it: the short back part hangs
+    // between bar and door, it curves over the bar, the longer front part falls in soft folds and flares at the hem
+    const WZ = 0.2, RX = 2.55, RY = 0.79, RZ = WZ + 0.032, RR = 0.007, BACK = 0.09, FRONT = 0.3, WRAP = Math.PI * (RR + 0.004); // WZ: the door's face
+    const bar = mk(new T.CylinderGeometry(RR, RR, 0.3, 24), chrome, RX, RY, RZ, scene); bar.rotation.z = Math.PI / 2;
+    [-0.13, 0.13].forEach((dx) => {
+      mk(new T.CylinderGeometry(0.005, 0.005, 0.032, 16), chrome, RX + dx, RY, WZ + 0.016, scene).rotation.x = Math.PI / 2; // post
+      mk(new T.CylinderGeometry(0.011, 0.012, 0.005, 20), chrome, RX + dx, RY, WZ + 0.0025, scene).rotation.x = Math.PI / 2; // rose
     });
     const L = BACK + WRAP + FRONT;
     const tow = displace(new T.PlaneGeometry(0.24, L, 24, 60), (p) => {
@@ -720,7 +769,7 @@ window.FrugioWorld = function (ctx) {
       const fromBar = s2 < BACK ? BACK - s2 : s2 > BACK + WRAP ? s2 - BACK - WRAP : 0, sign = s2 < BACK ? -1 : 1;
       const fold = Math.sin(x * 48 + 0.6) * 0.007 + Math.sin(x * 21 + 2) * 0.004;
       z += sign * fold * Math.min(1, fromBar / 0.12) * (0.6 + fromBar * 1.5);
-      if (s2 < BACK) z = Math.max(z, -0.42 + 0.006); // never through the wall
+      if (s2 < BACK) z = Math.max(z, WZ + 0.006); // never through the door
       p.set(x * (1 + 0.12 * Math.max(0, fromBar - 0.15) * (sign > 0 ? 1 : 0.3)), y, z);
     });
     const towel = mk(tow, towelM, RX, 0, 0, scene, false); towel.castShadow = true;
@@ -740,8 +789,9 @@ window.FrugioWorld = function (ctx) {
   const dustM = std('#ffffff', 0.95, 0, { map: dustTex, transparent: true, depthWrite: false, envMapIntensity: 0.1 });
   const dust = (parent, w, d, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), dustM); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; parent.add(m); return m; };
   dust(scene, 0.58, 0.6, -0.73, 2.101, -0.11);
-  // ------------------------------------------------------------------ the left corner: an open oak shelf, a pedal bin, a vegetable crate
-  // fills the dark half left of the tall cabinet. An LED strip under the shelf throws a soft warm pool down the wall.
+  // ------------------------------------------------------------------ the left run: base cabinets, an open shelf, the coffee corner
+  // a second base run left of the tall cabinet (open end unit with the vegetable crate, a drawer stack, a door), the
+  // same fronts and stone as the right counter; an oak shelf 60 cm above it with an LED strip lighting the worktop.
   // Own hash instead of rand(): the shared random sequence (scratches, fingerprints further down) stays as it was.
   const hr = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const oakSf = surface(512, 128, (u, v) => {
@@ -750,18 +800,18 @@ window.FrugioWorld = function (ctx) {
     return { c: [k * 0.98, k * 0.68, k * 0.42], h: g * 0.25 - (pore > 0.78 ? 0.35 : 0), r: 0.5 + 0.12 * g + (pore > 0.78 ? 0.15 : 0) };
   });
   const oakM = std('#ffffff', 1, 0, Object.assign(pbr(oakSf, 1.2), { normalScale: new T.Vector2(0.4, 0.4), envMapIntensity: 0.3 }));
-  const LSX = -1.85, LSY = 2.0, LSD = 0.24, LSZ = -0.42 + LSD / 2; // shelf centre, height, depth
-  const shelfLed = new T.PointLight('#ffc78f', 6, 2.8, 2); shelfLed.position.set(LSX, LSY - 0.06, -0.35); scene.add(shelfLed);
+  const LSX = -1.85, LSY = 1.5, LSD = 0.24, LSZ = -0.42 + LSD / 2; // shelf centre, height, depth
+  const shelfLed = new T.PointLight('#ffc78f', 2.2, 2.4, 2); shelfLed.position.set(LSX, LSY - 0.05, -0.3); scene.add(shelfLed);
   {
-    mk(RB(1.2, 0.035, LSD, 0.004), oakM, LSX, LSY, LSZ, scene);
-    dust(scene, 1.18, LSD - 0.01, LSX, LSY + 0.0185, LSZ);
+    mk(RB(1.4, 0.035, LSD, 0.004), oakM, LSX, LSY, LSZ, scene);
+    dust(scene, 1.38, LSD - 0.01, LSX, LSY + 0.0185, LSZ);
     const steelBlack = std('#1c1d1c', 0.55, 0.6);
-    [-0.42, 0.42].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.098, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0205, LSZ - 0.01, scene); });
-    mk(new T.BoxGeometry(1.1, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.021, LSZ + 0.07, scene, false); // the LED strip itself
+    [-0.5, 0.5].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.098, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0205, LSZ - 0.01, scene); });
+    mk(new T.BoxGeometry(1.3, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.021, LSZ + 0.07, scene, false); // the LED strip itself
     // storage jars: glass with a cork lid, filled with pasta, rice, red lentils and coffee
     const grainSf = surface(128, 128, (u, v) => { const c = cells(u, v, 16); const k = 0.75 + 0.25 * (1 - sstep(0.15, 0.5, c.d)) * c.h; return { c: [k, k, k], h: 1 - sstep(0.1, 0.5, c.d), r: 0.8 }; });
     const grainSet = pbr(grainSf, 3, [2, 3]), corkM = std('#9c7650', 0.85);
-    [[-2.33, 0.18, '#e6c77a'], [-2.2, 0.22, '#efece4'], [-2.07, 0.15, '#c8582f'], [-1.94, 0.19, '#3a2417']].forEach(([x, h, col], i) => {
+    [[-2.44, 0.18, '#e6c77a'], [-2.31, 0.22, '#efece4'], [-2.18, 0.15, '#c8582f'], [-2.05, 0.19, '#3a2417']].forEach(([x, h, col], i) => {
       const r = 0.05, g = new T.Group(); g.position.set(x, LSY + 0.0175, LSZ - 0.02 + (hr(i) - 0.5) * 0.03); scene.add(g);
       mk(new T.CylinderGeometry(r, r, h, 40, 1, true), glassMat({ thickness: 0.004, roughness: 1 }), 0, h / 2, 0, g, false);
       const fill = h * (0.55 + 0.3 * hr(i + 9));
@@ -770,49 +820,67 @@ window.FrugioWorld = function (ctx) {
     });
     // three cookbooks, the last one leaning against the others
     [['#7a2e26', 0.24, 0.032], ['#264a5a', 0.22, 0.026], ['#d9c9a3', 0.2, 0.03]].forEach(([col, h, d], i) => {
-      const b = mk(RB(d, h, 0.17, 0.003), std(col, 0.7), -1.6 + i * 0.036, LSY + 0.0175 + h / 2, LSZ - 0.01, scene);
+      const b = mk(RB(d, h, 0.17, 0.003), std(col, 0.7), -1.72 + i * 0.036, LSY + 0.0175 + h / 2, LSZ - 0.01, scene);
       if (i === 2) { b.rotation.z = -0.18; b.position.x += 0.018; b.position.y -= 0.01; }
     });
     // a cream stoneware jug
-    mk(lathe(smooth([[0, 0], [0.04, 0], [0.048, 0.02], [0.05, 0.07], [0.042, 0.11], [0.036, 0.13], [0.04, 0.15], [0.037, 0.151], [0.032, 0.13], [0, 0.13]], 24), 48), std('#e9e1d0', 0.35), -1.36, LSY + 0.0175, LSZ, scene);
+    mk(lathe(smooth([[0, 0], [0.04, 0], [0.048, 0.02], [0.05, 0.07], [0.042, 0.11], [0.036, 0.13], [0.04, 0.15], [0.037, 0.151], [0.032, 0.13], [0, 0.13]], 24), 48), std('#e9e1d0', 0.35), -1.3, LSY + 0.0175, LSZ, scene);
   }
   {
-    // pedal bin: brushed steel body, black lid and pedal
-    const steel = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.85 }), black = std('#161716', 0.5, 0.1);
-    const bin = new T.Group(); bin.position.set(-1.38, 0, -0.24); scene.add(bin);
-    mk(lathe([[0, 0.01], [0.125, 0.01], [0.13, 0.02], [0.135, 0.4], [0, 0.4]], 64), steel, 0, 0, 0, bin);
-    mk(lathe(smooth([[0, 0.43], [0.06, 0.428], [0.12, 0.418], [0.138, 0.405], [0.138, 0.398], [0, 0.398]], 16), 64), black, 0, 0, 0, bin);
-    mk(new T.CylinderGeometry(0.126, 0.126, 0.012, 48), black, 0, 0.006, 0, bin);
-    mk(RB(0.1, 0.014, 0.06, 0.005), black, 0, 0.03, 0.15, bin);
-    staticDecals.push(contact(scene, 0.4, 0.4, -1.38, 0.002, -0.24, 0.7));
+    const R0 = -2.62, R1 = -1.08, U1 = R0 + 0.3; // run from R0 to R1; the open end unit from R0 to U1
+    mk(new T.BoxGeometry(R1 - U1, 0.82, 0.6), cab, (U1 + R1) / 2, 0.47, -0.12, scene);
+    mk(new T.BoxGeometry(R1 - R0, 0.08, 0.56), std('#090c0b', 0.85), (R0 + R1) / 2, 0.04, -0.16, scene);
+    [R0 + 0.009, U1 - 0.009].forEach((x) => mk(new T.BoxGeometry(0.018, 0.82, 0.6), cab, x, 0.47, -0.12, scene));
+    mk(new T.BoxGeometry(0.282, 0.82, 0.012), cab, (R0 + U1) / 2, 0.47, -0.414, scene);
+    [0.09, 0.36, 0.62].forEach((y) => mk(new T.BoxGeometry(0.264, 0.018, 0.58), oakM, (R0 + U1) / 2, y, -0.12, scene));
+    mk(new T.BoxGeometry(R1 - R0 + 0.045, 0.04, 0.66), stoneM, (R0 + R1) / 2 - 0.0075, 0.9, -0.1, scene);
+    // drawer stack: three drawers with bar handles
+    [0.215, 0.47, 0.725].forEach((y) => {
+      mk(RB(0.585, 0.24, 0.02, 0.005), front, -2.02, y, 0.19, scene);
+      mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16).rotateZ(Math.PI / 2), chrome, -2.02, y + 0.085, 0.218, scene);
+      [-0.07, 0.07].forEach((dx) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), chrome, -2.02 + dx, y + 0.085, 0.207, scene));
+    });
+    // door next to the tall cabinet
+    mk(RB(0.585, 0.76, 0.02, 0.005), front, -1.415, 0.47, 0.19, scene);
+    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), chrome, -1.175, 0.72, 0.218, scene);
+    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), chrome, -1.175, y, 0.207, scene));
+    staticDecals.push(contact(scene, 1.65, 0.8, (R0 + R1) / 2, 0.002, -0.12, 0.75, true), wallShadow(1.6, 0.22, (R0 + R1) / 2, 0.95, -0.417, 0.4));
   }
   {
-    // slatted oak crate with potatoes and onions, under the tea towel
-    const cr = new T.Group(); cr.position.set(-2.05, 0, -0.22); scene.add(cr);
-    const CW = 0.42, CD = 0.3, CH = 0.2;
+    // slatted oak crate with potatoes and onions on the bottom shelf of the open end unit: dark and airy
+    const cr = new T.Group(); cr.position.set(-2.47, 0.099, -0.14); scene.add(cr);
+    const CW = 0.24, CD = 0.4, CH = 0.16;
     mk(new T.BoxGeometry(CW, 0.012, CD), oakM, 0, 0.016, 0, cr);
     [-1, 1].forEach((s) => {
-      mk(new T.BoxGeometry(0.014, CH, CD), oakM, s * (CW / 2 - 0.007), CH / 2 + 0.01, 0, cr);
-      [0.045, 0.11, 0.175].forEach((y) => mk(new T.BoxGeometry(CW - 0.028, 0.045, 0.012), oakM, 0, y + 0.01, s * (CD / 2 - 0.006), cr));
+      mk(new T.BoxGeometry(CW, CH, 0.014), oakM, 0, CH / 2 + 0.01, s * (CD / 2 - 0.007), cr);
+      [0.04, 0.1].forEach((y) => mk(new T.BoxGeometry(0.012, 0.045, CD - 0.028), oakM, s * (CW / 2 - 0.006), y + 0.01, 0, cr));
     });
-    [-1, 1].forEach((s) => [-1, 1].forEach((t) => mk(new T.BoxGeometry(0.02, 0.012, 0.02), oakM, s * (CW / 2 - 0.03), 0.005, t * (CD / 2 - 0.03), cr)));
     const potM = std('#9a7148', 0.9, 0, { envMapIntensity: 0.2 }), onionM = phys({ color: '#b5732e', roughness: 0.45, sheen: 0.3, sheenColor: new T.Color('#f0c27a'), envMapIntensity: 0.4 });
-    for (let i = 0; i < 11; i++) {
-      const onion = i % 3 === 0, r = onion ? 0.036 : 0.03 + hr(i) * 0.012;
+    for (let i = 0; i < 8; i++) {
+      const onion = i % 3 === 0, r = onion ? 0.034 : 0.028 + hr(i) * 0.01;
       const geo = displace(new T.SphereGeometry(r, 20, 14), (p) => {
         if (onion) { const t = p.y / r; p.y *= 1 + 0.25 * Math.max(0, t) ** 3; } // a pointed top
         else { p.x *= 1.3; p.z *= 0.9; p.multiplyScalar(1 + 0.06 * Math.sin(p.x * 140 + i) * Math.sin(p.z * 120)); }
       });
-      const m = mk(geo, onion ? onionM : potM, (hr(i + 3) - 0.5) * (CW - 0.1), 0.05 + (i > 6 ? 0.045 : 0) + r * 0.6, (hr(i + 7) - 0.5) * (CD - 0.09), cr);
+      const m = mk(geo, onion ? onionM : potM, (hr(i + 3) - 0.5) * (CW - 0.09), 0.05 + (i > 5 ? 0.04 : 0) + r * 0.6, (hr(i + 7) - 0.5) * (CD - 0.1), cr);
       m.rotation.set(hr(i + 11) * 3, hr(i + 13) * 6, 0);
     }
-    staticDecals.push(contact(scene, 0.55, 0.42, -2.05, 0.002, -0.22, 0.7));
   }
   {
-    // an oak chopping board hanging on a hook on the left wall (the worktop's back stays clear: the QR code is there)
-    const cb = new T.Group(); cb.position.set(-2.43, 1.22, -0.42 + 0.012); cb.rotation.z = 0.03; scene.add(cb);
-    mk(RB(0.27, 0.38, 0.02, 0.012), oakM, 0, 0, 0, cb);
-    mk(new T.CylinderGeometry(0.004, 0.004, 0.035, 12).rotateX(Math.PI / 2), chrome, 0, 0.16, 0.005, cb); // the hook through its hole
+    // on the left worktop: a chopping board leaning on the splashback, a crock of wooden spoons, a kettle
+    const cb = new T.Group(); cb.position.set(-2.25, 0.92, -0.375); cb.rotation.set(-0.14, 0.03, 0); scene.add(cb);
+    mk(RB(0.38, 0.27, 0.02, 0.012), oakM, 0, 0.135, 0, cb);
+    const crock = new T.Group(); crock.position.set(-2.55, 0.92, -0.3); scene.add(crock);
+    mk(lathe(smooth([[0, 0], [0.045, 0], [0.05, 0.02], [0.052, 0.13], [0.056, 0.15], [0.05, 0.152], [0.046, 0.14], [0, 0.14]], 20), 40), std('#e8e0cf', 0.3), 0, 0, 0, crock);
+    [[0.012, 0.01, 0.12, 0.3], [-0.015, 0.006, -0.15, 0.27], [0.004, -0.016, 0.05, 0.31]].forEach(([x, z, tilt, len]) => {
+      const sp = mk(new T.CylinderGeometry(0.006, 0.007, len, 10), oakM, x, 0.03 + len / 2, z, crock); sp.rotation.z = tilt;
+    });
+    const kt = new T.Group(); kt.position.set(-1.95, 0.92, -0.22); kt.rotation.y = 0.5; scene.add(kt);
+    const ktSteel = std('#b8b9b6', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.85 }), ktBlack = std('#161716', 0.45, 0.1);
+    mk(new T.CylinderGeometry(0.085, 0.09, 0.018, 40), ktBlack, 0, 0.009, 0, kt); // base
+    mk(lathe(smooth([[0, 0.018], [0.08, 0.018], [0.086, 0.05], [0.08, 0.15], [0.06, 0.2], [0.04, 0.212], [0, 0.212]], 24), 48), ktSteel, 0, 0, 0, kt);
+    mk(new T.TorusGeometry(0.06, 0.009, 10, 24, Math.PI * 0.9).rotateZ(0.2), ktBlack, -0.075, 0.13, 0, kt); // handle
+    mk(new T.CylinderGeometry(0.012, 0.02, 0.07, 16).rotateZ(-1.0), ktSteel, 0.1, 0.13, 0, kt); // spout
   }
 
   // ------------------------------------------------------------------ fridge
@@ -2236,7 +2304,7 @@ window.FrugioWorld = function (ctx) {
     p.y += groove * 0.06 + Math.sin(p.x * 9) * 0.006;
   });
   const beanMat = phys({ color: '#2a170c', roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.3, normalMap: peelN, normalScale: new T.Vector2(0.15, 0.15) });
-  const BAG = new V3(2.12, 0.92, 0.1); // in front of the espresso machine
+  const BAG = new V3(-1.6, 0.92, 0.06); // in front of the espresso machine
   {
     const kraft = surface(256, 256, (u, v) => { const n = fbm(u, v, 30, 30, 3), fib = vn(u * 200, v * 30, 200, 30); return { c: [0.62 + 0.06 * n, 0.47 + 0.05 * n, 0.32 + 0.04 * n], h: fib * 0.4 + n * 0.3, r: 0.85 }; });
     const bag = new T.Group(); bag.position.copy(BAG); bag.rotation.y = 2.6; scene.add(bag);
@@ -2259,14 +2327,14 @@ window.FrugioWorld = function (ctx) {
   while (beanSpill.length < 46) {
     const a = rand() * 6.28, rr = Math.abs((rand() + rand() - 1) * 0.12);
     const P = new V3(mouth.x + Math.cos(a) * rr - 0.04, 0.92, mouth.z + Math.sin(a) * rr * 0.7 + 0.02);
-    if (P.z > 0.2 || P.z < -0.4 || P.x > 3.0) continue;
+    if (P.z > 0.2 || P.z < -0.4 || P.x > -1.1 || P.x < -2.6) continue;
     beanSpill.push(P);
   }
-  // an espresso machine in the right corner of the worktop (the coffee bag and the spilled beans belong to it):
+  // an espresso machine in the coffee corner of the left worktop (the coffee bag and the spilled beans belong to it):
   // brushed steel body, black details, pressure gauge, group head with the portafilter, drip tray with a cup,
   // steam wand, two cups upside down on the warmer, and its cable running along the wall to the socket
   {
-    const cm = new T.Group(); cm.position.set(2.42, 0.92, -0.25); cm.rotation.y = -0.1; scene.add(cm);
+    const cm = new T.Group(); cm.position.set(-1.38, 0.92, -0.25); cm.rotation.y = 0.08; scene.add(cm);
     const steel = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.85 }); // brushed stainless: darker than white, clearly metal
     const black = std('#151515', 0.45, 0.1), blackMatte = std('#1b1b1b', 0.8);
     const porcelain = phys({ color: '#f4f1ea', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.1 });
@@ -2311,9 +2379,9 @@ window.FrugioWorld = function (ctx) {
     // water tank at the back
     mk(RB(W - 0.06, H - 0.06, 0.05, 0.008), glassMat({ color: '#e6f2f5', thickness: 0.01 }), 0, 0.012 + H / 2, -Dp / 2 - 0.022, cm, false);
     // the cable: out of the back, along the wall to the socket, plug in
-    const cable = new T.CatmullRomCurve3([new V3(2.3, 0.935, -0.39), new V3(2.22, 0.927, -0.403), new V3(2.12, 0.93, -0.406), new V3(2.07, 0.965, -0.407), new V3(2.05, 1.005, -0.405)]);
+    const cable = new T.CatmullRomCurve3([new V3(-1.3, 0.935, -0.39), new V3(-1.24, 0.927, -0.403), new V3(-1.19, 0.93, -0.406), new V3(-1.16, 0.965, -0.407), new V3(-1.15, 1.005, -0.405)]);
     mk(new T.TubeGeometry(cable, 64, 0.003, 8, false), black, 0, 0, 0, scene);
-    mk(RB(0.026, 0.034, 0.02, 0.005), std('#ececea', 0.5), 2.05, 1.025, -0.396, scene); // plug in the socket
+    mk(RB(0.026, 0.034, 0.02, 0.005), std('#ececea', 0.5), -1.15, 1.025, -0.396, scene); // plug in the socket
   }
   const beans = new T.InstancedMesh(beanGeo, beanMat, beanSpill.length);
   {
