@@ -809,9 +809,10 @@ window.FrugioWorld = function (ctx) {
     staticDecals.push(contact(scene, 0.55, 0.42, -2.05, 0.002, -0.22, 0.7));
   }
   {
-    // an oak chopping board leaning against the wall at the left end of the worktop
-    const cb = new T.Group(); cb.position.set(0.72, 0.92, -0.375); cb.rotation.set(-0.14, 0.04, 0); scene.add(cb);
-    mk(RB(0.38, 0.27, 0.02, 0.012), oakM, 0, 0.135, 0, cb);
+    // an oak chopping board hanging on a hook on the left wall (the worktop's back stays clear: the QR code is there)
+    const cb = new T.Group(); cb.position.set(-2.43, 1.22, -0.42 + 0.012); cb.rotation.z = 0.03; scene.add(cb);
+    mk(RB(0.27, 0.38, 0.02, 0.012), oakM, 0, 0, 0, cb);
+    mk(new T.CylinderGeometry(0.004, 0.004, 0.035, 12).rotateX(Math.PI / 2), chrome, 0, 0.16, 0.005, cb); // the hook through its hole
   }
 
   // ------------------------------------------------------------------ fridge
