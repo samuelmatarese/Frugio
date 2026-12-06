@@ -3644,6 +3644,13 @@ window.FrugioWorld = function (ctx) {
     C.tgt.x = damp(C.tgt.x, goal.tgt.x, k, dt); C.tgt.y = damp(C.tgt.y, goal.tgt.y, k, dt); C.tgt.z = damp(C.tgt.z, goal.tgt.z, k, dt);
     C.px = damp(C.px, S.pointer.x, 2, dt); C.py = damp(C.py, S.pointer.y, 2, dt);
     C.fov = damp(C.fov, g.fov || (g.portrait ? 44 : 34), 3, dt);
+    // camera travelling between steps: render with the tier's smaller motion budget (hysteresis: drop at 5 cm from
+    // the goal, return under 1 cm, so the switch happens once per move and the slow end already runs at full size)
+    if (!SNAP && !prReduced && TIERS[Q.name].motionPx) {
+      const travel = Math.max(C.pos.distanceTo(goal.pos), C.tgt.distanceTo(goal.tgt));
+      const want = motionLow ? travel > 0.01 : travel > 0.05;
+      if (want !== motionLow) { motionLow = want; const p2 = tierPR(); if (Math.abs(p2 - PR) > 0.01) { PR = p2; resize(); } }
+    }
     if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); }
     // the bean code only reads from one exact point: no breathing or pointer parallax while it is shown
     // the flip runs evenly over about 3.5 s (not slowing down at the end)
@@ -3884,8 +3891,10 @@ window.FrugioWorld = function (ctx) {
   // or forced with ?q=high|medium|low. The image gets simpler, never broken.
   const TIERS = {
     // smaa: on top of MSAA only where MSAA is weak (2x) or off; aoPack: screen-space occlusion also when the light
-    // comes from img/bake/ (which holds occlusion and indirect light of everything static)
-    high: { label: 'hoch', pr: 1.75, px: 3.7e6, msaa: 4, smaa: false, aoPack: true, ao: 12, aoScale: 0.5, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
+    // comes from img/bake/ (which holds occlusion and indirect light of everything static); motionPx: smaller pixel
+    // budget while the camera travels between steps (at 5K-class sizes the full budget halves the frame rate there;
+    // the image is back at full size, and refined, once the camera stops)
+    high: { label: 'hoch', pr: 1.75, px: 3.7e6, motionPx: 2.4e6, msaa: 4, smaa: false, aoPack: true, ao: 12, aoScale: 0.5, bloom: 1, dof: true, glass: true, refl: 1, bounce: true, shadowBlur: 1 },
     medium: { label: 'mittel', pr: 1.25, px: 2.4e6, msaa: 2, smaa: true, aoPack: false, ao: 10, aoScale: 0.5, bloom: 0.5, dof: true, glass: true, refl: 2, bounce: true, shadowBlur: 1 },
     low: { label: 'niedrig', pr: 1, px: 1.6e6, msaa: 0, smaa: true, aoPack: false, ao: 0, aoScale: 0.5, bloom: 0.25, dof: false, glass: false, refl: 0, bounce: false, shadowBlur: 0.4 },
   };
@@ -3896,11 +3905,12 @@ window.FrugioWorld = function (ctx) {
   // pixel density from a pixel budget, not a fixed factor: a full-screen Retina window would otherwise render
   // 5 to 6 million pixels on the high level, each through a dozen lights and 4x MSAA
   let prReduced = false;
-  const tierPR = () => { const t = TIERS[Q.name]; return Math.max(0.75, Math.min(devicePixelRatio || 1, t.pr, Math.sqrt(t.px / Math.max(1, innerWidth * innerHeight)))); };
+  let motionLow = false;
+  const tierPR = () => { const t = TIERS[Q.name], px = motionLow && t.motionPx ? Math.min(t.px, t.motionPx) : t.px; return Math.max(0.75, Math.min(devicePixelRatio || 1, t.pr, Math.sqrt(px / Math.max(1, innerWidth * innerHeight)))); };
   addEventListener('resize', () => { if (!prReduced && TIERS[Q.name].px) { const p2 = tierPR(); if (Math.abs(p2 - PR) > 0.01) { PR = p2; resize(); } } });
   function applyTier(name, source) {
     const t = TIERS[name]; Q.name = name; if (source) Q.source = source;
-    PR = tierPR(); prReduced = false;
+    motionLow = false; PR = tierPR(); prReduced = false;
     { const s = R.capabilities.isWebGL2 ? t.msaa : 0; if (sceneRT.samples !== s) { sceneRT.samples = s; sceneRT.dispose(); } }
     aoTier = t.ao > 0; aogi.enabled = aoTier; if (t.ao) aogi.setQuality(t.ao, t.aoScale);
     if (smaa) smaa.enabled = t.smaa && dbg.smaa;
