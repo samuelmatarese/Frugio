@@ -365,6 +365,59 @@ window.FrugioWorld = function (ctx) {
 
   const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.14 }));
   const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.16 }));
+  // wear on the painted cabinets, in world space so nothing repeats: the paint varies in broad cloudy patches, the
+  // rounded edges are rubbed through to a lighter undercoat, the fronts carry greasy prints and rubbed paint around
+  // the handles and scuffs along the bottom from feet and the mop. Own random sequence (wr), so the shared one stays.
+  {
+    let ws = 90210; const wr = () => (ws = (ws * 16807) % 2147483647) / 2147483647;
+    const WB = new T.Vector4(-1.1, 0, 4.2, 2.2), WW = 1024, WH = 512; // x0, y0, width, height of the fronts' wear map
+    const wc = mkCanvas(WW, WH), wg = wc.getContext('2d'); wg.fillStyle = '#000'; wg.fillRect(0, 0, WW, WH);
+    const px = (x) => ((x - WB.x) / WB.z) * WW, py = (y) => (1 - (y - WB.y) / WB.w) * WH;
+    wg.globalCompositeOperation = 'lighter';
+    const blob = (x, y, rx, ry, rgb, a) => { const g2 = wg.createRadialGradient(x, y, 0, x, y, rx); g2.addColorStop(0, `rgba(${rgb},${a})`); g2.addColorStop(1, `rgba(${rgb},0)`); wg.save(); wg.translate(x, y); wg.scale(1, ry / rx); wg.translate(-x, -y); wg.fillStyle = g2; wg.beginPath(); wg.arc(x, y, rx, 0, 7); wg.fill(); wg.restore(); };
+    // handles: [x, y] of the bar centres (counter doors, tall cabinet)
+    [[0.99, 0.72], [1.11, 0.72], [2.19, 0.72], [2.31, 0.72], [-0.48, 0.95]].forEach(([hx, hy]) => {
+      blob(px(hx), py(hy), 26, 40, '0,255,0', 0.35); // rubbed paint around the bar
+      for (let k = 0; k < 14; k++) { // greasy finger and thumb prints, mostly beside and below the bar
+        const x = px(hx + (wr() - 0.5) * 0.12), y = py(hy + (wr() - 0.65) * 0.2), r = 3 + wr() * 4;
+        blob(x, y, r, r * 1.3, '255,0,0', 0.5 + wr() * 0.4);
+        wg.strokeStyle = `rgba(255,0,0,${0.25 + wr() * 0.2})`; wg.lineWidth = 0.7; for (let i = 1; i < 4; i++) { wg.beginPath(); wg.ellipse(x, y, i * r * 0.3, i * r * 0.4, wr() * 3, 0, 6.28); wg.stroke(); }
+      }
+      blob(px(hx), py(hy), 60, 80, '255,0,0', 0.12); // a faint greasy zone
+    });
+    // scuffs along the bottom of the doors (feet, the mop)
+    wg.lineCap = 'round';
+    for (let k = 0; k < 60; k++) { const x = px(-1.0 + wr() * 4.1), y = py(0.1 + wr() * 0.14 * wr()); wg.strokeStyle = `rgba(0,0,255,${0.2 + wr() * 0.35})`; wg.lineWidth = 0.6 + wr() * 2; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + (wr() - 0.5) * 24, y + (wr() - 0.5) * 4); wg.stroke(); }
+    const wearMap = tx(wc); wearMap.wrapS = wearMap.wrapT = T.ClampToEdgeWrapping;
+    const cloudC = mkCanvas(128, 128), cc2 = cloudC.getContext('2d'), ci2 = cc2.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const v = fbm(x / 128, y / 128, 4, 4, 4) * 255, k = (y * 128 + x) * 4; ci2.data[k] = v; ci2.data[k + 1] = vn(x / 128 * 48, y / 128 * 48, 48, 48) * 255; ci2.data[k + 2] = 0; ci2.data[k + 3] = 255; }
+    cc2.putImageData(ci2, 0, 0); const cloud = tx(cloudC);
+    const WU = { wearMap: { value: wearMap }, wearBox: { value: WB }, wearCloud: { value: cloud } };
+    [cab, front].forEach((m) => {
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, WU);
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearW; varying vec3 vWearN;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvWearW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWearN = normalize(mat3(modelMatrix) * objectNormal);');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform sampler2D wearMap, wearCloud; uniform vec4 wearBox; varying vec3 vWearW; varying vec3 vWearN;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            vec3 wN = normalize(vWearN), wA = abs(wN);
+            vec2 wuv = (vWearW.xy - wearBox.xy) / wearBox.zw;
+            float wIn = step(0.5, wN.z) * step(0.0, wuv.x) * step(wuv.x, 1.0) * step(0.0, wuv.y) * step(wuv.y, 1.0);
+            vec3 wm = texture2D(wearMap, vec2(wuv.x, wuv.y)).rgb * wIn;
+            vec2 cuv = wA.z > 0.5 ? vWearW.xy : (wA.x > 0.5 ? vWearW.zy : vWearW.xz);
+            vec2 cl = texture2D(wearCloud, cuv * 0.45).rg;
+            float edge = 1.0 - smoothstep(0.9, 0.995, max(max(wA.x, wA.y), wA.z));          // the rounded edges of each board
+            float chip = edge * smoothstep(0.45, 0.7, texture2D(wearCloud, cuv * 3.1).g);    // only rubbed through in places
+            diffuseColor.rgb *= 0.9 + 0.2 * cl.r;                                            // uneven paint
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.21, 0.18), chip * 0.7);     // lighter undercoat on worn edges
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.45 + 0.01, wm.g);  // rubbed paint around the handles
+            diffuseColor.rgb *= 1.0 - wm.b * 0.55;                                           // scuffs at the bottom`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - wm.r * 0.4 + chip * 0.15 + (cl.r - 0.5) * 0.12, 0.05, 1.0);');
+      };
+      m.customProgramCacheKey = () => 'cab-wear';
+    });
+  }
   // polished, sealed stone: a thin clear coat gives the crisp lamp highlight, the planar reflection below gives the mirror image
   const stoneM = phys(Object.assign({ color: '#ffffff', roughness: 1, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }, stoneSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.4 }));
   mk(new T.BoxGeometry(2.6, 0.82, 0.6), cab, 1.73, 0.47, -0.12, scene);
@@ -673,6 +726,20 @@ window.FrugioWorld = function (ctx) {
     const towel = mk(tow, towelM, RX, 0, 0, scene, false); towel.castShadow = true;
   }
 
+  // dust: a grey film on the tops nobody wipes (fridge, tall cabinet, the shelf), thicker towards the back and in
+  // fluffy clumps; a transparent sheet just above each top
+  const dustTex = (() => {
+    const n = 256, c = mkCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = x / n, v = y / n, k = (y * n + x) * 4, edge = Math.min(u, 1 - u, v, 1 - v);
+      const a = (0.35 + 0.65 * fbm(u, v, 6, 6, 4)) * (0.45 + 0.55 * (1 - v)) * sstep(0.0, 0.06, edge) + (vn(u * 180, v * 180, 180, 180) > 0.93 ? 0.35 : 0);
+      im.data[k] = 168; im.data[k + 1] = 163; im.data[k + 2] = 152; im.data[k + 3] = clamp(a, 0, 1) * 200;
+    }
+    g.putImageData(im, 0, 0); return tx(c, { srgb: true });
+  })();
+  const dustM = std('#ffffff', 0.95, 0, { map: dustTex, transparent: true, depthWrite: false, envMapIntensity: 0.1 });
+  const dust = (parent, w, d, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), dustM); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; parent.add(m); return m; };
+  dust(scene, 0.58, 0.6, -0.73, 2.101, -0.11);
   // ------------------------------------------------------------------ the left corner: an open oak shelf, a pedal bin, a vegetable crate
   // fills the dark half left of the tall cabinet. An LED strip under the shelf throws a soft warm pool down the wall.
   // Own hash instead of rand(): the shared random sequence (scratches, fingerprints further down) stays as it was.
@@ -687,6 +754,7 @@ window.FrugioWorld = function (ctx) {
   const shelfLed = new T.PointLight('#ffc78f', 6, 2.8, 2); shelfLed.position.set(LSX, LSY - 0.06, -0.35); scene.add(shelfLed);
   {
     mk(RB(1.2, 0.035, LSD, 0.004), oakM, LSX, LSY, LSZ, scene);
+    dust(scene, 1.18, LSD - 0.01, LSX, LSY + 0.0185, LSZ);
     const steelBlack = std('#1c1d1c', 0.55, 0.6);
     [-0.42, 0.42].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.098, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0205, LSZ - 0.01, scene); });
     mk(new T.BoxGeometry(1.1, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.021, LSZ + 0.07, scene, false); // the LED strip itself
@@ -754,6 +822,7 @@ window.FrugioWorld = function (ctx) {
   mk(RB(W, t, D, 0.02), enamel, 0, H - t / 2, 0, fridge);
   mk(RB(W, 0.1, D, 0.02), enamel, 0, 0.05, 0, fridge);
   mk(RB(W, H, t, 0.02), enamel, 0, H / 2, -D / 2 + t / 2, fridge);
+  dust(fridge, W - 0.03, D - 0.03, 0, H + 0.0008, 0);
   const grilleM = std('#0d100f', 0.6, 0.3);
   for (let i = 0; i < 7; i++) mk(new T.BoxGeometry(W - 0.12, 0.005, 0.012), grilleM, 0, 0.02 + i * 0.009, D / 2 + 0.004, fridge, false);
   mk(new T.BoxGeometry(W - 0.1, 0.07, 0.004), std('#030404', 0.9), 0, 0.045, D / 2 - 0.004, fridge, false);
