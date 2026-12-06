@@ -223,8 +223,15 @@ window.FrugioWorld = function (ctx) {
 
   // scanned materials from ambientCG (CC0): colour, roughness and normal maps, seamless, loaded as JPEG.
   // `rep` is the texture repeat on the mesh's 0..1 UVs; the colour maps are tinted with the material colour
-  const ld = new T.TextureLoader();
-  const scan = (f, srgb, rep) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = ld.load(`img/${f}`, done, undefined, done); t2.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(rep[0], rep[1]); t2.anisotropy = ANISO; return t2; };
+  // decoded off the main thread (ImageBitmap), so large JPEGs do not freeze the loading screen when uploaded
+  const ld = typeof createImageBitmap === 'function' ? new T.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) : null, ldImg = new T.TextureLoader();
+  const loadTex = (url, done) => {
+    if (!ld) return ldImg.load(url, done, undefined, done);
+    const t2 = new T.Texture(); t2.flipY = false; // the bitmap is already flipped
+    ld.load(url, (bm) => { t2.image = bm; t2.needsUpdate = true; done(); }, undefined, done);
+    return t2;
+  };
+  const scan = (f, srgb, rep) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loadTex(`img/${f}`, done); t2.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.repeat.set(rep[0], rep[1]); t2.anisotropy = ANISO; return t2; };
   const scanSet = (id, rep, col = true) => Object.assign(col ? { map: scan(`${id}_color.jpg`, true, rep) } : {}, { roughnessMap: scan(`${id}_rough.jpg`, false, rep), normalMap: scan(`${id}_normal.jpg`, false, rep) });
 
   // oak plank floor («WoodFloor051»): one texture covers 3.6 m (boards of about 15 cm) on the 16 m floor,
@@ -1585,8 +1592,7 @@ window.FrugioWorld = function (ctx) {
   [[0.13, 0.09], [0.07, 0.06], [-0.01, 0.06]].forEach(([y, l], i) => mk(RB(0.006, l, 0.012, 0.003), chrome, i ? -PW / 2 - 0.0015 : PW / 2 + 0.0015, y + 0.05, 0, phone));
   const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0.025, blending: T.AdditiveBlending, depthWrite: false }));
   halo.scale.set(1.5, 1.9, 1); halo.position.z = -0.12; phone.add(halo); fx.push(halo);
-  const loader = new T.TextureLoader();
-  const screenTex = SCREENS.map(([id]) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loader.load(`img/screen-${id}.jpg`, done, undefined, done); t2.colorSpace = T.SRGBColorSpace; t2.anisotropy = ANISO; return t2; });
+  const screenTex = SCREENS.map(([id]) => { let done; pending.push(new Promise((r) => (done = r))); const t2 = loadTex(`img/screen-${id}.jpg`, done); t2.colorSpace = T.SRGBColorSpace; t2.anisotropy = ANISO; return t2; });
   scrMats[0].emissiveMap = screenTex[0]; scrMats[0].needsUpdate = true;
   let shownScreen = 0, fade = 1;
   phone.scale.setScalar(0.001); phone.visible = false;
@@ -3777,10 +3783,14 @@ window.FrugioWorld = function (ctx) {
     };
     await compileAll();
     onStep('Texturen werden hochgeladen …'); await nextFrame();
-    const seen = new Set();
-    scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); R.initTexture(v); } } }); });
-    onStep('Licht und Spiegelungen werden berechnet …'); await nextFrame();
-    captureEnv();
+    // a few textures per frame (about 12 ms of uploads), so the loading animation keeps moving
+    const seen = new Set(), texs = [];
+    scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); texs.push(v); } } }); });
+    let tu = performance.now();
+    for (const t2 of texs) { R.initTexture(t2); if (performance.now() - tu > 12) { await nextFrame(); tu = performance.now(); } }
+    // the baked files bring both reflection captures; only without them are they rendered here
+    if (!envCaptured) { onStep('Licht und Spiegelungen werden berechnet …'); await nextFrame(); captureEnv(); }
+    onStep('Erstes Bild wird gerechnet …'); await nextFrame();
     // one full offscreen frame from a viewpoint that sees fridge contents, dish and phone: exercises shadows,
     // refraction, reflection, occlusion, depth of field, bloom, grading and anti-aliasing passes
     const camSaved = [cam.position.clone(), cam.quaternion.clone()];
@@ -3840,22 +3850,36 @@ window.FrugioWorld.preload = (ctx, base = 'img/bake/') => {
     if (man.hash !== hash) { console.info(`img/bake/ was made for another version of the scene (${man.hash}, this one is ${hash}): computing on this device`); return null; }
     const get = async (f) => { const r = await fetch(base + f + '?' + man.hash); if (!r.ok) throw new Error(f + ': ' + r.status); return r; };
     const bmp = async (f) => createImageBitmap(await (await get(f)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    const lightTxt = get(man.light.file).then((r) => r.text());
+    // the light file is fetched, base64-decoded, unzipped and unfiltered in a worker: about 30 MB of byte work
+    // that would otherwise freeze the loading screen for a second or more
+    const lightUrl = new URL(base + man.light.file + '?' + man.hash, location.href).href;
+    const unpack = `onmessage = async (ev) => {
+      const { url, list } = ev.data;
+      try {
+        const r = await fetch(url); if (!r.ok) throw new Error('light: ' + r.status);
+        const txt = (await r.text()).trim();
+        const gz = Uint8Array.fromBase64 ? Uint8Array.fromBase64(txt) : new Uint8Array(await (await fetch('data:application/octet-stream;base64,' + txt)).arrayBuffer());
+        const raw = new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+        const out = list.map((e) => { const d = raw.slice(e.off, e.off + e.len); if (e.filter === 'sub') for (let i = 4; i < d.length; i++) d[i] += d[i - 4]; return d.buffer; }); // undo the byte delta (wraps like PNG's Sub filter)
+        postMessage({ out }, out);
+      } catch (e) { postMessage({ err: String(e && e.message) }); }
+    };`;
+    const lightBufs = new Promise((res, rej) => {
+      const wu = URL.createObjectURL(new Blob([unpack], { type: 'text/javascript' })), w = new Worker(wu);
+      w.onmessage = (ev) => { w.terminate(); URL.revokeObjectURL(wu); if (ev.data.err) rej(new Error(ev.data.err)); else res(ev.data.out); };
+      w.onerror = (e) => { w.terminate(); URL.revokeObjectURL(wu); rej(new Error(e.message || 'light worker failed')); };
+      w.postMessage({ url: lightUrl, list: man.light.entries.map((e) => ({ off: e.off, len: e.len, filter: e.filter })) });
+    });
     const tex = { s: [], n: [] };
     await Promise.all(man.tex.entries.map(async (e) => {
       const t = { w: e.w, h: e.h };
       if (e.k === 's') { if (e.col && e.rough) { [t.col, t.rough] = await Promise.all([bmp(e.col), bmp(e.rough)]); } tex.s[e.i] = t; } else { t.img = await bmp(e.img); tex.n[e.i] = t; }
     }));
-    const b64 = atob((await lightTxt).trim()), gz = new Uint8Array(b64.length);
-    for (let i = 0; i < b64.length; i++) gz[i] = b64.charCodeAt(i);
-    const raw = new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-    const entries = {};
-    for (const e of man.light.entries) {
-      let data = raw.slice(e.off, e.off + e.len);
-      if (e.filter === 'sub') for (let i = 4; i < data.length; i++) data[i] += data[i - 4]; // undo the byte delta (wraps like PNG's Sub filter)
-      if (e.type === 'f32') data = new Float32Array(data.buffer); else if (e.type === 'u32') data = new Uint32Array(data.buffer);
+    const bufs = await lightBufs, entries = {};
+    man.light.entries.forEach((e, k) => {
+      const buf = bufs[k], data = e.type === 'f32' ? new Float32Array(buf) : e.type === 'u32' ? new Uint32Array(buf) : new Uint8Array(buf);
       entries[e.name] = { w: e.w, h: e.h, type: e.type, data };
-    }
+    });
     return { tex, light: { entries, meta: man.light.meta } };
   };
   return Promise.race([load(), new Promise((r) => setTimeout(() => r(null), 30000))])
