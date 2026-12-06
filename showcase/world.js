@@ -545,8 +545,10 @@ window.FrugioWorld = function (ctx) {
   const lampX = 1.25, lampY = 2.2;
   mk(new T.CylinderGeometry(0.004, 0.004, 1.2, 6), std('#111', 0.6), lampX, lampY + 0.68, 0.02, scene, false);
   mk(lathe(smooth([[0.02, 0.2], [0.04, 0.17], [0.13, 0.04], [0.16, 0]], 20), 64), std('#24372c', 0.4, 0.6, { side: T.DoubleSide, roughnessMap: brushed }), lampX, lampY - 0.1, 0.02, scene, false);
-  const bulb = mk(new T.SphereGeometry(0.05, 24, 16), new T.MeshBasicMaterial({ color: new T.Color(9, 6.5, 3.8) }), lampX, lampY - 0.07, 0.02, scene, false);
-  const key = new T.SpotLight('#ffcf98', 3.4, 6, 0.58, 0.7, 1.4);
+  const bulb = mk(new T.SphereGeometry(0.05, 24, 16), new T.MeshBasicMaterial({ color: new T.Color(9, 5.8, 3.1) }), lampX, lampY - 0.07, 0.02, scene, false);
+  // a warm incandescent-like bulb (about 2700 K, half white-balanced like a photo would be) against the cool moonlight;
+  // the intensity keeps the brightness the lamp had in a more neutral white
+  const key = new T.SpotLight(new T.Color(1, 0.64, 0.36), 4.2, 6, 0.58, 0.7, 1.4);
   key.position.set(lampX, lampY - 0.08, 0.02); key.target.position.set(lampX, 0, 0.02); // straight down, same axis as the shade
   key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0002; key.shadow.radius = 6; key.shadow.blurSamples = 16;
   scene.add(key, key.target);
