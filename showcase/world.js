@@ -658,6 +658,79 @@ window.FrugioWorld = function (ctx) {
     const towel = mk(tow, towelM, RX, 0, 0, scene, false); towel.castShadow = true;
   }
 
+  // ------------------------------------------------------------------ the left corner: an open oak shelf, a pedal bin, a vegetable crate
+  // fills the dark half left of the tall cabinet. An LED strip under the shelf throws a soft warm pool down the wall.
+  // Own hash instead of rand(): the shared random sequence (scratches, fingerprints further down) stays as it was.
+  const hr = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const oakSf = surface(512, 128, (u, v) => {
+    const wob = fbm(u, v, 3, 2, 3), g = Math.sin((v * 14 + wob * 3.5) * Math.PI * 2) * 0.5 + 0.5, pore = vn(u * 256, v * 24, 256, 24);
+    const k = 0.4 + 0.07 * g + 0.07 * fbm(u, v, 8, 2, 3) - (pore > 0.78 ? 0.06 : 0);
+    return { c: [k * 0.98, k * 0.68, k * 0.42], h: g * 0.25 - (pore > 0.78 ? 0.35 : 0), r: 0.5 + 0.12 * g + (pore > 0.78 ? 0.15 : 0) };
+  });
+  const oakM = std('#ffffff', 1, 0, Object.assign(pbr(oakSf, 1.2), { normalScale: new T.Vector2(0.4, 0.4), envMapIntensity: 0.3 }));
+  const LSX = -1.85, LSY = 2.0, LSD = 0.24, LSZ = -0.42 + LSD / 2; // shelf centre, height, depth
+  const shelfLed = new T.PointLight('#ffc78f', 6, 2.8, 2); shelfLed.position.set(LSX, LSY - 0.06, -0.35); scene.add(shelfLed);
+  {
+    mk(RB(1.2, 0.035, LSD, 0.004), oakM, LSX, LSY, LSZ, scene);
+    const steelBlack = std('#1c1d1c', 0.55, 0.6);
+    [-0.42, 0.42].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.098, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0205, LSZ - 0.01, scene); });
+    mk(new T.BoxGeometry(1.1, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.021, LSZ + 0.07, scene, false); // the LED strip itself
+    // storage jars: glass with a cork lid, filled with pasta, rice, red lentils and coffee
+    const grainSf = surface(128, 128, (u, v) => { const c = cells(u, v, 16); const k = 0.75 + 0.25 * (1 - sstep(0.15, 0.5, c.d)) * c.h; return { c: [k, k, k], h: 1 - sstep(0.1, 0.5, c.d), r: 0.8 }; });
+    const grainSet = pbr(grainSf, 3, [2, 3]), corkM = std('#9c7650', 0.85);
+    [[-2.33, 0.18, '#e6c77a'], [-2.2, 0.22, '#efece4'], [-2.07, 0.15, '#c8582f'], [-1.94, 0.19, '#3a2417']].forEach(([x, h, col], i) => {
+      const r = 0.05, g = new T.Group(); g.position.set(x, LSY + 0.0175, LSZ - 0.02 + (hr(i) - 0.5) * 0.03); scene.add(g);
+      mk(new T.CylinderGeometry(r, r, h, 40, 1, true), glassMat({ thickness: 0.004, roughness: 1 }), 0, h / 2, 0, g, false);
+      const fill = h * (0.55 + 0.3 * hr(i + 9));
+      mk(new T.CylinderGeometry(r - 0.004, r - 0.004, fill, 32), std(col, 1, 0, Object.assign({}, grainSet, { normalScale: new T.Vector2(0.8, 0.8) })), 0, fill / 2 + 0.003, 0, g);
+      mk(new T.CylinderGeometry(r + 0.002, r + 0.002, 0.022, 40), corkM, 0, h + 0.008, 0, g);
+    });
+    // three cookbooks, the last one leaning against the others
+    [['#7a2e26', 0.24, 0.032], ['#264a5a', 0.22, 0.026], ['#d9c9a3', 0.2, 0.03]].forEach(([col, h, d], i) => {
+      const b = mk(RB(d, h, 0.17, 0.003), std(col, 0.7), -1.6 + i * 0.036, LSY + 0.0175 + h / 2, LSZ - 0.01, scene);
+      if (i === 2) { b.rotation.z = -0.18; b.position.x += 0.018; b.position.y -= 0.01; }
+    });
+    // a cream stoneware jug
+    mk(lathe(smooth([[0, 0], [0.04, 0], [0.048, 0.02], [0.05, 0.07], [0.042, 0.11], [0.036, 0.13], [0.04, 0.15], [0.037, 0.151], [0.032, 0.13], [0, 0.13]], 24), 48), std('#e9e1d0', 0.35), -1.36, LSY + 0.0175, LSZ, scene);
+  }
+  {
+    // pedal bin: brushed steel body, black lid and pedal
+    const steel = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.85 }), black = std('#161716', 0.5, 0.1);
+    const bin = new T.Group(); bin.position.set(-1.38, 0, -0.24); scene.add(bin);
+    mk(lathe([[0, 0.01], [0.125, 0.01], [0.13, 0.02], [0.135, 0.4], [0, 0.4]], 64), steel, 0, 0, 0, bin);
+    mk(lathe(smooth([[0, 0.43], [0.06, 0.428], [0.12, 0.418], [0.138, 0.405], [0.138, 0.398], [0, 0.398]], 16), 64), black, 0, 0, 0, bin);
+    mk(new T.CylinderGeometry(0.126, 0.126, 0.012, 48), black, 0, 0.006, 0, bin);
+    mk(RB(0.1, 0.014, 0.06, 0.005), black, 0, 0.03, 0.15, bin);
+    staticDecals.push(contact(scene, 0.4, 0.4, -1.38, 0.002, -0.24, 0.7));
+  }
+  {
+    // slatted oak crate with potatoes and onions, under the tea towel
+    const cr = new T.Group(); cr.position.set(-2.05, 0, -0.22); scene.add(cr);
+    const CW = 0.42, CD = 0.3, CH = 0.2;
+    mk(new T.BoxGeometry(CW, 0.012, CD), oakM, 0, 0.016, 0, cr);
+    [-1, 1].forEach((s) => {
+      mk(new T.BoxGeometry(0.014, CH, CD), oakM, s * (CW / 2 - 0.007), CH / 2 + 0.01, 0, cr);
+      [0.045, 0.11, 0.175].forEach((y) => mk(new T.BoxGeometry(CW - 0.028, 0.045, 0.012), oakM, 0, y + 0.01, s * (CD / 2 - 0.006), cr));
+    });
+    [-1, 1].forEach((s) => [-1, 1].forEach((t) => mk(new T.BoxGeometry(0.02, 0.012, 0.02), oakM, s * (CW / 2 - 0.03), 0.005, t * (CD / 2 - 0.03), cr)));
+    const potM = std('#9a7148', 0.9, 0, { envMapIntensity: 0.2 }), onionM = phys({ color: '#b5732e', roughness: 0.45, sheen: 0.3, sheenColor: new T.Color('#f0c27a'), envMapIntensity: 0.4 });
+    for (let i = 0; i < 11; i++) {
+      const onion = i % 3 === 0, r = onion ? 0.036 : 0.03 + hr(i) * 0.012;
+      const geo = displace(new T.SphereGeometry(r, 20, 14), (p) => {
+        if (onion) { const t = p.y / r; p.y *= 1 + 0.25 * Math.max(0, t) ** 3; } // a pointed top
+        else { p.x *= 1.3; p.z *= 0.9; p.multiplyScalar(1 + 0.06 * Math.sin(p.x * 140 + i) * Math.sin(p.z * 120)); }
+      });
+      const m = mk(geo, onion ? onionM : potM, (hr(i + 3) - 0.5) * (CW - 0.1), 0.05 + (i > 6 ? 0.045 : 0) + r * 0.6, (hr(i + 7) - 0.5) * (CD - 0.09), cr);
+      m.rotation.set(hr(i + 11) * 3, hr(i + 13) * 6, 0);
+    }
+    staticDecals.push(contact(scene, 0.55, 0.42, -2.05, 0.002, -0.22, 0.7));
+  }
+  {
+    // an oak chopping board leaning against the wall at the left end of the worktop
+    const cb = new T.Group(); cb.position.set(0.72, 0.92, -0.375); cb.rotation.set(-0.14, 0.04, 0); scene.add(cb);
+    mk(RB(0.38, 0.27, 0.02, 0.012), oakM, 0, 0.135, 0, cb);
+  }
+
   // ------------------------------------------------------------------ fridge
   const W = 0.76, H = 1.84, D = 0.72, t = 0.04;
   const fridge = new T.Group(); scene.add(fridge);
@@ -2773,7 +2846,7 @@ window.FrugioWorld = function (ctx) {
     const white = new T.Color(1, 1, 1);
     // 1) soft static lights and 2) the fridge's lights at full open: no shadows involved, one sample each
     setDoor(false);
-    only(new Map([[rim, rim.intensity], ...(o.offline ? [] : bounceLights.filter((l) => l !== floorBounce)).map((l) => [l, l.intensity])]));
+    only(new Map([[rim, rim.intensity], [shelfLed, shelfLed.intensity], ...(o.offline ? [] : bounceLights.filter((l) => l !== floorBounce)).map((l) => [l, l.intensity])]));
     pass('A', [1, 1, 1, 0], 0);
     setDoor(true);
     only(new Map([[area, FRIDGE_I.area], [inSpot, FRIDGE_I.spot], [inFill, FRIDGE_I.fill], [doorFill, FRIDGE_I.door], [spill, FRIDGE_I.spill], [floorBounce, o.offline ? 0 : floorBounce.userData.full]].filter(([l]) => l)));
@@ -3194,6 +3267,7 @@ window.FrugioWorld = function (ctx) {
     }
     // lights that the bake replaces, painted stand-ins
     bounceLights.forEach((l) => { l.visible = false; scene.remove(l); });
+    shelfLed.visible = false; scene.remove(shelfLed);
     staticDecals.forEach((m) => { m.visible = false; });
     // shadow maps of the moving things
     dyn.key = new T.WebGLRenderTarget(1024, 1024); dyn.moon = new T.WebGLRenderTarget(2048, 2048);
