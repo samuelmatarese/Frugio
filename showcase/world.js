@@ -2056,11 +2056,9 @@ window.FrugioWorld = function (ctx) {
     // centre the group on its footprint so it turns about its middle
     g.children.forEach((o) => { o.position.x -= ctr.x; o.position.z -= ctr.z; });
     const blob = contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, 0, 0.001, 0, 0.45);
-    const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: new T.Color('#7fe0a2').multiplyScalar(1.6), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
-    glow.scale.setScalar(Math.max(size.x, size.z) * 2.4 + 0.08); glow.position.y = size.y * 0.5; g.add(glow); fx.push(glow);
     const d = BUY_DEST[p.model] || [1.07, 0.92, -0.33, 0], u = BUY_UNPACK[p.model] || [0.6, 0, 0];
     g.visible = false; scene.add(g);
-    return Object.assign(p, { g, blob, glow, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', keep: 1, anchor: new V3(0, top + 0.02, 0) });
+    return Object.assign(p, { g, blob, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', keep: 1, anchor: new V3(0, top + 0.02, 0) });
   });
   // A path through waypoints: each leg eases in and out over its share of the way (by length), neighbouring legs
   // overlap a little so the corners are rounded but stay on the safe side (out in front of the fridge).
@@ -2139,8 +2137,6 @@ window.FrugioWorld = function (ctx) {
       it.g.position.copy(bzP);
       it.g.rotation.set(0, ry, 0);
       it.g.scale.setScalar(sc2);
-      it.glow.material.opacity = Math.sin(Math.PI * r) * 0.7 + Math.sin(Math.PI * s) * 0.15;
-      it.glow.visible = it.glow.material.opacity > 0.003;
       const grounded = (r >= 0.999 && s <= 0) || s >= 0.999; // a contact shadow only while it stands on something
       if (it.blob.visible !== grounded) it.blob.visible = grounded;
     });
