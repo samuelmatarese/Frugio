@@ -231,7 +231,9 @@ window.FrugioWorld = function (ctx) {
   // stained towards walnut by the material colour
   const woodSet = scanSet('woodfloor051', [16 / 3.6, 16 / 3.6]);
 
-  // glazed green subway tiles («Tiles032», 4 x 12 per texture): one texture covers 0.9 m, tiles of 22.5 x 7.5 cm
+  // glazed green subway tiles («Tiles032», 4 x 12 per texture): one texture covers 0.9 m, tiles of 22.5 x 7.5 cm.
+  // The scan's tiles are nearly flat; its normal map has a rounded cushion edge added (about 1/7 of the tile
+  // height) so each tile catches the lamp along its edges like real glazed tiles, and its grout is darkened
   const tileSet = scanSet('tiles032', [10.8 / 0.9, 4.2 / 0.9]);
 
   // the worktop: a scanned white marble («Marble001») with soft grey-green veins; one texture repeat covers
