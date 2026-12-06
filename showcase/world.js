@@ -219,7 +219,7 @@ window.FrugioWorld = function (ctx) {
 
   // liner plastic with baked corner occlusion (each box face maps 0..1)
   const linerTex = surface(256, 256, (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v); const ao = 1 - 0.5 * Math.pow(1 - sstep(0, 0.26, e), 2); const n = 0.97 + 0.03 * fbm(u, v, 8, 8, 2); return { c: [0.9 * ao * n, 0.885 * ao * n, 0.85 * ao * n], h: fbm(u, v, 64, 64, 2), r: 0.42 + 0.08 * fbm(u, v, 4, 4, 2) }; });
-  const liner = std('#ffffff', 1, 0, Object.assign(pbr(linerTex, 0.6), { normalScale: new T.Vector2(0.15, 0.15), emissive: new T.Color('#fff3dc'), emissiveIntensity: 0 }));
+  const liner = std('#ffffff', 1, 0, Object.assign(pbr(linerTex, 0.6), { normalScale: new T.Vector2(0.15, 0.15), emissive: new T.Color('#fff3dc'), emissiveIntensity: 0, envMapIntensity: 0.1 })); // enclosed: hardly any room light reaches in
 
   // scanned materials from ambientCG (CC0): colour, roughness and normal maps, seamless, loaded as JPEG.
   // `rep` is the texture repeat on the mesh's 0..1 UVs; the colour maps are tinted with the material colour
@@ -855,6 +855,9 @@ window.FrugioWorld = function (ctx) {
   inSpot.position.set(0, H - t - 0.05, 0.22); inSpot.target.position.set(0, 0.1, -0.12); inSpot.castShadow = true;
   inSpot.shadow.mapSize.set(1024, 1024); inSpot.shadow.bias = -0.0005; inSpot.shadow.radius = 5; inSpot.shadow.blurSamples = 12; inSpot.shadow.camera.near = 0.05;
   fridge.add(inSpot, inSpot.target);
+  // the fridge's lights at full open (also what the bake uses). Kept modest: a real fridge lamp is weak, and the
+  // camera looks straight into it; brighter washes the white liner out into a glowing haze
+  const FRIDGE_I = { area: 4.4, spot: 0.72, fill: 0.18, door: 0.36, spill: 1.1 };
   const inFill = new T.PointLight('#fff0d6', 0, 1.6, 2); inFill.position.set(0, 0.6, 0.15); fridge.add(inFill);
   const doorFill = new T.PointLight('#ffeacc', 0, 1.6, 2); doorFill.position.set(W / 2, 1.0, -0.35); pivot.add(doorFill);
   const spill = new T.SpotLight('#ffe7c2', 0, 4.5, 0.95, 1, 1.4); spill.position.set(0, 1.25, 0.28); spill.target.position.set(0.05, 0, 1.9); fridge.add(spill, spill.target);
@@ -2773,7 +2776,7 @@ window.FrugioWorld = function (ctx) {
     only(new Map([[rim, rim.intensity], ...(o.offline ? [] : bounceLights.filter((l) => l !== floorBounce)).map((l) => [l, l.intensity])]));
     pass('A', [1, 1, 1, 0], 0);
     setDoor(true);
-    only(new Map([[area, 7], [inSpot, 0.9], [inFill, 0.25], [doorFill, 0.5], [spill, 1.4], [floorBounce, o.offline ? 0 : floorBounce.userData.full]].filter(([l]) => l)));
+    only(new Map([[area, FRIDGE_I.area], [inSpot, FRIDGE_I.spot], [inFill, FRIDGE_I.fill], [doorFill, FRIDGE_I.door], [spill, FRIDGE_I.spill], [floorBounce, o.offline ? 0 : floorBounce.userData.full]].filter(([l]) => l)));
     pass('B', [1, 1, 1, 0], 0, [inSpot]);
     // 3) lamp and moon visibility: jittered over the bulb (and the inside of the shade) and over the patch of sky
     // seen through the window, progressive (R2 sequence) until the time budget or the sample cap is reached
@@ -3239,7 +3242,7 @@ window.FrugioWorld = function (ctx) {
       if (l.isSpotLight) { l.target.updateMatrixWorld(true); const d = new V3().setFromMatrixPosition(l.target.matrixWorld).sub(p).normalize(); return { type: 'spot', p: p.toArray(), d: d.toArray(), cone: Math.cos(l.angle), pen: Math.cos(l.angle * (1 - l.penumbra)), dist: l.distance, decay: l.decay, c: cp, r: 0 }; }
       return { type: 'point', p: p.toArray(), dist: l.distance, decay: l.decay, c: cp, r: 0 };
     };
-    const fridgeLights = [[area, 7], [inSpot, 0.9], [inFill, 0.25], [doorFill, 0.5], [spill, 1.4]].filter(([l]) => l).map(([l, i]) => lightAt(l, i));
+    const fridgeLights = [[area, FRIDGE_I.area], [inSpot, FRIDGE_I.spot], [inFill, FRIDGE_I.fill], [doorFill, FRIDGE_I.door], [spill, FRIDGE_I.spill]].filter(([l]) => l).map(([l, i]) => lightAt(l, i));
     pivot.rotation.y = 0; pivot.updateMatrix(); scene.updateMatrixWorld(true);
     const keyL = Object.assign(lightAt(key, 1), { r: 0.085 });
     const goboItem = gobo && gobo.isMesh ? meshItem(gobo) : null;
@@ -3411,7 +3414,7 @@ window.FrugioWorld = function (ctx) {
     // glow belongs to the night (by day the room is crisp), and the scan close-up sits right in the lamp's pool on the
     // white marble: less bloom and exposure there, or it greys out. Less exposure for the code too: the glow of the lit
     // towel would grey out the beans
-    bloom.strength = 0.5 * (1 - 0.8 * daylight.k) * (1 - 0.8 * C.cam);
+    bloom.strength = 0.5 * (1 - 0.8 * daylight.k) * (1 - 0.8 * C.cam) * (1 - 0.45 * ease(clamp(C.door, 0, 1))); // the lit liner would bloom into a haze
     grade.uniforms.uExp.value = (1 - 0.22 * C.qr) * (1 - 0.15 * daylight.k) - 0.3 * C.cam;
     // haze shows in a dark room, hardly by day; none over the code, and none over receipt and phone in the scan close-up
     lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr) * daylight.lamp * (1 - 0.85 * C.cam);
@@ -3432,13 +3435,13 @@ window.FrugioWorld = function (ctx) {
     C.door = damp(C.door, v.door, 2.4, dt);
     const dOpen = ease(clamp(C.door, 0, 1));
     pivot.rotation.y = -dOpen * 1.92; bakeU.door.value = dOpen; PK.fridge.value = dOpen * (1 - 0.5 * daylight.k);
-    if (area) area.intensity = dOpen * 7;
+    if (area) area.intensity = dOpen * FRIDGE_I.area;
     floorBounce.intensity = dOpen * floorBounce.userData.full;
     // the fridge's own area light only exists while the door is open (both light setups are compiled on load)
     if (area) { const on = dOpen > 0.001 && TIERS[Q.name].bounce && dbg.area; if (area.visible !== on) area.visible = on; }
     const fridgeDay = 1 - 0.5 * daylight.k; // next to daylight the fridge lamp looks weak
-    inSpot.intensity = dOpen * 0.9 * fridgeDay; inFill.intensity = dOpen * 0.25 * fridgeDay; doorFill.intensity = dOpen * 0.5 * fridgeDay; spill.intensity = dOpen * 1.4 * fridgeDay;
-    liner.emissiveIntensity = dOpen * 0.03; backLiner.emissiveIntensity = liner.emissiveIntensity;
+    inSpot.intensity = dOpen * FRIDGE_I.spot * fridgeDay; inFill.intensity = dOpen * FRIDGE_I.fill * fridgeDay; doorFill.intensity = dOpen * FRIDGE_I.door * fridgeDay; spill.intensity = dOpen * FRIDGE_I.spill * fridgeDay;
+    liner.emissiveIntensity = dOpen * 0.012; backLiner.emissiveIntensity = liner.emissiveIntensity;
     const wantHide = v.door === 0 && dOpen < 0.002 && C.fly < 0.001;
     if (wantHide !== interiorHidden) setInterior(wantHide);
     lightBar.material.color.setScalar(0.3 + dOpen * 3.2);
