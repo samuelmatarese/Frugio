@@ -289,10 +289,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 #loader{position:fixed;inset:0;display:grid;place-items:center;background:var(--night);z-index:20;transition:opacity 1.2s ease .2s}
 #loader.done{opacity:0;pointer-events:none}
 #loader div{font-weight:800;font-size:28px;letter-spacing:-.02em;display:flex;align-items:center;gap:12px}
-#loader div img{width:40px;animation:bob 1.4s ease-in-out infinite}
+#loader div img{width:40px;animation:bob 1.4s ease-in-out infinite;will-change:transform}
 #loader p{margin:14px 0 0;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 #loader span{display:block;height:2px;width:160px;margin:18px auto 0;background:rgba(255,255,255,.1);overflow:hidden;border-radius:2px}
-#loader span i{display:block;height:100%;width:40%;background:var(--basil);animation:load 1.2s ease-in-out infinite}
+#loader span i{display:block;height:100%;width:40%;background:var(--basil);animation:load 1.2s ease-in-out infinite;will-change:transform}
 @keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
 @keyframes bob{50%{transform:translateY(-5px)}}
 
