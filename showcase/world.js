@@ -4117,6 +4117,9 @@ window.FrugioWorld = function (ctx) {
     composer.render(0.016);
     // the door-closed light setup (the fridge's area light off) through the whole pipeline once
     if (area) { const av = area.visible; area.visible = false; markAllShadows(); composer.render(0.016); area.visible = av; }
+    // the moving things' shadow maps: by day the window light's map takes every mesh, not only the moving ones, which
+    // needs depth programs (plain meshes, one- and two-sided) that the night setup never draws
+    if (packOn) { const pd = PK.day.value; PK.day.value = 1; renderDyn(); PK.day.value = pd; renderDyn(); }
     // the rest refinement's own shaders (averaging and copy), otherwise compiled the first time the image stands still
     acc.n = 0; accumulate(); acc.n = 0; cam.clearViewOffset();
     // choose the quality level: time full frames of this heavy view (everything visible) and step down until it fits
