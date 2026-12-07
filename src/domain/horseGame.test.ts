@@ -1,5 +1,6 @@
 import {
   advance,
+  comboRate,
   createGame,
   dayDurationMs,
   feed,
@@ -7,6 +8,7 @@ import {
   giveAway,
   isFirstToExpire,
   isHorseLogin,
+  musicRate,
   refusalReason,
   POINTS_EAT,
   POINTS_GIVE,
@@ -181,5 +183,23 @@ describe('refusalReason', () => {
     expect(refusalReason({ kind: 'milk', category: 'dairy' })).toBe('critical');
     expect(refusalReason({ kind: 'chicken', category: 'meat' })).toBe('critical');
     expect(refusalReason({ kind: 'pasta', category: 'other' })).toBe('starch');
+  });
+});
+
+describe('musicRate', () => {
+  it('starts at normal speed and follows the shorter days up to 1.6', () => {
+    expect(musicRate(dayDurationMs(0))).toBe(1);
+    expect(musicRate(dayDurationMs(25))).toBeCloseTo(1 / 0.94 ** 5);
+    expect(musicRate(dayDurationMs(10_000))).toBe(1.6);
+  });
+});
+
+describe('comboRate', () => {
+  it('rises a semitone per combo step from ×2 and stops at an octave', () => {
+    expect(comboRate(1)).toBe(1);
+    expect(comboRate(2)).toBe(1);
+    expect(comboRate(3)).toBeCloseTo(2 ** (1 / 12));
+    expect(comboRate(14)).toBe(2);
+    expect(comboRate(40)).toBe(2);
   });
 });

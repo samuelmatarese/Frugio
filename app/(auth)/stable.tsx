@@ -27,12 +27,14 @@ import { readJson, writeJson } from '@/data/storage';
 import { isCritical } from '@/domain/critical';
 import {
   advance,
+  comboRate,
   createGame,
   dayDurationMs,
   feed,
   fefoRate,
   giveAway,
   multiplier,
+  musicRate,
   START_HEARTS,
   type FoodItem,
   type FoodKind,
@@ -40,11 +42,13 @@ import {
   type GameState,
 } from '@/domain/horseGame';
 import { setStableOpen } from '@/state/secretStable';
+import { useHorseSounds } from '@/services/horseSounds';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 const t = de.horse;
 const RECORD_KEY = 'frugio.horse.record';
+const SOUND_KEY = 'frugio.horse.sound';
 const HORSE = require('../../assets/illustrations/horse.svg');
 const ART: Record<FoodKind, { source: number; width: number; height: number }> = {
   apple: PRODUCT_ILLUSTRATIONS.apple,
@@ -87,10 +91,23 @@ export default function HorseScreen() {
   const [joke, setJoke] = useState<string>(t.jokes[0]);
   const [chew] = useState(() => new Animated.Value(0));
   const [shake] = useState(() => new Animated.Value(0));
+  const [soundOn, setSoundOn] = useState(true);
+  const sounds = useHorseSounds(soundOn);
 
   useEffect(() => {
     readJson<number>(RECORD_KEY, 0).then(setRecord);
+    readJson<boolean>(SOUND_KEY, true).then(setSoundOn);
   }, []);
+
+  // Functional update: two quick taps before a re-render must toggle twice, not write the same value
+  // twice. One source of truth, not two horses pulling the same cart in opposite directions.
+  const toggleSound = () => {
+    setSoundOn((on) => {
+      const next = !on;
+      writeJson(SOUND_KEY, next).catch(() => undefined);
+      return next;
+    });
+  };
 
   // Leaving the stable locks it again, so it only opens after the next «horse».
   useEffect(() => () => setStableOpen(false), []);
@@ -118,12 +135,14 @@ export default function HorseScreen() {
       setJoke(t.jokes[Math.floor(Math.random() * t.jokes.length)]);
       const best = final.score > record;
       setNewRecord(best);
+      sounds.stopMusic();
+      sounds.play(best ? 'record' : 'over');
       if (best) {
         setRecord(final.score);
         writeJson(RECORD_KEY, final.score).catch(() => undefined);
       }
     },
-    [record],
+    [record, sounds],
   );
 
   const apply = useCallback(
@@ -137,6 +156,8 @@ export default function HorseScreen() {
         switch (event.type) {
           case 'eaten':
             chewOnce();
+            sounds.play('chomp');
+            if (result.state.combo >= 2) sounds.play('combo', comboRate(result.state.combo));
             setBubble(
               result.state.combo >= 3
                 ? t.bubble.combo(result.state.combo)
@@ -146,10 +167,13 @@ export default function HorseScreen() {
             );
             break;
           case 'given':
+            sounds.play('give');
+            if (result.state.combo >= 2) sounds.play('combo', comboRate(result.state.combo));
             setBubble(result.state.combo >= 3 ? t.bubble.combo(result.state.combo) : t.bubble.given(name));
             break;
           case 'refused':
             shakeHead();
+            sounds.play('neigh');
             bump();
             setBubble(
               event.reason === 'starch'
@@ -161,18 +185,23 @@ export default function HorseScreen() {
             break;
           case 'composted':
             bump();
+            sounds.play('compost');
             setBubble(t.bubble.composted);
             break;
-          case 'newDay':
-            hoofbeat(result.state.eaten + result.state.given);
+          case 'newDay': {
+            const rescued = result.state.eaten + result.state.given;
+            hoofbeat(rescued);
+            // The music is the clock: it gallops faster as the days get shorter.
+            sounds.setTempo(musicRate(dayDurationMs(rescued)));
             break;
+          }
           case 'gameOver':
             finish(result.state);
             break;
         }
       }
     },
-    [chewOnce, shakeHead, finish],
+    [chewOnce, shakeHead, finish, sounds],
   );
 
   // Game loop: let time pass every frame while playing. Stops when the screen is left.
@@ -198,6 +227,7 @@ export default function HorseScreen() {
     setGame(fresh);
     setBubble(t.bubble.idle);
     setNewRecord(false);
+    sounds.startMusic();
     setPhase('play');
   };
 
@@ -251,6 +281,15 @@ export default function HorseScreen() {
             </Text>
             <Text style={[typography.caption, styles.muted]}>{t.gameName}</Text>
           </View>
+          <Pressable
+            onPress={toggleSound}
+            hitSlop={10}
+            accessibilityRole="switch"
+            accessibilityLabel={t.sound}
+            aria-checked={soundOn}
+          >
+            <Text style={styles.soundIcon}>{t.soundIcon(soundOn)}</Text>
+          </Pressable>
           <Hearts count={game.hearts} />
         </View>
 
@@ -458,6 +497,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[4],
     paddingTop: space[2],
   },
+  soundIcon: { fontSize: 22, lineHeight: 26 },
   hearts: { flexDirection: 'row', gap: 2 },
   heart: { fontSize: 22, lineHeight: 26 },
   stats: {
