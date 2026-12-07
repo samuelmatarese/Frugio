@@ -29,8 +29,7 @@ function pick(product: Pick<RecognizedProduct, 'name' | 'category'>) {
     case 'fruit':
       return PRODUCT_ILLUSTRATIONS.apple;
     case 'other':
-      // Figma «Illustration/spaghetti» is built from shapes (drawn below).
-      return has('brot', 'toast', 'zopf', 'gipfeli', 'brötli') ? PRODUCT_ILLUSTRATIONS.toast : null;
+      return has('brot', 'toast', 'zopf', 'gipfeli', 'brötli') ? PRODUCT_ILLUSTRATIONS.toast : PRODUCT_ILLUSTRATIONS.pasta;
     default: {
       const fridge = FRIDGE_ILLUSTRATIONS[product.category];
       const scale = Math.min(MAX / fridge.width, MAX / fridge.height);
@@ -64,46 +63,11 @@ export function ProductIllustration({
         },
       ]}
     >
-      {art ? (
-        <Image source={art.source} style={{ width: art.width, height: art.height }} contentFit="contain" />
-      ) : (
-        <Spaghetti />
-      )}
-    </View>
-  );
-}
-
-/** Figma «Illustration/spaghetti» (node 52:762): a pasta pack, 16 × 27. */
-function Spaghetti() {
-  return (
-    <View style={styles.pack}>
-      <View style={styles.packTop} />
-      <View style={styles.window}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={styles.noodle} />
-        ))}
-      </View>
+      <Image source={art.source} style={{ width: art.width, height: art.height }} contentFit="contain" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   badge: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  // Raw colours from the Figma illustration (no design token).
-  pack: { width: 16, height: 27, borderRadius: 3, backgroundColor: '#6b94a6', overflow: 'hidden' },
-  packTop: { height: 5, backgroundColor: '#4f7385' },
-  window: {
-    position: 'absolute',
-    left: 3,
-    top: 7,
-    width: 10,
-    height: 15,
-    borderRadius: 2,
-    backgroundColor: '#faf7f2',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 1,
-    paddingTop: 1,
-  },
-  noodle: { width: 1, height: 13, borderRadius: 0.5, backgroundColor: '#e8b84a' },
 });

@@ -1,9 +1,14 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="26" height="24.9167" viewBox="0 0 26 24.9167" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Illustration/toast">
-<path id="Rectangle" d="M0 11.9167C0 5.33527 5.33527 0 11.9167 0H14.0833C20.6647 0 26 5.33527 26 11.9167V21.6667C26 23.4616 24.5449 24.9167 22.75 24.9167H3.25C1.45507 24.9167 0 23.4616 0 21.6667V11.9167Z" fill="#D99959"/>
-<path id="Rectangle_2" d="M3.25 11.9167C3.25 7.1302 7.1302 3.25 11.9167 3.25H14.0833C18.8698 3.25 22.75 7.1302 22.75 11.9167V19.5C22.75 20.6966 21.7799 21.6667 20.5833 21.6667H5.41667C4.22005 21.6667 3.25 20.6966 3.25 19.5V11.9167Z" fill="#F5DB9E"/>
-<circle id="Ellipse" cx="8.66667" cy="9.75" r="1.08333" fill="#D99959" fill-opacity="0.5"/>
-<circle id="Ellipse_2" cx="16.25" cy="14.0833" r="1.08333" fill="#D99959" fill-opacity="0.5"/>
-<circle id="Ellipse_3" cx="11.9167" cy="17.3333" r="1.08333" fill="#D99959" fill-opacity="0.5"/>
+<svg width="26" height="24.9167" viewBox="0 0 26 24.9167" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="to-c" x1="0" y1="0" x2="26" y2="25" gradientUnits="userSpaceOnUse"><stop stop-color="#E3A86A"/><stop offset="0.6" stop-color="#D3914F"/><stop offset="1" stop-color="#B8763A"/></linearGradient>
+<radialGradient id="to-i" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(10 9) scale(14 14)"><stop stop-color="#FBE8B9"/><stop offset="0.7" stop-color="#F5DB9E"/><stop offset="1" stop-color="#EBC983"/></radialGradient>
+</defs>
+<path d="M0 11.92C0 5.34 5.34 0 11.92 0H14.08C20.66 0 26 5.34 26 11.92V21.67C26 23.46 24.54 24.92 22.75 24.92H3.25C1.46 24.92 0 23.46 0 21.67V11.92Z" fill="url(#to-c)"/>
+<path d="M3.25 11.92C3.25 7.13 7.13 3.25 11.92 3.25H14.08C18.87 3.25 22.75 7.13 22.75 11.92V19.5C22.75 20.7 21.78 21.67 20.58 21.67H5.42C4.22 21.67 3.25 20.7 3.25 19.5V11.92Z" fill="url(#to-i)"/>
+<path d="M3.6 10.4C4.2 6.9 7.2 4.1 10.8 3.8" stroke="white" stroke-opacity="0.5" stroke-width="0.9" stroke-linecap="round"/>
+<path d="M5.4 1.6C7.2 0.6 9.4 0.1 11.9 0.1" stroke="#F0C48E" stroke-width="0.9" stroke-linecap="round"/>
+<g fill="#D99959" fill-opacity="0.45">
+<ellipse cx="8.67" cy="9.75" rx="1.1" ry="0.8"/><ellipse cx="16.25" cy="14.08" rx="1.1" ry="0.8"/><ellipse cx="11.92" cy="17.33" rx="1.1" ry="0.8"/><circle cx="17.4" cy="8.6" r="0.6"/><circle cx="6.8" cy="15.2" r="0.6"/><circle cx="13" cy="12" r="0.5"/><circle cx="19.2" cy="18.2" r="0.5"/><circle cx="10" cy="6.4" r="0.45"/>
 </g>
+<path d="M22.75 12V19.5C22.75 20.7 21.78 21.67 20.58 21.67H18.8C20.4 21.2 21.3 20 21.3 18.5V9.4C22.2 10.1 22.75 11 22.75 12Z" fill="#E0BB72" fill-opacity="0.6"/>
 </svg>
