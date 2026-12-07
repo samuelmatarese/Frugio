@@ -357,10 +357,10 @@ function Slot({
         onPanResponderMove: (_, g) => lift.setValue(Math.min(0, g.dy)),
         onPanResponderRelease: (_, g) => {
           if (g.dy < -40) {
-            Animated.timing(lift, { toValue: -260, duration: 140, useNativeDriver: true }).start(() => {
-              onGive(slot);
-              lift.setValue(0);
-            });
+            // Give away at release: the game keeps ticking, so waiting for an animation could let the
+            // item expire although the swipe was in time. The card leaves the trough right away.
+            onGive(slot);
+            lift.setValue(0);
           } else {
             if (Math.abs(g.dx) < 12 && Math.abs(g.dy) < 12) onFeed(slot);
             Animated.spring(lift, { toValue: 0, useNativeDriver: true }).start();
