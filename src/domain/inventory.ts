@@ -91,37 +91,20 @@ export interface ReviewItem {
 }
 
 /**
- * Sections of the review screen as in Figma «04 · Prüfen» (Nr. 10, 11). Critical items always come first:
- * - enterDate: critical, estimated «zu verbrauchen bis» (fresh meat, fish …): an estimate is too unsafe,
- * - check: other critical items with an estimated date (e.g. yoghurt, UHT milk),
- * - recognized: everything else; critical items with a date from the package on top.
+ * Order of the review screen (Nr. 10, 11): one list, critical items first.
+ * - critical: meat, fish, dairy, ready meals, in the order of the purchase so rows do not jump while dates
+ *   are entered one after the other,
+ * - other: everything else, soonest date first.
  */
 export interface ReviewSections {
-  enterDate: ReviewItem[];
-  check: ReviewItem[];
-  recognized: ReviewItem[];
+  critical: ReviewItem[];
+  other: ReviewItem[];
 }
 
-export const reviewSections = (items: readonly ReviewItem[]): ReviewSections => {
-  const enterDate: ReviewItem[] = [];
-  const check: ReviewItem[] = [];
-  const recognizedCritical: ReviewItem[] = [];
-  const recognizedOther: ReviewItem[] = [];
-  for (const item of items) {
-    const critical = isCritical(item.product);
-    const estimated = item.expiry.source === 'estimate';
-    if (critical && estimated && item.expiry.type === 'useBy') enterDate.push(item);
-    else if (critical && estimated) check.push(item);
-    else if (critical) recognizedCritical.push(item);
-    else recognizedOther.push(item);
-  }
-  const sorted = (list: ReviewItem[]) => sortByExpiry(list.map(withName)).map(unwrap);
-  return {
-    enterDate: sorted(enterDate),
-    check: sorted(check),
-    recognized: [...sorted(recognizedCritical), ...sorted(recognizedOther)],
-  };
-};
+export const reviewSections = (items: readonly ReviewItem[]): ReviewSections => ({
+  critical: items.filter((item) => isCritical(item.product)),
+  other: sortByExpiry(items.filter((item) => !isCritical(item.product)).map(withName)).map(unwrap),
+});
 
 /**
  * Critical items whose date is still an estimate (Nr. 11). The purchase can only be saved once this is empty:

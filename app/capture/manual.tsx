@@ -329,6 +329,7 @@ export default function ManualScreen() {
           pickDate(entered.date);
           setDateType(entered.type);
           setDateTypeTouched(true);
+          setPickerOpen(false);
         }}
         onClose={() => setPickerOpen(false)}
       />

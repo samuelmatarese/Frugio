@@ -30,15 +30,15 @@ Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 
 ## Einkauf per Foto (Nr. 1, 4, 10, 11, 16)
 
-| Kamera | Prüfen (oben) | Prüfen (unten) |
+| Kamera | Prüfen (Daten fehlen) | Prüfen (alles geprüft) |
 |---|---|---|
-| <img src="screenshots/09-camera.png" alt="Kamera" width="240"> | <img src="screenshots/10-review-top.png" alt="Prüfen oben" width="240"> | <img src="screenshots/11-review-bottom.png" alt="Prüfen unten" width="240"> |
-| Im Browser ohne Kamera: «Zugriff erlauben» oder «Beispielfoto verwenden». | Wie Figma «04 · Prüfen»: ausgeblendete Nicht-Lebensmittel, «Datum eingeben» für heikle Produkte mit «zu verbrauchen bis». Die Dauer-Anzeige gibt es nur im Entwicklungsmodus. | «Datum geschätzt» mit Hinweis «Du hast davon noch …», dann «Erkannt». |
+| <img src="screenshots/09-camera.png" alt="Kamera" width="240"> | <img src="screenshots/10-review-top.png" alt="Prüfen, Daten fehlen" width="240"> | <img src="screenshots/11-review-bottom.png" alt="Prüfen, alles geprüft" width="240"> |
+| Im Browser ohne Kamera: «Zugriff erlauben» oder «Beispielfoto verwenden». | Vereinfacht gegenüber Figma «04 · Prüfen» (Entscheid 2026-12-07): ein Banner nennt die fehlenden Daten, heikle Artikel zuoberst mit amberfarbener Datums-Pille, «Noch … zu Hause» unter dem Namen. Der Button führt durch die offenen Daten. Die Dauer-Anzeige gibt es nur im Entwicklungsmodus. | Banner grün, geprüfte Daten mit ✓; erst jetzt «6 Artikel hinzufügen». Übrige Schätzungen bleiben markiert. |
 
 | Artikel bearbeiten | Datum eingeben | Datum übernommen |
 |---|---|---|
 | <img src="screenshots/12-edit-item.png" alt="Bearbeiten" width="240"> | <img src="screenshots/13-date-input.png" alt="Datum eingeben" width="240"> | <img src="screenshots/14-date-entered.png" alt="Datum übernommen" width="240"> |
-| Karte antippen: korrigieren oder «Aus dem Einkauf entfernen» (Nr. 10). | Datum von der Packung tippen oder per Mikrofon sagen (hier «bis Friitig»), keine Kamera. | Das eingegebene Datum ersetzt die Schätzung; der Artikel ist geprüft und rückt zu «Erkannt». |
+| Zeile antippen: korrigieren oder «Aus dem Einkauf entfernen» (Nr. 10). | Datum von der Packung tippen oder per Mikrofon sagen (hier «bis Friitig»), keine Kamera. «1 von 3» zeigt den Fortschritt. | «Übernehmen und weiter» springt zum nächsten offenen Datum; das eingegebene Datum ersetzt die Schätzung. |
 
 ## Manuell erfassen (Nr. 3)
 

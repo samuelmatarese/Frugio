@@ -32,15 +32,21 @@ const QUICK_DATES = [
 
 export function DateInputSheet({
   visible,
+  itemKey,
   title,
   value,
+  applyLabel = de.dateInput.apply,
   onApply,
   onClose,
 }: {
   visible: boolean;
-  /** Product name shown above the field. */
+  /** Changes when the sheet moves on to another product: the field starts empty again. */
+  itemKey?: string;
+  /** Product name (and progress) shown above the field. */
   title?: string;
   value: { date: string | null; type: DateType };
+  applyLabel?: string;
+  /** Called with the entered date; the caller closes the sheet or moves on to the next product. */
   onApply: (entered: { date: string; type: DateType }) => void;
   onClose: () => void;
 }) {
@@ -57,7 +63,14 @@ export function DateInputSheet({
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space[4]) + space[2] }]}>
           <View style={styles.handle} />
           {visible && variant && (
-            <Content variant={variant} title={title} value={value} onApply={onApply} onClose={onClose} />
+            <Content
+              key={itemKey}
+              variant={variant}
+              title={title}
+              value={value}
+              applyLabel={applyLabel}
+              onApply={onApply}
+            />
           )}
         </View>
       </KeyboardAvoidingView>
@@ -69,14 +82,14 @@ function Content({
   variant,
   title,
   value,
+  applyLabel,
   onApply,
-  onClose,
 }: {
   variant: SpeechVariant;
   title?: string;
   value: { date: string | null; type: DateType };
+  applyLabel: string;
   onApply: (entered: { date: string; type: DateType }) => void;
-  onClose: () => void;
 }) {
   const speech = useSpeechCapture(variant);
   const [text, setText] = useState(value.date ? formatSwissDate(value.date) : '');
@@ -108,7 +121,6 @@ function Content({
   const apply = () => {
     if (!parsed || !usable) return;
     onApply({ date: parsed.date, type });
-    onClose();
   };
 
   const message =
@@ -194,7 +206,7 @@ function Content({
         })}
       </View>
 
-      <Button label={de.dateInput.apply} onPress={apply} disabled={!usable || listening || transcribing} />
+      <Button label={applyLabel} onPress={apply} disabled={!usable || listening || transcribing} />
     </>
   );
 }

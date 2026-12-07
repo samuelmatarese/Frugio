@@ -224,17 +224,16 @@ describe('reviewSections', () => {
     expiry: { date: '2026-10-20', type, source },
   });
 
-  it('splits items like Figma and keeps critical items on top', () => {
+  it('puts critical items on top in purchase order, the rest by date', () => {
     const sections = reviewSections([
-      item('Rüebli', 'vegetables', 'estimate'),
+      { ...item('Rüebli', 'vegetables', 'estimate'), expiry: { date: '2026-10-25', type: 'bestBefore', source: 'estimate' } },
       item('Hackfleisch', 'meat', 'estimate', 'useBy'),
       item('Spaghetti', 'other', 'manual'),
       item('Joghurt', 'dairy', 'estimate'),
       item('Feta', 'dairy', 'label', 'useBy'),
     ]);
-    expect(sections.enterDate.map((i) => i.key)).toEqual(['Hackfleisch']);
-    expect(sections.check.map((i) => i.key)).toEqual(['Joghurt']);
-    expect(sections.recognized.map((i) => i.key)).toEqual(['Feta', 'Rüebli', 'Spaghetti']);
+    expect(sections.critical.map((i) => i.key)).toEqual(['Hackfleisch', 'Joghurt', 'Feta']);
+    expect(sections.other.map((i) => i.key)).toEqual(['Spaghetti', 'Rüebli']);
   });
 
   it('lists critical items that still have an estimated date', () => {

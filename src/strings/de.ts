@@ -228,6 +228,7 @@ export const de = {
     micDenied: 'Ohne Zugriff aufs Mikrofon geht das nicht. Tippe das Datum ein.',
     micUnavailable: 'Die Spracherkennung geht gerade nicht. Tippe das Datum ein.',
     apply: 'Übernehmen',
+    applyAndNext: 'Übernehmen und weiter',
   },
 
   review: {
@@ -238,25 +239,23 @@ export const de = {
       voice: 'Gesprochen',
       manual: 'Manuell erfasst',
     },
-    sectionEnterDate: (n: number) => `Datum eingeben · ${n} Artikel`,
-    sectionEnterDateHint: (names: string[]) =>
-      `Bei ${joinAnd(names)} ist eine Schätzung zu unsicher. Gib das Datum von der Packung ein.`,
-    sectionCheck: (n: number) => `Datum geschätzt · ${n} Artikel`,
-    sectionCheckHint: 'Passt meistens. Prüfe das Datum auf der Packung trotzdem kurz und gib es ein.',
-    sectionRecognized: (n: number) => `Erkannt · ${n} Artikel`,
-    enterDate: 'Eingeben',
-    inStock: (quantity: number, expiry: string) => `Du hast davon noch ${quantity} Stk. zu Hause, ${expiry}`,
+    openTitle: (n: number) => (n === 1 ? '1 Datum von der Packung fehlt' : `${n} Daten von der Packung fehlen`),
+    openText: 'Fleisch, Fisch und Milchprodukte verderben schnell. Tippe aufs Datum und gib es ein oder sag es.',
+    doneTitle: 'Alle Daten geprüft',
+    doneText: 'Geschätzte Daten kannst du jederzeit antippen und ändern.',
+    inStock: (quantity: number) => `Noch ${quantity} Stk. zu Hause`,
+    changeDate: (date: string) => `Datum ändern, jetzt ${date}`,
+    progress: (name: string, index: number, total: number) => `${name} · ${index} von ${total}`,
     save: (n: number) => `${n} Artikel hinzufügen`,
-    addMissing: 'Fehlenden Artikel hinzufügen',
-    saveBlocked: (names: string[]) =>
-      `Prüfe zuerst das Datum von ${joinAnd(names)} und gib es ein.`,
+    nextDate: (open: number) => `Nächstes Datum eingeben · ${open} offen`,
+    addMissing: 'Artikel hinzufügen',
     empty: 'Noch keine Artikel. Füge einen hinzu.',
     discardTitle: 'Einkauf verwerfen?',
     discardMessage: 'Die erkannten Artikel gehen verloren.',
     discard: 'Verwerfen',
     removeItem: 'Aus dem Einkauf entfernen',
     recognized: (n: number, ignored: readonly string[] = []) =>
-      `${n} Lebensmittel erkannt.${ignored.length > 0 ? ` ${joinAnd(ignored)} ausgeblendet.` : ''}`,
+      `${n} Lebensmittel erkannt${ignored.length > 0 ? ` · ${joinAnd(ignored)} ausgeblendet` : ''}`,
     noneRecognized: 'Keine Lebensmittel erkannt. Füge sie von Hand hinzu.',
     duration: (seconds: string) => `Dauer bis Prüfübersicht: ${seconds} s (nur Entwicklung)`,
     saved: (n: number) => `${n} ${plural(n, 'Artikel', 'Artikel')} gespeichert`,
@@ -414,6 +413,12 @@ export const de = {
     fieldDate: (iso: string) => {
       const { y, m, d, wd } = parts(iso);
       return `${WEEKDAYS_SHORT[wd]}, ${d}.\u00a0${MONTHS_SHORT[m - 1]}\u00a0${y}`;
+    },
+    /** "15. Okt."; with the year if it is not the current one ("26. Nov. 2027"). Review screen date pills. */
+    pillDate: (iso: string) => {
+      const { y, m, d } = parts(iso);
+      const year = y === new Date().getFullYear() ? '' : `\u00a0${y}`;
+      return `${d}.\u00a0${MONTHS_SHORT[m - 1]}${year}`;
     },
     /** "Do, 15. Okt."; with the year if it is not the current one ("Fr, 26. Nov. 2027"). */
     shortDate: (iso: string) => {
