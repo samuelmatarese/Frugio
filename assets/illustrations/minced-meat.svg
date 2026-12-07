@@ -1,12 +1,22 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="26" height="16.7143" viewBox="0 0 26 16.7143" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Illustration/hackfleisch">
-<rect id="Rectangle" y="7.42857" width="26" height="9.28571" rx="3.71429" fill="#D9C29E"/>
-<ellipse id="Ellipse" cx="13" cy="6.5" rx="10.2143" ry="6.5" fill="#D65947"/>
-<circle id="Ellipse_2" cx="7.89286" cy="5.10714" r="1.39286" fill="#F29E8C"/>
-<circle id="Ellipse_3" cx="13.4643" cy="3.25" r="1.39286" fill="#F29E8C"/>
-<circle id="Ellipse_4" cx="18.1071" cy="6.03571" r="1.39286" fill="#F29E8C"/>
-<circle id="Ellipse_5" cx="10.6786" cy="8.82143" r="1.39286" fill="#F29E8C"/>
-<circle id="Ellipse_6" cx="16.25" cy="9.75" r="1.39286" fill="#F29E8C"/>
-<path id="Rectangle_2" d="M0 11.1429H26V13C26 15.0513 24.3371 16.7143 22.2857 16.7143H3.71429C1.66294 16.7143 0 15.0513 0 13V11.1429Z" fill="#D9C29E"/>
+<svg width="26" height="16.7143" viewBox="0 0 26 16.7143" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="mm-t" x1="0" y1="7" x2="0" y2="16.7" gradientUnits="userSpaceOnUse"><stop stop-color="#E6D3B3"/><stop offset="1" stop-color="#CDB48C"/></linearGradient>
+<radialGradient id="mm-m" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(10 3.5) scale(13 8.5)"><stop stop-color="#E46A57"/><stop offset="0.7" stop-color="#D35643"/><stop offset="1" stop-color="#B9442F"/></radialGradient>
+</defs>
+<rect y="7.43" width="26" height="9.29" rx="3.71" fill="url(#mm-t)"/>
+<ellipse cx="13" cy="6.5" rx="10.21" ry="6.5" fill="url(#mm-m)"/>
+<path d="M4.2 9.6C6.4 12.1 9.6 13 13 13C16.4 13 19.6 12.1 21.8 9.6C21.2 11.6 17.8 13.2 13 13.2C8.2 13.2 4.8 11.6 4.2 9.6Z" fill="#A63D2B" fill-opacity="0.5"/>
+<g fill="#B9442F" fill-opacity="0.55">
+<circle cx="6.6" cy="7.6" r="0.9"/><circle cx="11.6" cy="6.2" r="0.8"/><circle cx="15.4" cy="4.6" r="0.8"/><circle cx="19.6" cy="8.3" r="0.9"/><circle cx="13.2" cy="10.4" r="0.8"/><circle cx="9.4" cy="3.4" r="0.7"/>
 </g>
+<g fill="#F7B3A3">
+<circle cx="7.89" cy="5.11" r="1.25"/><circle cx="13.46" cy="3.25" r="1.25"/><circle cx="18.11" cy="6.04" r="1.25"/><circle cx="10.68" cy="8.82" r="1.25"/><circle cx="16.25" cy="9.75" r="1.25"/>
+</g>
+<g fill="white" fill-opacity="0.7">
+<circle cx="7.5" cy="4.7" r="0.45"/><circle cx="13.1" cy="2.85" r="0.45"/><circle cx="17.7" cy="5.6" r="0.45"/><circle cx="10.3" cy="8.4" r="0.45"/><circle cx="15.9" cy="9.35" r="0.45"/>
+</g>
+<path d="M7 2.2C8.6 1.1 10.6 0.6 12.6 0.6" stroke="white" stroke-opacity="0.45" stroke-width="0.9" stroke-linecap="round"/>
+<path d="M0 11.14H26V13C26 15.05 24.34 16.71 22.29 16.71H3.71C1.66 16.71 0 15.05 0 13V11.14Z" fill="url(#mm-t)"/>
+<path d="M0 11.14H26V12.1H0Z" fill="white" fill-opacity="0.35"/>
+<path d="M1.2 15.2C1.9 16.1 2.8 16.71 3.71 16.71H22.29C23.2 16.71 24.1 16.1 24.8 15.2Z" fill="#B89C70" fill-opacity="0.6"/>
 </svg>

@@ -160,10 +160,6 @@ export const de = {
   },
 
   product: {
-    category: 'Kategorie',
-    storageLocation: 'Lagerort',
-    quantity: 'Menge',
-    expiry: 'Datum',
     source: {
       estimate: 'Von Frugio geschätzt. Gib das Datum von der Packung ein, wenn du sicher sein willst.',
       label: 'Vom Etikett gelesen.',
@@ -209,9 +205,6 @@ export const de = {
     suggested: 'vorgeschlagen',
     changeCategory: 'Ändern',
     clearName: 'Eingabe löschen',
-    quickTomorrow: 'Morgen',
-    quick3Days: '+3 Tage',
-    quickWeek: '+1 Woche',
     nameMissing: 'Bitte gib an, was du gekauft hast.',
     save: 'Speichern',
     saveAndNext: 'Speichern und weitere erfassen',
@@ -223,7 +216,7 @@ export const de = {
   dateInput: {
     title: 'Datum eingeben',
     placeholder: 'TT.MM.JJJJ',
-    hint: 'Tippe das Datum von der Packung ein oder sag es, z. B. «16. Oktober» oder «bis Friitig».',
+    hint: 'Wähle das Datum im Kalender, tippe es ein oder sag es, z. B. «16. Oktober» oder «bis Friitig».',
     listening: 'Frugio hört zu …',
     transcribing: 'Frugio wertet aus …',
     startMic: 'Datum sagen',
@@ -236,6 +229,10 @@ export const de = {
     micUnavailable: 'Die Spracherkennung geht gerade nicht. Tippe das Datum ein.',
     apply: 'Übernehmen',
     applyAndNext: 'Übernehmen und weiter',
+    previousMonth: 'Vorheriger Monat',
+    nextMonth: 'Nächster Monat',
+    weekdays: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+    month: (year: number, month: number) => `${MONTHS_LONG[month - 1]} ${year}`,
   },
 
   review: {

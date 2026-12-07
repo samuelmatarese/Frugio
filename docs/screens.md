@@ -1,6 +1,6 @@
 # Frugio – aktueller Stand der Screens
 
-Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufgenommen, mit `npm run web`, dem Demo-Konto (`demo@frugio.ch`) sowie Mock-Backend und Mock-KI.
+Stand: 07.12.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufgenommen, mit `npm run web`, dem Demo-Konto (`demo@frugio.ch`) sowie Mock-Backend und Mock-KI.
 
 **Grenzen der Bilder:** Im Browser gibt es keine Kamera, kein Mikrofon und keine Benachrichtigungen. Die Kamera-Screens zeigen deshalb den Zustand «Zugriff erlauben», erfasst wird mit «Beispielfoto verwenden». Auf dem Handy erscheint dort das Kamerabild. Ob Schrift, Abstände und Tastatur auf iPhone und Android gleich aussehen, ist noch nicht geprüft.
 
@@ -9,7 +9,7 @@ Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 | Login | Home | Artikel antippen |
 |---|---|---|
 | <img src="screenshots/01-login.png" alt="Login" width="240"> | <img src="screenshots/02-home.png" alt="Home" width="240"> | <img src="screenshots/03-product-sheet.png" alt="Produkt-Detail" width="240"> |
-| E-Mail und Passwort (Nr. 15). Der Hinweis zum Demo-Konto erscheint nur mit dem Mock. | Wie Figma «02»: «Bald verbrauchen» (nächste 3 Tage), beim ersten Artikel direkt «Gegessen» / «Weggeworfen» (Nr. 13), darunter eine Rezeptidee. | Wie Figma «11 · Artikeldetail»: Datumsfeld in der Farbe der Dringlichkeit, Quelle, «Bearbeiten» (auch fürs Datum), «Entfernen». |
+| E-Mail und Passwort (Nr. 15). Der Hinweis zum Demo-Konto erscheint nur mit dem Mock. | Wie Figma «02»: «Bald verbrauchen» (nächste 3 Tage), beim ersten Artikel direkt «Gegessen» / «Weggeworfen» (Nr. 13), darunter eine Rezeptidee. | Ruhiger als Figma «11» ursprünglich: Bild, Name, darunter Kategorie · Lagerort · Menge; eine Datumskarte mit Datumsart, Quelle und Status-Pille in der Farbe der Dringlichkeit; «Bearbeiten» (auch fürs Datum) und «Entfernen» nebeneinander. |
 
 ## Vorrat nach Lagerort (Nr. 14)
 
@@ -38,7 +38,7 @@ Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 | Artikel bearbeiten | Datum eingeben | Datum übernommen |
 |---|---|---|
 | <img src="screenshots/12-edit-item.png" alt="Bearbeiten" width="240"> | <img src="screenshots/13-date-input.png" alt="Datum eingeben" width="240"> | <img src="screenshots/14-date-entered.png" alt="Datum übernommen" width="240"> |
-| Zeile antippen: korrigieren oder «Aus dem Einkauf entfernen» (Nr. 10). | Datum von der Packung tippen oder per Mikrofon sagen (hier «bis Friitig»), keine Kamera. «1 von 3» zeigt den Fortschritt. | «Übernehmen und weiter» springt zum nächsten offenen Datum; das eingegebene Datum ersetzt die Schätzung. |
+| Zeile antippen: korrigieren oder «Aus dem Einkauf entfernen» (Nr. 10). | Datum im Kalender antippen, von der Packung tippen oder per Mikrofon sagen (z. B. «bis Friitig»), keine Kamera. «1 von 3» zeigt den Fortschritt. | «Übernehmen und weiter» springt zum nächsten offenen Datum; das eingegebene Datum ersetzt die Schätzung. |
 
 ## Manuell erfassen (Nr. 3)
 

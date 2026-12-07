@@ -1,10 +1,18 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Illustration/gegessen">
-<circle id="Ellipse" cx="10" cy="12" r="4" fill="#D65947"/>
-<circle id="Ellipse_2" cx="21" cy="12" r="4" fill="#F0A640"/>
-<ellipse id="Ellipse_3" cx="14.9712" cy="9.17004" rx="5.5" ry="3.5" transform="rotate(20 14.9712 9.17004)" fill="#78B06E"/>
-<path id="Ellipse_4" d="M30 15C30 16.7072 29.6379 18.3977 28.9343 19.9749C28.2307 21.5521 27.1995 22.9852 25.8995 24.1924C24.5995 25.3995 23.0561 26.3571 21.3576 27.0104C19.659 27.6637 17.8385 28 16 28C14.1615 28 12.341 27.6637 10.6424 27.0104C8.94387 26.3571 7.40052 25.3995 6.1005 24.1924C4.80048 22.9852 3.76925 21.5521 3.06569 19.9749C2.36212 18.3977 2 16.7072 2 15L16 15H30Z" fill="#5E996B"/>
-<ellipse id="Ellipse_5" cx="16" cy="15" rx="14" ry="3" fill="#9CCC8C"/>
-<rect id="Rectangle" x="11" y="26" width="10" height="3" rx="1.5" fill="#2E6B45"/>
-</g>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="ea-b" x1="2" y1="0" x2="30" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#6FAA7B"/><stop offset="0.6" stop-color="#5E996B"/><stop offset="1" stop-color="#4A8257"/></linearGradient>
+<radialGradient id="ea-t" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(9 10.5) scale(4.5)"><stop stop-color="#EE7A63"/><stop offset="1" stop-color="#C24A39"/></radialGradient>
+<radialGradient id="ea-o" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(20 10.5) scale(4.5)"><stop stop-color="#F7BD5E"/><stop offset="1" stop-color="#DE9030"/></radialGradient>
+</defs>
+<circle cx="10" cy="12" r="4" fill="url(#ea-t)"/>
+<circle cx="8.6" cy="10.6" r="0.9" fill="white" fill-opacity="0.55"/>
+<circle cx="21" cy="12" r="4" fill="url(#ea-o)"/>
+<circle cx="19.6" cy="10.6" r="0.9" fill="white" fill-opacity="0.55"/>
+<ellipse cx="14.97" cy="9.17" rx="5.5" ry="3.5" transform="rotate(20 14.97 9.17)" fill="#78B06E"/>
+<path d="M10.2 7.6L19.8 10.9" stroke="#A9D59A" stroke-width="0.6" stroke-linecap="round"/>
+<path d="M30 15C30 22.18 23.73 28 16 28C8.27 28 2 22.18 2 15H30Z" fill="url(#ea-b)"/>
+<path d="M4.6 18.4C6 22.2 9.4 25 13.4 25.8" stroke="white" stroke-opacity="0.35" stroke-width="1" stroke-linecap="round"/>
+<ellipse cx="16" cy="15" rx="14" ry="3" fill="#9CCC8C"/>
+<ellipse cx="16" cy="15.4" rx="11.5" ry="1.9" fill="#86BB77"/>
+<rect x="11" y="26" width="10" height="3" rx="1.5" fill="#2E6B45"/>
 </svg>

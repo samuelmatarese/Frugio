@@ -1,5 +1,7 @@
 // Bottom sheet for one product, Figma «11 · Artikeldetail» and «10 · Entfernen».
-// Detail view: date box, details, «Bearbeiten» (also for the date), «Entfernen».
+// Detail view (calm layout): picture, name with the critical marker (Nr. 11), category · storage
+// location · quantity, one date card with the status pill, «Bearbeiten» (also for the date) and
+// «Entfernen» side by side. «Entfernen» is neutral, not red: the outcome sheet follows anyway.
 // Remove view: «Was ist damit passiert?» with Gegessen / Weggeworfen (Nr. 13).
 // Not built (no requirement): Geöffnet, Einfrieren, Verschenkt, «Warum?», shopping list.
 
@@ -16,8 +18,9 @@ import { colors, radius, space, typography } from '@/theme';
 
 import { PRODUCT_ILLUSTRATIONS } from './assets';
 import { Icon } from './Icon';
-import { expiryText } from './product';
-import { Badge, Button, IconButton, Notice } from './ui';
+import { CriticalIcon, expiryText } from './product';
+import { ProductIllustration } from './ProductIllustration';
+import { Button, IconButton } from './ui';
 
 type Outcome = 'eaten' | 'discarded';
 
@@ -71,6 +74,7 @@ function Detail({ product, onClose, onRemove }: { product: Product; onClose: () 
       : u === 'none'
         ? { background: colors.basilSoft, text: colors.basil }
         : { background: colors.amberSoft, text: colors.amber };
+  const checkDate = isCritical(product) && product.expiry.source === 'estimate';
 
   const edit = () => {
     onClose();
@@ -80,39 +84,50 @@ function Detail({ product, onClose, onRemove }: { product: Product; onClose: () 
   return (
     <>
       <View style={styles.titleRow}>
+        <ProductIllustration product={product} size={48} highlightCritical />
         <View style={styles.titleText}>
-          <Text style={[typography.display, styles.ink]}>{product.name}</Text>
-          <View style={styles.pills}>
-            <Badge label={de.product.sourcePill[product.expiry.source]} />
-            {isCritical(product) && (
-              <Icon name="alert" size={16} color={colors.amber} accessibilityLabel={de.critical.a11y} />
-            )}
+          <View style={styles.nameRow}>
+            <Text style={[typography.title, styles.ink, styles.flexShrink]} numberOfLines={2}>
+              {product.name}
+            </Text>
+            {/* Nr. 11: critical items are always marked, whatever the date source. */}
+            {isCritical(product) && <CriticalIcon />}
           </View>
+          <Text style={[typography.bodySmall, styles.muted]}>
+            {[
+              de.category[product.category],
+              de.storageLocation[product.storageLocation],
+              de.common.quantity(product.quantity),
+            ].join(' · ')}
+          </Text>
         </View>
         <IconButton icon="x" label={de.common.close} onPress={onClose} />
       </View>
 
-      <View style={[styles.dateBox, { backgroundColor: tone.background }]}>
+      <View style={styles.dateCard}>
         <View style={styles.dateText}>
-          <Text style={[typography.caption, { color: tone.text }]}>{de.dateTypeStart[product.expiry.type]}</Text>
-          <Text style={[typography.title, { color: tone.text }]}>{de.format.longDate(product.expiry.date)}</Text>
+          <Text style={[typography.caption, styles.muted]}>
+            {de.dateTypeStart[product.expiry.type]} · {de.product.sourcePill[product.expiry.source]}
+          </Text>
+          <Text style={[typography.bodyStrong, styles.ink]}>{de.format.longDate(product.expiry.date)}</Text>
         </View>
-        <View style={styles.relative}>
-          <Icon name="clock" size={16} color={tone.text} />
-          <Text style={[typography.label, { color: tone.text }]}>{de.product.relative(left)}</Text>
+        <View style={[styles.relative, { backgroundColor: tone.background }]}>
+          <Icon name="clock" size={14} color={tone.text} />
+          <Text style={[typography.caption, { color: tone.text }]}>{de.product.relative(left)}</Text>
         </View>
       </View>
 
-      {isCritical(product) && product.expiry.source === 'estimate' && <Notice text={de.critical.checkPackage} />}
+      {checkDate && (
+        <View style={styles.hint}>
+          <Icon name="alert" size={16} color={colors.amber} />
+          <Text style={[typography.bodySmall, styles.amber, styles.flex]}>{de.critical.checkPackage}</Text>
+        </View>
+      )}
 
-      <View>
-        <DetailLine label={de.product.category} value={de.category[product.category]} />
-        <DetailLine label={de.product.storageLocation} value={de.storageLocation[product.storageLocation]} />
-        <DetailLine label={de.product.quantity} value={String(product.quantity)} last />
+      <View style={styles.actions}>
+        <Button label={de.common.edit} icon="pen" variant="neutral" small onPress={edit} style={styles.flex} />
+        <Button label={de.actions.remove} icon="trash" variant="neutral" small onPress={onRemove} style={styles.flex} />
       </View>
-
-      <Button label={de.common.edit} icon="pen" variant="soft" small onPress={edit} />
-      <Button label={de.actions.remove} icon="trash" variant="danger" small onPress={onRemove} />
     </>
   );
 }
@@ -201,15 +216,6 @@ function Option({
   );
 }
 
-function DetailLine({ label, value, last = false }: { label: string; value: string; last?: boolean }) {
-  return (
-    <View style={[styles.detail, !last && styles.detailBorder]}>
-      <Text style={[typography.bodySmall, styles.muted, styles.flex]}>{label}</Text>
-      <Text style={[typography.label, styles.ink]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   ink: { color: colors.ink },
@@ -224,21 +230,32 @@ const styles = StyleSheet.create({
     gap: space[4],
   },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border },
+  amber: { color: colors.amber },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  titleText: { flex: 1, gap: space[2] },
-  pills: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  dateBox: {
+  titleText: { flex: 1, gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  flexShrink: { flexShrink: 1 },
+  dateCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     paddingHorizontal: space[4],
     paddingVertical: 12,
   },
   dateText: { flex: 1, gap: 2 },
-  relative: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-  detail: { flexDirection: 'row', gap: 12, paddingVertical: space[2] },
-  detailBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  relative: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2] },
+  actions: { flexDirection: 'row', gap: space[2] },
   removeHead: { gap: 2 },
   options: { flexDirection: 'row', gap: space[2] },
   option: {

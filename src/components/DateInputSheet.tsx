@@ -1,5 +1,5 @@
-// Date input in a bottom sheet (Nr. 11): type the date from the package or say it.
-// Replaces the former label scanner and calendar: faster than a photo, no AI round trip needed.
+// Date input in a bottom sheet (Nr. 11): pick the date in the calendar, type it or say it.
+// Replaces the former label scanner: faster than a photo, no AI round trip needed.
 // The phone's speech recognition (or Apertus, see menu) only turns speech into text; the date is
 // read by parseEnteredDate in the app.
 
@@ -10,8 +10,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   addDays,
   checkEnteredDate,
+  monthGrid,
+  monthOf,
   formatSwissDate,
   parseEnteredDate,
+  shiftMonth,
   today,
   type DateType,
   type EnteredDate,
@@ -22,13 +25,7 @@ import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 import { Icon } from './Icon';
-import { Button, Chip, Notice, Segmented } from './ui';
-
-const QUICK_DATES = [
-  { days: 1, label: de.manual.quickTomorrow },
-  { days: 3, label: de.manual.quick3Days },
-  { days: 7, label: de.manual.quickWeek },
-] as const;
+import { Button, Notice, Segmented } from './ui';
 
 export function DateInputSheet({
   visible,
@@ -94,6 +91,9 @@ function Content({
   const speech = useSpeechCapture(variant);
   const [text, setText] = useState(value.date ? formatSwissDate(value.date) : '');
   const [type, setType] = useState<DateType>(value.type);
+  // ASSUMPTION: without a date yet, the calendar opens on the month one week from now, because most
+  // fresh products expire within days. Not stated in a requirement.
+  const [month, setMonth] = useState(monthOf(value.date ?? addDays(today(), 7)));
   const listening = speech.state === 'listening';
   const transcribing = speech.state === 'transcribing';
 
@@ -105,8 +105,10 @@ function Content({
 
   const takeText = (input: string) => {
     setText(input);
-    const spokenType = parseEnteredDate(input, today())?.type;
-    if (spokenType) setType(spokenType);
+    const entered = parseEnteredDate(input, today());
+    if (entered?.type) setType(entered.type);
+    // The calendar follows a typed or spoken date.
+    if (entered) setMonth(monthOf(entered.date));
   };
 
   const toggleMic = async () => {
@@ -148,6 +150,14 @@ function Content({
         onChange={setType}
       />
 
+      <Calendar
+        year={month.year}
+        month={month.month}
+        selected={parsed && usable ? parsed.date : null}
+        onShift={(delta) => setMonth((m) => shiftMonth(m, delta))}
+        onSelect={(date) => setText(formatSwissDate(date))}
+      />
+
       <View style={styles.inputRow}>
         <View style={[styles.input, styles.flex]}>
           <Icon name="cal" size={20} />
@@ -158,7 +168,6 @@ function Content({
             placeholder={listening ? de.dateInput.listening : de.dateInput.placeholder}
             placeholderTextColor={colors.inkMuted}
             keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
-            autoFocus={Platform.OS !== 'web'}
             returnKeyType="done"
             onSubmitEditing={apply}
             accessibilityLabel={de.dateInput.title}
@@ -192,22 +201,88 @@ function Content({
       {check === 'inPast' && <Notice text={de.dateInput.inPast} />}
       {message && <Notice text={message} />}
 
-      <View style={styles.quickRow}>
-        {QUICK_DATES.map((q) => {
-          const date = addDays(today(), q.days);
+      <Button label={applyLabel} onPress={apply} disabled={!usable || listening || transcribing} />
+    </>
+  );
+}
+
+function Calendar({
+  year,
+  month,
+  selected,
+  onShift,
+  onSelect,
+}: {
+  year: number;
+  month: number;
+  selected: string | null;
+  onShift: (delta: number) => void;
+  onSelect: (isoDate: string) => void;
+}) {
+  const todayIso = today();
+  return (
+    <View>
+      <View style={styles.monthRow}>
+        <Pressable
+          onPress={() => onShift(-1)}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={de.dateInput.previousMonth}
+          style={styles.monthButton}
+        >
+          <Icon name="back" size={20} />
+        </Pressable>
+        <Text style={[typography.bodyStrong, { color: colors.ink }]}>{de.dateInput.month(year, month)}</Text>
+        <Pressable
+          onPress={() => onShift(1)}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={de.dateInput.nextMonth}
+          style={styles.monthButton}
+        >
+          <Icon name="chev" size={20} />
+        </Pressable>
+      </View>
+      <View style={styles.grid}>
+        {de.dateInput.weekdays.map((d) => (
+          <Text key={d} style={[typography.caption, styles.weekday]}>
+            {d}
+          </Text>
+        ))}
+        {monthGrid(year, month).map((day, index) => {
+          if (!day) return <View key={`empty-${index}`} style={styles.cell} />;
+          const isSelected = day === selected;
+          const isToday = day === todayIso;
+          // Past days stay selectable: the sheet accepts them with the «schon vorbei» notice.
+          // Days the sheet would refuse (more than 3 years ahead) are disabled.
+          const check = checkEnteredDate(day, todayIso);
+          const disabled = check === 'tooFarAhead';
+          const muted = check === 'inPast' || disabled;
           return (
-            <Chip
-              key={q.days}
-              label={q.label}
-              selected={parsed?.date === date}
-              onPress={() => setText(formatSwissDate(date))}
-            />
+            <Pressable
+              key={day}
+              onPress={() => onSelect(day)}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={de.format.longDate(day)}
+              accessibilityState={{ selected: isSelected, disabled }}
+              style={[styles.cell, disabled && styles.cellDisabled]}
+            >
+              <View style={[styles.day, isToday && styles.today, isSelected && styles.selected]}>
+                <Text
+                  style={[
+                    typography.label,
+                    { color: isSelected ? colors.onBasil : muted ? colors.inkMuted : colors.ink },
+                  ]}
+                >
+                  {Number(day.slice(8, 10))}
+                </Text>
+              </View>
+            </Pressable>
           );
         })}
       </View>
-
-      <Button label={applyLabel} onPress={apply} disabled={!usable || listening || transcribing} />
-    </>
+    </View>
   );
 }
 
@@ -250,5 +325,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   micActive: { backgroundColor: colors.basil, borderColor: colors.basil },
-  quickRow: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
+  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space[2] },
+  monthButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  weekday: { width: `${100 / 7}%`, textAlign: 'center', color: colors.inkMuted, paddingBottom: 4 },
+  cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 1 },
+  cellDisabled: { opacity: 0.4 },
+  day: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  today: { borderWidth: 1, borderColor: colors.basil },
+  selected: { backgroundColor: colors.basil },
 });

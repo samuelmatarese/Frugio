@@ -1,9 +1,16 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="27" height="21.4859" viewBox="0 0 27 21.4859" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Illustration/spinat">
-<ellipse id="Ellipse" cx="6.87757" cy="13.188" rx="4.24147" ry="7.17787" transform="rotate(25 6.87757 13.188)" fill="#4F8A5E"/>
-<ellipse id="Ellipse_2" cx="20.1224" cy="8.29786" rx="4.24147" ry="7.17787" transform="rotate(-25 20.1224 8.29786)" fill="#70AD6B"/>
-<ellipse id="Ellipse_3" cx="13.8974" cy="13.373" rx="3.9152" ry="7.17787" fill="#9CCC8C"/>
-<rect id="Rectangle" x="13.5711" y="8.80529" width="0.9788" height="10.4405" rx="0.4894" fill="#70AD6B"/>
-<rect id="Rectangle_2" x="13.5711" y="17.9408" width="0.9788" height="3.26267" rx="0.4894" fill="#4F8A5E"/>
-</g>
+<svg width="27" height="21.4859" viewBox="0 0 27 21.4859" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="sp-c" x1="10" y1="0" x2="18" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#B2DCA2"/><stop offset="0.5" stop-color="#9CCC8C"/><stop offset="1" stop-color="#7FB672"/></linearGradient>
+</defs>
+<ellipse cx="6.88" cy="13.19" rx="4.24" ry="7.18" transform="rotate(25 6.88 13.19)" fill="#4F8A5E"/>
+<path d="M9.3 7.9L4.5 18.4" stroke="#3E7350" stroke-width="0.6" stroke-linecap="round"/>
+<path d="M7.4 12.1L5 11.4M6.3 14.5L4.1 14M8.4 10L6.6 9.1" stroke="#3E7350" stroke-width="0.5" stroke-linecap="round"/>
+<ellipse cx="20.12" cy="8.3" rx="4.24" ry="7.18" transform="rotate(-25 20.12 8.3)" fill="#70AD6B"/>
+<path d="M17.6 2.9L22.6 13.7" stroke="#5A9658" stroke-width="0.6" stroke-linecap="round"/>
+<path d="M19.4 6.8L21.6 5.9M20.5 9.2L22.8 8.5M21.5 11.4L23.4 10.9" stroke="#5A9658" stroke-width="0.5" stroke-linecap="round"/>
+<ellipse cx="13.9" cy="13.37" rx="3.92" ry="7.18" fill="url(#sp-c)"/>
+<path d="M16.6 8.6C17.4 10.2 17.8 12 17.8 13.4C17.8 17.3 16.1 20.4 13.9 20.55C15.5 19.3 16.6 16.6 16.6 13.4C16.6 11.6 16.4 10 16.6 8.6Z" fill="#6FA563" fill-opacity="0.5"/>
+<path d="M11.4 9.8C11.7 8.3 12.4 7 13.3 6.5" stroke="white" stroke-opacity="0.55" stroke-width="0.8" stroke-linecap="round"/>
+<path d="M14.06 8.8V19.2M14.06 11.6L12 10.4M14.06 14.2L11.8 13.1M14.06 11.6L16 10.6M14.06 14.6L16.1 13.6" stroke="#70AD6B" stroke-width="0.6" stroke-linecap="round"/>
+<rect x="13.57" y="17.94" width="0.98" height="3.26" rx="0.49" fill="#4F8A5E"/>
 </svg>
