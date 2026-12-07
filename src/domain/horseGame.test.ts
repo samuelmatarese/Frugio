@@ -7,6 +7,7 @@ import {
   giveAway,
   isFirstToExpire,
   isHorseLogin,
+  refusalReason,
   POINTS_EAT,
   POINTS_GIVE,
   SLOT_COUNT,
@@ -102,11 +103,20 @@ describe('feed (FEFO combo)', () => {
 
   it('refuses critical food (Nr. 11): a heart is lost and the item stays', () => {
     const { state, events } = feed({ ...knownGame(), combo: 2 }, 2);
-    expect(events).toEqual([{ type: 'refused', slot: 2 }]);
+    expect(events).toEqual([{ type: 'refused', slot: 2, reason: 'critical' }]);
     expect(state.hearts).toBe(START_HEARTS - 1);
     expect(state.combo).toBe(0);
     expect(state.slots[2]?.kind).toBe('chicken');
     expect(state.eaten).toBe(0);
+  });
+
+  it('refuses bread and pasta (starch, colic risk), but they can be given away', () => {
+    const game = knownGame();
+    game.slots[0] = item(106, 'toast', 'other', 1);
+    const refused = feed(game, 0);
+    expect(refused.events).toEqual([{ type: 'refused', slot: 0, reason: 'starch' }]);
+    expect(refused.state.hearts).toBe(START_HEARTS - 1);
+    expect(giveAway(game, 0).events[0]).toMatchObject({ type: 'given', fefo: true, points: POINTS_GIVE });
   });
 
   it('does not change the original state', () => {
@@ -161,5 +171,15 @@ describe('dayDurationMs', () => {
     expect(dayDurationMs(4)).toBe(2500);
     expect(dayDurationMs(5)).toBeLessThan(2500);
     expect(dayDurationMs(10_000)).toBe(900);
+  });
+});
+
+describe('refusalReason', () => {
+  it('lets the horse eat fruit and vegetables only', () => {
+    expect(refusalReason({ kind: 'apple', category: 'fruit' })).toBeNull();
+    expect(refusalReason({ kind: 'carrots', category: 'vegetables' })).toBeNull();
+    expect(refusalReason({ kind: 'milk', category: 'dairy' })).toBe('critical');
+    expect(refusalReason({ kind: 'chicken', category: 'meat' })).toBe('critical');
+    expect(refusalReason({ kind: 'pasta', category: 'other' })).toBe('starch');
   });
 });

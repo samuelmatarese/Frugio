@@ -147,7 +147,13 @@ export default function HorseScreen() {
           case 'refused':
             shakeHead();
             bump();
-            setBubble(item?.category === 'dairy' ? t.bubble.refusedDairy : t.bubble.refusedMeat);
+            setBubble(
+              event.reason === 'starch'
+                ? t.bubble.refusedStarch
+                : item?.category === 'dairy'
+                  ? t.bubble.refusedDairy
+                  : t.bubble.refusedMeat,
+            );
             break;
           case 'composted':
             bump();
@@ -315,7 +321,7 @@ export default function HorseScreen() {
 
 function Hearts({ count }: { count: number }) {
   return (
-    <View style={styles.hearts} accessible accessibilityLabel={t.hearts(count)}>
+    <View style={styles.hearts} accessible accessibilityLabel={t.hearts(count, START_HEARTS)}>
       {Array.from({ length: START_HEARTS }, (_, i) => (
         <Text key={i} style={[styles.heart, { color: i < count ? colors.tomato : colors.border }]}>
           {t.heart}

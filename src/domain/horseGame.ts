@@ -3,6 +3,7 @@
 // - FEFO (first expired, first out): rescuing the item that expires first raises the combo.
 // - Nr. 11: isCritical() decides what the horse may eat. Horses are herbivores and adult horses are
 //   lactose intolerant, so meat, fish, dairy and ready meals must be given away, not eaten.
+//   Bread and pasta are given away too: starch can give horses colic.
 // Deliberately not exported from src/domain/index.ts so the easter egg stays out of sight.
 
 import { isCritical } from './critical';
@@ -31,6 +32,18 @@ export const FOODS: readonly { kind: FoodKind; category: Category }[] = [
   { kind: 'mincedMeat', category: 'meat' },
 ];
 
+/** Starchy food is bad for horses (colic risk): give it away, like critical food. */
+const STARCHY: readonly FoodKind[] = ['toast', 'pasta'];
+
+export type RefusalReason = 'critical' | 'starch';
+
+/** Why the horse will not eat this, or null if it may. */
+export function refusalReason(food: Pick<FoodItem, 'kind' | 'category'>): RefusalReason | null {
+  if (isCritical(food)) return 'critical';
+  if (STARCHY.includes(food.kind)) return 'starch';
+  return null;
+}
+
 export interface FoodItem {
   id: number;
   kind: FoodKind;
@@ -44,7 +57,7 @@ export interface FoodItem {
 export type GameEvent =
   | { type: 'eaten'; slot: number; fefo: boolean; points: number }
   | { type: 'given'; slot: number; fefo: boolean; points: number }
-  | { type: 'refused'; slot: number }
+  | { type: 'refused'; slot: number; reason: RefusalReason }
   | { type: 'composted'; slot: number }
   | { type: 'newDay'; day: number }
   | { type: 'gameOver' };
@@ -205,13 +218,14 @@ function rescue(previous: GameState, slot: number, how: 'eaten' | 'given'): { st
   return { state, events: [{ type: how, slot, fefo, points }] };
 }
 
-/** Tap: the horse eats the item. Critical items are refused and cost a heart; they stay in the trough. */
+/** Tap: the horse eats the item. Critical and starchy items are refused and cost a heart; they stay. */
 export function feed(previous: GameState, slot: number): { state: GameState; events: GameEvent[] } {
   const item = previous.slots[slot];
   if (previous.over || !item) return { state: previous, events: [] };
-  if (isCritical(item)) {
+  const reason = refusalReason(item);
+  if (reason) {
     const state = copy(previous);
-    const events: GameEvent[] = [{ type: 'refused', slot }];
+    const events: GameEvent[] = [{ type: 'refused', slot, reason }];
     loseHeart(state, events);
     return { state, events };
   }
