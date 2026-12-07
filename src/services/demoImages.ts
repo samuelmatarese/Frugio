@@ -6,13 +6,12 @@ import { Asset } from 'expo-asset';
 
 const SOURCES = {
   receipt: require('../../assets/demo/receipt.jpg'),
-  label: require('../../assets/demo/label.jpg'),
 } as const;
 
 export async function loadDemoImage(kind: keyof typeof SOURCES): Promise<{ uri: string; width: number; height: number }> {
   const asset = await Asset.fromModule(SOURCES[kind]).downloadAsync();
   const uri = asset.localUri ?? asset.uri;
-  // ASSUMPTION: sizes of the generated images in assets/demo/, used if the asset does not report them.
-  const fallback = kind === 'receipt' ? { width: 900, height: 1400 } : { width: 1000, height: 700 };
+  // ASSUMPTION: size of the generated image in assets/demo/, used if the asset does not report it.
+  const fallback = { width: 900, height: 1400 };
   return { uri, width: asset.width ?? fallback.width, height: asset.height ?? fallback.height };
 }

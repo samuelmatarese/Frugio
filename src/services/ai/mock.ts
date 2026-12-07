@@ -97,12 +97,6 @@ export function createMockAiService(): AiService {
       return products.map((p) => estimateExpiryFallback(p, purchaseDate));
     },
 
-    async readLabel() {
-      await simulate(1200);
-      // Same date as printed on the example label (assets/demo/label.jpg), so demos look consistent.
-      return { date: '2027-10-16', type: 'useBy' };
-    },
-
     async suggestRecipes(products) {
       await simulate(1500);
       return mockRecipes(products);

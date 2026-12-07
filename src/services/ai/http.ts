@@ -14,7 +14,6 @@ const TIMEOUT_MS = {
   status: 20_000,
   recognizeProducts: 25_000,
   estimateExpiry: 20_000,
-  readLabel: 20_000,
   suggestRecipes: 40_000,
   transcribe: 30_000,
 } as const;
@@ -88,11 +87,6 @@ export function createHttpAiService(getAccessToken: () => Promise<string | null>
       });
       const dates = ensure(result.dates, (d) => Array.isArray(d) && d.length === products.length);
       return dates.map((d): ExpiryDate => ({ date: d.date, type: d.type, source: 'estimate' }));
-    },
-
-    async readLabel(imageBase64) {
-      const result = await call<{ label: { date: string; type: DateType } | null }>('readLabel', { imageBase64 });
-      return result.label ?? null;
     },
 
     async suggestRecipes(products) {

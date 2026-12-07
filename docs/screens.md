@@ -9,7 +9,7 @@ Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 | Login | Home | Artikel antippen |
 |---|---|---|
 | <img src="screenshots/01-login.png" alt="Login" width="240"> | <img src="screenshots/02-home.png" alt="Home" width="240"> | <img src="screenshots/03-product-sheet.png" alt="Produkt-Detail" width="240"> |
-| E-Mail und Passwort (Nr. 15). Der Hinweis zum Demo-Konto erscheint nur mit dem Mock. | Wie Figma «02»: «Bald verbrauchen» (nächste 3 Tage), beim ersten Artikel direkt «Gegessen» / «Weggeworfen» (Nr. 13), darunter eine Rezeptidee. | Wie Figma «11 · Artikeldetail»: Datumsfeld in der Farbe der Dringlichkeit, Quelle, «Bearbeiten», «Datum scannen», «Entfernen». |
+| E-Mail und Passwort (Nr. 15). Der Hinweis zum Demo-Konto erscheint nur mit dem Mock. | Wie Figma «02»: «Bald verbrauchen» (nächste 3 Tage), beim ersten Artikel direkt «Gegessen» / «Weggeworfen» (Nr. 13), darunter eine Rezeptidee. | Wie Figma «11 · Artikeldetail»: Datumsfeld in der Farbe der Dringlichkeit, Quelle, «Bearbeiten» (auch fürs Datum), «Entfernen». |
 
 ## Vorrat nach Lagerort (Nr. 14)
 
@@ -33,19 +33,19 @@ Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 | Kamera | Prüfen (oben) | Prüfen (unten) |
 |---|---|---|
 | <img src="screenshots/09-camera.png" alt="Kamera" width="240"> | <img src="screenshots/10-review-top.png" alt="Prüfen oben" width="240"> | <img src="screenshots/11-review-bottom.png" alt="Prüfen unten" width="240"> |
-| Im Browser ohne Kamera: «Zugriff erlauben» oder «Beispielfoto verwenden». | Wie Figma «04 · Prüfen»: ausgeblendete Nicht-Lebensmittel, «Datum scannen» für heikle Produkte mit «zu verbrauchen bis». Die Dauer-Anzeige gibt es nur im Entwicklungsmodus. | «Datum geschätzt» mit Hinweis «Du hast davon noch …», dann «Erkannt». |
+| Im Browser ohne Kamera: «Zugriff erlauben» oder «Beispielfoto verwenden». | Wie Figma «04 · Prüfen»: ausgeblendete Nicht-Lebensmittel, «Datum eingeben» für heikle Produkte mit «zu verbrauchen bis». Die Dauer-Anzeige gibt es nur im Entwicklungsmodus. | «Datum geschätzt» mit Hinweis «Du hast davon noch …», dann «Erkannt». |
 
-| Artikel bearbeiten | Datum scannen | Datum gelesen |
+| Artikel bearbeiten | Datum eingeben | Datum übernommen |
 |---|---|---|
-| <img src="screenshots/12-edit-item.png" alt="Bearbeiten" width="240"> | <img src="screenshots/13-label.png" alt="Etikett" width="240"> | <img src="screenshots/14-label-result.png" alt="Datum gelesen" width="240"> |
-| Karte antippen: korrigieren oder «Aus dem Einkauf entfernen» (Nr. 10). | Etikett-Scanner (Nr. 12), hier mit Beispielfoto. | Gelesenes Datum übernehmen ersetzt die Schätzung. |
+| <img src="screenshots/12-edit-item.png" alt="Bearbeiten" width="240"> | <img src="screenshots/13-date-input.png" alt="Datum eingeben" width="240"> | <img src="screenshots/14-date-entered.png" alt="Datum übernommen" width="240"> |
+| Karte antippen: korrigieren oder «Aus dem Einkauf entfernen» (Nr. 10). | Datum von der Packung tippen oder per Mikrofon sagen (hier «bis Friitig»), keine Kamera. | Das eingegebene Datum ersetzt die Schätzung; der Artikel ist geprüft und rückt zu «Erkannt». |
 
 ## Manuell erfassen (Nr. 3)
 
-| Formular | Kalender |
-|---|---|
-| <img src="screenshots/15-manual.png" alt="Manuell erfassen" width="240"> | <img src="screenshots/16-calendar.png" alt="Kalender" width="240"> |
-| Wie Figma «06»: Kategorie «vorgeschlagen», «Mit KI schätzen», Warnung für heikle Kategorien. | Datum im Kalender wählen. |
+| Formular |
+|---|
+| <img src="screenshots/15-manual.png" alt="Manuell erfassen" width="240"> |
+| Wie Figma «06»: Kategorie «vorgeschlagen», «Mit KI schätzen», Warnung für heikle Kategorien. Das Datumsfeld öffnet dieselbe Eingabe wie in «Prüfen» (tippen oder sagen). |
 
 ## Einkauf per Sprache (Nr. 2, 9)
 

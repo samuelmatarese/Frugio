@@ -16,7 +16,6 @@ const TIMEOUT_MS = {
   status: 15_000,
   recognizeProducts: 22_000,
   estimateExpiry: 18_000,
-  readLabel: 18_000,
   suggestRecipes: 35_000,
   transcribe: 25_000,
 } as const;
@@ -133,12 +132,6 @@ as given (unopened). Answer {"dates": [{"date": "YYYY-MM-DD", "type": "useBy" | 
 one entry per product in the same order. "useBy" (zu verbrauchen bis) for perishable meat, fish, fresh dairy and ready
 meals in the fridge; otherwise "bestBefore" (mindestens haltbar bis). Be conservative. Return only JSON.`;
 
-const labelPrompt = `The photo shows a printed date on a food package in Switzerland. Read it.
-Answer {"label": {"date": "YYYY-MM-DD", "type": "useBy" | "bestBefore"}} or {"label": null} if no date is readable.
-"zu verbrauchen bis", "verbrauchen bis", "à consommer jusqu'au", "da consumare entro" = "useBy".
-"mindestens haltbar bis", "mind. haltbar bis", "à consommer de préférence avant", "MHD" = "bestBefore".
-If only a date without words is printed, use "bestBefore". Dates like 16.10.26 are day.month.year. Return only JSON.`;
-
 const recipesPrompt = `Suggest 3 simple home-cooking recipes in German that use up the products marked "soon" first.
 Answer {"recipes": [{"title": string, "durationMinutes": integer, "instructions": "one step per line",
 "productIds": [ids of the given products used], "missingIngredients": [short German names of other ingredients needed]}]}.
@@ -187,19 +180,6 @@ async function estimateExpiry(body: unknown) {
   const answer = parseJsonAnswer(result.content, z.object({ dates: z.array(z.object({ date: IsoDate, type: DateType })) }));
   if (answer.dates.length !== products.length) throw new InvalidAnswer('length');
   return answer;
-}
-
-async function readLabel(body: unknown) {
-  const { imageBase64 } = z.object({ imageBase64: z.string().min(100) }).parse(body);
-  const result = await chat(
-    [
-      { role: 'system', content: labelPrompt },
-      { role: 'user', content: [image(imageBase64, 'jpeg')] },
-    ],
-    100,
-    TIMEOUT_MS.readLabel,
-  );
-  return parseJsonAnswer(result.content, z.object({ label: z.object({ date: IsoDate, type: DateType }).nullable() }));
 }
 
 async function suggestRecipes(body: unknown) {
@@ -272,7 +252,6 @@ const ACTIONS: Record<string, (body: unknown) => Promise<unknown>> = {
   status: () => status(),
   recognizeProducts,
   estimateExpiry,
-  readLabel,
   suggestRecipes,
   transcribe,
 };

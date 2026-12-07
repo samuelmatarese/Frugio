@@ -75,22 +75,22 @@ export function demoProducts(userId: string): Product[] {
     expiry: { date: addDays(t, days), type, source },
   });
   return [
-    p('Pouletbrust', 'meat', 'fridge', 0, 'useBy', 'label', 2),
-    p('Vollmilch 1 l', 'dairy', 'fridge', 2, 'useBy', 'label'),
+    p('Pouletbrust', 'meat', 'fridge', 0, 'useBy', 'manual', 2),
+    p('Vollmilch 1 l', 'dairy', 'fridge', 2, 'useBy', 'manual'),
     p('Blattspinat 200 g', 'vegetables', 'fridge', 1, 'bestBefore'),
     p('Toastbrot', 'other', 'pantry', 2, 'bestBefore'),
     p('Rahmjoghurt Nature', 'dairy', 'fridge', 5, 'bestBefore', 'estimate', 2),
-    p('Eier', 'dairy', 'fridge', 14, 'bestBefore', 'label', 6),
-    p('Gruyère 250 g', 'dairy', 'fridge', 20, 'bestBefore', 'label'),
+    p('Eier', 'dairy', 'fridge', 14, 'bestBefore', 'manual', 6),
+    p('Gruyère 250 g', 'dairy', 'fridge', 20, 'bestBefore', 'manual'),
     p('Rüebli 1 kg', 'vegetables', 'fridge', 8, 'bestBefore'),
     p('Gala-Äpfel', 'fruit', 'pantry', 6, 'bestBefore', 'estimate', 4),
-    p('Spaghetti 500 g', 'other', 'pantry', 300, 'bestBefore', 'label'),
-    p('Erbsen 500 g', 'vegetables', 'freezer', 200, 'bestBefore', 'label'),
+    p('Spaghetti 500 g', 'other', 'pantry', 300, 'bestBefore', 'manual'),
+    p('Erbsen 500 g', 'vegetables', 'freezer', 200, 'bestBefore', 'manual'),
     p('Lachsfilet', 'fish', 'freezer', 60, 'bestBefore', 'estimate'),
-    p('Ketchup', 'sauces', 'fridge', 60, 'bestBefore', 'label'),
+    p('Ketchup', 'sauces', 'fridge', 60, 'bestBefore', 'manual'),
     p('Pesto alla Genovese', 'sauces', 'fridge', 4, 'bestBefore', 'estimate'),
-    p('Mineralwasser 1.5 l', 'drinks', 'fridge', 200, 'bestBefore', 'label'),
-    p('Orangensaft 1 l', 'drinks', 'fridge', 6, 'bestBefore', 'label'),
+    p('Mineralwasser 1.5 l', 'drinks', 'fridge', 200, 'bestBefore', 'manual'),
+    p('Orangensaft 1 l', 'drinks', 'fridge', 6, 'bestBefore', 'manual'),
   ];
 }
 

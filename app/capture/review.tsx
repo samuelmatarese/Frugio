@@ -1,6 +1,7 @@
 // Review screen (Nr. 10, 11), Figma «04 · Prüfen». Every capture method ends here.
-// Sections: «Datum scannen» (critical, estimated use-by), «Datum geschätzt» (other critical estimates),
+// Sections: «Datum eingeben» (critical, estimated use-by), «Datum geschätzt» (other critical estimates),
 // «Erkannt» (everything else). Tapping an item opens it for correcting or removing.
+// «Datum eingeben» opens a sheet to type or say the date from the package (no camera).
 
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -9,6 +10,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ICONS } from '@/components/assets';
+import { DateInputSheet } from '@/components/DateInputSheet';
 import { expiryText } from '@/components/product';
 import { ProductIllustration } from '@/components/ProductIllustration';
 import { Badge, Button, EmptyState, Header, Notice, Screen } from '@/components/ui';
@@ -27,11 +29,12 @@ import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 export default function ReviewScreen() {
-  const { draft, clear } = useReviewDraft();
+  const { draft, clear, updateItem } = useReviewDraft();
   const { savePurchase, products } = useApp();
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dateKey, setDateKey] = useState<string | null>(null);
 
   if (!draft) {
     return (
@@ -91,7 +94,8 @@ export default function ReviewScreen() {
   };
 
   const edit = (item: ReviewItem) => router.push({ pathname: '/capture/manual', params: { key: item.key } });
-  const scan = (item: ReviewItem) => router.push({ pathname: '/capture/label', params: { key: item.key } });
+  const enterDate = (item: ReviewItem) => setDateKey(item.key);
+  const dateItem = dateKey ? items.find((i) => i.key === dateKey) : undefined;
   const addMissing = () => router.push({ pathname: '/capture/manual', params: { from: 'review' } });
 
   return (
@@ -110,15 +114,20 @@ export default function ReviewScreen() {
           <Badge label={de.review.duration((draft.durationMs / 1000).toFixed(1))} tone="basil" icon="clock" />
         )}
 
-        {sections.scan.length > 0 && (
+        {sections.enterDate.length > 0 && (
           <View style={styles.section}>
             <SectionHead
-              title={de.review.sectionScan(sections.scan.length)}
-              hint={de.review.sectionScanHint(sections.scan.map((i) => shortProductName(i.product.name)))}
+              title={de.review.sectionEnterDate(sections.enterDate.length)}
+              hint={de.review.sectionEnterDateHint(sections.enterDate.map((i) => shortProductName(i.product.name)))}
               alert
             />
-            {sections.scan.map((item) => (
-              <ScanCard key={item.key} item={item} onEdit={() => edit(item)} onScan={() => scan(item)} />
+            {sections.enterDate.map((item) => (
+              <EnterDateCard
+                key={item.key}
+                item={item}
+                onEdit={() => edit(item)}
+                onEnterDate={() => enterDate(item)}
+              />
             ))}
           </View>
         )}
@@ -136,7 +145,7 @@ export default function ReviewScreen() {
                     duplicate ? de.review.inStock(duplicate.quantity, lowerFirst(expiryText(duplicate.expiry))) : null
                   }
                   onEdit={() => edit(item)}
-                  onScan={() => scan(item)}
+                  onEnterDate={() => enterDate(item)}
                 />
               );
             })}
@@ -173,6 +182,16 @@ export default function ReviewScreen() {
         />
         <Button label={de.review.addMissing} icon="plus" variant="link" small onPress={addMissing} />
       </View>
+
+      <DateInputSheet
+        visible={dateItem !== undefined}
+        title={dateItem ? displayName(dateItem) : undefined}
+        value={{ date: null, type: dateItem?.expiry.type ?? 'useBy' }}
+        onApply={({ date, type }) => {
+          if (dateItem) updateItem(dateItem.key, { expiry: { date, type, source: 'manual' } });
+        }}
+        onClose={() => setDateKey(null)}
+      />
     </Screen>
   );
 }
@@ -213,7 +232,15 @@ function ItemHead({ item, onEdit }: { item: ReviewItem; onEdit: () => void }) {
   );
 }
 
-function ScanCard({ item, onEdit, onScan }: { item: ReviewItem; onEdit: () => void; onScan: () => void }) {
+function EnterDateCard({
+  item,
+  onEdit,
+  onEnterDate,
+}: {
+  item: ReviewItem;
+  onEdit: () => void;
+  onEnterDate: () => void;
+}) {
   return (
     <View style={[styles.card, styles.cardCritical]}>
       <ItemHead item={item} onEdit={onEdit} />
@@ -222,7 +249,7 @@ function ScanCard({ item, onEdit, onScan }: { item: ReviewItem; onEdit: () => vo
         <Badge label={de.common.estimate} />
       </View>
       <Notice text={de.critical.checkPackage} />
-      <Button label={de.actions.scanDate} icon="scan" variant="secondary" small onPress={onScan} />
+      <Button label={de.actions.enterDate} icon="cal" variant="secondary" small onPress={onEnterDate} />
     </View>
   );
 }
@@ -231,12 +258,12 @@ function CheckCard({
   item,
   inStockHint,
   onEdit,
-  onScan,
+  onEnterDate,
 }: {
   item: ReviewItem;
   inStockHint: string | null;
   onEdit: () => void;
-  onScan: () => void;
+  onEnterDate: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -252,7 +279,7 @@ function CheckCard({
             </View>
           )}
         </View>
-        <Button label={de.review.scan} icon="scan" variant="secondary" small onPress={onScan} />
+        <Button label={de.review.enterDate} icon="cal" variant="secondary" small onPress={onEnterDate} />
       </View>
     </View>
   );

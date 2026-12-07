@@ -1,4 +1,4 @@
-import type { DateType, ExpiryDate, Product, Recipe, RecognitionResult, RecognizedProduct } from '@/domain';
+import type { ExpiryDate, Product, Recipe, RecognitionResult, RecognizedProduct } from '@/domain';
 
 export type AiErrorCode = 'notConfigured' | 'unavailable' | 'invalidResponse';
 
@@ -18,7 +18,6 @@ export interface AiService {
   status(): Promise<AiStatus>;
   recognizeProducts(input: ImageInput | { text: string }): Promise<RecognitionResult>;
   estimateExpiry(products: RecognizedProduct[], purchaseDate: string): Promise<ExpiryDate[]>;
-  readLabel(imageBase64: string): Promise<{ date: string; type: DateType } | null>;
   suggestRecipes(products: Product[]): Promise<Recipe[]>;
   transcribe(audioBase64: string, format: 'm4a' | 'wav'): Promise<string>;
 }

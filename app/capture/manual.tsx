@@ -3,13 +3,13 @@
 // ?from=review: opened from «Fehlenden Artikel hinzufügen», goes back to the review screen.
 
 import { Image } from 'expo-image';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CATEGORY_ICONS, ICONS } from '@/components/assets';
-import { DatePickerSheet } from '@/components/DatePickerSheet';
+import { DateInputSheet } from '@/components/DateInputSheet';
 import { Icon } from '@/components/Icon';
 import { Badge, Button, Chip, ChipRow, Field, Header, Notice, Screen, Segmented } from '@/components/ui';
 import {
@@ -84,18 +84,6 @@ export default function ManualScreen() {
   };
   const [saving, setSaving] = useState(false);
 
-  // A date read by the label scanner replaces whatever is in the form (Nr. 12).
-  useFocusEffect(
-    useCallback(() => {
-      if (!draft.formLabel) return;
-      setDate(draft.formLabel.date);
-      setDateType(draft.formLabel.type);
-      setDateTypeTouched(true);
-      setDateSource('label');
-      draft.setFormLabel(null);
-    }, [draft]),
-  );
-
   const applyCategory = (value: Category, mode: CategoryMode) => {
     setCategory(value);
     setCategoryMode(mode);
@@ -135,8 +123,6 @@ export default function ManualScreen() {
     setDateSource('estimate');
     setEstimating(false);
   };
-
-  const scanLabel = () => router.push({ pathname: '/capture/label', params: { target: 'form' } });
 
   const buildItem = () => {
     const product = { name: name.trim(), quantity, category, storageLocation: location };
@@ -296,7 +282,6 @@ export default function ManualScreen() {
                 {date ? de.format.fieldDate(date) : de.manual.datePlaceholder}
               </Text>
               {dateSource === 'estimate' && <Badge label={de.common.estimate} />}
-              {dateSource === 'label' && <Badge label={de.manual.dateFromLabel} tone="basil" />}
             </Pressable>
             <View style={styles.quickRow}>
               {QUICK_DATES.map((q) => {
@@ -306,25 +291,14 @@ export default function ManualScreen() {
             </View>
           </Field>
 
-          <View style={styles.dateActions}>
-            <Button
-              label={de.actions.scanDate}
-              icon="scan"
-              variant="secondary"
-              small
-              style={styles.flex}
-              onPress={scanLabel}
-            />
-            <Button
-              label={de.manual.estimateWithAi}
-              icon="leaf"
-              variant="soft"
-              small
-              style={styles.flex}
-              loading={estimating}
-              onPress={estimateWithAi}
-            />
-          </View>
+          <Button
+            label={de.manual.estimateWithAi}
+            icon="leaf"
+            variant="soft"
+            small
+            loading={estimating}
+            onPress={estimateWithAi}
+          />
 
           {spoilsFast && <Notice text={spoilsFast} />}
           {saveError && <Notice text={saveError} tone="tomato" />}
@@ -347,10 +321,15 @@ export default function ManualScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      <DatePickerSheet
+      <DateInputSheet
         visible={pickerOpen}
-        value={date}
-        onSelect={(value) => pickDate(value)}
+        title={name.trim() || undefined}
+        value={{ date, type: dateType }}
+        onApply={(entered) => {
+          pickDate(entered.date);
+          setDateType(entered.type);
+          setDateTypeTouched(true);
+        }}
         onClose={() => setPickerOpen(false)}
       />
     </Screen>
@@ -407,7 +386,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickRow: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
-  dateActions: { flexDirection: 'row', gap: space[2] },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,

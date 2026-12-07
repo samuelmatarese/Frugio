@@ -33,7 +33,7 @@ Jedes Drittsystem muss ohne zusätzliche Kosten nutzbar sein und seine Nutzungsb
 |---|---|---|---|
 | App | Expo (React Native) mit TypeScript, Expo Router, **Development Build** (nicht Expo Go), lokal gebaut mit Xcode und Android Studio | gratis | Nr. 18 |
 | Login, Datenbank, KI-Proxy | Supabase, Free Plan: Auth, Postgres, Edge Functions | gratis; Projekt pausiert nach einer Woche ohne Aktivität, dann im Dashboard wieder starten | Nr. 15 |
-| KI (Bild, Text, evtl. Audio) | **CSCS Inference API (Swiss AI)**, Hochschulzugang, OpenAI-kompatibel, Modelle der Familie Apertus 1.5 (Eingabe: Text, Bild, Audio). Startmodell `swiss-ai/Apertus-v1.5-8B`, bei schlechter Qualität `swiss-ai/Apertus-v1.5-70B` | Hochschulzugang, keine Zusatzkosten | Nr. 1, 4, 5, 7, 8, 12 |
+| KI (Bild, Text, evtl. Audio) | **CSCS Inference API (Swiss AI)**, Hochschulzugang, OpenAI-kompatibel, Modelle der Familie Apertus 1.5 (Eingabe: Text, Bild, Audio). Startmodell `swiss-ai/Apertus-v1.5-8B`, bei schlechter Qualität `swiss-ai/Apertus-v1.5-70B` | Hochschulzugang, keine Zusatzkosten | Nr. 1, 4, 5, 7, 8 |
 | Spracherkennung | Variante A: Audio direkt an Apertus. Variante B: Spracherkennung des Handys über `expo-speech-recognition` mit `de-CH`. Beide in Phase 5 vergleichen | gratis bzw. vorhandener Schlüssel | Nr. 2, 9 |
 | Erinnerungen | `expo-notifications`, lokal geplant | gratis | Nr. 6 |
 | Tests | Jest | gratis | |
@@ -44,11 +44,10 @@ Der Schlüssel ist ein **Hochschulzugang zur CSCS Inference API** (Swiss AI). Ba
 
 ```
 Handy (Expo-App)                          Supabase (Free Plan)
- ├─ Kamera: Kassenbon, Einkauf, Etikett ─► Edge Function «ai» (hält den API-Schlüssel)
+ ├─ Kamera: Kassenbon, Einkauf ─────────► Edge Function «ai» (hält den API-Schlüssel)
  ├─ Mikrofon ────────────────────────────►   ├─ recognizeProducts Bild oder Text → Produkte (JSON)
  ├─ Prüfübersicht, Inventar, Erinnerungen    ├─ estimateExpiry    Produkt → Datum
- └─ Login, Datenbank ◄──────────────────────  ├─ readLabel         Bild → Datum und Datumsart
-                                             ├─ suggestRecipes    Produkte → Rezepte
+ └─ Login, Datenbank ◄──────────────────────  ├─ suggestRecipes    Produkte → Rezepte
                                              └─ transcribe        Audio → Text (Variante A)
                                                     │
                                                     ▼
@@ -82,7 +81,7 @@ Handy (Expo-App)                          Supabase (Free Plan)
 | 9 | Einkauf kann auf Schweizerdeutsch erfasst werden | 1 | Qualität |
 | 10 | Erkannte Produkte werden vor dem Speichern angezeigt und können korrigiert, ergänzt oder gelöscht werden | 1 | Funktional |
 | 11 | Heikle Lebensmittel werden markiert, die App fordert zur Prüfung des Datums auf | 1 | Funktional |
-| 12 | Ablaufdatum kann vom Etikett abfotografiert werden und ersetzt die Schätzung | 2 | Funktional |
+| 12 | ~~Ablaufdatum kann vom Etikett abfotografiert werden und ersetzt die Schätzung~~ – entfällt (Entscheid 2026-12-07): das Datum wird getippt oder gesagt | 2 | Funktional |
 | 13 | Produkt kann als gegessen oder weggeworfen deklariert werden | 1 | Funktional |
 | 14 | Produkte sind nach Lagerort geordnet | 2 | Funktional |
 | 15 | Nutzer können sich einloggen | 1 | Funktional |
@@ -100,7 +99,7 @@ Handy (Expo-App)                          Supabase (Free Plan)
 | Produkt | `Product` |
 | Ablaufdatum | `ExpiryDate` |
 | Datumsart: zu verbrauchen bis / mindestens haltbar bis | `DateType`: `'useBy'` / `'bestBefore'` |
-| DatumQuelle: Schätzung / Etikett / Manuell | `DateSource`: `'estimate'` / `'label'` / `'manual'` |
+| DatumQuelle: Schätzung / Etikett / Manuell | `DateSource`: `'estimate'` / `'label'` (nur Altdaten) / `'manual'` |
 | Kategorie | `Category` |
 | Lagerort: Kühlschrank / Tiefkühler / Vorrat | `StorageLocation`: `'fridge'` / `'freezer'` / `'pantry'` |
 | ProduktStatus: ImVorrat / Gegessen / Weggeworfen | `ProductStatus`: `'inStock'` / `'eaten'` / `'discarded'` |
@@ -145,7 +144,6 @@ interface AiService {
     imageType?: 'receipt' | 'groceries'; retailer?: Retailer; products: RecognizedProduct[];
   }>;
   estimateExpiry(products: RecognizedProduct[], purchaseDate: string): Promise<ExpiryDate[]>;
-  readLabel(imageBase64: string): Promise<Pick<ExpiryDate, 'date' | 'type'> | null>;
   suggestRecipes(products: Product[]): Promise<Recipe[]>;
   transcribe(audioBase64: string): Promise<string>;
 }
@@ -160,7 +158,6 @@ app/                       Screens (Expo Router)
   (tabs)/inventory.tsx     by storage location
   (tabs)/recipes.tsx
   capture/photo.tsx
-  capture/label.tsx
   capture/voice.tsx
   capture/manual.tsx
   capture/review.tsx       review screen (Nr. 10)

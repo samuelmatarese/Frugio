@@ -11,11 +11,11 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 0 | Projekt aufsetzen, Swiss AI anbinden | 18 |
 | 1 | Login, Inventar, manuelles Erfassen | 3, 10, 11, 13, 14, 15 |
 | 2 | Einkauf per Foto | 1, 4, 8, 16, 17 |
-| 3 | Ablaufdaten schätzen und vom Etikett lesen | 5, 11, 12, 17 |
+| 3 | Ablaufdaten schätzen und von der Packung eingeben | 5, 11, ~~12~~, 17 |
 | 4 | Tägliche Erinnerung | 6, 11 |
 | 5 | Spracheingabe | 2, 9, 17 |
 | 6 | Rezeptvorschläge | 7 |
-| S | Supabase und echte KI anbinden | 4, 5, 8, 12, 15, 16 |
+| S | Supabase und echte KI anbinden | 4, 5, 8, 15, 16 |
 | 7 | Testlauf vorbereiten | alle |
 
 ---
@@ -74,19 +74,20 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 - Dauer unter 30 Sekunden bei einem Bon mit bis zu 15 Artikeln (Nr. 16); Modell wählen, das Qualität und Zeit am besten erfüllt, und unter «Entscheide» begründen
 - Nach der Erfassung ist kein Foto mehr im App-Speicher
 
-## Phase 3 – Ablaufdaten schätzen und vom Etikett lesen (Nr. 5, 11, 12, 17)
+## Phase 3 – Ablaufdaten schätzen und von der Packung eingeben (Nr. 5, 11, 17)
 
 **Ziel:** Jedes Produkt hat ein Datum; heikle Produkte werden geprüft.
 
 - [x] Aktion `estimateExpiry`: Produkt, Kategorie, Lagerort, Kaufdatum → Datum und Datumsart; in der App mit `source: 'estimate'` und Hinweis «Schätzung» (Nr. 5). Für mehrere Produkte eines Einkaufs in einem Aufruf (Mock; Edge Function nicht getestet)
 - [x] Ausweg ohne KI: Tabelle mit typischer Haltbarkeit pro Kategorie und Lagerort in `src/domain/shelfLife.ts`, Werte im Code mit `// ASSUMPTION:` markieren
-- [x] Bei heiklen Produkten Button «Datum scannen» (Nr. 11)
-- [x] Etikett-Scanner: Nahaufnahme mit Rahmen; Aktion `readLabel` liefert Datum und Datumsart («zu verbrauchen bis» oder «mindestens haltbar bis») (Mock; Edge Function nicht getestet)
-- [x] In der App prüfen, ob das gelesene Datum plausibel ist (nicht in der Vergangenheit, höchstens 3 Jahre in der Zukunft); sonst manuelle Eingabe
-- [x] Gelesenes Datum ersetzt die Schätzung, `source: 'label'` (Nr. 12); Foto danach löschen (Nr. 17)
+- [x] Bei heiklen Produkten Button «Datum eingeben» (Nr. 11)
+- [x] ~~Etikett-Scanner mit Aktion `readLabel`~~ – entfernt am 2026-12-07 (siehe «Entscheide»), ersetzt durch:
+- [x] Datumseingabe (`src/components/DateInputSheet.tsx`): Datum tippen (TT.MM.JJJJ) oder per Mikrofon sagen; `parseEnteredDate` in `src/domain/dateInput.ts` versteht z. B. «16.10.», «16. Oktober», «morn», «bis Friitig», «in drü Täg» (Unit-Tests)
+- [x] Plausibilität prüfen: höchstens 3 Jahre in der Zukunft; ein vergangenes Datum ist erlaubt, mit Hinweis
+- [x] Eingegebenes Datum ersetzt die Schätzung, `source: 'manual'`
 
 **Abnahme**
-- Ein Etikett mit «zu verbrauchen bis 16.10.2026» ersetzt die Schätzung, der Hinweis «Schätzung» verschwindet
+- «zu verbrauchen bis 16.10.2026» getippt oder gesagt ersetzt die Schätzung, der Hinweis «Schätzung» verschwindet
 - Ein von Hand geändertes Datum wird nie von einer Schätzung überschrieben (Unit-Test)
 
 ## Phase 4 – Tägliche Erinnerung (Nr. 6, 11)
@@ -132,7 +133,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 **Abnahme**
 - Jedes Rezept verwendet mind. ein Produkt, das in den nächsten 3 Tagen abläuft
 
-## Phase S – Supabase und echte KI anbinden (Nr. 4, 5, 8, 12, 15, 16)
+## Phase S – Supabase und echte KI anbinden (Nr. 4, 5, 8, 15, 16)
 
 **Ziel:** Die App läuft mit Supabase und Apertus statt mit den Mocks, ohne dass Screens geändert werden. Anleitung: `docs/supabase-handover.md`.
 
@@ -151,7 +152,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 **Ziel:** Das Team kann den Prototyp mit Testpersonen durchspielen.
 
 - [ ] Demo-Konto mit Beispieldaten (Skript `npm run seed`), damit jeder Test gleich startet
-- [ ] `docs/test-script.md` (Inhalt deutsch): 4 Aufgaben für Testpersonen (Kassenbon erfassen, Datum scannen, Produkt austragen, per Sprache erfassen) mit Beobachtungsbogen
+- [ ] `docs/test-script.md` (Inhalt deutsch): 4 Aufgaben für Testpersonen (Kassenbon erfassen, Datum eingeben, Produkt austragen, per Sprache erfassen) mit Beobachtungsbogen
 - [ ] `docs/acceptance.md` (Inhalt deutsch): für jede Anforderung Nr. 1–18 Status (erfüllt, teilweise, offen) und Beleg (Test, Messwert, Vorführung)
 - [ ] Kurze Datenschutz-Info in der App: was gespeichert wird, dass Fotos und Audio zur Auswertung an Swiss AI in der Schweiz gehen und danach gelöscht werden
 - [ ] Prüfen, dass beide Handys mit dem aktuellen Build laufen (Nr. 18)
@@ -186,16 +187,16 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-11-26 | Icons aus dem Figma Design System (46 Linien-Icons in `assets/icons/`, Komponente `Icon`) statt `@expo/vector-icons` | Gleiche Icons wie in Figma; `@expo/vector-icons` wurde wieder entfernt |
 | 2026-11-26 | `zod` in der Edge Function (über `npm:zod@4`) | Gratis, MIT; läuft nur in der Edge Function, kommt nicht in die App |
 | 2026-11-26 | `expo-image` für die SVG-Grafiken des Kühlschranks aus Figma (`assets/fridge/`) | Gratis, MIT (Expo); zeigt SVG-Dateien an und kann sie einfärben, keine Dienste Dritter. Natives Modul: Development Build neu bauen |
-| 2026-11-26 | Prüfübersicht in drei Abschnitten nach Datumsart: «Datum scannen» = heikel mit geschätztem «zu verbrauchen bis»; «Datum geschätzt» = übrige heikle Schätzungen; «Erkannt» = Rest | Entscheid des Teams. Nach «zu verbrauchen bis» kann ein Lebensmittel unsicher sein, darum ist dort eine Schätzung zu riskant; heikle Produkte stehen weiterhin zuoberst (Nr. 11) |
+| 2026-11-26 | Prüfübersicht in drei Abschnitten nach Datumsart: «Datum eingeben» (bis 2026-12-07 «Datum scannen») = heikel mit geschätztem «zu verbrauchen bis»; «Datum geschätzt» = übrige heikle Schätzungen; «Erkannt» = Rest | Entscheid des Teams. Nach «zu verbrauchen bis» kann ein Lebensmittel unsicher sein, darum ist dort eine Schätzung zu riskant; heikle Produkte stehen weiterhin zuoberst (Nr. 11) |
 | 2026-11-26 | Login wie Figma «01»: «Mit Apple anmelden» und «Mit Google anmelden» sind sichtbar, melden aber mit dem Demo-Konto an (kein echtes Apple- oder Google-Login). «Passwort vergessen?» zeigt nur einen Hinweis | Entscheid des Teams; Nr. 15 verlangt nur E-Mail und Passwort, keine zusätzlichen Dienste oder Kosten |
 | 2026-11-26 | Auch manuell erfasste Artikel gehen zuerst in die Prüfübersicht; erst dort wird gespeichert | Entscheid des Teams; alle Erfassungsarten enden gleich (Nr. 10) |
 | 2026-11-26 | Texte von Frugio im Chat (Begrüssung, Antworten) sind selbst formuliert, nicht aus Figma | Vom Team bestätigt |
-| 2026-11-26 | Beispielfotos für Demos ohne Kamera (`assets/demo/`: fiktiver Kassenzettel und Etikett, selbst erstellt), geladen mit `expo-asset` | `expo-asset` gratis, MIT (Expo), war schon indirekt dabei. Die Kamera bleibt der normale Weg; «Beispielfoto verwenden» ist eine zusätzliche Möglichkeit. Keine echten Kassenbons im Repository |
+| 2026-11-26 | Beispielfotos für Demos ohne Kamera (`assets/demo/`: fiktiver Kassenzettel, selbst erstellt; das Etikett-Foto ist seit 2026-12-07 entfernt), geladen mit `expo-asset` | `expo-asset` gratis, MIT (Expo), war schon indirekt dabei. Die Kamera bleibt der normale Weg; «Beispielfoto verwenden» ist eine zusätzliche Möglichkeit. Keine echten Kassenbons im Repository |
 | 2026-11-26 | `react-native-web` und `@expo/metro-runtime` (nur Entwicklung, `npm run web`) | Gratis, MIT; nur um die Screens mit den Mocks im Browser anzuschauen. Kamera, Sprache und Erinnerungen gehen im Browser nicht; Abnahmen bleiben auf dem Handy |
 | 2026-11-27 | «Tiefkühler» und «Vorrat» sind im Kühlschrank-Tab sichtbar, aber nicht anwählbar; nur «Kühlschrank» lässt sich öffnen | Entscheid des Teams; Figma gestaltet nur den Kühlschrank. Artikel im Tiefkühler und Vorrat bleiben über die Suche und auf Home erreichbar, der Lagerort wird weiterhin erfasst (Nr. 14) |
 | 2026-11-27 | Rezeptbilder: die zwei Fotos aus Figma «12/13» (Poulet-Spinat-Pfanne, Linsensuppe) in `assets/recipes/`. Suppen und Eintöpfe zeigen die Suppe, Poulet-, Pfannen- und Fleischgerichte die Pfanne, alle anderen Rezepte die Topf-Illustration (`recipePhoto` in `src/domain/recipes.ts`) | Keine neue Bibliothek, kein Bilddienst; die KI liefert keine Bilder. Ein unpassendes Foto würde Testpersonen in die Irre führen, darum nur bei passenden Gerichten. Fotos von Unsplash (Angabe des Teams): Unsplash-Lizenz erlaubt die kostenlose Nutzung, auch in Apps und weltweit, ohne Quellenangabe; nicht erlaubt ist nur, die Bilder als Sammlung weiterzuverkaufen oder einen Konkurrenzdienst damit aufzubauen |
 | 2026-11-30 | Schnellerer Android-Build: lokaler Build-Cache von Expo (`expo/local-build-cache-provider`, Teil von `expo`) und eigenes Plugin `plugins/withFastAndroidBuild.js` für `gradle.properties`. Anleitung für Windows in `docs/android-windows.md` | Keine neue Bibliothek, gratis (MIT, Expo), läuft nur lokal, kein Konto und kein Clouddienst; kommt nicht in die App |
-| 2026-11-30 | «X Artikel hinzufügen» in der Prüfübersicht ist erst aktiv, wenn kein heikles Produkt mehr ein geschätztes Datum hat (Abschnitte «Datum scannen» und «Datum geschätzt» leer). Datum scannen oder von Hand eintragen zählt beides als geprüft. Ein Hinweis über dem Button nennt die offenen Produkte | Entscheid des Teams (verschärft Nr. 11). Von Hand eintragen bleibt möglich, damit der Einkauf auch ohne lesbares Etikett oder ohne KI gespeichert werden kann |
+| 2026-11-30 | «X Artikel hinzufügen» in der Prüfübersicht ist erst aktiv, wenn kein heikles Produkt mehr ein geschätztes Datum hat (Abschnitte «Datum eingeben» und «Datum geschätzt» leer). Ein getipptes oder gesagtes Datum zählt als geprüft. Ein Hinweis über dem Button nennt die offenen Produkte | Entscheid des Teams (verschärft Nr. 11). Von Hand eintragen bleibt möglich, damit der Einkauf auch ohne lesbares Etikett oder ohne KI gespeichert werden kann |
 | 2026-12-01 | GitHub Actions und GitHub Pages veröffentlichen die Präsentation (`showcase/`, Wurzel der Seite) und die Web-Version der App (`/app/`, Mock-Backend und Mock-KI). Workflow `.github/workflows/pages.yml`, Build `scripts/build-pages.sh`, Unterpfad über `app.config.js` (`EXPO_BASE_URL`) | Auf Wunsch des Teams (Ausnahme zu «Kein CI» in `CLAUDE.md`: der Workflow baut und veröffentlicht nur, er prüft nichts). Keine neue Bibliothek. Kosten: für öffentliche Repositories gratis; das Repository ist privat, dafür braucht GitHub Pages GitHub Pro oder Team (für Studierende über das GitHub Student Developer Pack gratis). Die Seite ist öffentlich erreichbar, auch wenn das Repository privat ist. Die Web-App nutzt keine Schlüssel; Daten bleiben im Browser (localStorage) |
 | 2026-12-01 | Die Präsentation zeigt im Kapitel «Prototyp» die Web-App live auf dem 3D-Handy (iframe, `CSS3DRenderer` aus three.js) und am Ende einen QR-Code aus Kaffeebohnen zur Web-App. Eingebettet mit `?embed=1` meldet sich die App selbst mit dem Demo-Konto an und lässt sich vom Kapitel auf einen Screen schicken (`src/components/EmbedBridge.tsx`) | Testpersonen und Publikum sollen den Prototyp ausprobieren können. Keine neue Bibliothek (QR-Encoder selbst geschrieben). Die Auto-Anmeldung gilt nur eingebettet, nur im Web und nur mit dem Mock-Backend; Nachrichten werden nur vom selben Ursprung angenommen |
 | 2026-12-02 | Die Arbeitsplatte der Präsentation nutzt eine gescannte Marmortextur von ambientCG («Marble001», Farbe, Rauheit, Normalen; für das Web verkleinert in `showcase/img/marble001_*.jpg`) statt einer prozedural erzeugten | Realistischere Oberfläche auf Wunsch des Teams. Kosten: keine. Lizenz CC0 (gemeinfrei): Nutzung, Veränderung und Veröffentlichung ohne Bedingungen erlaubt, auch mit Testpersonen in der Schweiz. Keine Bibliothek, keine Laufzeitverbindung: die Bilder liegen im Repository |
@@ -204,6 +205,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-12-05 | Licht, Spiegelungen und Texturen der Präsentation werden einmal offline vorberechnet (`scripts/showcase-bake.cjs`, Path Tracer `showcase/bake.js`) und als Dateien in `showcase/img/bake/` mitgeliefert (verlustfreies PNG und gzip, kein KTX2) | Bessere Bildqualität und weniger Rechenarbeit auf schwachen Geräten. Keine neue Bibliothek: Path Tracer und BVH selbst geschrieben, Entpacken mit `DecompressionStream` des Browsers. KTX2 bewusst nicht: braucht einen zusätzlichen Encoder und Transcoder und verliert Qualität. Playwright wie bei den Folienbildern nur lokal. Die Dateien tragen einen Fingerabdruck der Szene; passt er nicht, rechnet die Seite wie bisher selbst |
 | 2026-12-06 | Die Präsentation lädt three.js r187 (statt r147) als ES-Module von jsDelivr; die Lichteinheiten von r147 sind im Shader wiederhergestellt, der Bloom-Durchgang kommt weiter aus r147 | Neuere Shader (Spiegelungen als Würfelkarte, bessere Filterung) und Grundlage für die weiteren Verbesserungen am Realismus. Kosten: keine. Lizenz MIT, keine neue Bibliothek, nur eine neuere Version derselben |
 | 2026-12-06 | Boden, Wandplatten und Fronten der Präsentation nutzen gescannte Materialien von ambientCG («WoodFloor051», «Tiles032», «PaintedWood009A»; verkleinert in `showcase/img/*_color/_rough/_normal.jpg`) statt prozedural erzeugter Texturen | Realistischere Oberflächen. Kosten: keine. Lizenz CC0 wie «Marble001»: ohne Bedingungen nutzbar, auch mit Testpersonen in der Schweiz. Keine Bibliothek, keine Laufzeitverbindung |
+| 2026-12-07 | **Etikett-Scanner entfernt (Nr. 12 entfällt).** Statt das Datum von der Packung zu fotografieren, tippt man es ein oder sagt es (Mikrofon-Button, gleiche Spracherkennung wie «Sprechen», Variante A/B im Menü). Gilt in «Prüfen», «Manuell erfassen» und beim Bearbeiten; der Kalender ist durch dieselbe Eingabe ersetzt. Entfernt: `app/capture/label.tsx`, Aktion `readLabel` (App, Mock, Edge Function), Beispielfoto `assets/demo/label.jpg`, `DatePickerSheet`. `DateSource` behält `'label'` für bereits gespeicherte Daten | Entscheid des Teams: Scannen per Kamera ist langsam (Foto, Upload, KI-Antwort) und unnötig, das Datum ist schneller abgetippt oder gesagt. Weniger KI-Aufrufe (Token-Kontingent) und keine Fotos mehr, die gelöscht werden müssen. Keine neue Bibliothek, keine Kosten |
 
 ## Offene Fragen
 

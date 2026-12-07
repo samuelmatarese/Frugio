@@ -24,7 +24,7 @@ Die App läuft vollständig mit einem **Mock-Backend** (Daten nur auf dem Handy)
    npx supabase functions deploy ai
    ```
 4. **`.env`** aus `.env.example` erstellen: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-5. **KI zuerst allein testen:** `EXPO_PUBLIC_AI=http` in `.env`, Rest bleibt Mock. Im Menü unter «Für Tests» muss «KI verbunden» mit dem Modellnamen stehen. Dann Kassenbon, Etikett, Sprache und Rezepte durchspielen.
+5. **KI zuerst allein testen:** `EXPO_PUBLIC_AI=http` in `.env`, Rest bleibt Mock. Im Menü unter «Für Tests» muss «KI verbunden» mit dem Modellnamen stehen. Dann Kassenbon, Sprache und Rezepte durchspielen.
 6. **`supabase-js` hinzufügen** (MIT, gratis; unter «Entscheide» in `ROADMAP.md` eintragen) und `src/data/supabase/index.ts` schreiben:
    - `createSupabaseBackend(): Backend` mit `kind: 'supabase'`
    - `AuthService`: `signUp` mit `options.data.name` (der Trigger legt die Zeile in `users` an), `signIn` mit Passwort, `getCurrentUser` liest die Zeile aus `users`, `updateUser` schreibt `name` und `reminder_time`. Supabase-Fehler auf `AuthError`-Codes abbilden (`invalidCredentials`, `emailTaken`, `invalidEmail`, `weakPassword`, `unavailable`).
