@@ -2,6 +2,8 @@
 
 Everything is generated here from sine, saw and noise, so there are no third-party recordings and no
 licence questions. Needs numpy and ffmpeg; the app only uses the resulting files.
+The output is byte-identical between runs with the same ffmpeg version (checked with ffmpeg 6.1.1);
+another ffmpeg version may encode slightly different bytes, but the sound stays the same.
 
     python3 scripts/horse-sounds.py            # writes assets/sounds/horse/*.m4a
     python3 scripts/horse-sounds.py --wav DIR  # also keeps the WAV files, e.g. to listen to them
@@ -15,7 +17,11 @@ import wave
 
 import numpy as np
 
-SR = 44100
+# 48 kHz, not 44.1 kHz: AAC encodes in frames of 1024 samples, and the 9.6 s music loop is exactly
+# 450 frames at 48 kHz (460,800 samples). At 44.1 kHz it was 413.44 frames, so the encoder padded the
+# last frame with silence and the loop stopped for 13 ms every lap. Like a horse that stops at every
+# fence to check whether it is really a fence.
+SR = 48000
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'sounds', 'horse')
 rng = np.random.default_rng(1848)  # fixed seed: the same files on every run
 
@@ -151,7 +157,10 @@ def hoof(seconds=0.09, pitch=900):
     t = t_axis(seconds)
     knock = osc(pitch * (1 + 0.6 * np.exp(-t * 60)), seconds, 'sine') * np.exp(-t * 70)
     grit = bandpass(noise(seconds), 2200, 2) * np.exp(-t * 120)
-    return knock + 0.6 * grit
+    # 1 ms fade-in: noise starts at full height, and the first clop sits exactly on the loop seam.
+    # Without it the loop clicked on every lap: a horse with a squeaky horseshoe.
+    attack = np.minimum(1, t / 0.001)
+    return (knock + 0.6 * grit) * attack
 
 
 # --- music -----------------------------------------------------------------------------------
