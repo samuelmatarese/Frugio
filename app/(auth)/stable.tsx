@@ -39,6 +39,7 @@ import {
   type GameEvent,
   type GameState,
 } from '@/domain/horseGame';
+import { setStableOpen } from '@/state/secretStable';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
@@ -90,6 +91,9 @@ export default function HorseScreen() {
   useEffect(() => {
     readJson<number>(RECORD_KEY, 0).then(setRecord);
   }, []);
+
+  // Leaving the stable locks it again, so it only opens after the next «horse».
+  useEffect(() => () => setStableOpen(false), []);
 
   const chewOnce = useCallback(() => {
     chew.setValue(0);

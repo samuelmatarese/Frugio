@@ -17,6 +17,7 @@ import { CompartmentZoomProvider } from '@/components/CompartmentZoom';
 import { EmbedBridge } from '@/components/EmbedBridge';
 import { AppProvider, useApp } from '@/state/AppProvider';
 import { ReviewDraftProvider } from '@/state/ReviewDraft';
+import { useStableOpen } from '@/state/secretStable';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -45,6 +46,7 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { user } = useApp();
+  const stableOpen = useStableOpen();
   const ready = user !== undefined;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -72,9 +74,9 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Protected guard={user === null}>
           <Stack.Screen name="(auth)/login" />
-          {/* Easter egg: sign in as «horse». When signed out, the router opens the first
-              unprotected route, ordered by route length and then file order: «stable» must stay longer
-              than «login», otherwise the app would start in the stable. */}
+        </Stack.Protected>
+        {/* Easter egg: only reachable after signing in as «horse» (src/state/secretStable.ts). */}
+        <Stack.Protected guard={user === null && stableOpen}>
           <Stack.Screen name="(auth)/stable" options={{ animation: 'fade' }} />
         </Stack.Protected>
       </Stack>
