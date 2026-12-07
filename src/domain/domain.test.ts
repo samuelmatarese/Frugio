@@ -1,6 +1,6 @@
 import { suggestCategory } from './categorySuggestion';
 import { addDays, daysBetween, formatSwissDate, isIsoDate, parseSwissDate, parseTime } from './dates';
-import { parseEnteredDate } from './dateInput';
+import { monthGrid, parseEnteredDate, shiftMonth } from './dateInput';
 import { applyExpiry, checkEnteredDate } from './expiry';
 import {
   byStorageLocation,
@@ -371,5 +371,27 @@ describe('recipePhoto', () => {
 
   it('returns null when no photo fits', () => {
     expect(recipePhoto({ title: 'Rüebli-Crumble', productIds: ['v'] }, [carrot])).toBeNull();
+  });
+});
+
+describe('monthGrid', () => {
+  it('starts on Monday and fills whole weeks', () => {
+    // December 2026 starts on a Tuesday and has 31 days.
+    const cells = monthGrid(2026, 12);
+    expect(cells[0]).toBeNull();
+    expect(cells[1]).toBe('2026-12-01');
+    expect(cells.filter(Boolean)).toHaveLength(31);
+    expect(cells.length % 7).toBe(0);
+  });
+
+  it('handles leap years', () => {
+    expect(monthGrid(2028, 2).filter(Boolean)).toHaveLength(29);
+  });
+});
+
+describe('shiftMonth', () => {
+  it('crosses year boundaries', () => {
+    expect(shiftMonth({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });
+    expect(shiftMonth({ year: 2027, month: 1 }, -1)).toEqual({ year: 2026, month: 12 });
   });
 });

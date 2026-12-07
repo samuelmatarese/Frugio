@@ -128,3 +128,25 @@ export function parseEnteredDate(input: string, todayIso: string): EnteredDate |
   }
   return null;
 }
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Days of a month for a calendar grid that starts on Monday.
+ * Empty cells (null) fill the first and last week.
+ */
+export function monthGrid(year: number, month: number): (string | null)[] {
+  const first = new Date(Date.UTC(year, month - 1, 1, 12));
+  const offset = (first.getUTCDay() + 6) % 7; // Monday = 0
+  const days = new Date(Date.UTC(year, month, 0, 12)).getUTCDate();
+  const cells: (string | null)[] = Array.from({ length: offset }, () => null);
+  for (let d = 1; d <= days; d += 1) cells.push(`${year}-${pad2(month)}-${pad2(d)}`);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+/** Moves a {year, month} pair by delta months. */
+export function shiftMonth(ym: { year: number; month: number }, delta: number): { year: number; month: number } {
+  const index = ym.year * 12 + (ym.month - 1) + delta;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
