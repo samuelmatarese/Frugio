@@ -1,4 +1,5 @@
 // All visible UI texts (German, Swiss spelling: "ss" instead of "ß").
+import type { FoodKind } from '@/domain/horseGame';
 import type { Category, DateType, Retailer, StorageLocation } from '@/domain/types';
 
 const WEEKDAYS_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -410,6 +411,76 @@ export const de = {
     useBy: 'Zu verbrauchen bis',
     bestBefore: 'Mindestens haltbar bis',
   } satisfies Record<DateType, string>,
+
+  /** Easter egg: sign in as «horse» (app/(auth)/stable.tsx). */
+  horse: {
+    title: 'Geheimer Stall',
+    gameName: 'Hü, Ross!',
+    intro: 'Das Ross hat Hunger und hasst Food Waste. Rette die Lebensmittel in der Krippe, bevor sie ablaufen.',
+    rules: [
+      'Tippen: das Ross frisst es (10 Punkte).',
+      'Nach oben wischen: an die Nachbarn verschenken (5 Punkte).',
+      'Zuerst retten, was zuerst abläuft: jedes Mal steigt der Multiplikator.',
+      'Fleisch und Milchprodukte sind heikel, die verträgt ein Ross nicht. Verschenken!',
+      'Läuft etwas ab, landet es im Kompost und kostet ein Herz.',
+    ],
+    rule: (text: string) => `·  ${text}`,
+    heart: '♥',
+    joke: (text: string) => `🐴 ${text}`,
+    hoofbeat: 'Auf Android spürst du jeden neuen Tag als Hufschlag.',
+    start: 'Hü!',
+    again: 'Nochmals',
+    backToLogin: 'Zurück zum Login',
+    hint: 'Tippen: fressen · Nach oben wischen: verschenken',
+    feed: 'Fressen',
+    giveAway: 'Verschenken',
+    score: (n: number) => `${n} Punkte`,
+    day: (n: number) => `Tag ${n}`,
+    multiplier: (n: number) => `×${n}`,
+    hearts: (n: number) => `${n} von 3 Herzen`,
+    daysLeft: (days: number) => (days < 1 ? 'heute' : `${Math.ceil(days)}\u00a0T.`),
+    slotA11y: (name: string, days: number, critical: boolean) =>
+      `${name}, ${days < 1 ? 'läuft heute ab' : `noch ${Math.ceil(days)} ${plural(Math.ceil(days), 'Tag', 'Tage')}`}${critical ? ', heikel' : ''}`,
+    emptySlot: 'Leerer Platz',
+    food: {
+      apple: 'Apfel',
+      carrots: 'Rüebli',
+      spinach: 'Spinat',
+      toast: 'Toastbrot',
+      pasta: 'Spaghetti',
+      milk: 'Milch',
+      yoghurt: 'Joghurt',
+      chicken: 'Poulet',
+      mincedMeat: 'Hackfleisch',
+    } satisfies Record<FoodKind, string>,
+    bubble: {
+      idle: 'Hü! Was läuft zuerst ab?',
+      eatenFefo: (name: string) => `Mampf! ${name} zuerst, genau richtig.`,
+      eaten: 'Mampf! Aber da lief etwas früher ab …',
+      given: (name: string) => `${name} ist bei den Nachbarn.`,
+      refusedMeat: 'Pfui! Ich bin Vegetarier.',
+      refusedDairy: 'Pfui! Rosse vertragen keine Milch.',
+      composted: 'Zu spät. Ab in den Kompost.',
+      combo: (n: number) => `Galopp! ×${n}`,
+    },
+    over: {
+      title: 'Feierabend im Stall',
+      score: (n: number) => `${n} Punkte`,
+      record: (n: number) => `Rekord: ${n} Punkte`,
+      newRecord: 'Neuer Rekord! Wiiiiehern!',
+      rescued: (n: number) => `${n} gerettet`,
+      wasted: (n: number) => `${n} im Kompost`,
+      fefo: (percent: number) => `${percent} % in der richtigen Reihenfolge`,
+      bestCombo: (n: number) => `Bester Galopp: ×${Math.max(1, n)}`,
+    },
+    jokes: [
+      'Was ist das Lieblingsdatum eines Rosses? Mindestens haltbar bis Heu-te.',
+      'Warum braucht ein Ross keine Erinnerung von Frugio? Es hört das Gras wachsen.',
+      'Warum plant das Ross den Einkauf so gut? Es denkt immer einen Galopp voraus.',
+      'Was sagt das Ross zum abgelaufenen Spinat? «Hü-ups.»',
+      'Warum wirft das Ross nie etwas weg? Es hat einen Resteverwerter mit vier Hufen eingebaut.',
+    ],
+  },
 
   format: {
     /** "Do, 15. Okt." */

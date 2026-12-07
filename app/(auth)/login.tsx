@@ -3,6 +3,7 @@
 // they sign in with the demo account (decision of the team, prototype only).
 
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
@@ -21,6 +22,7 @@ import { ICON_SOURCES } from '@/components/Icon';
 import { Button, Field, Notice } from '@/components/ui';
 import { AuthError, BACKEND_KIND } from '@/data';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/data/mock';
+import { isHorseLogin } from '@/domain/horseGame';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
@@ -54,8 +56,15 @@ export default function LoginScreen() {
     }
   };
 
-  const submit = () =>
+  const submit = () => {
+    // Easter egg: «horse» opens the secret stable (app/(auth)/stable.tsx) instead of signing in.
+    if (mode === 'signIn' && isHorseLogin(email)) {
+      setError(null);
+      router.push('/stable');
+      return;
+    }
     run('form', () => (mode === 'signIn' ? signIn(email, password) : signUp({ name, email, password })));
+  };
 
   // ASSUMPTION: Apple/Google login is only a visual placeholder; it uses the demo account.
   const signInWithProvider = (kind: 'apple' | 'google') => run(kind, () => signIn(DEMO_EMAIL, DEMO_PASSWORD));

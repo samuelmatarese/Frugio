@@ -72,6 +72,10 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Protected guard={user === null}>
           <Stack.Screen name="(auth)/login" />
+          {/* Easter egg: sign in as «horse». When signed out, the router opens the first
+              unprotected route, ordered by route length and then file order: «stable» must stay longer
+              than «login», otherwise the app would start in the stable. */}
+          <Stack.Screen name="(auth)/stable" options={{ animation: 'fade' }} />
         </Stack.Protected>
       </Stack>
     </CompartmentZoomProvider>
