@@ -2248,8 +2248,12 @@ window.FrugioWorld = function (ctx) {
   // leaf runs across the tiles as one gilded surface. It is computed in the shader, in tile units: a texture fine enough
   // for the creases would take far too long to draw on the device. The colour carries leaf gold's reflectance (F0,
   // slightly green like 23-carat leaf) as linear values: colours here are not converted
-  const goldM = phys({ color: new T.Color(0.97, 0.74, 0.31), metalness: 1, roughness: 0.2, envMapIntensity: 1.8 });
+  const goldM = phys({ color: new T.Color(0.97, 0.74, 0.31), metalness: 1, roughness: 0.2, envMapIntensity: 2.4 });
+  // a polished metal only mirrors the dark night kitchen: on its own the gold came out olive, too close to the green
+  // modules for a scanner. While the code shows, the leaf gets a warm lift of its own (as if a light were on it)
+  const goldLift = { value: 0 };
   goldM.onBeforeCompile = (sh) => {
+    sh.uniforms.goldLift = goldLift;
     sh.uniforms.goldOrigin = { value: new T.Vector2(MOS.x0 + QC0 * TILE, MOS.y0) }; sh.uniforms.goldTile = { value: TILE };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 goldOrigin; uniform float goldTile; varying vec2 vLeaf; varying vec3 vLeafT, vLeafB;')
@@ -2262,7 +2266,7 @@ window.FrugioWorld = function (ctx) {
         #endif`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec2 vLeaf; varying vec3 vLeafT, vLeafB;
+        varying vec2 vLeaf; varying vec3 vLeafT, vLeafB; uniform float goldLift;
         float lHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float lNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(lHash(i), lHash(i + vec2(1.0, 0.0)), f.x), mix(lHash(i + vec2(0.0, 1.0)), lHash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -2286,9 +2290,11 @@ window.FrugioWorld = function (ctx) {
         vec2 ls = vLeaf / 4.4 + 0.03 * (vec2(lFbm(vLeaf * 0.2), lFbm(vLeaf * 0.2 + 5.0)) - 0.5); // sheets, laid a little crooked
         vec2 ld = abs(ls - floor(ls + 0.5));
         float lSeam = max(smoothstep(0.006, 0.0, ld.x), 0.8 * smoothstep(0.004, 0.0, ld.y));
-        diffuseColor.rgb *= (1.0 - lCrease * 0.22 - lSeam * 0.35) * vec3(1.0, 1.0 + 0.03 * lCrease, 1.0 - 0.08 * lCrease);`)
+        diffuseColor.rgb *= (1.0 - lCrease * 0.12 - lSeam * 0.2) * vec3(1.0, 1.0 + 0.03 * lCrease, 1.0 - 0.08 * lCrease);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = 0.07 + lCrease * 0.3 + lSeam * 0.2 + (1.0 - lFlat) * 0.06;`)
+        roughnessFactor = 0.22 + lCrease * 0.25 + lSeam * 0.15 + (1.0 - lFlat) * 0.06;`) // satin rather than mirror: it averages the room's light instead of picking up its dark corners
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * goldLift;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 ln = normal - 0.16 * (lG.x * vLeafT + lG.y * vLeafB); float l2 = dot(ln, ln); if (l2 > 1e-12) normal = ln * inversesqrt(l2); }`);
   };
@@ -2335,7 +2341,7 @@ window.FrugioWorld = function (ctx) {
   let tilesK = 0;
   function updateTiles(k) {
     if (Math.abs(k - tilesK) < 1e-4) return; tilesK = k;
-    const on = k > 1e-4; flipTiles.visible = on; mosFlip.value = on ? 1 : 0;
+    const on = k > 1e-4; flipTiles.visible = on; mosFlip.value = on ? 1 : 0; goldLift.value = 0.3 * clamp((k - 0.5) / 0.5, 0, 1);
     for (const f of flips) {
       const p = clamp((k - f.delay) / 0.33, 0, 1), e = p * p * (3 - 2 * p);
       const ang = Math.PI * e + Math.sin(p * Math.PI) * 0.05, lift = Math.sin(p * Math.PI) * 0.018; // lift off clearly, turn, settle back (a hint of overshoot)
