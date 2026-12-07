@@ -1,22 +1,24 @@
-// Manual capture (Nr. 3), Figma «06 · Manuell erfassen».
+// Manual capture (Nr. 3), calmer version of Figma «06 · Manuell erfassen» (Entscheid 2026-12-07).
+// Product name on top, then one list: Kategorie (suggested from the name), Lagerort, Menge.
+// «Haltbarkeit» opens the same date input as the review screen (date type, typed or spoken, quick picks).
 // Also used to edit an item in the review screen (?key=…) and a saved product (?productId=…).
-// ?from=review: opened from «Fehlenden Artikel hinzufügen», goes back to the review screen.
+// ?from=review: opened from «Artikel hinzufügen», goes back to the review screen.
 
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CATEGORY_ICONS, ICONS } from '@/components/assets';
 import { DateInputSheet } from '@/components/DateInputSheet';
-import { Icon } from '@/components/Icon';
-import { Badge, Button, Chip, ChipRow, Field, Header, Notice, Screen, Segmented } from '@/components/ui';
+import { Icon, type IconName } from '@/components/Icon';
+import { OptionSheet } from '@/components/OptionSheet';
+import { ProductIllustration } from '@/components/ProductIllustration';
+import { Badge, Button, Header, Notice, Screen } from '@/components/ui';
 import {
-  addDays,
   CATEGORIES,
   defaultStorageLocation,
   estimateExpiryFallback,
+  isCritical,
   SHELF_LIFE,
   suggestCategory,
   today,
@@ -34,11 +36,6 @@ import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 const LOCATIONS: StorageLocation[] = ['fridge', 'freezer', 'pantry'];
-const QUICK_DATES = [
-  { days: 1, label: de.manual.quickTomorrow },
-  { days: 3, label: de.manual.quick3Days },
-  { days: 7, label: de.manual.quickWeek },
-] as const;
 
 /** How the category was set: guessed from the name, chosen by the user, or list open for choosing. */
 type CategoryMode = 'suggested' | 'chosen' | 'open';
@@ -69,6 +66,7 @@ export default function ManualScreen() {
   const [date, setDate] = useState<string | null>(initial?.expiry.date ?? null);
   const [dateSource, setDateSource] = useState<DateSource | null>(initial?.expiry.source ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [sheet, setSheet] = useState<'category' | 'location' | null>(null);
   const [estimating, setEstimating] = useState(false);
   // Messages are shown where they belong: name error under the name, AI fallback under the date,
   // «… ist im Einkauf» at the top, save errors at the bottom.
@@ -181,6 +179,7 @@ export default function ManualScreen() {
   };
 
   const spoilsFast = de.critical.spoilsFast[category];
+  const illustrationName = name.trim() || de.category[category];
 
   return (
     <Screen edges={['top']}>
@@ -188,119 +187,93 @@ export default function ManualScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {savedNote && <Notice text={savedNote} tone="basil" icon="check" />}
-          <Field label={de.manual.name} error={nameError}>
-            <View style={styles.input}>
+
+          <View style={[styles.card, styles.nameCard, nameError ? styles.cardError : null]}>
+            {name.trim() || categoryMode !== 'open' ? (
+              <ProductIllustration product={{ name: illustrationName, category }} size={44} highlightCritical />
+            ) : (
+              <View style={styles.emptyIllustration}>
+                <Icon name="pen" size={20} color={colors.inkMuted} />
+              </View>
+            )}
+            <View style={styles.flex}>
+              <Text style={[typography.caption, styles.muted]}>{de.manual.name}</Text>
               <TextInput
                 value={name}
                 onChangeText={changeName}
                 placeholder={de.manual.namePlaceholder}
                 placeholderTextColor={colors.inkMuted}
                 autoFocus={!editing}
-                style={[typography.body, styles.inputText]}
+                accessibilityLabel={de.manual.name}
+                style={styles.nameInput}
               />
-              {name.length > 0 && (
-                <Pressable
-                  onPress={() => changeName('')}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={de.manual.clearName}
-                >
-                  <Icon name="x" size={20} />
-                </Pressable>
-              )}
             </View>
-          </Field>
-
-          <Field label={de.manual.category}>
-            {categoryMode === 'open' ? (
-              <ChipRow>
-                {CATEGORIES.map((c) => (
-                  <Chip
-                    key={c}
-                    label={de.category[c]}
-                    selected={c === category}
-                    onPress={() => applyCategory(c, 'chosen')}
-                  />
-                ))}
-              </ChipRow>
-            ) : (
-              <View style={styles.categoryRow}>
-                <Pressable
-                  onPress={() => setCategoryMode('open')}
-                  accessibilityRole="button"
-                  accessibilityHint={de.manual.changeCategory}
-                  style={styles.categoryChip}
-                >
-                  <Image source={CATEGORY_ICONS[category]} style={styles.chipIcon} tintColor={colors.onBasil} />
-                  <Text style={[typography.label, { color: colors.onBasil }]}>{de.category[category]}</Text>
-                </Pressable>
-                {categoryMode === 'suggested' && (
-                  <Text style={[typography.caption, styles.muted]}>{de.manual.suggested}</Text>
-                )}
-              </View>
+            {name.length > 0 && (
+              <Pressable
+                onPress={() => changeName('')}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={de.manual.clearName}
+              >
+                <Icon name="x" size={20} color={colors.inkMuted} />
+              </Pressable>
             )}
-          </Field>
+          </View>
+          {nameError && <Text style={[typography.caption, styles.error, styles.hintPad]}>{nameError}</Text>}
 
-          <Field label={de.manual.storageLocation}>
-            <Segmented
-              options={LOCATIONS.map((value) => ({ value, label: de.storageLocation[value] }))}
-              value={location}
-              onChange={(value) => {
-                setLocation(value);
-                setLocationTouched(true);
-              }}
+          <View style={styles.card}>
+            <FormRow
+              label={de.manual.category}
+              sub={categoryMode === 'suggested' ? de.manual.suggested : undefined}
+              value={categoryMode === 'open' ? de.manual.choose : de.category[category]}
+              highlight={categoryMode === 'open'}
+              onPress={() => setSheet('category')}
             />
-          </Field>
-
-          <View style={styles.quantityRow}>
-            <Text style={[typography.label, styles.flex, { color: colors.ink }]}>{de.manual.quantity}</Text>
-            <View style={styles.stepper}>
-              <RoundButton icon={ICONS.minus} label="−" onPress={() => setQuantity(Math.max(1, quantity - 1))} />
-              <Text style={[typography.bodyStrong, { color: colors.ink }]}>{quantity}</Text>
-              <RoundButton icon={ICONS.plus} label="+" onPress={() => setQuantity(quantity + 1)} />
-            </View>
+            <FormRow
+              label={de.manual.storageLocation}
+              value={de.storageLocation[location]}
+              onPress={() => setSheet('location')}
+            />
+            <FormRow label={de.manual.quantity} last>
+              <View style={styles.stepper}>
+                <RoundButton icon="minus" label={de.manual.less} onPress={() => setQuantity(Math.max(1, quantity - 1))} />
+                <Text style={[typography.bodyStrong, styles.ink]}>{quantity}</Text>
+                <RoundButton icon="plus" label={de.manual.more} onPress={() => setQuantity(quantity + 1)} />
+              </View>
+            </FormRow>
           </View>
 
-          <Field label={de.manual.dateType}>
-            <Segmented
-              options={[
-                { value: 'useBy' as const, label: de.dateTypeStart.useBy },
-                { value: 'bestBefore' as const, label: de.dateTypeStart.bestBefore },
-              ]}
-              value={dateType}
-              onChange={(value) => {
-                setDateType(value);
-                setDateTypeTouched(true);
-              }}
+          <Text style={[typography.label, styles.muted, styles.groupLabel]}>{de.manual.shelfLife}</Text>
+          <View style={styles.card}>
+            <FormRow
+              label={de.dateTypeStart[dateType]}
+              value={date ? de.format.fieldDate(date) : de.manual.datePlaceholder}
+              highlight={!date}
+              badge={dateSource === 'estimate' ? de.common.estimate : undefined}
+              onPress={() => setPickerOpen(true)}
+              last
             />
-          </Field>
+          </View>
 
-          <Field label={de.manual.date} hint={dateNote ?? (date ? undefined : de.manual.dateHint)}>
-            <Pressable onPress={() => setPickerOpen(true)} accessibilityRole="button" style={styles.input}>
-              <Image source={ICONS.calendar} style={styles.fieldIcon} tintColor={colors.ink} />
-              <Text style={[typography.body, styles.inputText, { color: date ? colors.ink : colors.inkMuted }]}>
-                {date ? de.format.fieldDate(date) : de.manual.datePlaceholder}
-              </Text>
-              {dateSource === 'estimate' && <Badge label={de.common.estimate} />}
-            </Pressable>
-            <View style={styles.quickRow}>
-              {QUICK_DATES.map((q) => {
-                const value = addDays(today(), q.days);
-                return <Chip key={q.days} label={q.label} selected={date === value} onPress={() => pickDate(value)} />;
-              })}
+          {spoilsFast && isCritical({ category }) && (
+            <View style={[styles.hintRow, styles.hintPad]}>
+              <Icon name="alert" size={16} color={colors.amber} />
+              <Text style={[typography.caption, styles.amber, styles.flex]}>{spoilsFast}</Text>
             </View>
-          </Field>
+          )}
+          <Text style={[typography.caption, styles.muted, styles.hintPad]}>
+            {estimating ? de.manual.estimating : (dateNote ? `${dateNote} ` : date ? '' : `${de.manual.dateHint} `)}
+            {!estimating && (
+              <Text
+                onPress={estimateWithAi}
+                accessibilityRole="button"
+                style={[typography.label, styles.basil, styles.small]}
+              >
+                {de.manual.estimateWithAiNow}
+              </Text>
+            )}
+          </Text>
 
-          <Button
-            label={de.manual.estimateWithAi}
-            icon="leaf"
-            variant="soft"
-            small
-            loading={estimating}
-            onPress={estimateWithAi}
-          />
-
-          {spoilsFast && <Notice text={spoilsFast} />}
           {saveError && <Notice text={saveError} tone="tomato" />}
         </ScrollView>
 
@@ -333,60 +306,125 @@ export default function ManualScreen() {
         }}
         onClose={() => setPickerOpen(false)}
       />
+      <OptionSheet
+        visible={sheet === 'category'}
+        title={de.manual.category}
+        options={CATEGORIES.map((c) => ({ value: c, label: de.category[c] }))}
+        value={categoryMode === 'open' ? null : category}
+        note={de.manual.categoryNote}
+        onSelect={(value) => applyCategory(value, 'chosen')}
+        onClose={() => setSheet(null)}
+      />
+      <OptionSheet
+        visible={sheet === 'location'}
+        title={de.manual.storageLocation}
+        options={LOCATIONS.map((l) => ({ value: l, label: de.storageLocation[l] }))}
+        value={location}
+        onSelect={(value) => {
+          setLocation(value);
+          setLocationTouched(true);
+        }}
+        onClose={() => setSheet(null)}
+      />
     </Screen>
   );
 }
 
-function RoundButton({ icon, label, onPress }: { icon: number; label: string; onPress: () => void }) {
+/** One line of the form list: label (and small note) left, value or control right. */
+function FormRow({
+  label,
+  sub,
+  value,
+  highlight = false,
+  badge,
+  onPress,
+  last = false,
+  children,
+}: {
+  label: string;
+  sub?: string;
+  value?: string;
+  /** Value in basil: nothing chosen yet, tap to choose. */
+  highlight?: boolean;
+  badge?: string;
+  onPress?: () => void;
+  last?: boolean;
+  children?: ReactNode;
+}) {
+  const content = (
+    <>
+      <View style={styles.flex}>
+        <Text style={[typography.body, styles.ink]}>{label}</Text>
+        {sub ? <Text style={[typography.caption, styles.muted]}>{sub}</Text> : null}
+      </View>
+      {badge ? <Badge label={badge} /> : null}
+      {value !== undefined && (
+        <Text style={[typography.bodyStrong, highlight ? styles.basil : styles.ink]}>{value}</Text>
+      )}
+      {children}
+      {onPress && <Icon name="chev" size={18} color={colors.inkMuted} />}
+    </>
+  );
+  const style = [styles.row, !last && styles.rowDivider];
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value ?? ''}`} style={style}>
+      {content}
+    </Pressable>
+  ) : (
+    <View style={style}>{content}</View>
+  );
+}
+
+function RoundButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.round} hitSlop={6}>
-      <Image source={icon} style={styles.fieldIcon} tintColor={colors.ink} />
+      <Icon name={icon} size={18} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  ink: { color: colors.ink },
   muted: { color: colors.inkMuted },
-  content: { paddingHorizontal: 20, paddingTop: space[1], gap: space[4], paddingBottom: space[6] },
-  input: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
+  basil: { color: colors.basil },
+  amber: { color: colors.amber },
+  error: { color: colors.tomato },
+  small: { fontSize: 12, lineHeight: 16 },
+  content: { paddingHorizontal: 20, paddingTop: space[2], gap: 12, paddingBottom: space[6] },
+  card: {
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    // Figma «Input»: border in ink-muted, not border colour.
-    borderColor: colors.inkMuted,
-    borderRadius: radius.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  inputText: { flex: 1, color: colors.ink, padding: 0 },
-  fieldIcon: { width: 20, height: 20 },
-  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    backgroundColor: colors.basil,
-    borderRadius: radius.pill,
-    paddingHorizontal: space[4],
-    paddingVertical: space[2],
-  },
-  chipIcon: { width: 16, height: 16 },
-  quantityRow: { flexDirection: 'row', alignItems: 'center' },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  round: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  cardError: { borderColor: colors.tomato },
+  emptyIllustration: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quickRow: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
+  nameCard: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  nameInput: { ...typography.bodyStrong, fontSize: 18, color: colors.ink, padding: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingLeft: space[4], paddingRight: 14, minHeight: 54, paddingVertical: 10 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  round: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupLabel: { marginTop: space[1], marginBottom: -4, marginLeft: space[1] },
+  hintRow: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  hintPad: { paddingHorizontal: space[1] },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,

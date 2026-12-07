@@ -45,7 +45,7 @@ Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 | Formular |
 |---|
 | <img src="screenshots/15-manual.png" alt="Manuell erfassen" width="240"> |
-| Wie Figma «06»: Kategorie «vorgeschlagen», «Mit KI schätzen», Warnung für heikle Kategorien. Das Datumsfeld öffnet dieselbe Eingabe wie in «Prüfen» (tippen oder sagen). |
+| Ruhiger als Figma «06» (Entscheid 2026-12-07): Produkt oben, darunter eine Liste mit Kategorie («vorgeschlagen»), Lagerort und Menge; antippen öffnet die Auswahl. «Haltbarkeit» öffnet dieselbe Datumseingabe wie in «Prüfen». Warnung für heikle Kategorien und «Jetzt mit KI schätzen» als kurze Textzeilen. |
 
 ## Einkauf per Sprache (Nr. 2, 9)
 
