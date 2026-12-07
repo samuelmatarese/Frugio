@@ -1,6 +1,6 @@
 # Frugio – aktueller Stand der Screens
 
-Stand: 27.11.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufgenommen, mit `npm run web`, dem Demo-Konto (`demo@frugio.ch`) sowie Mock-Backend und Mock-KI.
+Stand: 07.12.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufgenommen, mit `npm run web`, dem Demo-Konto (`demo@frugio.ch`) sowie Mock-Backend und Mock-KI.
 
 **Grenzen der Bilder:** Im Browser gibt es keine Kamera, kein Mikrofon und keine Benachrichtigungen. Die Kamera-Screens zeigen deshalb den Zustand «Zugriff erlauben», erfasst wird mit «Beispielfoto verwenden». Auf dem Handy erscheint dort das Kamerabild. Ob Schrift, Abstände und Tastatur auf iPhone und Android gleich aussehen, ist noch nicht geprüft.
 

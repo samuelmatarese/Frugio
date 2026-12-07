@@ -1,6 +1,7 @@
 // Bottom sheet for one product, Figma «11 · Artikeldetail» and «10 · Entfernen».
-// Detail view (calm layout): picture, name with category · storage location · quantity, one date card
-// with the status pill, «Bearbeiten» (also for the date) and «Entfernen» side by side.
+// Detail view (calm layout): picture, name with the critical marker (Nr. 11), category · storage
+// location · quantity, one date card with the status pill, «Bearbeiten» (also for the date) and
+// «Entfernen» side by side. «Entfernen» is neutral, not red: the outcome sheet follows anyway.
 // Remove view: «Was ist damit passiert?» with Gegessen / Weggeworfen (Nr. 13).
 // Not built (no requirement): Geöffnet, Einfrieren, Verschenkt, «Warum?», shopping list.
 
@@ -17,7 +18,7 @@ import { colors, radius, space, typography } from '@/theme';
 
 import { PRODUCT_ILLUSTRATIONS } from './assets';
 import { Icon } from './Icon';
-import { expiryText } from './product';
+import { CriticalIcon, expiryText } from './product';
 import { ProductIllustration } from './ProductIllustration';
 import { Button, IconButton } from './ui';
 
@@ -85,9 +86,13 @@ function Detail({ product, onClose, onRemove }: { product: Product; onClose: () 
       <View style={styles.titleRow}>
         <ProductIllustration product={product} size={48} highlightCritical />
         <View style={styles.titleText}>
-          <Text style={[typography.title, styles.ink]} numberOfLines={2}>
-            {product.name}
-          </Text>
+          <View style={styles.nameRow}>
+            <Text style={[typography.title, styles.ink, styles.flexShrink]} numberOfLines={2}>
+              {product.name}
+            </Text>
+            {/* Nr. 11: critical items are always marked, whatever the date source. */}
+            {isCritical(product) && <CriticalIcon />}
+          </View>
           <Text style={[typography.bodySmall, styles.muted]}>
             {[
               de.category[product.category],
@@ -228,6 +233,8 @@ const styles = StyleSheet.create({
   amber: { color: colors.amber },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   titleText: { flex: 1, gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  flexShrink: { flexShrink: 1 },
   dateCard: {
     flexDirection: 'row',
     alignItems: 'center',

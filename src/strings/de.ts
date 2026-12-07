@@ -160,10 +160,6 @@ export const de = {
   },
 
   product: {
-    category: 'Kategorie',
-    storageLocation: 'Lagerort',
-    quantity: 'Menge',
-    expiry: 'Datum',
     source: {
       estimate: 'Von Frugio geschätzt. Gib das Datum von der Packung ein, wenn du sicher sein willst.',
       label: 'Vom Etikett gelesen.',

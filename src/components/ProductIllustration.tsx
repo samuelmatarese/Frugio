@@ -29,7 +29,11 @@ function pick(product: Pick<RecognizedProduct, 'name' | 'category'>) {
     case 'fruit':
       return PRODUCT_ILLUSTRATIONS.apple;
     case 'other':
-      return has('brot', 'toast', 'zopf', 'gipfeli', 'brötli') ? PRODUCT_ILLUSTRATIONS.toast : PRODUCT_ILLUSTRATIONS.pasta;
+      // ASSUMPTION: «other» is mostly dry goods from the pantry (pasta, rice, flour), so the pasta
+      // pack stands in for everything that is not bread. A neutral picture would need a new design.
+      return has('brot', 'toast', 'zopf', 'gipfeli', 'brötli')
+        ? PRODUCT_ILLUSTRATIONS.toast
+        : PRODUCT_ILLUSTRATIONS.pasta;
     default: {
       const fridge = FRIDGE_ILLUSTRATIONS[product.category];
       const scale = Math.min(MAX / fridge.width, MAX / fridge.height);
