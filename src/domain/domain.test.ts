@@ -1,6 +1,6 @@
 import { suggestCategory } from './categorySuggestion';
 import { addDays, daysBetween, formatSwissDate, isIsoDate, parseSwissDate, parseTime } from './dates';
-import { monthGrid, parseEnteredDate, shiftMonth } from './dateInput';
+import { monthGrid, monthOf, parseEnteredDate, shiftMonth } from './dateInput';
 import { applyExpiry, checkEnteredDate } from './expiry';
 import {
   byStorageLocation,
@@ -387,11 +387,38 @@ describe('monthGrid', () => {
   it('handles leap years', () => {
     expect(monthGrid(2028, 2).filter(Boolean)).toHaveLength(29);
   });
+
+  it('puts a month that starts on Sunday in the last column', () => {
+    // November 2026 starts on a Sunday: six empty cells first.
+    const cells = monthGrid(2026, 11);
+    expect(cells.slice(0, 6).every((c) => c === null)).toBe(true);
+    expect(cells[6]).toBe('2026-11-01');
+    expect(cells).toHaveLength(42);
+  });
+
+  it('needs exactly four rows for a February that starts on Monday', () => {
+    // February 2027 starts on a Monday and has 28 days.
+    const cells = monthGrid(2027, 2);
+    expect(cells[0]).toBe('2027-02-01');
+    expect(cells).toHaveLength(28);
+    expect(cells.every((c) => c !== null)).toBe(true);
+  });
 });
 
 describe('shiftMonth', () => {
   it('crosses year boundaries', () => {
     expect(shiftMonth({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });
     expect(shiftMonth({ year: 2027, month: 1 }, -1)).toEqual({ year: 2026, month: 12 });
+  });
+
+  it('moves more than a year at once', () => {
+    expect(shiftMonth({ year: 2026, month: 12 }, 25)).toEqual({ year: 2029, month: 1 });
+    expect(shiftMonth({ year: 2026, month: 12 }, -25)).toEqual({ year: 2024, month: 11 });
+  });
+});
+
+describe('monthOf', () => {
+  it('reads year and month from an ISO date', () => {
+    expect(monthOf('2026-03-09')).toEqual({ year: 2026, month: 3 });
   });
 });

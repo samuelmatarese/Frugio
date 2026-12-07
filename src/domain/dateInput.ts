@@ -145,6 +145,11 @@ export function monthGrid(year: number, month: number): (string | null)[] {
   return cells;
 }
 
+/** Year and month of an ISO date, for the calendar. */
+export function monthOf(isoDate: string): { year: number; month: number } {
+  return { year: Number(isoDate.slice(0, 4)), month: Number(isoDate.slice(5, 7)) };
+}
+
 /** Moves a {year, month} pair by delta months. */
 export function shiftMonth(ym: { year: number; month: number }, delta: number): { year: number; month: number } {
   const index = ym.year * 12 + (ym.month - 1) + delta;

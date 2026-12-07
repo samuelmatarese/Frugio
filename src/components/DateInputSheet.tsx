@@ -11,6 +11,7 @@ import {
   addDays,
   checkEnteredDate,
   monthGrid,
+  monthOf,
   formatSwissDate,
   parseEnteredDate,
   shiftMonth,
@@ -90,8 +91,9 @@ function Content({
   const speech = useSpeechCapture(variant);
   const [text, setText] = useState(value.date ? formatSwissDate(value.date) : '');
   const [type, setType] = useState<DateType>(value.type);
-  const startDate = value.date ?? addDays(today(), 7);
-  const [month, setMonth] = useState({ year: Number(startDate.slice(0, 4)), month: Number(startDate.slice(5, 7)) });
+  // ASSUMPTION: without a date yet, the calendar opens on the month one week from now, because most
+  // fresh products expire within days. Not stated in a requirement.
+  const [month, setMonth] = useState(monthOf(value.date ?? addDays(today(), 7)));
   const listening = speech.state === 'listening';
   const transcribing = speech.state === 'transcribing';
 
@@ -106,7 +108,7 @@ function Content({
     const entered = parseEnteredDate(input, today());
     if (entered?.type) setType(entered.type);
     // The calendar follows a typed or spoken date.
-    if (entered) setMonth({ year: Number(entered.date.slice(0, 4)), month: Number(entered.date.slice(5, 7)) });
+    if (entered) setMonth(monthOf(entered.date));
   };
 
   const toggleMic = async () => {
@@ -199,7 +201,6 @@ function Content({
       {check === 'inPast' && <Notice text={de.dateInput.inPast} />}
       {message && <Notice text={message} />}
 
-
       <Button label={applyLabel} onPress={apply} disabled={!usable || listening || transcribing} />
     </>
   );
@@ -252,21 +253,26 @@ function Calendar({
           if (!day) return <View key={`empty-${index}`} style={styles.cell} />;
           const isSelected = day === selected;
           const isToday = day === todayIso;
-          const past = day < todayIso;
+          // Past days stay selectable: the sheet accepts them with the «schon vorbei» notice.
+          // Days the sheet would refuse (more than 3 years ahead) are disabled.
+          const check = checkEnteredDate(day, todayIso);
+          const disabled = check === 'tooFarAhead';
+          const muted = check === 'inPast' || disabled;
           return (
             <Pressable
               key={day}
               onPress={() => onSelect(day)}
+              disabled={disabled}
               accessibilityRole="button"
               accessibilityLabel={de.format.longDate(day)}
-              accessibilityState={{ selected: isSelected }}
-              style={styles.cell}
+              accessibilityState={{ selected: isSelected, disabled }}
+              style={[styles.cell, disabled && styles.cellDisabled]}
             >
               <View style={[styles.day, isToday && styles.today, isSelected && styles.selected]}>
                 <Text
                   style={[
                     typography.label,
-                    { color: isSelected ? colors.onBasil : past ? colors.inkMuted : colors.ink },
+                    { color: isSelected ? colors.onBasil : muted ? colors.inkMuted : colors.ink },
                   ]}
                 >
                   {Number(day.slice(8, 10))}
@@ -324,6 +330,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   weekday: { width: `${100 / 7}%`, textAlign: 'center', color: colors.inkMuted, paddingBottom: 4 },
   cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 1 },
+  cellDisabled: { opacity: 0.4 },
   day: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   today: { borderWidth: 1, borderColor: colors.basil },
   selected: { backgroundColor: colors.basil },
