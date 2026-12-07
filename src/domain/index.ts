@@ -7,3 +7,4 @@ export * from './inventory';
 export * from './reminders';
 export * from './recipes';
 export * from './categorySuggestion';
+export * from './dateInput';

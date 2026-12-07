@@ -1,6 +1,7 @@
 import { suggestCategory } from './categorySuggestion';
 import { addDays, daysBetween, formatSwissDate, isIsoDate, parseSwissDate, parseTime } from './dates';
-import { applyExpiry, checkLabelDate } from './expiry';
+import { parseEnteredDate } from './dateInput';
+import { applyExpiry, checkEnteredDate } from './expiry';
 import {
   byStorageLocation,
   compartmentAlert,
@@ -94,22 +95,58 @@ describe('applyExpiry', () => {
     expect(applyExpiry(label, estimate)).toEqual(label);
   });
 
-  it('lets the user change a date by hand or by scanning again', () => {
+  it('lets the user change a date by hand, also one read by the former label scanner', () => {
     expect(applyExpiry(label, manual)).toEqual(manual);
     expect(applyExpiry(manual, label)).toEqual(label);
   });
 });
 
-describe('checkLabelDate', () => {
+describe('checkEnteredDate', () => {
   it('accepts dates from today up to 3 years ahead', () => {
-    expect(checkLabelDate(TODAY, TODAY)).toBe('ok');
-    expect(checkLabelDate('2029-10-13', TODAY)).toBe('ok');
+    expect(checkEnteredDate(TODAY, TODAY)).toBe('ok');
+    expect(checkEnteredDate('2029-10-13', TODAY)).toBe('ok');
   });
 
   it('rejects past, far future and invalid dates', () => {
-    expect(checkLabelDate('2026-10-12', TODAY)).toBe('inPast');
-    expect(checkLabelDate('2029-10-15', TODAY)).toBe('tooFarAhead');
-    expect(checkLabelDate('2026-13-01', TODAY)).toBe('invalid');
+    expect(checkEnteredDate('2026-10-12', TODAY)).toBe('inPast');
+    expect(checkEnteredDate('2029-10-15', TODAY)).toBe('tooFarAhead');
+    expect(checkEnteredDate('2026-13-01', TODAY)).toBe('invalid');
+  });
+});
+
+describe('parseEnteredDate', () => {
+  // TODAY = Tuesday, 2026-10-13
+  it('reads typed dates with and without year', () => {
+    expect(parseEnteredDate('16.10.2026', TODAY)).toEqual({ date: '2026-10-16' });
+    expect(parseEnteredDate('16.10.26', TODAY)).toEqual({ date: '2026-10-16' });
+    expect(parseEnteredDate('16.10.', TODAY)).toEqual({ date: '2026-10-16' });
+    expect(parseEnteredDate('16 10 2026', TODAY)).toEqual({ date: '2026-10-16' });
+    expect(parseEnteredDate('5.1.', TODAY)).toEqual({ date: '2027-01-05' });
+  });
+
+  it('reads spoken dates in Standard and Swiss German', () => {
+    expect(parseEnteredDate('16. Oktober', TODAY)).toEqual({ date: '2026-10-16' });
+    expect(parseEnteredDate('bis 2. Jan 2027', TODAY)).toEqual({ date: '2027-01-02' });
+    expect(parseEnteredDate('morgen', TODAY)).toEqual({ date: '2026-10-14' });
+    expect(parseEnteredDate('bis übermorn', TODAY)).toEqual({ date: '2026-10-15' });
+    expect(parseEnteredDate('bis Friitig', TODAY)).toEqual({ date: '2026-10-16' });
+    expect(parseEnteredDate('Dienstag', TODAY)).toEqual({ date: '2026-10-20' });
+    expect(parseEnteredDate('in drü Täg', TODAY)).toEqual({ date: '2026-10-16' });
+    expect(parseEnteredDate('in zwei Wochen', TODAY)).toEqual({ date: '2026-10-27' });
+  });
+
+  it('picks up the date type only when it is said', () => {
+    expect(parseEnteredDate('zu verbrauchen bis 16.10.', TODAY)).toEqual({ date: '2026-10-16', type: 'useBy' });
+    expect(parseEnteredDate('mindestens haltbar bis 16. Oktober', TODAY)).toEqual({
+      date: '2026-10-16',
+      type: 'bestBefore',
+    });
+  });
+
+  it('returns null for text without a real date', () => {
+    expect(parseEnteredDate('', TODAY)).toBeNull();
+    expect(parseEnteredDate('irgendwann', TODAY)).toBeNull();
+    expect(parseEnteredDate('31.02.2026', TODAY)).toBeNull();
   });
 });
 
@@ -187,17 +224,16 @@ describe('reviewSections', () => {
     expiry: { date: '2026-10-20', type, source },
   });
 
-  it('splits items like Figma and keeps critical items on top', () => {
+  it('puts critical items on top in purchase order, the rest by date', () => {
     const sections = reviewSections([
-      item('Rüebli', 'vegetables', 'estimate'),
+      { ...item('Rüebli', 'vegetables', 'estimate'), expiry: { date: '2026-10-25', type: 'bestBefore', source: 'estimate' } },
       item('Hackfleisch', 'meat', 'estimate', 'useBy'),
       item('Spaghetti', 'other', 'manual'),
       item('Joghurt', 'dairy', 'estimate'),
       item('Feta', 'dairy', 'label', 'useBy'),
     ]);
-    expect(sections.scan.map((i) => i.key)).toEqual(['Hackfleisch']);
-    expect(sections.check.map((i) => i.key)).toEqual(['Joghurt']);
-    expect(sections.recognized.map((i) => i.key)).toEqual(['Feta', 'Rüebli', 'Spaghetti']);
+    expect(sections.critical.map((i) => i.key)).toEqual(['Hackfleisch', 'Joghurt', 'Feta']);
+    expect(sections.other.map((i) => i.key)).toEqual(['Spaghetti', 'Rüebli']);
   });
 
   it('lists critical items that still have an estimated date', () => {

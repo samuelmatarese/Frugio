@@ -91,44 +91,25 @@ export interface ReviewItem {
 }
 
 /**
- * Sections of the review screen as in Figma «04 · Prüfen» (Nr. 10, 11). Critical items always come first:
- * - scan: critical, estimated «zu verbrauchen bis» (fresh meat, fish …): an estimate is too unsafe,
- * - check: other critical items with an estimated date (e.g. yoghurt, UHT milk),
- * - recognized: everything else; critical items with a known date (label, by hand) on top.
+ * Order of the review screen (Nr. 10, 11): one list, critical items first.
+ * - critical: meat, fish, dairy, ready meals, in the order of the purchase so rows do not jump while dates
+ *   are entered one after the other,
+ * - other: everything else, soonest date first.
  */
 export interface ReviewSections {
-  scan: ReviewItem[];
-  check: ReviewItem[];
-  recognized: ReviewItem[];
+  critical: ReviewItem[];
+  other: ReviewItem[];
 }
 
-export const reviewSections = (items: readonly ReviewItem[]): ReviewSections => {
-  const scan: ReviewItem[] = [];
-  const check: ReviewItem[] = [];
-  const recognizedCritical: ReviewItem[] = [];
-  const recognizedOther: ReviewItem[] = [];
-  for (const item of items) {
-    const critical = isCritical(item.product);
-    const estimated = item.expiry.source === 'estimate';
-    if (critical && estimated && item.expiry.type === 'useBy') scan.push(item);
-    else if (critical && estimated) check.push(item);
-    else if (critical) recognizedCritical.push(item);
-    else recognizedOther.push(item);
-  }
-  const sorted = (list: ReviewItem[]) => sortByExpiry(list.map(withName)).map(unwrap);
-  return {
-    scan: sorted(scan),
-    check: sorted(check),
-    recognized: [...sorted(recognizedCritical), ...sorted(recognizedOther)],
-  };
-};
+export const reviewSections = (items: readonly ReviewItem[]): ReviewSections => ({
+  critical: items.filter((item) => isCritical(item.product)),
+  other: sortByExpiry(items.filter((item) => !isCritical(item.product)).map(withName)).map(unwrap),
+});
 
 /**
  * Critical items whose date is still an estimate (Nr. 11). The purchase can only be saved once this is empty:
- * every critical item needs a date from the package, scanned (`label`) or typed in (`manual`).
+ * every critical item needs a date from the package, typed or spoken (`manual`).
  */
-// ASSUMPTION: typing the date in by hand counts as checked, so the purchase can still be saved when scanning
-// fails (no readable label, AI not reachable).
 export const uncheckedCriticalItems = (items: readonly ReviewItem[]): ReviewItem[] =>
   items.filter((item) => isCritical(item.product) && item.expiry.source === 'estimate');
 

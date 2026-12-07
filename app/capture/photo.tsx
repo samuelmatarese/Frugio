@@ -1,6 +1,7 @@
 // Purchase by photo (Phase 2, Nr. 1, 4, 16, 17), Figma «03 · Kamera»: camera, gallery or example photo
 // → AI → review screen. The photo is deleted in a finally block, also on errors.
-// The animated scan line runs in the viewfinder and while Frugio reads the photo.
+// The animated scan line runs in the viewfinder and while Frugio reads the photo. While reading, the photo
+// itself (camera shot, gallery picture or example) is shown in the viewfinder, so it is clear what is read.
 
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
@@ -47,6 +48,8 @@ export default function PhotoScreen() {
   const camera = useRef<CameraView>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'ready' });
   const [torch, setTorch] = useState(false);
+  /** Photo being read, shown in the viewfinder; null when the live camera is shown. */
+  const [still, setStill] = useState<string | null>(null);
   const draft = useReviewDraft();
   const insets = useSafeAreaInsets();
 
@@ -57,6 +60,7 @@ export default function PhotoScreen() {
     startedAt: number,
     { keepOriginal = false } = {},
   ) => {
+    setStill(picture.uri);
     try {
       // The bundled example photo must not be deleted; camera and gallery copies always are (Nr. 17).
       const { result, items } = await withTemporaryFiles(keepOriginal ? [] : [picture.uri], async () => {
@@ -77,6 +81,8 @@ export default function PhotoScreen() {
       });
       router.replace('/capture/review');
     } catch (error) {
+      // Camera and gallery copies are already deleted (Nr. 17): back to the live camera.
+      setStill(null);
       setPhase({ kind: 'error', error });
     }
   };
@@ -127,6 +133,14 @@ export default function PhotoScreen() {
       <SafeAreaView style={styles.flex} edges={['top']}>
         <View style={styles.preview}>
           {granted && <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} />}
+          {still && (
+            <Image
+              source={{ uri: still }}
+              style={[StyleSheet.absoluteFill, styles.still]}
+              contentFit="contain"
+              accessibilityIgnoresInvertColors
+            />
+          )}
           {(granted || busy) && <ScanFrame />}
 
           <View style={styles.topBar}>
@@ -265,6 +279,7 @@ const styles = StyleSheet.create({
   icon16: { width: 16, height: 16 },
   icon22: { width: 22, height: 22 },
   preview: { flex: 1, backgroundColor: darkColors.surfaceRaised, overflow: 'hidden' },
+  still: { backgroundColor: darkColors.surfaceRaised },
   topBar: {
     position: 'absolute',
     top: 12,

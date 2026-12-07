@@ -1,5 +1,5 @@
 // Bottom sheet for one product, Figma «11 · Artikeldetail» and «10 · Entfernen».
-// Detail view: date box, details, «Datum scannen», «Bearbeiten», «Entfernen».
+// Detail view: date box, details, «Bearbeiten» (also for the date), «Entfernen».
 // Remove view: «Was ist damit passiert?» with Gegessen / Weggeworfen (Nr. 13).
 // Not built (no requirement): Geöffnet, Einfrieren, Verschenkt, «Warum?», shopping list.
 
@@ -72,9 +72,9 @@ function Detail({ product, onClose, onRemove }: { product: Product; onClose: () 
         ? { background: colors.basilSoft, text: colors.basil }
         : { background: colors.amberSoft, text: colors.amber };
 
-  const open = (pathname: '/capture/label' | '/capture/manual') => {
+  const edit = () => {
     onClose();
-    router.push({ pathname, params: { productId: product.id } });
+    router.push({ pathname: '/capture/manual', params: { productId: product.id } });
   };
 
   return (
@@ -111,24 +111,7 @@ function Detail({ product, onClose, onRemove }: { product: Product; onClose: () 
         <DetailLine label={de.product.quantity} value={String(product.quantity)} last />
       </View>
 
-      <View style={styles.actions}>
-        <Button
-          label={de.common.edit}
-          icon="pen"
-          variant="soft"
-          small
-          style={styles.flex}
-          onPress={() => open('/capture/manual')}
-        />
-        <Button
-          label={de.actions.scanDate}
-          icon="scan"
-          variant="secondary"
-          small
-          style={styles.flex}
-          onPress={() => open('/capture/label')}
-        />
-      </View>
+      <Button label={de.common.edit} icon="pen" variant="soft" small onPress={edit} />
       <Button label={de.actions.remove} icon="trash" variant="danger" small onPress={onRemove} />
     </>
   );
@@ -256,7 +239,6 @@ const styles = StyleSheet.create({
   relative: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
   detail: { flexDirection: 'row', gap: 12, paddingVertical: space[2] },
   detailBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  actions: { flexDirection: 'row', gap: space[2] },
   removeHead: { gap: 2 },
   options: { flexDirection: 'row', gap: space[2] },
   option: {

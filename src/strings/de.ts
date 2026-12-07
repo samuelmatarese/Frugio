@@ -102,7 +102,7 @@ export const de = {
     eaten: 'Gegessen',
     discarded: 'Weggeworfen',
     whatHappened: 'Was ist damit passiert?',
-    scanDate: 'Datum scannen',
+    enterDate: 'Datum eingeben',
     changeDate: 'Ändern',
     markedEaten: (name: string) => `${name} als gegessen ausgetragen`,
     markedDiscarded: (name: string) => `${name} als weggeworfen ausgetragen`,
@@ -165,7 +165,7 @@ export const de = {
     quantity: 'Menge',
     expiry: 'Datum',
     source: {
-      estimate: 'Von Frugio geschätzt. Scanne das Datum auf der Packung, wenn du sicher sein willst.',
+      estimate: 'Von Frugio geschätzt. Gib das Datum von der Packung ein, wenn du sicher sein willst.',
       label: 'Vom Etikett gelesen.',
       manual: 'Von dir eingegeben.',
     },
@@ -195,10 +195,16 @@ export const de = {
     quantity: 'Menge',
     dateType: 'Art des Datums',
     date: 'Datum',
-    datePlaceholder: 'Datum wählen',
+    datePlaceholder: 'Datum eingeben',
     dateHint: 'Ohne Datum schätzt Frugio es beim Speichern.',
-    dateFromLabel: 'Vom Etikett',
     estimateWithAi: 'Mit KI schätzen',
+    estimateWithAiNow: 'Jetzt mit KI schätzen',
+    estimating: 'Frugio schätzt das Datum …',
+    shelfLife: 'Haltbarkeit',
+    choose: 'Wählen',
+    less: 'Weniger',
+    more: 'Mehr',
+    categoryNote: 'Fleisch, Fisch, Milchprodukte und Fertiggerichte gelten als heikel: Frugio fragt nach dem Datum von der Packung.',
     aiFallback: 'Die KI antwortet gerade nicht. Frugio hat das Datum aus einer Tabelle geschätzt.',
     suggested: 'vorgeschlagen',
     changeCategory: 'Ändern',
@@ -214,11 +220,22 @@ export const de = {
     remove: 'Aus dem Einkauf entfernen',
   },
 
-  datePicker: {
-    previous: 'Vorheriger Monat',
-    next: 'Nächster Monat',
-    weekdays: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
-    month: (year: number, month: number) => `${MONTHS_LONG[month - 1]} ${year}`,
+  dateInput: {
+    title: 'Datum eingeben',
+    placeholder: 'TT.MM.JJJJ',
+    hint: 'Tippe das Datum von der Packung ein oder sag es, z. B. «16. Oktober» oder «bis Friitig».',
+    listening: 'Frugio hört zu …',
+    transcribing: 'Frugio wertet aus …',
+    startMic: 'Datum sagen',
+    stopMic: 'Sprechen beenden',
+    notUnderstood: 'Dieses Datum verstehe ich nicht. Schreib es z. B. als 16.10.2026.',
+    tooFarAhead: 'Dieses Datum liegt mehr als 3 Jahre in der Zukunft. Bitte prüfe es.',
+    inPast: 'Dieses Datum ist schon vorbei.',
+    notHeard: 'Ich habe nichts gehört. Sprich nochmals oder tippe das Datum ein.',
+    micDenied: 'Ohne Zugriff aufs Mikrofon geht das nicht. Tippe das Datum ein.',
+    micUnavailable: 'Die Spracherkennung geht gerade nicht. Tippe das Datum ein.',
+    apply: 'Übernehmen',
+    applyAndNext: 'Übernehmen und weiter',
   },
 
   review: {
@@ -229,25 +246,23 @@ export const de = {
       voice: 'Gesprochen',
       manual: 'Manuell erfasst',
     },
-    sectionScan: (n: number) => `Datum scannen · ${n} Artikel`,
-    sectionScanHint: (names: string[]) =>
-      `Bei ${joinAnd(names)} ist eine Schätzung zu unsicher. Scanne das Datum auf der Packung.`,
-    sectionCheck: (n: number) => `Datum geschätzt · ${n} Artikel`,
-    sectionCheckHint: 'Passt meistens. Scanne das Datum trotzdem kurz oder tippe den Artikel an und trage es ein.',
-    sectionRecognized: (n: number) => `Erkannt · ${n} Artikel`,
-    scan: 'Scannen',
-    inStock: (quantity: number, expiry: string) => `Du hast davon noch ${quantity} Stk. zu Hause, ${expiry}`,
+    openTitle: (n: number) => (n === 1 ? '1 Datum von der Packung fehlt' : `${n} Daten von der Packung fehlen`),
+    openText: 'Fleisch, Fisch und Milchprodukte verderben schnell. Tippe aufs Datum und gib es ein oder sag es.',
+    doneTitle: 'Alle Daten geprüft',
+    doneText: 'Geschätzte Daten kannst du jederzeit antippen und ändern.',
+    inStock: (quantity: number) => `Noch ${quantity} Stk. zu Hause`,
+    changeDate: (date: string) => `Datum ändern, jetzt ${date}`,
+    progress: (name: string, index: number, total: number) => `${name} · ${index} von ${total}`,
     save: (n: number) => `${n} Artikel hinzufügen`,
-    addMissing: 'Fehlenden Artikel hinzufügen',
-    saveBlocked: (names: string[]) =>
-      `Prüfe zuerst das Datum von ${joinAnd(names)}: scannen oder von Hand eintragen.`,
+    nextDate: (open: number) => `Nächstes Datum eingeben · ${open} offen`,
+    addMissing: 'Artikel hinzufügen',
     empty: 'Noch keine Artikel. Füge einen hinzu.',
     discardTitle: 'Einkauf verwerfen?',
     discardMessage: 'Die erkannten Artikel gehen verloren.',
     discard: 'Verwerfen',
     removeItem: 'Aus dem Einkauf entfernen',
     recognized: (n: number, ignored: readonly string[] = []) =>
-      `${n} Lebensmittel erkannt.${ignored.length > 0 ? ` ${joinAnd(ignored)} ausgeblendet.` : ''}`,
+      `${n} Lebensmittel erkannt${ignored.length > 0 ? ` · ${joinAnd(ignored)} ausgeblendet` : ''}`,
     noneRecognized: 'Keine Lebensmittel erkannt. Füge sie von Hand hinzu.',
     duration: (seconds: string) => `Dauer bis Prüfübersicht: ${seconds} s (nur Entwicklung)`,
     saved: (n: number) => `${n} ${plural(n, 'Artikel', 'Artikel')} gespeichert`,
@@ -268,19 +283,6 @@ export const de = {
     wrongFormat: 'Dieses Bildformat geht leider nicht. Wähle ein Foto im Format JPEG oder PNG.',
     useExample: 'Kein Kassenzettel zur Hand? Beispielfoto verwenden',
     exampleButton: 'Beispielfoto verwenden',
-  },
-
-  label: {
-    title: 'Datum scannen',
-    hint: 'Halte das aufgedruckte Datum in den Rahmen',
-    reading: 'Frugio liest das Datum …',
-    result: (dateType: string, date: string) => `Gelesen: ${dateType} ${date}`,
-    apply: 'Übernehmen',
-    again: 'Nochmals scannen',
-    notFound: 'Frugio hat kein Datum gefunden. Scanne nochmals oder gib es von Hand ein.',
-    implausible: 'Dieses Datum kann nicht stimmen. Bitte gib es von Hand ein.',
-    enterManually: 'Von Hand eingeben',
-    useExample: 'Beispielfoto verwenden',
   },
 
   voice: {
@@ -418,6 +420,12 @@ export const de = {
     fieldDate: (iso: string) => {
       const { y, m, d, wd } = parts(iso);
       return `${WEEKDAYS_SHORT[wd]}, ${d}.\u00a0${MONTHS_SHORT[m - 1]}\u00a0${y}`;
+    },
+    /** "15. Okt."; with the year if it is not the current one ("26. Nov. 2027"). Review screen date pills. */
+    pillDate: (iso: string) => {
+      const { y, m, d } = parts(iso);
+      const year = y === new Date().getFullYear() ? '' : `\u00a0${y}`;
+      return `${d}.\u00a0${MONTHS_SHORT[m - 1]}${year}`;
     },
     /** "Do, 15. Okt."; with the year if it is not the current one ("Fr, 26. Nov. 2027"). */
     shortDate: (iso: string) => {

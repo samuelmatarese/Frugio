@@ -5,7 +5,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { createId } from '@/data/storage';
-import { applyExpiry, today, type DateType, type ExpiryDate, type Purchase, type ReviewItem } from '@/domain';
+import { applyExpiry, today, type ExpiryDate, type Purchase, type ReviewItem } from '@/domain';
 
 export interface ReviewDraft {
   purchase: Purchase;
@@ -24,22 +24,16 @@ interface DraftState {
   updateItem(key: string, update: Partial<Omit<ReviewItem, 'key' | 'expiry'>> & { expiry?: ExpiryDate }): void;
   removeItem(key: string): void;
   clear(): void;
-  /** Date read by the label scanner for the manual form (Figma «06»: «Datum scannen»). */
-  formLabel: { date: string; type: DateType } | null;
-  setFormLabel(label: { date: string; type: DateType } | null): void;
 }
 
 const DraftContext = createContext<DraftState | null>(null);
 
 export function ReviewDraftProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<ReviewDraft | null>(null);
-  const [formLabel, setFormLabel] = useState<{ date: string; type: DateType } | null>(null);
 
   const value = useMemo<DraftState>(
     () => ({
       draft,
-      formLabel,
-      setFormLabel,
       start({ captureMethod, retailer, imageType, ignoredItems, items, durationMs }) {
         setDraft({
           purchase: {
@@ -76,7 +70,7 @@ export function ReviewDraftProvider({ children }: { children: ReactNode }) {
                     ? {
                         ...item,
                         ...(update.product ? { product: update.product } : {}),
-                        // An estimate never overwrites a date from the label or entered by hand.
+                        // An estimate never overwrites a date entered by hand.
                         expiry: update.expiry ? applyExpiry(item.expiry, update.expiry) : item.expiry,
                       }
                     : item,
@@ -92,7 +86,7 @@ export function ReviewDraftProvider({ children }: { children: ReactNode }) {
         setDraft(null);
       },
     }),
-    [draft, formLabel],
+    [draft],
   );
 
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;

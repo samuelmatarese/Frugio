@@ -1,6 +1,8 @@
-// Review screen (Nr. 10, 11), Figma «04 · Prüfen». Every capture method ends here.
-// Sections: «Datum scannen» (critical, estimated use-by), «Datum geschätzt» (other critical estimates),
-// «Erkannt» (everything else). Tapping an item opens it for correcting or removing.
+// Review screen (Nr. 10, 11), simplified version of Figma «04 · Prüfen» (Entscheid 2026-12-07).
+// One list: critical items on top (amber bar while their date is an estimate), the rest below.
+// One banner says how many dates from the package are missing. Tapping the date pill opens the date input
+// (typed or spoken); tapping the rest of the row opens the item for correcting or removing.
+// The main button walks through the open dates and only saves once all critical dates are checked.
 
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -9,7 +11,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ICONS } from '@/components/assets';
-import { expiryText } from '@/components/product';
+import { DateInputSheet } from '@/components/DateInputSheet';
+import { Icon } from '@/components/Icon';
 import { ProductIllustration } from '@/components/ProductIllustration';
 import { Badge, Button, EmptyState, Header, Notice, Screen } from '@/components/ui';
 import {
@@ -17,7 +20,6 @@ import {
   formatSwissDate,
   isCritical,
   reviewSections,
-  shortProductName,
   uncheckedCriticalItems,
   type ReviewItem,
 } from '@/domain';
@@ -27,11 +29,16 @@ import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 export default function ReviewScreen() {
-  const { draft, clear } = useReviewDraft();
+  const { draft, clear, updateItem } = useReviewDraft();
   const { savePurchase, products } = useApp();
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Item whose date is being entered. `walk` = opened by the main button: after «Übernehmen und weiter» the sheet
+   * moves on to the next open date; `step` of `total` is shown as progress.
+   */
+  const [dateInput, setDateInput] = useState<{ key: string; walk?: { step: number; total: number } } | null>(null);
 
   if (!draft) {
     return (
@@ -43,9 +50,9 @@ export default function ReviewScreen() {
   }
 
   const { purchase, items } = draft;
-  const sections = reviewSections(items);
+  const { critical, other } = reviewSections(items);
   // Nr. 11: every critical item needs a date from the package before the purchase can be saved.
-  const unchecked = uncheckedCriticalItems(items);
+  const open = uncheckedCriticalItems(critical);
   const source =
     purchase.captureMethod === 'photo'
       ? de.review.subtitle[draft.imageType ?? 'receipt']
@@ -91,16 +98,26 @@ export default function ReviewScreen() {
   };
 
   const edit = (item: ReviewItem) => router.push({ pathname: '/capture/manual', params: { key: item.key } });
-  const scan = (item: ReviewItem) => router.push({ pathname: '/capture/label', params: { key: item.key } });
   const addMissing = () => router.push({ pathname: '/capture/manual', params: { from: 'review' } });
+
+  const dateItem = dateInput ? items.find((i) => i.key === dateInput.key) : undefined;
+  const walk = dateItem ? dateInput?.walk : undefined;
+  const openAfter = walk && dateItem ? open.filter((i) => i.key !== dateItem.key) : [];
+
+  const applyDate = ({ date, type }: { date: string; type: ReviewItem['expiry']['type'] }) => {
+    if (!dateItem) return;
+    updateItem(dateItem.key, { expiry: { date, type, source: 'manual' } });
+    const next = walk ? openAfter[0] : undefined;
+    setDateInput(next && walk ? { key: next.key, walk: { step: walk.step + 1, total: walk.total } } : null);
+  };
 
   return (
     <Screen edges={['top']}>
       <Header title={de.review.title} subtitle={subtitle} onBack={leave} />
       <ScrollView contentContainerStyle={styles.content}>
         {purchase.captureMethod !== 'manual' && (
-          <View style={styles.info}>
-            <Image source={ICONS.receipt} style={styles.infoIcon} tintColor={colors.inkMuted} />
+          <View style={styles.meta}>
+            <Image source={ICONS.receipt} style={styles.metaIcon} tintColor={colors.inkMuted} />
             <Text style={[typography.caption, styles.muted, styles.flex]}>
               {items.length > 0 ? de.review.recognized(items.length, draft.ignoredItems) : de.review.noneRecognized}
             </Text>
@@ -110,223 +127,211 @@ export default function ReviewScreen() {
           <Badge label={de.review.duration((draft.durationMs / 1000).toFixed(1))} tone="basil" icon="clock" />
         )}
 
-        {sections.scan.length > 0 && (
-          <View style={styles.section}>
-            <SectionHead
-              title={de.review.sectionScan(sections.scan.length)}
-              hint={de.review.sectionScanHint(sections.scan.map((i) => shortProductName(i.product.name)))}
-              alert
-            />
-            {sections.scan.map((item) => (
-              <ScanCard key={item.key} item={item} onEdit={() => edit(item)} onScan={() => scan(item)} />
+        {critical.length > 0 && <Banner open={open.length} />}
+
+        {items.length > 0 ? (
+          <View style={styles.card}>
+            {critical.map((item, index) => (
+              <Row
+                key={item.key}
+                item={item}
+                first={index === 0}
+                inStock={findInStock(item.product, products)?.quantity ?? null}
+                onEdit={() => edit(item)}
+                onDate={() => setDateInput({ key: item.key })}
+              />
             ))}
+            {critical.length > 0 && other.length > 0 && <View style={styles.gap} />}
+            {other.map((item, index) => (
+              <Row
+                key={item.key}
+                item={item}
+                first={critical.length === 0 && index === 0}
+                inStock={null}
+                onEdit={() => edit(item)}
+                onDate={() => setDateInput({ key: item.key })}
+              />
+            ))}
+            <Pressable onPress={addMissing} accessibilityRole="button" style={[styles.row, styles.addRow]}>
+              <Icon name="plus" size={20} color={colors.basil} />
+              <Text style={[typography.bodyStrong, { color: colors.basil }]}>{de.review.addMissing}</Text>
+            </Pressable>
           </View>
+        ) : (
+          <>
+            <EmptyState text={de.review.empty} />
+            <Button label={de.review.addMissing} icon="plus" variant="link" small onPress={addMissing} />
+          </>
         )}
 
-        {sections.check.length > 0 && (
-          <View style={styles.section}>
-            <SectionHead title={de.review.sectionCheck(sections.check.length)} hint={de.review.sectionCheckHint} />
-            {sections.check.map((item) => {
-              const duplicate = findInStock(item.product, products);
-              return (
-                <CheckCard
-                  key={item.key}
-                  item={item}
-                  inStockHint={
-                    duplicate ? de.review.inStock(duplicate.quantity, lowerFirst(expiryText(duplicate.expiry))) : null
-                  }
-                  onEdit={() => edit(item)}
-                  onScan={() => scan(item)}
-                />
-              );
-            })}
-          </View>
-        )}
-
-        {sections.recognized.length > 0 && (
-          <View style={styles.section}>
-            <SectionHead title={de.review.sectionRecognized(sections.recognized.length)} />
-            <View style={styles.listCard}>
-              {sections.recognized.map((item, index) => (
-                <View key={item.key}>
-                  {index > 0 && <View style={styles.divider} />}
-                  <RecognizedRow item={item} onEdit={() => edit(item)} />
-                </View>
-              ))}
-            </View>
-          </View>
-        )}
-
-        {items.length === 0 && <EmptyState text={de.review.empty} />}
         {error && <Notice text={error} tone="tomato" icon="alert" />}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space[4]) }]}>
-        {unchecked.length > 0 && (
-          <Notice text={de.review.saveBlocked(unchecked.map((i) => shortProductName(i.product.name)))} />
+        {open.length > 0 ? (
+          <Button
+            label={de.review.nextDate(open.length)}
+            icon="cal"
+            onPress={() => setDateInput({ key: open[0].key, walk: { step: 1, total: open.length } })}
+          />
+        ) : (
+          <Button label={de.review.save(items.length)} onPress={save} loading={saving} disabled={items.length === 0} />
         )}
-        <Button
-          label={de.review.save(items.length)}
-          onPress={save}
-          loading={saving}
-          disabled={items.length === 0 || unchecked.length > 0}
-        />
-        <Button label={de.review.addMissing} icon="plus" variant="link" small onPress={addMissing} />
       </View>
+
+      <DateInputSheet
+        visible={dateItem !== undefined}
+        itemKey={dateItem?.key}
+        title={
+          dateItem
+            ? walk && walk.total > 1
+              ? de.review.progress(displayName(dateItem), walk.step, walk.total)
+              : displayName(dateItem)
+            : undefined
+        }
+        value={{
+          date: dateItem && dateItem.expiry.source !== 'estimate' ? dateItem.expiry.date : null,
+          type: dateItem?.expiry.type ?? 'useBy',
+        }}
+        applyLabel={openAfter.length > 0 ? de.dateInput.applyAndNext : de.dateInput.apply}
+        onApply={applyDate}
+        onClose={() => setDateInput(null)}
+      />
     </Screen>
   );
 }
 
-function SectionHead({ title, hint, alert = false }: { title: string; hint?: string; alert?: boolean }) {
+function Banner({ open }: { open: number }) {
+  const done = open === 0;
+  const tone = done
+    ? { background: colors.basilSoft, text: colors.basil }
+    : { background: colors.amberSoft, text: colors.amber };
   return (
-    <View style={styles.sectionHead}>
-      <View style={styles.sectionTitle}>
-        {alert && <Image source={ICONS.alert} style={styles.alertSmall} tintColor={colors.amber} />}
-        <Text style={[typography.label, { color: alert ? colors.amber : colors.ink }]}>{title}</Text>
-      </View>
-      {hint ? <Text style={[typography.caption, styles.muted]}>{hint}</Text> : null}
-    </View>
-  );
-}
-
-/** Product head: illustration, name, «Kategorie · Lagerort», warning icon for critical items. */
-function ItemHead({ item, onEdit }: { item: ReviewItem; onEdit: () => void }) {
-  const { product } = item;
-  return (
-    <Pressable onPress={onEdit} accessibilityRole="button" accessibilityHint={de.common.edit} style={styles.itemHead}>
-      <ProductIllustration product={product} highlightCritical />
+    <View style={[styles.banner, { backgroundColor: tone.background }]} accessibilityRole="summary">
+      <Icon name={done ? 'check' : 'alert'} size={20} color={tone.text} />
       <View style={styles.flex}>
-        <Text style={[typography.bodyStrong, { color: colors.ink }]}>{displayName(item)}</Text>
-        <Text style={[typography.caption, styles.muted]}>
-          {de.category[product.category]} · {de.storageLocation[product.storageLocation]}
+        <Text style={[typography.label, { color: tone.text }]}>
+          {done ? de.review.doneTitle : de.review.openTitle(open)}
         </Text>
+        <Text style={[typography.caption, { color: tone.text }]}>{done ? de.review.doneText : de.review.openText}</Text>
       </View>
-      {isCritical(product) && (
-        <Image
-          source={ICONS.alert}
-          style={styles.alertLarge}
-          tintColor={colors.amber}
-          accessibilityLabel={de.critical.a11y}
-        />
-      )}
-    </Pressable>
-  );
-}
-
-function ScanCard({ item, onEdit, onScan }: { item: ReviewItem; onEdit: () => void; onScan: () => void }) {
-  return (
-    <View style={[styles.card, styles.cardCritical]}>
-      <ItemHead item={item} onEdit={onEdit} />
-      <View style={styles.dateRow}>
-        <Text style={[typography.label, { color: colors.ink }]}>{expiryText(item.expiry)}</Text>
-        <Badge label={de.common.estimate} />
-      </View>
-      <Notice text={de.critical.checkPackage} />
-      <Button label={de.actions.scanDate} icon="scan" variant="secondary" small onPress={onScan} />
     </View>
   );
 }
 
-function CheckCard({
+function Row({
   item,
-  inStockHint,
+  first,
+  inStock,
   onEdit,
-  onScan,
+  onDate,
 }: {
   item: ReviewItem;
-  inStockHint: string | null;
+  first: boolean;
+  inStock: number | null;
   onEdit: () => void;
-  onScan: () => void;
+  onDate: () => void;
 }) {
+  const { product, expiry } = item;
+  const critical = isCritical(product);
+  const estimate = expiry.source === 'estimate';
+  const open = critical && estimate;
+  const date = de.format.pillDate(expiry.date);
+
   return (
-    <View style={styles.card}>
-      <ItemHead item={item} onEdit={onEdit} />
-      <View style={styles.checkBottom}>
-        <View style={[styles.flex, styles.checkText]}>
-          <Text style={[typography.label, { color: colors.ink }]}>{expiryText(item.expiry)}</Text>
-          <Badge label={de.common.estimate} />
-          {inStockHint && (
+    <View style={[styles.row, !first && styles.divider]}>
+      {open && <View style={styles.bar} />}
+      <Pressable
+        onPress={onEdit}
+        accessibilityRole="button"
+        accessibilityHint={de.common.edit}
+        style={styles.rowMain}
+      >
+        <ProductIllustration product={product} highlightCritical />
+        <View style={styles.flex}>
+          <Text style={[typography.bodyStrong, { color: colors.ink }]} numberOfLines={2}>
+            {displayName(item)}
+          </Text>
+          <Text style={[typography.caption, { color: open ? colors.amber : colors.inkMuted }]} numberOfLines={1}>
+            {de.dateTypeStart[expiry.type]}
+          </Text>
+          {inStock !== null && (
             <View style={styles.inStock}>
-              <Image source={ICONS.info} style={styles.infoSmall} tintColor={colors.inkMuted} />
-              <Text style={[typography.caption, styles.muted, styles.flex]}>{inStockHint}</Text>
+              <Icon name="info" size={14} color={colors.inkMuted} />
+              <Text style={[typography.caption, styles.muted]}>{de.review.inStock(inStock)}</Text>
             </View>
           )}
         </View>
-        <Button label={de.review.scan} icon="scan" variant="secondary" small onPress={onScan} />
-      </View>
+      </Pressable>
+      <Pressable
+        onPress={onDate}
+        accessibilityRole="button"
+        accessibilityLabel={de.review.changeDate(de.format.longDate(expiry.date))}
+        hitSlop={8}
+        style={[styles.pill, open && styles.pillOpen]}
+      >
+        <View style={styles.pillLine}>
+          {!estimate && <Icon name="check" size={16} color={colors.basil} />}
+          <Text style={[typography.label, { color: open ? colors.amber : estimate ? colors.inkMuted : colors.ink }]}>
+            {estimate ? `≈ ${date}` : date}
+          </Text>
+        </View>
+        {estimate && (
+          <Text style={[styles.pillNote, { color: open ? colors.amber : colors.inkMuted }]}>{de.common.estimate}</Text>
+        )}
+      </Pressable>
     </View>
-  );
-}
-
-function RecognizedRow({ item, onEdit }: { item: ReviewItem; onEdit: () => void }) {
-  const { product } = item;
-  return (
-    <Pressable onPress={onEdit} accessibilityRole="button" accessibilityHint={de.common.edit} style={styles.row}>
-      <ProductIllustration product={product} highlightCritical />
-      <View style={styles.flex}>
-        <Text style={[typography.bodyStrong, { color: colors.ink }]}>{displayName(item)}</Text>
-        <Text style={[typography.caption, styles.muted]}>
-          {de.category[product.category]} · {expiryText(item.expiry)}
-        </Text>
-      </View>
-      {item.expiry.source === 'estimate' && <Badge label={de.common.estimate} />}
-      {isCritical(product) && item.expiry.source !== 'estimate' && (
-        <Image
-          source={ICONS.alert}
-          style={styles.alertLarge}
-          tintColor={colors.amber}
-          accessibilityLabel={de.critical.a11y}
-        />
-      )}
-    </Pressable>
   );
 }
 
 const displayName = (item: ReviewItem) =>
-  item.product.quantity > 1 ? `${item.product.name}, ${de.common.quantity(item.product.quantity)}` : item.product.name;
-
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+  item.product.quantity > 1 ? `${item.product.name} · ${de.common.quantity(item.product.quantity)}` : item.product.name;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   muted: { color: colors.inkMuted },
-  content: { paddingHorizontal: 20, paddingTop: space[1], paddingBottom: space[6], gap: 28 },
-  info: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  infoIcon: { width: 18, height: 18 },
-  section: { gap: 12 },
-  sectionHead: { gap: 2 },
-  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  alertSmall: { width: 16, height: 16 },
-  alertLarge: { width: 20, height: 20 },
-  infoSmall: { width: 14, height: 14 },
+  content: { paddingHorizontal: 20, paddingTop: space[1], paddingBottom: space[6], gap: 14 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  metaIcon: { width: 16, height: 16 },
+  banner: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: radius.lg, alignItems: 'flex-start' },
   card: {
     backgroundColor: colors.surfaceRaised,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: space[4],
-    gap: 12,
+    overflow: 'hidden',
   },
-  cardCritical: { borderColor: colors.amber, borderWidth: 1.5 },
-  itemHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
-  checkBottom: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  checkText: { gap: space[2] },
-  inStock: { flexDirection: 'row', gap: space[2], alignItems: 'flex-start' },
-  listCard: {
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.lg,
+  gap: { height: 6, backgroundColor: colors.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: space[4], paddingRight: 14, paddingVertical: 11 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.border },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    top: 10,
+    bottom: 10,
+    width: 3,
+    borderTopRightRadius: 3,
+    borderBottomRightRadius: 3,
+    backgroundColor: colors.amber,
+  },
+  inStock: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  pill: { alignItems: 'flex-end' },
+  pillOpen: {
+    alignItems: 'center',
+    backgroundColor: colors.amberSoft,
     borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: space[4],
-    paddingVertical: space[1],
+    borderColor: '#f1d6a8',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: space[2] },
-  divider: { height: 1, backgroundColor: colors.border },
+  pillLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pillNote: { ...typography.caption, fontSize: 11, lineHeight: 14 },
+  addRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 14, gap: 10 },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,
-    gap: space[1],
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.surfaceRaised,
