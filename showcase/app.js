@@ -100,8 +100,8 @@
       notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App (Mock-Backend, Demo-Konto): antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Sonst sind es Screenshots aus dem Development Build. Abnahmen auf den zwei Handys stehen noch aus.' },
     { id: 'technik', title: 'Technik', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
       notes: 'Keine kostenpflichtigen KI-APIs. Apertus über den Hochschulzugang zum CSCS, Supabase im Free Plan. Der Schlüssel liegt nur als Secret in der Edge Function.' },
-    { id: 'stand', title: 'Stand', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
-      notes: 'Ehrlich bleiben: vieles läuft mit Mock. Phase S bindet Supabase und die echte KI an, danach Testlauf (Phase 7).' },
+    { id: 'stand', title: 'Stand', html: true, views: [0].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
+      notes: 'Ehrlich bleiben: vieles läuft mit Mock. Als Nächstes binden wir Supabase und die echte KI an, danach folgt der Testlauf.' },
     { id: 'ende', title: 'Ende', views: [
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
@@ -544,8 +544,6 @@
   HOOKS.technik = { step(s) { if (s === 1) setTimeout(burnStart, 50); }, leave() { cancelAnimationFrame(burnRaf); } };
 
   // Status
-  const PHASES = [['0', 'Setup', 3, 4], ['1', 'Kernablauf', 8, 0], ['2', 'Foto', 7, 2], ['3', 'Ablaufdaten', 6, 0], ['4', 'Erinnerung', 6, 0], ['5', 'Sprache', 6, 1], ['6', 'Rezepte', 4, 0], ['S', 'Supabase und KI', 0, 5, 1], ['7', 'Testlauf', 0, 5]];
-  $('#phases').innerHTML = PHASES.map(([n, t, d, o, nx]) => `<div class="ph ${nx ? 'next' : ''}"><b>${n === 'S' ? 'Phase S' : 'Phase ' + n}</b>${esc(t)}<div class="bar"><i style="width:${nx ? 8 : (d / (d + o)) * 100}%"></i></div><div style="margin-top:6px;font-size:12px">${nx ? 'als Nächstes' : `${d} von ${d + o} Aufgaben`}</div></div>`).join('');
   const REQS = [[1, 'Einkauf per Foto', 'm'], [2, 'Einkauf per Sprache', 'm'], [3, 'Manuell erfassen', 'y'], [4, 'KI liest Produkte', 'm'], [5, 'KI schätzt Ablaufdaten', 'm'], [6, 'Tägliche Erinnerung', 'y'], [7, 'Rezeptvorschläge', 'm'], [8, 'Coop, Migros, Denner', 'o'], [9, 'Schweizerdeutsch', 'o'], [10, 'Prüfübersicht', 'y'], [11, 'Heikles markieren', 'y'], [12, 'Datum vom Etikett', 'm'], [13, 'Gegessen oder weggeworfen', 'y'], [14, 'Nach Lagerort', 'y'], [15, 'Login', 'm'], [16, 'Foto unter 30 s', 'o'], [17, 'Fotos löschen', 'y'], [18, 'iOS und Android', 'o']];
   const RC = { y: 'var(--basil)', m: '#7fb0d8', o: 'var(--amber)' };
   $('#reqs').innerHTML = REQS.map(([n, t, s]) => `<div class="rq" style="--c:${RC[s]}"><b><span>Nr. ${n}</span><span>${s === 'y' ? '✓' : s === 'm' ? 'Mock' : 'offen'}</span></b>${esc(t)}</div>`).join('');
