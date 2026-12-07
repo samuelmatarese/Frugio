@@ -2,6 +2,8 @@
 // → AI → review screen. The photo is deleted in a finally block, also on errors.
 // The animated scan line runs in the viewfinder and while Frugio reads the photo. While reading, the photo
 // itself (camera shot, gallery picture or example) is shown in the viewfinder, so it is clear what is read.
+// Easter egg: if the photo mainly shows a face, an algorithm on the phone spots it (no AI call) and Frugio
+// «estimates the expiry date» of the person instead. Nothing is added to the inventory.
 
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
@@ -14,10 +16,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AiErrorPanel } from '@/components/AiErrorPanel';
 import { ICON_SOURCES } from '@/components/Icon';
 import { ScanFrame } from '@/components/ScanFrame';
-import { Button, Notice } from '@/components/ui';
+import { Badge, Button, Notice } from '@/components/ui';
 import { today, type RecognitionResult } from '@/domain';
 import { getAi } from '@/services/ai';
 import { buildReviewItems } from '@/services/capture';
+import { photoShowsFace } from '@/services/face';
 import { loadDemoImage } from '@/services/demoImages';
 import { isAcceptedImage, prepareImage, withTemporaryFiles } from '@/services/media';
 import { useReviewDraft } from '@/state/ReviewDraft';
@@ -32,6 +35,9 @@ const ICON = {
   pen: ICON_SOURCES.pen,
 };
 
+// ASSUMPTION: a person «keeps» for about 45 more years; the joke only needs a believable far-away year.
+const HUMAN_SHELF_LIFE_YEARS = 45;
+
 // ASSUMPTION: show «Kassenzettel erkannt» briefly before the review screen opens (not counted in the
 // duration shown in dev mode, Nr. 16).
 const RECOGNIZED_PAUSE_MS = 700;
@@ -40,6 +46,7 @@ type Phase =
   | { kind: 'ready' }
   | { kind: 'working' }
   | { kind: 'recognized'; imageType: NonNullable<RecognitionResult['imageType']> }
+  | { kind: 'face' }
   | { kind: 'error'; error: unknown }
   | { kind: 'wrongFormat' };
 
@@ -63,11 +70,20 @@ export default function PhotoScreen() {
     setStill(picture.uri);
     try {
       // The bundled example photo must not be deleted; camera and gallery copies always are (Nr. 17).
-      const { result, items } = await withTemporaryFiles(keepOriginal ? [] : [picture.uri], async () => {
+      const outcome = await withTemporaryFiles(keepOriginal ? [] : [picture.uri], async () => {
+        // The bundled example is a receipt, so the face check is skipped for it.
+        if (!keepOriginal && (await photoShowsFace(picture.uri, picture.width, picture.height))) return null;
         const imageBase64 = await prepareImage(picture.uri, picture.width, picture.height);
         const recognized = await getAi().recognizeProducts({ imageBase64, format: 'jpeg' });
         return { result: recognized, items: await buildReviewItems(recognized, today()) };
       });
+      if (!outcome) {
+        // The photo is already deleted here (Nr. 17).
+        setStill(null);
+        setPhase({ kind: 'face' });
+        return;
+      }
+      const { result, items } = outcome;
       const durationMs = Date.now() - startedAt;
       setPhase({ kind: 'recognized', imageType: result.imageType ?? 'receipt' });
       await new Promise((resolve) => setTimeout(resolve, RECOGNIZED_PAUSE_MS));
@@ -185,12 +201,30 @@ export default function PhotoScreen() {
             )}
           </View>
 
-          {!granted && !busy && (
+          {!granted && !busy && phase.kind !== 'face' && (
             <View style={styles.permission}>
               <Text style={[typography.title, styles.ink]}>{de.photo.permissionTitle}</Text>
               <Text style={[typography.body, styles.ink]}>{de.photo.permissionText}</Text>
               <Button label={de.photo.permissionButton} onPress={requestPermission} />
               <Button label={de.photo.exampleButton} variant="secondary" onPress={useExample} />
+            </View>
+          )}
+
+          {phase.kind === 'face' && (
+            <View style={styles.overlayBottom}>
+              <View style={styles.faceCard} accessibilityLiveRegion="polite">
+                <Text style={[typography.title, styles.ink]}>{de.photo.face.title}</Text>
+                <Text style={[typography.bodySmall, styles.muted]}>{de.photo.face.category}</Text>
+                <View style={styles.faceExpiry}>
+                  <Text style={[typography.bodyStrong, styles.ink]}>
+                    {de.photo.face.expiry(Number(today().slice(0, 4)) + HUMAN_SHELF_LIFE_YEARS)}
+                  </Text>
+                  <Badge label={de.photo.face.estimate} />
+                </View>
+                <Notice text={de.photo.face.check} />
+                <Text style={[typography.caption, styles.muted]}>{de.photo.face.deleted}</Text>
+                <Button label={de.photo.face.retry} onPress={() => setPhase({ kind: 'ready' })} />
+              </View>
             </View>
           )}
 
@@ -312,6 +346,8 @@ const styles = StyleSheet.create({
   },
   permission: { flex: 1, justifyContent: 'center', padding: space[6], gap: space[4] },
   overlayBottom: { position: 'absolute', left: space[4], right: space[4], bottom: space[4] },
+  faceCard: { backgroundColor: darkColors.surface, borderRadius: radius.lg, padding: 20, gap: 12 },
+  faceExpiry: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
   controls: { paddingTop: space[4], paddingHorizontal: 28, gap: space[4], alignItems: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' },
   action: { width: 64, alignItems: 'center', gap: 6 },

@@ -33,7 +33,7 @@ Stand: 07.12.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 | Kamera | Prüfen (Daten fehlen) | Prüfen (alles geprüft) |
 |---|---|---|
 | <img src="screenshots/09-camera.png" alt="Kamera" width="240"> | <img src="screenshots/10-review-top.png" alt="Prüfen, Daten fehlen" width="240"> | <img src="screenshots/11-review-bottom.png" alt="Prüfen, alles geprüft" width="240"> |
-| Im Browser ohne Kamera: «Zugriff erlauben» oder «Beispielfoto verwenden». | Vereinfacht gegenüber Figma «04 · Prüfen» (Entscheid 2026-12-07): ein Banner nennt die fehlenden Daten, heikle Artikel zuoberst mit amberfarbener Datums-Pille, «Noch … zu Hause» unter dem Namen. Der Button führt durch die offenen Daten. Die Dauer-Anzeige gibt es nur im Entwicklungsmodus. | Banner grün, geprüfte Daten mit ✓; erst jetzt «6 Artikel hinzufügen». Übrige Schätzungen bleiben markiert. |
+| Im Browser ohne Kamera: «Zugriff erlauben» oder «Beispielfoto verwenden». Easter Egg: zeigt das Foto vor allem ein Gesicht, kommt statt «Prüfen» die Karte «1× Mensch erkannt» (Entscheid 2026-12-07). | Vereinfacht gegenüber Figma «04 · Prüfen» (Entscheid 2026-12-07): ein Banner nennt die fehlenden Daten, heikle Artikel zuoberst mit amberfarbener Datums-Pille, «Noch … zu Hause» unter dem Namen. Der Button führt durch die offenen Daten. Die Dauer-Anzeige gibt es nur im Entwicklungsmodus. | Banner grün, geprüfte Daten mit ✓; erst jetzt «6 Artikel hinzufügen». Übrige Schätzungen bleiben markiert. |
 
 | Artikel bearbeiten | Datum eingeben | Datum übernommen |
 |---|---|---|
