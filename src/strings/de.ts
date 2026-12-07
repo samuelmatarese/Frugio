@@ -281,6 +281,15 @@ export const de = {
     wrongFormat: 'Dieses Bildformat geht leider nicht. Wähle ein Foto im Format JPEG oder PNG.',
     useExample: 'Kein Kassenzettel zur Hand? Beispielfoto verwenden',
     exampleButton: 'Beispielfoto verwenden',
+    face: {
+      title: '1× Mensch erkannt',
+      category: 'Kategorie: Sonstiges · Lagerort: lieber nicht',
+      expiry: (year: number) => `Mindestens haltbar bis ${year}`,
+      estimate: 'Schätzung',
+      check: 'Heikles Lebensmittel? Bitte Datum selbst prüfen.',
+      deleted: 'Keine Sorge: Dein Foto ist schon gelöscht und kommt nicht ins Inventar.',
+      retry: 'Nochmals versuchen',
+    },
   },
 
   voice: {
