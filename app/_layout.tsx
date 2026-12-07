@@ -17,6 +17,7 @@ import { CompartmentZoomProvider } from '@/components/CompartmentZoom';
 import { EmbedBridge } from '@/components/EmbedBridge';
 import { AppProvider, useApp } from '@/state/AppProvider';
 import { ReviewDraftProvider } from '@/state/ReviewDraft';
+import { useStableOpen } from '@/state/secretStable';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -45,6 +46,7 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { user } = useApp();
+  const stableOpen = useStableOpen();
   const ready = user !== undefined;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -72,6 +74,10 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Protected guard={user === null}>
           <Stack.Screen name="(auth)/login" />
+        </Stack.Protected>
+        {/* Easter egg: only reachable after signing in as «horse» (src/state/secretStable.ts). */}
+        <Stack.Protected guard={user === null && stableOpen}>
+          <Stack.Screen name="(auth)/stable" options={{ animation: 'fade' }} />
         </Stack.Protected>
       </Stack>
     </CompartmentZoomProvider>

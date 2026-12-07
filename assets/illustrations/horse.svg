@@ -1,0 +1,26 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="ho-b" x1="16" y1="0" x2="120" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#C98D57"/><stop offset="0.5" stop-color="#B0723F"/><stop offset="1" stop-color="#874F26"/></linearGradient>
+<linearGradient id="ho-m" x1="0" y1="14" x2="0" y2="120" gradientUnits="userSpaceOnUse"><stop stop-color="#5A3720"/><stop offset="1" stop-color="#3B2414"/></linearGradient>
+<radialGradient id="ho-c" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(66 64) scale(18)"><stop stop-color="#7A4522" stop-opacity="0.45"/><stop offset="1" stop-color="#7A4522" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M76 16C88 14 98 24 104 36C112 52 118 72 120 96V120H114C112 96 106 72 96 52C90 40 84 30 76 24Z" fill="url(#ho-m)"/>
+<path d="M68 25L65 5C65 3.5 66.6 2.9 67.6 4L80 19.5Z" fill="#9A5F31"/>
+<path d="M68.5 21L67 9L75 18.5Z" fill="#5E3A22" fill-opacity="0.55"/>
+<path d="M70 22C60 24 52 28 46 36C38 48 28 62 20 74C14 83 15 94 25 98C33 101 44 99 52 92C58 86 64 82 70 84C74 96 76 108 78 120H116C113 96 108 74 99 54C93 40 88 28 80 22C77 20 73 20 70 22Z" fill="url(#ho-b)"/>
+<circle cx="66" cy="64" r="18" fill="url(#ho-c)"/>
+<path d="M99 54C108 74 113 96 116 120H106C104 98 100 78 92 60Z" fill="#6E3F1E" fill-opacity="0.35"/>
+<ellipse cx="27" cy="88" rx="12" ry="10" fill="#D9A877" fill-opacity="0.55"/>
+<path d="M51 35C47 45 39 59 31 73C35 71 38 67 41 63C45 53 49 45 53 37Z" fill="#FFFFFF" fill-opacity="0.92"/>
+<path d="M44 42C38 52 32 62 27 69" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round"/>
+<path d="M71 20C63 21 57 27 56 35C60 30 65 28 73 28Z" fill="url(#ho-m)"/>
+<ellipse cx="57" cy="44" rx="3.6" ry="4.2" fill="#24160D"/>
+<circle cx="56" cy="42.6" r="1.2" fill="#FFFFFF"/>
+<path d="M53 39.5C55 38 58.5 38 61 39.5" stroke="#5E3A22" stroke-width="1.2" stroke-linecap="round"/>
+<ellipse cx="22" cy="85.5" rx="2.8" ry="4.4" transform="rotate(-30 22 85.5)" fill="#4A2A16"/>
+<path d="M25 96C31 98 38 97.5 43 94" stroke="#5E3A22" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M29 70C39 77 51 79 62 74" stroke="#2E6B46" stroke-width="4" stroke-linecap="round"/>
+<path d="M62 74L71 31" stroke="#2E6B46" stroke-width="4" stroke-linecap="round"/>
+<circle cx="62" cy="74" r="3.6" fill="#E2EFE6" stroke="#2E6B46" stroke-width="1.6"/>
+<path d="M31 70.5C40 75.5 50 77 58 74.5" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1" stroke-linecap="round"/>
+</svg>

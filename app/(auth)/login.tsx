@@ -3,7 +3,8 @@
 // they sign in with the demo account (decision of the team, prototype only).
 
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -21,7 +22,9 @@ import { ICON_SOURCES } from '@/components/Icon';
 import { Button, Field, Notice } from '@/components/ui';
 import { AuthError, BACKEND_KIND } from '@/data';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/data/mock';
+import { isHorseLogin } from '@/domain/horseGame';
 import { useApp } from '@/state/AppProvider';
+import { setStableOpen, useStableOpen } from '@/state/secretStable';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
@@ -42,6 +45,13 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'form' | 'apple' | 'google' | null>(null);
+  const stableOpen = useStableOpen();
+
+  // Easter egg: open the stable once its protected route is unlocked (not before, or the router
+  // would refuse it).
+  useEffect(() => {
+    if (stableOpen) router.push('/stable');
+  }, [stableOpen]);
 
   const run = async (kind: 'form' | 'apple' | 'google', action: () => Promise<void>) => {
     setError(null);
@@ -54,8 +64,15 @@ export default function LoginScreen() {
     }
   };
 
-  const submit = () =>
+  const submit = () => {
+    // Easter egg: «horse» unlocks the secret stable (app/(auth)/stable.tsx) instead of signing in.
+    if (mode === 'signIn' && isHorseLogin(email)) {
+      setError(null);
+      setStableOpen(true);
+      return;
+    }
     run('form', () => (mode === 'signIn' ? signIn(email, password) : signUp({ name, email, password })));
+  };
 
   // ASSUMPTION: Apple/Google login is only a visual placeholder; it uses the demo account.
   const signInWithProvider = (kind: 'apple' | 'google') => run(kind, () => signIn(DEMO_EMAIL, DEMO_PASSWORD));
