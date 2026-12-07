@@ -99,9 +99,14 @@ export default function HorseScreen() {
     readJson<boolean>(SOUND_KEY, true).then(setSoundOn);
   }, []);
 
+  // Functional update: two quick taps before a re-render must toggle twice, not write the same value
+  // twice. One source of truth, not two horses pulling the same cart in opposite directions.
   const toggleSound = () => {
-    setSoundOn(!soundOn);
-    writeJson(SOUND_KEY, !soundOn).catch(() => undefined);
+    setSoundOn((on) => {
+      const next = !on;
+      writeJson(SOUND_KEY, next).catch(() => undefined);
+      return next;
+    });
   };
 
   // Leaving the stable locks it again, so it only opens after the next «horse».
