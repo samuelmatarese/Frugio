@@ -102,6 +102,19 @@ export function dayDurationMs(rescued: number): number {
   return Math.max(MIN_DAY_MS, START_DAY_MS * 0.94 ** Math.floor(rescued / 5));
 }
 
+/**
+ * Playback rate of the music: it follows the game clock, so the music gallops faster (and higher)
+ * as the days get shorter. 1.0 at the start, at most 1.6.
+ */
+export function musicRate(dayMs: number): number {
+  return Math.min(1.6, Math.max(1, START_DAY_MS / dayMs));
+}
+
+/** Playback rate of the combo jingle: one semitone higher per combo step from ×2, at most an octave. */
+export function comboRate(combo: number): number {
+  return 2 ** (Math.min(Math.max(combo - 2, 0), 12) / 12);
+}
+
 export const multiplier = (state: Pick<GameState, 'combo'>): number => Math.max(1, state.combo);
 
 /** Share of rescues that took the item expiring first, 0–100. */
