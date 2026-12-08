@@ -3859,7 +3859,13 @@ window.FrugioWorld = function (ctx) {
   }
   const accVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const accMat = new T.ShaderMaterial({ uniforms: { tNew: { value: null }, tPrev: { value: null }, w: { value: 1 } }, depthTest: false, depthWrite: false,
-    vertexShader: accVS, fragmentShader: 'uniform sampler2D tNew, tPrev; uniform float w; varying vec2 vUv; void main(){ gl_FragColor = mix(texture2D(tPrev, vUv), texture2D(tNew, vUv), w); }' });
+    // a NaN or Inf (some GPUs give one now and then at edges) must not enter the average: mixed in, it would stay
+    // there for the whole still image, and mix() with weight 1 still multiplies the old buffer by 0, so it would come
+    // back with the next one too (coloured dots along edges). Such a sample is skipped; a bad old value is dropped
+    vertexShader: accVS, fragmentShader: `uniform sampler2D tNew, tPrev; uniform float w; varying vec2 vUv;
+      bool bad(vec4 v){ return !(all(lessThan(abs(v), vec4(6e4)))); } // true for NaN and Inf
+      void main(){ vec4 n = texture2D(tNew, vUv), p = texture2D(tPrev, vUv); bool bn = bad(n), bp = bad(p) || w >= 1.0;
+        gl_FragColor = bp ? (bn ? vec4(0.0, 0.0, 0.0, 1.0) : n) : (bn ? p : mix(p, n, w)); }` });
   const copyMat = new T.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false,
     vertexShader: accVS, fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }' });
   const accScene = new T.Scene(), accCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), accQuad = new T.Mesh(new T.PlaneGeometry(2, 2), accMat);
