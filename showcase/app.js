@@ -67,41 +67,47 @@
   };
   const CH = [
     { id: 'start', title: 'Start', views: [fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
-      notes: 'Kurz begrüssen. Frugio ist ein Prototyp: Er soll unsere Anforderungen mit echten Nutzenden testen, nicht in den App Store.' },
+      notes: 'Kurz begrüssen. Frugio ist ein Prototyp für den Alltag in der Küche: Er nimmt einem ab, sich zu merken, was noch da ist und wann es abläuft.' },
     { id: 'problem', title: 'Problem', views: [
         fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0 }),
         fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3 }),
-        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1 })],
-      notes: '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick.' },
+        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1 }),
+        // personas: the kitchen blurs behind the cards
+        fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: [
+        '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
+        '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
+        '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
+        'Drei Nutzergruppen aus unseren Interviews. Luca in der WG: Niemand fühlt sich für den geteilten Kühlschrank zuständig. Berufstätige: Was mehr als ein paar Sekunden kostet, bleibt liegen. Monika mit Familie: grosse Einkäufe, Reste, Kinder essen mit. Jede Gruppe braucht etwas anderes von Frugio.'] },
     { id: 'idee', title: 'Idee', views: [
         fr({ tags: 'urgent' }), fr({ tags: 'urgent', yaw: 0.34 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6 })],
-      notes: 'Drei Wege zu erfassen, ein gemeinsamer Ablauf: erfassen, prüfen, im Inventar sehen. Die Farbe zeigt, wie bald etwas abläuft.' },
+      notes: 'Drei Wege zu erfassen, je nach Situation: Foto, wenn der Bon noch in der Hand ist; Sprache, wenn die Hände voll sind; manuell geht immer, auch ohne Netz. Danach derselbe Ablauf: erfassen, prüfen, im Kühlschrank sehen. Die Farbe zeigt, wie bald etwas abläuft.' },
     // the core flow in the kitchen: the phone photographs the receipt on the worktop (cam), the products rise out of
     // it (rise), and after the review they are put away into the fridge and the pantry corner (store)
     { id: 'foto', title: 'Foto', views: [
         fr({ f: [0.95, 1.0, 0.05], d: 0.85, yaw: 0.15, pitch: 0.85, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
         fr({ f: [0.95, 1.0, 0.05], d: 0.8, yaw: 0.18, pitch: 0.88, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
         fr({ f: [0.88, 0.95, -0.03], d: 1.5, yaw: 0.1, pitch: 0.42, shift: 0.15, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
-      notes: 'Das Handy fotografiert den Bon auf der Arbeitsplatte. Die Edge Function schickt das Bild an Apertus und prüft die JSON-Antwort mit zod. Nicht-Lebensmittel wie Tragtasche oder Abwaschmittel fallen weg. Im dritten Schritt steigen die erkannten Produkte aus dem Bon. Der Ablauf ist mit der Mock-KI nachgestellt.' },
+      notes: 'Ein Foto statt jedes Produkt einzeln eintippen: Das ist der schnellste Weg, und er muss schneller sein als das Einräumen, sonst macht es niemand. Frugio schreibt Abkürzungen aus und lässt Tragtasche oder Abwaschmittel weg. Im dritten Schritt steigen die erkannten Produkte aus dem Bon. Hintergrund für Fragen: Ausgelesen wird mit Apertus, dem Schweizer Sprachmodell; hier ist der Ablauf mit Beispieldaten nachgestellt.' },
     { id: 'pruefen', title: 'Prüfen', html: true, views: [
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
         fr({ f: [0.62, 0.86, -0.02], d: 3.0, yaw: 0.36, pitch: 0.16, shift: 0.24, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.12 })],
-      notes: 'Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst. «Artikel hinzufügen» speichert: Der Kühlschrank geht auf, Gekühltes fliegt hinein, der Rest in den Vorrat. Gelöschte Artikel kommen nicht mit.' },
+      notes: 'Die KI kann sich irren, darum behält die Person die Kontrolle. Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst. «Artikel hinzufügen» speichert: Der Kühlschrank geht auf, Gekühltes fliegt hinein, der Rest in den Vorrat. Gelöschte Artikel kommen nicht mit.' },
     { id: 'sprache', title: 'Sprache', html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, door: 0, veil: 1, scrim: 0 })),
-      notes: 'Schweizerdeutsch ist eine Qualitätsanforderung (Nr. 9). In Phase 5 vergleichen wir Audio direkt an Apertus mit der Spracherkennung des Handys.' },
+      notes: 'Wer im Alltag Mundart spricht, soll nicht erst ins Hochdeutsch übersetzen müssen. Das senkt die Hürde, Frugio überhaupt zu benutzen, gerade wenn die Hände voll sind. «poschtet» heisst «eingekauft»: Das versteht Frugio ohne dass jemand es ihm beigebracht hat.' },
     { id: 'regel', title: 'Regel', views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, tags: 'rule' })],
-      notes: 'Sicherheit gehört nicht in ein Sprachmodell. isCritical() ist eine Zeile Code und mit Jest getestet. Die Datumsbegriffe folgen der LIV.' },
+      notes: 'Bei Fleisch, Fisch, Milchprodukten und Fertiggerichten geht es um Gesundheit, gerade wenn Kinder mitessen. Darum verlässt sich Frugio hier nie auf die KI, sondern auf eine feste Regel, und bittet um einen Blick auf die Packung. Die Begriffe sind dieselben wie auf der Packung, damit niemand umdenken muss.' },
     { id: 'zeit', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, tags: 'time' })], // wide enough to see the room change from night to day
-      notes: 'Regler ziehen oder abspielen. Die Erinnerung kommt lokal über expo-notifications, ohne Server. Ein Schild antippen und austragen (Nr. 13).' },
+      notes: 'Regler ziehen oder abspielen. Eine einzige Erinnerung am Tag statt ständiger Benachrichtigungen, um 18:00, wenn man ans Znacht denkt. Ein Schild antippen und als gegessen oder weggeworfen austragen: Der Zähler zeigt, was gerettet wurde.' },
     { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
-      notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. suggestRecipes bekommt nur die Produkte, die bald ablaufen. Fehlende Zutaten werden ehrlich genannt.' },
+      notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. Frugio nimmt einem das Nachdenken ab, was aus den Resten werden soll. Fehlende Zutaten werden ehrlich genannt.' },
     { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, door: 0, phone: 1, dof: 1.4 })),
-      notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App (Mock-Backend, Demo-Konto): antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Sonst sind es Screenshots aus dem Development Build. Abnahmen auf den zwei Handys stehen noch aus.' },
-    { id: 'technik', title: 'Technik', html: true, views: [0, 1].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
-      notes: 'Keine kostenpflichtigen KI-APIs. Apertus über den Hochschulzugang zum CSCS, Supabase im Free Plan. Der Schlüssel liegt nur als Secret in der Edge Function.' },
-    { id: 'stand', title: 'Stand', html: true, views: [0].map(() => fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })),
-      notes: 'Ehrlich bleiben: vieles läuft mit Mock. Als Nächstes binden wir Supabase und die echte KI an, danach folgt der Testlauf.' },
+      notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App mit Beispieldaten: antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Die Bildunterschriften sind die Fragen, die man sich im Alltag stellt. Sonst sind es Screenshots aus der App.' },
+    { id: 'daten', title: 'Daten', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: 'Wer seinen Einkauf fotografiert, will wissen, was mit dem Foto passiert. Es wird gelöscht, sobald die Liste steht, auch bei Fehlern. Ausgewertet wird mit Apertus beim CSCS in der Schweiz. Für Fragen: Der Schlüssel zur KI liegt nie in der App, sondern nur auf dem Server.' },
+    { id: 'gelernt', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: 'Ergebnisse der Nutzertests einsetzen (gelb markierte Felder). Pro Frage: was wir beobachtet haben und was wir deshalb ändern. Mit dem stärksten Zitat einer Testperson schliessen.' },
     { id: 'ende', title: 'Ende', views: [
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
@@ -235,7 +241,7 @@
   HOOKS.problem = {
     enter() {
       const el = $('#cnt1'), t0 = performance.now();
-      const tick = (t) => { const k = ease(clamp((t - t0) / 1600, 0, 1)); el.textContent = (2.8 * k).toFixed(1).replace('.', ','); if (k < 1 && S.ch === 1) requestAnimationFrame(tick); };
+      const tick = (t) => { const k = ease(clamp((t - t0) / 1600, 0, 1)); el.textContent = (2.8 * k).toFixed(1).replace('.', ','); if (k < 1 && S.ch === chIndex('problem')) requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
     },
   };
@@ -255,10 +261,11 @@
   ];
   const ILL = { meat: 'ill-minced-meat', dairy: 'ill-yoghurt', vegetables: 'ill-carrots', fruit: 'ill-apple', other: 'ill-box' };
   const illFor = (p) => `img/${/milch/i.test(p.name) ? 'ill-milk' : /spinat/i.test(p.name) ? 'ill-spinach' : /toast/i.test(p.name) ? 'ill-toast' : /poulet/i.test(p.name) ? 'ill-chicken' : ILL[p.category] || 'ill-box'}.svg`;
-  const jsonHead = '{\n  "imageType": "receipt",\n  "retailer": "other",\n  "products": [\n';
-  const jsonTail = '  ],\n  "ignoredItems": ["Abwaschmittel", "Tragtasche"]\n}';
-  const jsonItem = (o) => `    { "name": "${o.name}", "quantity": ${o.quantity}, "category": "${o.category}", "storageLocation": "${o.storageLocation}" },\n`;
-  const hlJson = (s) => esc(s).replace(/(&quot;[^&]*?&quot;)(\s*:)?|(-?\d+(?:\.\d+)?)/g, (m, str, colon, num) => (str ? (colon ? `<span class="k">${str}</span>${colon}` : `<span class="s">${str}</span>`) : `<span class="n">${num}</span>`)).replace(/([{}\[\],])/g, '<span class="p">$1</span>');
+  // what Frugio read, as a person would say it (the slide shows no JSON)
+  const jsonHead = 'Erkannt:\n';
+  const jsonTail = '\nWeggelassen: Abwaschmittel, Tragtasche';
+  const jsonItem = (o) => `✓ ${o.name}${o.quantity > 1 ? `, ${o.quantity} Stk.` : ''} · ${LOC_DE[o.storageLocation]}\n`;
+  const hlJson = (s) => esc(s).replace(/✓/g, '<span class="s">✓</span>').replace(/^(Erkannt:|Weggelassen:)/gm, '<span class="c">$1</span>');
   const foto = { target: '', shown: 0, t0: 0, done: false };
   function fotoReset() {
     $('#rlines').innerHTML = RECEIPT.map((r, i) => `<div class="rl" data-i="${i}"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('');
@@ -490,7 +497,7 @@
   }
   let notifT = 0, notifIn = 0;
   function notify() {
-    if (S.ch !== 7) return;
+    if (S.ch !== chIndex('zeit')) return;
     const today = PRODUCTS.filter((p) => !p.out && left(p) === 0), tom = PRODUCTS.filter((p) => !p.out && left(p) === 1);
     if (!today.length && !tom.length) return;
     const parts = [];
@@ -509,48 +516,43 @@
   HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
-  const SCREENS = [['home', 'Home', 'Bald verbrauchen, mit Austragen direkt in der Liste.'], ['fridge', 'Kühlschrank', 'Nach Lagerort und Fächern geordnet. Nr. 14'], ['review', 'Prüfen', 'Heikles zuoberst, Schätzungen markiert.'], ['voice', 'Sprechen', 'Ein Gespräch statt ein Formular.'], ['recipes', 'Rezepte', 'Was gerettet wird, steht auf dem Bild.']];
+  const SCREENS = [['home', 'Home', 'Was muss heute weg?'], ['fridge', 'Kühlschrank', 'Wo liegt was?'], ['review', 'Prüfen', 'Stimmt das so?'], ['voice', 'Sprechen', 'Einfach erzählen.'], ['recipes', 'Rezepte', 'Was koche ich damit?']];
   $('#screens').innerHTML = SCREENS.map(([, t, d], i) => `<div class="sc" data-i="${i}"><i>0${i + 1}</i><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('');
   HOOKS.prototyp = { step(s) { S.screen = s; $$('#screens .sc').forEach((el, i) => el.classList.toggle('cur', i === s)); } };
-  $('#screens').addEventListener('click', (e) => { const sc = e.target.closest('.sc'); if (sc) go(9, +sc.dataset.i); });
+  $('#screens').addEventListener('click', (e) => { const sc = e.target.closest('.sc'); if (sc) go(chIndex('prototyp'), +sc.dataset.i); });
 
-  // Technik: the photo that dissolves (Nr. 17)
+  // Daten: the photo that dissolves once the products are read
   let burnRaf = 0;
   function burnStart() {
     const c = $('#burn'), dpr = Math.min(2, devicePixelRatio || 1);
     const W = c.clientWidth, H = c.clientHeight; if (!W) return;
     c.width = W * dpr; c.height = H * dpr;
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const pw = 64, ph = 96, ox = W / 2 - pw / 2, oy = H / 2 - ph / 2 + 4;
+    const z = H / 120, pw = 64 * z, ph = 96 * z, ox = W / 2 - pw / 2, oy = H / 2 - ph / 2 + 4 * z; // drawn for 120 px, scaled to the canvas
     const pts = [];
-    for (let y = 0; y < ph; y += 3) for (let x = 0; x < pw; x += 3) {
-      const line = y > 10 && y < ph - 10 && (y % 9 < 3) && x > 6 && x < pw - 6 && ((x * 7 + y * 3) % 11) > 2;
+    for (let v = 0; v < 96; v += 3) for (let u = 0; u < 64; u += 3) {
+      const line = v > 10 && v < 86 && (v % 9 < 3) && u > 6 && u < 58 && ((u * 7 + v * 3) % 11) > 2, x = u * z, y = v * z;
       pts.push({ x: ox + x, y: oy + y, c: line ? '#3b3a35' : '#f2efe6', vx: 0, vy: 0, k: (pw - x) / pw * 0.5 + (y / ph) * 0.5 + Math.random() * 0.25 });
     }
     const t0 = performance.now();
     const loop = (now) => {
-      if (S.ch !== 10) return;
+      if (S.ch !== chIndex('daten')) return;
       const t = ((now - t0) / 1000) % 4.6;
       g.clearRect(0, 0, W, H);
       const prog = clamp((t - 1.3) / 2.2, 0, 1.4);
       for (const p of pts) {
         const k = clamp((prog - p.k * 0.9) * 3, 0, 1);
-        const dx = k * k * (40 + p.k * 50), dy = -k * k * (34 + p.k * 30);
+        const dx = k * k * (40 + p.k * 50) * z, dy = -k * k * (34 + p.k * 30) * z;
         g.globalAlpha = 1 - k;
         g.fillStyle = k > 0.05 ? (k < 0.5 ? '#eaa53f' : '#5fae7d') : p.c;
-        g.fillRect(p.x + dx, p.y + dy, 2.4 - k * 1.4, 2.4 - k * 1.4);
+        g.fillRect(p.x + dx, p.y + dy, (2.4 - k * 1.4) * z, (2.4 - k * 1.4) * z);
       }
       g.globalAlpha = 1;
       burnRaf = requestAnimationFrame(loop);
     };
     cancelAnimationFrame(burnRaf); burnRaf = requestAnimationFrame(loop);
   }
-  HOOKS.technik = { step(s) { if (s === 1) setTimeout(burnStart, 50); }, leave() { cancelAnimationFrame(burnRaf); } };
-
-  // Status
-  const REQS = [[1, 'Einkauf per Foto', 'm'], [2, 'Einkauf per Sprache', 'm'], [3, 'Manuell erfassen', 'y'], [4, 'KI liest Produkte', 'm'], [5, 'KI schätzt Ablaufdaten', 'm'], [6, 'Tägliche Erinnerung', 'y'], [7, 'Rezeptvorschläge', 'm'], [8, 'Coop, Migros, Denner', 'o'], [9, 'Schweizerdeutsch', 'o'], [10, 'Prüfübersicht', 'y'], [11, 'Heikles markieren', 'y'], [12, 'Datum vom Etikett', 'm'], [13, 'Gegessen oder weggeworfen', 'y'], [14, 'Nach Lagerort', 'y'], [15, 'Login', 'm'], [16, 'Foto unter 30 s', 'o'], [17, 'Fotos löschen', 'y'], [18, 'iOS und Android', 'o']];
-  const RC = { y: 'var(--basil)', m: '#7fb0d8', o: 'var(--amber)' };
-  $('#reqs').innerHTML = REQS.map(([n, t, s]) => `<div class="rq" style="--c:${RC[s]}"><b><span>Nr. ${n}</span><span>${s === 'y' ? '✓' : s === 'm' ? 'Mock' : 'offen'}</span></b>${esc(t)}</div>`).join('');
+  HOOKS.daten = { enter() { setTimeout(burnStart, 50); }, leave() { cancelAnimationFrame(burnRaf); } };
 
   // ---------------------------------------------------------------- tags (HTML labels anchored in 3D)
   const tagsEl = $('#tags');
@@ -560,7 +562,7 @@
     el.innerHTML = '<div class="pill"><i></i><span class="n"></span><em></em></div><div class="acts"><button class="eat">Gegessen</button><button class="bin">Weggeworfen</button></div><div class="stem"></div>';
     tagsEl.appendChild(el);
     p.tag = el;
-    el.querySelector('.pill').onclick = () => { if (S.ch === 7) { S.open = S.open === p.id ? null : p.id; } };
+    el.querySelector('.pill').onclick = () => { if (S.ch === chIndex('zeit')) { S.open = S.open === p.id ? null : p.id; } };
     el.querySelector('.eat').onclick = () => { p.out = 'eaten'; S.eaten++; S.open = null; timeUI(); };
     el.querySelector('.bin').onclick = () => { p.out = 'discarded'; S.binned++; S.open = null; timeUI(); };
   });
