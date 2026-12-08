@@ -9,7 +9,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -205,7 +205,7 @@ function Remove({ product, onDone }: { product: Product; onDone: () => void }) {
           <Text style={[typography.label, styles.ink]}>
             {de.actions.why} <Text style={[typography.bodySmall, styles.muted]}>{de.actions.optional}</Text>
           </Text>
-          <View style={styles.reasonGrid}>
+          <View style={styles.reasonGrid} accessibilityRole="radiogroup">
             {DISCARD_REASONS.map((r) => (
               <ReasonChip
                 key={r}
@@ -241,17 +241,21 @@ function Option({
   selected: boolean;
   onPress: () => void;
 }) {
+  const compact = useWindowDimensions().width < 360;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       style={[styles.option, selected && styles.optionSelected]}
     >
       <View style={[styles.optionArt, { backgroundColor: artBackground }]}>
         <Image source={art} style={styles.art32} contentFit="contain" />
       </View>
-      <Text style={[typography.label, styles.ink]} numberOfLines={1}>
+      {/* Three cards side by side leave «Weggeworfen» about 80 px on a 320 px phone: smaller label there
+          instead of «Weggewo…». */}
+      <Text style={[typography.label, styles.ink, compact && styles.labelCompact]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -269,18 +273,20 @@ function ReasonChip({
   selected: boolean;
   onPress: () => void;
 }) {
-  const tint = selected ? colors.onBasil : colors.ink;
+  const tint = selected ? colors.surfaceRaised : colors.ink;
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="checkbox"
+      // One reason at most, so a radio (tapping the selected one again clears it, the answer is optional).
+      // aria-checked as well: React Native Web does not map accessibilityState.checked.
+      accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       style={[styles.reason, selected && styles.reasonSelected]}
     >
       <Icon name={icon} size={16} color={tint} />
-      <Text style={[typography.label, { color: tint }, styles.flexShrink]} numberOfLines={1}>
-        {label}
-      </Text>
+      {/* Wraps instead of «Früher ver…» on narrow phones; the chips of a row grow together. */}
+      <Text style={[typography.label, { color: tint }, styles.flexShrink]}>{label}</Text>
     </Pressable>
   );
 }
@@ -348,21 +354,25 @@ const styles = StyleSheet.create({
   },
   optionArt: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   art32: { width: 32, height: 32 },
+  labelCompact: { fontSize: 12, lineHeight: 16 },
   why: { gap: 10 },
   reasonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   reason: {
     // Two columns: half the row minus half the gap.
     flexBasis: '47%',
     flexGrow: 1,
-    height: 44,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
     paddingHorizontal: 14,
+    paddingVertical: space[2],
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceRaised,
   },
-  reasonSelected: { backgroundColor: colors.basil, borderColor: colors.basil },
+  // Neutral ink, not basil: basil means «fresh, all good» in this app, which is wrong for «Abgelaufen».
+  // Same ink as the selected outcome card above.
+  reasonSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
 });

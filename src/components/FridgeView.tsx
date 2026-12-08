@@ -12,6 +12,7 @@ import { colors, radius, space, typography } from '@/theme';
 
 import { CATEGORY_ICONS, FRIDGE_ILLUSTRATIONS, ICONS as ICONS_UI } from './assets';
 import { otherCompartmentLayer, type CompartmentShape } from './CompartmentZoom';
+import { COMPARTMENT } from './metrics';
 
 const ICONS = CATEGORY_ICONS;
 
@@ -282,19 +283,19 @@ const styles = StyleSheet.create({
   doorSeparator: { width: 2, backgroundColor: colors.border, marginVertical: -12, marginHorizontal: 7 },
   doorColumn: { width: 70, gap: space[2] },
   compartmentWrap: { flex: 1, borderRadius: radius.sm },
-  labels: { gap: space[1] },
+  labels: { gap: COMPARTMENT.gap },
   fill: { width: '100%', height: '100%' },
   compartment: {
     flex: 1,
     backgroundColor: colors.basilSoft,
     borderRadius: radius.sm,
-    padding: space[2],
-    gap: space[1],
+    padding: COMPARTMENT.padding,
+    gap: COMPARTMENT.gap,
     overflow: 'hidden',
   },
   compartmentPressed: { backgroundColor: colors.basil },
   compartmentTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  icon: { width: 20, height: 20 },
+  icon: { width: COMPARTMENT.iconSize, height: COMPARTMENT.iconSize },
   count: { backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingHorizontal: space[2] },
   illustration: { position: 'absolute' },
   pill: {

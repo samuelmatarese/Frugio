@@ -10,17 +10,19 @@
 // The list is then pushed underneath without a stack animation; it looks the same as the overlay's last frame,
 // so the overlay simply fades out while the rows rise (`Entrance`). Going back plays the same in reverse.
 //
-// React Native's Animated only (no extra library). The fridge layers use the native driver; the overlay animates
-// its position and size, which only the JS driver can do (one plain view, cheap).
+// React Native's Animated only (no extra library). One value, `progress`, drives the overlay and the fridge
+// layers on the native driver, so they cannot drift apart when the JS thread is busy. The overlay never changes
+// its layout size: it is a full-screen view scaled and moved with transforms.
 
 import { useFocusEffect, useNavigation, usePreventRemove, type NativeStackNavigationProp } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, typography } from '@/theme';
+import { colors, typography } from '@/theme';
 
 import { Icon } from './Icon';
+import { compartmentNameOffset, HEADER, headerTextFrame } from './metrics';
 
 export interface WindowRect {
   x: number;
@@ -50,21 +52,14 @@ const REVEAL_FAILSAFE_MS = 800;
 const EASE_OPEN = Easing.bezier(0.3, 0, 0, 1);
 const EASE_CLOSE = Easing.bezier(0.4, 0, 0.2, 1);
 
-// Where the list title sits (Header in components/ui.tsx): 20 px side margin, 28 px back arrow, 8 px gap,
-// 8 px padding above; title 20/26 px, the text block (title + subtitle) is 44 px high, the arrow centred on it.
-const TITLE_LEFT = 20 + 28 + 8;
-const TITLE_TOP = 8;
-const TITLE_RIGHT = 20;
-const BACK_LEFT = 20;
-const BACK_TOP = 8 + (44 - 28) / 2;
-const SUBTITLE_TOP = TITLE_TOP + 26 + 2;
-// Where the name sits in a compartment (FridgeView): 8 px padding, 20 px icon row, 4 px gap; caption 12 px.
-const FACE_NAME_LEFT = 8;
-const FACE_NAME_TOP = 8 + 20 + 4;
-const FACE_NAME_SCALE = 12 / 20;
+// Where the overlay's title, subtitle and arrow land (the list's `Header`) and where the name starts (the
+// compartment), from the same values those components use (metrics.ts).
+const HEADER_FRAME = headerTextFrame();
+const FACE_NAME = compartmentNameOffset();
+const FACE_NAME_SCALE = FACE_NAME.fontSize / (typography.title.fontSize ?? 20);
 
 interface ZoomApi {
-  /** Fridge layers: 0 = fridge, 1 = inside the compartment. Native driver. */
+  /** 0 = fridge, 1 = inside the compartment. Drives the overlay and the fridge layers, native driver. */
   progress: Animated.Value;
   /** True while the list was opened with the transition, so leaving it should play it backwards. */
   zoomedInRef: { current: boolean };
@@ -84,7 +79,6 @@ const ZoomContext = createContext<ZoomApi | null>(null);
 export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [progress] = useState(() => new Animated.Value(0));
-  const [morph] = useState(() => new Animated.Value(0));
   const [veil] = useState(() => new Animated.Value(0));
   const [shape, setShape] = useState<CompartmentShape | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -99,7 +93,7 @@ export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
     waitingForListRef.current = false;
     if (failsafeRef.current) clearTimeout(failsafeRef.current);
     failsafeRef.current = null;
-    Animated.timing(veil, { toValue: 0, duration: VEIL_OUT_MS, useNativeDriver: false }).start(() => setShape(null));
+    Animated.timing(veil, { toValue: 0, duration: VEIL_OUT_MS, useNativeDriver }).start(() => setShape(null));
   }, [veil]);
 
   // The list mounts before it is painted: wait one more frame before uncovering it.
@@ -115,16 +109,12 @@ export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
   const expand = useCallback(
     (next: CompartmentShape, onCovered: () => void) => {
       lastShapeRef.current = next;
-      morph.setValue(0);
       progress.setValue(0);
       veil.setValue(1);
       setShape(next);
       // Start once the overlay is drawn over the real compartment.
       requestAnimationFrame(() => {
-        Animated.parallel([
-          Animated.timing(progress, { toValue: 1, duration: OPEN_MS, easing: EASE_OPEN, useNativeDriver }),
-          Animated.timing(morph, { toValue: 1, duration: OPEN_MS, easing: EASE_OPEN, useNativeDriver: false }),
-        ]).start(() => {
+        Animated.timing(progress, { toValue: 1, duration: OPEN_MS, easing: EASE_OPEN, useNativeDriver }).start(() => {
           zoomedInRef.current = true;
           waitingForListRef.current = true;
           failsafeRef.current = setTimeout(reveal, REVEAL_FAILSAFE_MS);
@@ -132,34 +122,31 @@ export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
         });
       });
     },
-    [morph, progress, reveal, veil],
+    [progress, reveal, veil],
   );
 
   const coverForCollapse = useCallback(
     (onCovered: () => void) => {
       const last = lastShapeRef.current;
       if (!last) return onCovered();
-      morph.setValue(1);
+      progress.setValue(1);
       veil.setValue(1);
       setShape(last);
       requestAnimationFrame(() => requestAnimationFrame(onCovered));
     },
-    [morph, veil],
+    [progress, veil],
   );
 
   const collapse = useCallback(
     (onDone: () => void) => {
-      Animated.parallel([
-        Animated.timing(progress, { toValue: 0, duration: CLOSE_MS, easing: EASE_CLOSE, useNativeDriver }),
-        Animated.timing(morph, { toValue: 0, duration: CLOSE_MS, easing: EASE_CLOSE, useNativeDriver: false }),
-      ]).start(() => {
+      Animated.timing(progress, { toValue: 0, duration: CLOSE_MS, easing: EASE_CLOSE, useNativeDriver }).start(() => {
         // The overlay now matches the real compartment exactly.
         veil.setValue(0);
         setShape(null);
         onDone();
       });
     },
-    [morph, progress, veil],
+    [progress, veil],
   );
 
   const api = useMemo(
@@ -171,59 +158,82 @@ export function CompartmentZoomProvider({ children }: { children: ReactNode }) {
     <ZoomContext.Provider value={api}>
       <View style={styles.root} onLayout={(e) => setSize(e.nativeEvent.layout)}>
         {children}
-        {shape && size.width > 0 && <Overlay shape={shape} morph={morph} veil={veil} size={size} top={insets.top} />}
+        {shape && size.width > 0 && (
+          <Overlay shape={shape} progress={progress} veil={veil} size={size} top={insets.top} />
+        )}
       </View>
     </ZoomContext.Provider>
   );
 }
 
+/**
+ * Scaling happens around a view's centre. For a view laid out at (0, 0) with size (w, h), translation t and
+ * scale s put its top-left corner at t + w·(1 − s)/2. So the translation for a wanted corner X is
+ * X − w·(1 − s)/2; with X and s both linear in `progress`, so is the translation, and the endpoints suffice.
+ */
+const cornerShift = (target: number, length: number, scale: number) => target - (length * (1 - scale)) / 2;
+
 function Overlay({
   shape,
-  morph,
+  progress,
   veil,
   size,
   top,
 }: {
   shape: CompartmentShape;
-  morph: Animated.Value;
+  progress: Animated.Value;
   veil: Animated.Value;
   size: { width: number; height: number };
   top: number;
 }) {
   const { rect } = shape;
   const at = (from: number, to: number, inputRange: [number, number] = [0, 1]) =>
-    morph.interpolate({ inputRange, outputRange: [from, to], extrapolate: 'clamp' });
+    progress.interpolate({ inputRange, outputRange: [from, to], extrapolate: 'clamp' });
 
-  const box = {
-    left: at(rect.x, 0),
-    top: at(rect.y, 0),
-    width: at(rect.width, size.width),
-    height: at(rect.height, size.height),
-    borderRadius: at(radius.sm, 0),
+  // The page: a full-screen view, scaled down onto the compartment at 0 and to full size at 1.
+  const sx = rect.width / size.width;
+  const sy = rect.height / size.height;
+  const page = {
+    width: size.width,
+    height: size.height,
+    // It fades in behind the copy of the compartment, whose rounded corners are what shows at the start.
+    opacity: at(0, 1, [0, 0.12]),
+    transform: [
+      { translateX: at(cornerShift(rect.x, size.width, sx), 0) },
+      { translateY: at(cornerShift(rect.y, size.height, sy), 0) },
+      { scaleX: at(sx, 1) },
+      { scaleY: at(sy, 1) },
+    ],
   };
 
-  // The title is laid out at full size at (0, 0); scaling happens around its centre, so the translation also
-  // takes up the shift of the top-left corner: x = X − w·(1 − s)/2. Linear in s, so the endpoints suffice.
-  const titleWidth = size.width - TITLE_LEFT - TITLE_RIGHT;
-  const titleHeight = typography.title.lineHeight ?? 26;
-  const shrink = 1 - FACE_NAME_SCALE;
+  const titleWidth = size.width - HEADER_FRAME.left - HEADER_FRAME.right;
+  const titleHeight = HEADER_FRAME.titleHeight;
   const title = {
     width: titleWidth,
     opacity: at(0, 1, [0.15, 0.55]),
     transform: [
-      { translateX: at(rect.x + FACE_NAME_LEFT - (titleWidth * shrink) / 2, TITLE_LEFT) },
-      { translateY: at(rect.y + FACE_NAME_TOP - (titleHeight * shrink) / 2, top + TITLE_TOP) },
+      {
+        translateX: at(cornerShift(rect.x + FACE_NAME.left, titleWidth, FACE_NAME_SCALE), HEADER_FRAME.left),
+      },
+      {
+        translateY: at(cornerShift(rect.y + FACE_NAME.top, titleHeight, FACE_NAME_SCALE), top + HEADER_FRAME.titleTop),
+      },
       { scale: at(FACE_NAME_SCALE, 1) },
     ],
   };
 
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: veil }]}>
-      <Animated.View style={[styles.box, box]}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.page, { opacity: at(0, 1, [0.1, 0.6]) }]} />
-        <Animated.View style={[styles.face, { width: rect.width, height: rect.height, opacity: at(1, 0, [0, 0.35]) }]}>
-          {shape.face}
-        </Animated.View>
+      <Animated.View style={[styles.page, page]}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.surface, { opacity: at(0, 1, [0.1, 0.6]) }]} />
+      </Animated.View>
+      <Animated.View
+        style={[
+          styles.face,
+          { left: rect.x, top: rect.y, width: rect.width, height: rect.height, opacity: at(1, 0, [0, 0.35]) },
+        ]}
+      >
+        {shape.face}
       </Animated.View>
       <Animated.Text numberOfLines={1} style={[typography.title, styles.title, title]}>
         {shape.title}
@@ -234,14 +244,14 @@ function Overlay({
           style={[
             typography.caption,
             styles.subtitle,
-            { top: top + SUBTITLE_TOP, width: titleWidth, opacity: at(0, 1, [0.92, 1]) },
+            { top: top + HEADER_FRAME.subtitleTop, width: titleWidth, opacity: at(0, 1, [0.92, 1]) },
           ]}
         >
           {shape.subtitle}
         </Animated.Text>
       ) : null}
-      <Animated.View style={[styles.back, { top: top + BACK_TOP, opacity: at(0, 1, [0.6, 1]) }]}>
-        <Icon name="back" size={28} />
+      <Animated.View style={[styles.back, { top: top + HEADER_FRAME.backTop, opacity: at(0, 1, [0.6, 1]) }]}>
+        <Icon name="back" size={HEADER.backIconSize} />
       </Animated.View>
     </Animated.View>
   );
@@ -382,10 +392,10 @@ export function Entrance({ index = 0, children }: { index?: number; children: Re
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  box: { position: 'absolute', overflow: 'hidden', backgroundColor: colors.basilSoft },
-  page: { backgroundColor: colors.surface },
-  face: { position: 'absolute', left: 0, top: 0 },
+  page: { position: 'absolute', left: 0, top: 0, backgroundColor: colors.basilSoft },
+  surface: { backgroundColor: colors.surface },
+  face: { position: 'absolute' },
   title: { position: 'absolute', left: 0, top: 0, color: colors.ink },
-  subtitle: { position: 'absolute', left: TITLE_LEFT, color: colors.inkMuted },
-  back: { position: 'absolute', left: BACK_LEFT },
+  subtitle: { position: 'absolute', left: HEADER_FRAME.left, color: colors.inkMuted },
+  back: { position: 'absolute', left: HEADER_FRAME.backLeft },
 });

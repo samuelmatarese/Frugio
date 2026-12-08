@@ -140,6 +140,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 - [ ] Supabase-Projekt im Free Plan anlegen, Migration ausführen, Secrets setzen, Edge Function `ai` deployen
 - [ ] Mit `EXPO_PUBLIC_AI=http` alle KI-Aktionen gegen Apertus testen (Prompts in `supabase/functions/ai/index.ts` sind Entwürfe)
 - [ ] `supabase-js` hinzufügen (unter «Entscheide» festhalten) und `src/data/supabase/` gemäss `src/data/types.ts` umsetzen; Login-JWT an den KI-Client geben
+- [ ] Dabei `discardReason` ↔ Spalte `discard_reason` und den Status `'givenAway'` abbilden (Migration `20261208000000_removal_outcome.sql`); der Grund darf nur bei `'discarded'` gesetzt sein, sonst lehnt die Datenbank ab
 - [ ] Aus Phase 2: `testdata/receipts/` mit je mind. 5 eigenen Bon-Fotos von Coop, Migros und Denner und Soll-Liste; `npm run test:receipts` für das 8B- und 70B-Modell
 - [ ] Aus Phase 5: Testset mit 10 Sätzen auf Hoch- und Schweizerdeutsch, Variante A und B messen
 
