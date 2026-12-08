@@ -22,6 +22,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 #veil{position:fixed;inset:0;pointer-events:none;background:rgba(6,10,8,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s linear .9s}
 #veil.on{visibility:visible;transition:opacity .9s ease}
 .live-hint{display:none;color:var(--basil)}body.live-ok .live-hint{display:block}
+/* operating the live prototype (key I): the slides stand still, a badge says so and nudges when a slide key is pressed */
+.protobtn{display:none;align-items:center;gap:10px;margin-top:14px;font:600 15px Figtree,system-ui,sans-serif;color:var(--cream);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:8px 10px 8px 16px;cursor:pointer;pointer-events:auto}
+.protobtn:hover{background:rgba(255,255,255,.12)}
+body.live-ok .protobtn{display:inline-flex}
+.protobtn .on,body.proto .protobtn .off{display:none}
+body.proto .protobtn .on{display:inline}
+body.proto .protobtn{background:var(--basil);border-color:var(--basil);color:#0b130e}
+body.proto .protobtn kbd{color:#0b130e;border-color:rgba(0,0,0,.25)}
+#protobadge{position:fixed;left:50%;top:18px;z-index:12;transform:translate(-50%,-140%);transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:rgba(18,26,21,.92);border:1px solid var(--basil);color:var(--cream);font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+#protobadge::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--basil);box-shadow:0 0 0 4px rgba(95,174,125,.25)}
+body.proto #protobadge{transform:translate(-50%,0)}
+#protobadge.nudge{animation:nudge .5s ease}
+@keyframes nudge{20%,60%{margin-left:-8px}40%,80%{margin-left:8px}}
+@media (max-width:820px){#protobadge{font-size:12px;white-space:normal;width:calc(100vw - 32px);justify-content:center;text-align:center}}
 .try{margin-top:26px}.try .lead{max-width:420px}
 .cta{display:inline-flex;align-items:center;gap:8px;margin:6px 0 4px;padding:12px 18px;border-radius:999px;background:var(--basil);color:#0a0f0c;font-weight:700;text-decoration:none;pointer-events:auto}.cta:hover{background:#74c28f}
 #scrim{position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(7,11,9,.92) 0%,rgba(7,11,9,.72) 30%,rgba(7,11,9,0) 58%);transition:opacity .9s}
@@ -284,11 +298,24 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 #notes b{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
 #loader{position:fixed;inset:0;display:grid;place-items:center;background:var(--night);z-index:20;transition:opacity 1.2s ease .2s}
 #loader.done{opacity:0;pointer-events:none}
-#loader div{font-weight:800;font-size:28px;letter-spacing:-.02em;display:flex;align-items:center;gap:12px}
-#loader div img{width:40px;animation:bob 1.4s ease-in-out infinite;will-change:transform}
-#loader p{margin:14px 0 0;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-#loader span{display:block;height:2px;width:160px;margin:18px auto 0;background:rgba(255,255,255,.1);overflow:hidden;border-radius:2px}
-#loader span i{display:block;height:100%;width:40%;background:var(--basil);animation:load 1.2s ease-in-out infinite;will-change:transform}
+#loader section{width:min(340px,calc(100vw - 32px))}
+#loader section>div{font-weight:800;font-size:28px;letter-spacing:-.02em;display:flex;align-items:center;gap:12px}
+#loader section>div img{width:40px;animation:bob 1.4s ease-in-out infinite;will-change:transform}
+#loader p{margin:10px 0 18px;font-size:14px;line-height:1.4;color:var(--muted)}
+/* one row per loading step: tick when done, spinner while running, a short detail under the running one */
+#loader ol{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14px}
+#loader li{display:flex;gap:10px;align-items:flex-start;color:rgba(255,255,255,.32);transition:color .3s}
+#loader li b{flex:none;position:relative;width:14px;height:14px;margin-top:2px;border-radius:50%;border:1.5px solid currentColor;box-sizing:border-box}
+#loader li small{display:block;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;max-height:0;overflow:hidden;transition:max-height .3s}
+#loader li.now{color:var(--cream)}
+#loader li.now b{border-color:var(--basil) transparent var(--basil) var(--basil);animation:spin .8s linear infinite}
+#loader li.now small{max-height:2em}
+#loader li.ok{color:rgba(255,255,255,.6)}
+#loader li.ok b{border:none;background:var(--basil)}
+#loader li.ok b::after{content:'';position:absolute;left:4.5px;top:2.5px;width:3px;height:6px;border:solid #0b0d0b;border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+#loader section>span{display:block;height:3px;margin:20px 0 0;background:rgba(255,255,255,.1);overflow:hidden;border-radius:2px}
+#loader section>span i{display:block;height:100%;width:0;background:var(--basil);transition:width .35s ease}
+@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
 @keyframes bob{50%{transform:translateY(-5px)}}
 
@@ -343,6 +370,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 <div id="scrim"></div>
 <div id="veil"></div>
 <div id="tags"></div>
+<div id="protobadge" role="status">Bedienmodus: Scrollen und Tasten wirken nur auf die App · <kbd>I</kbd> beendet</div>
 
 <main id="deck">
 
@@ -482,8 +510,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 
   <section class="ch" data-id="regel">
     <div class="copy">
-      <h2 data-s="0">Bei Fleisch, Fisch und Milch schaust du lieber zweimal hin. Frugio auch.</h2>
-      <p class="lead" data-s="0">Hier verlässt sich Frugio nie auf die KI, sondern auf eine feste Regel, und bittet dich, das Datum auf der Packung zu prüfen. Tippe eine Kategorie an.</p>
+      <h2 data-s="0">Heikles prüft man zweimal.</h2>
+      <p class="lead" data-s="0">Bei Fleisch, Fisch und Milch entscheidet eine feste Regel, nicht die KI. Frugio bittet dich, das Datum auf der Packung zu prüfen.</p>
       <div class="cats" id="cats" data-s="0"></div>
       <div class="verdict" id="verdict" data-s="0"></div>
       <div class="liv" data-s="1">
@@ -530,6 +558,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
       <h2 data-s="0">Probier es selbst.</h2>
       <p class="lead" data-s="0">Läuft auf iPhone und Android. Das sind echte Screens aus der App.</p>
       <p class="small live-hint" data-s="0">Live: Das Handy zeigt die echte Web-App mit Beispieldaten. Einfach antippen und ausprobieren.</p>
+      <button class="protobtn" id="protobtn" data-s="0" aria-pressed="false"><span class="off">App bedienen</span><span class="on">Bedienen beenden</span><kbd>I</kbd></button>
       <div class="screens" id="screens" data-s="0"></div>
     </div>
   </section>
@@ -589,8 +618,9 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
   </div>
 </nav>
 <aside id="notes"><b>Notizen für die Präsentation</b><div id="notest"></div></aside>
-<div id="loader"><div><img src="img/mascot.svg" alt="">Frugio</div><span><i></i></span><p id="loadmsg">Wird geladen …</p></div>
+<div id="loader"><section><div><img src="img/mascot.svg" alt="">Frugio</div><p>Die Küche wird für dieses Gerät vorbereitet, damit später nichts ruckelt.</p><ol id="loadsteps"></ol><span><i id="loadbar"></i></span></section></div>
 
+<script src="mirror.js"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
 <script type="module">
 // three.js r187 comes as ES modules; world.js and app.js are plain scripts that use one THREE global (as with r147's

@@ -1943,7 +1943,7 @@ window.FrugioWorld = function (ctx) {
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || !live.frame || e.source !== live.frame.contentWindow) return;
     const d = e.data || {};
-    if (d.type === 'frugio:ready' && live.state !== 'ready') { live.state = 'ready'; live.sent = -1; document.body.classList.add('live-ok'); }
+    if (d.type === 'frugio:ready' && live.state !== 'ready') { live.state = 'ready'; live.sent = -1; document.body.classList.add('live-ok'); if (ctx.onLive) ctx.onLive('ready'); }
     // keys pressed inside the app still step through the presentation
     else if (d.type === 'frugio:key' && typeof d.key === 'string') document.dispatchEvent(new KeyboardEvent('keydown', { key: d.key, bubbles: true }));
   });
@@ -1956,7 +1956,7 @@ window.FrugioWorld = function (ctx) {
     live.k = damp(live.k, want ? 1 : 0, want ? 3 : 8, dt); if (!want && live.k < 0.01) live.k = 0;
     if (want && live.sent !== S.screen) {
       const id = (SCREENS[S.screen] || [])[0];
-      if (LIVE_PATHS[id]) live.frame.contentWindow.postMessage({ type: 'frugio:navigate', path: LIVE_PATHS[id] }, location.origin);
+      if (LIVE_PATHS[id]) { live.path = LIVE_PATHS[id]; live.frame.contentWindow.postMessage({ type: 'frugio:navigate', path: live.path }, location.origin); if (ctx.onLive) ctx.onLive('nav', live.path); }
       live.sent = S.screen;
     }
     live.el.style.display = live.k > 0 ? '' : 'none';
@@ -2671,19 +2671,24 @@ window.FrugioWorld = function (ctx) {
     const half = { type: T.HalfFloatType };
     const nrt = new T.WebGLRenderTarget(2, 2, half); // view-space normals, reconstructed from the scene's depth
     const art = new T.WebGLRenderTarget(2, 2, half), brt = new T.WebGLRenderTarget(2, 2, half);
-    const common = { tDepth: { value: sceneRT.depthTexture }, near: { value: cam.near }, far: { value: cam.far }, res: { value: new T.Vector2(2, 2) } };
+    const common = { tDepth: { value: sceneRT.depthTexture }, near: { value: cam.near }, far: { value: cam.far }, res: { value: new T.Vector2(2, 2) }, projInfo: { value: new T.Vector4() } };
     const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
+    // view-space position from depth without the inverse projection matrix: z with one division, x and y from the
+    // projection's scale and offset terms (projInfo = P[0][0], P[1][1], P[2][0], P[2][1]; the offsets carry the
+    // sub-pixel jitter of the still-image refinement). Same result as invProj * ndc, a fraction of the arithmetic.
+    const VIEWPOS = `uniform float near, far; uniform vec4 projInfo;
+        vec3 viewPosD(vec2 uv, float d){ float z=(near*far)/((far-near)*d-far); return vec3(-z*((uv*2.-1.)+projInfo.zw)/projInfo.xy, z); }`;
     const aoMat = new T.ShaderMaterial({
       defines: { SAMPLES: 16 },
-      uniforms: Object.assign({ tNormal: { value: nrt.texture }, tColor: { value: null }, proj: { value: cam.projectionMatrix }, invProj: { value: cam.projectionMatrixInverse }, radius: { value: 0.28 }, bias: { value: 0.012 }, gi: { value: 2.2 } }, common),
+      uniforms: Object.assign({ tNormal: { value: nrt.texture }, tColor: { value: null }, proj: { value: cam.projectionMatrix }, radius: { value: 0.28 }, bias: { value: 0.012 }, gi: { value: 2.2 } }, common),
       vertexShader: vs,
       fragmentShader: `
-        uniform sampler2D tDepth, tNormal, tColor; uniform mat4 proj, invProj; uniform vec2 res; uniform float radius, bias, gi; varying vec2 vUv;
-        vec3 viewPos(vec2 uv){ float d=texture2D(tDepth,uv).x; vec4 v=invProj*vec4(uv*2.-1.,d*2.-1.,1.); return v.xyz/v.w; }
+        uniform sampler2D tDepth, tNormal, tColor; uniform mat4 proj; uniform vec2 res; uniform float radius, bias, gi; varying vec2 vUv;
+        ${VIEWPOS}
         float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
         void main(){
           float d=texture2D(tDepth,vUv).x; if(d>=.99999){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
-          vec3 P=viewPos(vUv); vec3 N=normalize(texture2D(tNormal,vUv).xyz*2.-1.);
+          vec3 P=viewPosD(vUv,d); vec3 N=normalize(texture2D(tNormal,vUv).xyz*2.-1.);
           float a=hash(vUv*res)*6.2831853; vec3 rv=vec3(cos(a),sin(a),0.);
           vec3 Tn=normalize(rv-N*dot(rv,N)); vec3 Bn=cross(N,Tn); mat3 TBN=mat3(Tn,Bn,N);
           float occ=0.; vec3 ind=vec3(0.);
@@ -2693,25 +2698,25 @@ window.FrugioWorld = function (ctx) {
             vec3 S=P+TBN*vec3(cos(ph)*r,sin(ph)*r,z)*radius*sc;
             vec4 o=proj*vec4(S,1.); vec2 su=o.xy/o.w*.5+.5;
             if(su.x<0.||su.x>1.||su.y<0.||su.y>1.) continue;
-            if(texture2D(tDepth,su).x>=.99999) continue; // nothing drawn there (cleared or clipped)
-            vec3 Q=viewPos(su);
+            float sd=texture2D(tDepth,su).x; if(sd>=.99999) continue; // nothing drawn there (cleared or clipped)
+            vec3 Q=viewPosD(su,sd);
             float rc=smoothstep(0.,1.,radius/max(abs(P.z-Q.z),1e-4));
             occ+=(Q.z>=S.z+bias?1.:0.)*rc;
             vec3 dv=Q-P; float dl=length(dv); vec3 dn=dv/max(dl,1e-4);
+            float g=max(dot(N,dn),0.)*step(dl,radius*2.5);
+            if(g<=0.) continue; // behind the surface or too far: no light from there, skip its two texture reads
             vec3 Nq=normalize(texture2D(tNormal,su).xyz*2.-1.);
-            float wgt=max(dot(N,dn),0.)*max(dot(Nq,-dn),0.)/(1.+dl*dl*30.)*step(dl,radius*2.5);
-            ind+=min(texture2D(tColor,su).rgb,vec3(32.))*wgt;
+            ind+=min(texture2D(tColor,su).rgb,vec3(32.))*(g*max(dot(Nq,-dn),0.)/(1.+dl*dl*30.));
           }
           gl_FragColor=vec4(ind/float(SAMPLES)*gi, 1.-occ/float(SAMPLES));
         }`,
     });
     const blurMat = new T.ShaderMaterial({
-      uniforms: Object.assign({ tAO: { value: null }, dir: { value: new T.Vector2(1, 0) } }, common),
+      uniforms: Object.assign({ tAO: { value: null }, tNormal: { value: nrt.texture }, dir: { value: new T.Vector2(1, 0) } }, common),
       vertexShader: vs,
       fragmentShader: `
-        #include <packing>
-        uniform sampler2D tAO, tDepth; uniform vec2 dir, res; uniform float near, far; varying vec2 vUv;
-        float vz(vec2 uv){ return perspectiveDepthToViewZ(texture2D(tDepth,uv).x,near,far); }
+        uniform sampler2D tAO, tNormal; uniform vec2 dir, res; varying vec2 vUv;
+        float vz(vec2 uv){ return texture2D(tNormal,uv).a; }
         void main(){ float z0=vz(vUv); vec4 s=vec4(0.); float ws=0.;
           for(int i=-5;i<=5;i++){ vec2 uv=vUv+dir/res*float(i)*1.4; float w=exp(-float(i*i)/12.)*exp(-abs(vz(uv)-z0)*18.); s+=texture2D(tAO,uv)*w; ws+=w; }
           gl_FragColor=s/max(ws,1e-4); }`,
@@ -2732,24 +2737,27 @@ window.FrugioWorld = function (ctx) {
     pass.needsSwap = true;
     pass.depthTexture = sceneRT.depthTexture;
     // normals from depth: of the left/right and up/down neighbours, take the closer one (no smearing across edges)
-    const nMat = new T.ShaderMaterial({ uniforms: { tDepth: { value: sceneRT.depthTexture }, invProj: { value: cam.projectionMatrixInverse }, texel: { value: new T.Vector2(1, 1) } }, depthTest: false, depthWrite: false, vertexShader: vs,
-      fragmentShader: `uniform sampler2D tDepth; uniform mat4 invProj; uniform vec2 texel; varying vec2 vUv;
-        vec3 vp(vec2 uv){ float d=texture2D(tDepth,uv).x; vec4 v=invProj*vec4(uv*2.-1.,d*2.-1.,1.); return v.xyz/v.w; }
+    const nMat = new T.ShaderMaterial({ uniforms: Object.assign({ texel: { value: new T.Vector2(1, 1) } }, common), depthTest: false, depthWrite: false, vertexShader: vs,
+      fragmentShader: `uniform sampler2D tDepth; uniform vec2 texel; varying vec2 vUv;
+        ${VIEWPOS}
+        vec3 vp(vec2 uv){ return viewPosD(uv,texture2D(tDepth,uv).x); }
         void main(){ vec3 P=vp(vUv);
           vec3 r=vp(vUv+vec2(texel.x,0.))-P, l=P-vp(vUv-vec2(texel.x,0.)), u=vp(vUv+vec2(0.,texel.y))-P, d=P-vp(vUv-vec2(0.,texel.y));
           vec3 dx=abs(r.z)<abs(l.z)?r:l, dy=abs(u.z)<abs(d.z)?u:d;
           vec3 n=cross(dx,dy); float l2=dot(n,n);
           // a clipped neighbour (depth cleared to the far plane, e.g. with the camera against the door) gives a zero
           // or infinite cross product; normalize() of that is NaN, which the blur would spread into a black square
-          gl_FragColor=vec4((l2>1e-24&&l2<1e24?n*inversesqrt(l2):vec3(0.,0.,1.))*.5+.5,1.); }` });
+          // alpha: view depth, for the blur (pixels with nothing drawn get a far value, so the blur ignores them)
+          gl_FragColor=vec4((l2>1e-24&&l2<1e24?n*inversesqrt(l2):vec3(0.,0.,1.))*.5+.5,P.z); }` });
     // finer occlusion buffers on low-density screens, where stair-steps show most
     let lastW = 2, lastH = 2, scaleOverride = null;
     pass.setQuality = (samples, scale) => { aoMat.defines.SAMPLES = samples; aoMat.needsUpdate = true; scaleOverride = scale; pass.setSize(lastW, lastH); };
     pass.setSize = (w2, h2) => { lastW = w2; lastH = h2; const sc = scaleOverride || (PR >= 1.5 ? 0.5 : 0.75); const W2 = Math.max(1, Math.floor(w2 * sc)), H2 = Math.max(1, Math.floor(h2 * sc)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
     pass.render = (r, writeBuffer, readBuffer) => {
       // 1) view-space normals, reconstructed from the depth the scene pass already wrote (no second scene render)
-      nMat.uniforms.texel.value.set(1 / sceneRT.width, 1 / sceneRT.height); quad.material = nMat; r.setRenderTarget(nrt); quad.render(r);
       common.near.value = cam.near; common.far.value = cam.far;
+      const pe = cam.projectionMatrix.elements; common.projInfo.value.set(pe[0], pe[5], pe[8], pe[9]);
+      nMat.uniforms.texel.value.set(1 / sceneRT.width, 1 / sceneRT.height); quad.material = nMat; r.setRenderTarget(nrt); quad.render(r);
       // 2) occlusion + indirect, 3) edge-aware blur, 4) composite
       aoMat.uniforms.tColor.value = readBuffer.texture; quad.material = aoMat; r.setRenderTarget(art); quad.render(r);
       blurMat.uniforms.tAO.value = art.texture; blurMat.uniforms.dir.value.set(1, 0); quad.material = blurMat; r.setRenderTarget(brt); quad.render(r);
@@ -2857,6 +2865,9 @@ window.FrugioWorld = function (ctx) {
             // glossy blur: 12-tap rotated disc, wider where the stone is rougher and further from the contact point
             float rough = saturate((roughnessFactor - 0.1) / 0.25);
             float rad = mix(0.003, 0.016, rough);
+            float k = saturate(fres * reflStrength * top * (1.0 - 0.6 * rough));
+            // the front edges and sides of the stone mirror nothing (k = 0): no samples there
+            if (k > 0.002) {
             float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453 + reflSeed) * 6.2831853;
             vec3 r;
             #ifdef ENVMAP_TYPE_PMREM
@@ -2870,15 +2881,19 @@ window.FrugioWorld = function (ctx) {
             #endif
             {
               r = texture2D(reflMap, ruv).rgb;
+              // the golden-angle spiral, turned step by step with a fixed rotation instead of a sin and cos per tap
+              vec2 dir = vec2(cos(ang), sin(ang));
+              const mat2 GOLD = mat2(-0.7373688, 0.6754903, -0.6754903, -0.7373688); // rotation by 2.3999632 rad
               for (int i = 0; i < 12; i++) {
-                float fi = float(i); float a = ang + fi * 2.3999632; float d = sqrt((fi + 0.5) / 12.0) * rad;
-                r += texture2D(reflMap, ruv + vec2(cos(a), sin(a)) * d * vec2(1.0, 1.6)).rgb;
+                float d = sqrt((float(i) + 0.5) / 12.0) * rad;
+                r += texture2D(reflMap, ruv + dir * d * vec2(1.0, 1.6)).rgb;
+                dir = GOLD * dir;
               }
               r /= 13.0;
             }
-            float k = saturate(fres * reflStrength * top * (1.0 - 0.6 * rough));
             // energy conservation: what the polished surface mirrors is no longer scattered diffusely
             outgoingLight = outgoingLight * (1.0 - 0.7 * k) + r * k;
+            }
           }
           #include <opaque_fragment>`);
     };
@@ -3722,7 +3737,7 @@ window.FrugioWorld = function (ctx) {
   async function offlineBake(onStep, nextFrame) {
     window.__frugio = { T, scene, R, dynamicRoots, fx, pivot, interior, chromeMeshes, gobo, staticMeshes }; // for the bake script and its inspection
     const q = (k, d) => +((new RegExp('[?&]' + k + '=([\\d.e-]+)').exec(location.search) || [])[1] || d);
-    const log = (t) => { onStep(t); console.log('[bake] ' + t); };
+    const log = (t) => { onStep('light', t); console.log('[bake] ' + t); };
     await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'bake.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
     applyDaylight(0); daylight.baking = true;
     const t0 = performance.now();
@@ -4268,20 +4283,21 @@ window.FrugioWorld = function (ctx) {
   // WebGL only compiles a material's program the first time it is drawn; hidden things (fridge contents, the
   // dish, the phone, refraction and post passes) would otherwise stall the first time they appear.
   async function prewarm(onStep = () => {}) {
-    onStep('Bilder werden geladen …');
+    onStep('files');
     await Promise.race([Promise.all(pending), new Promise((r) => setTimeout(r, 8000))]);
     const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
     if (BAKE) await offlineBake(onStep, nextFrame);
     else if (PACK && PACK.light) {
+      onStep('light', 'vorberechnet, aus der Datei'); await nextFrame();
       try { applyPack(PACK.light); } catch (e) { console.warn('baked files not usable, computing on this device', e); packOn = false; }
     }
     if (bakeOk && !packOn) {
-      onStep('Licht wird vorberechnet …'); await nextFrame();
+      onStep('light', 'wird auf diesem Gerät berechnet'); await nextFrame();
       applyDaylight(0); daylight.baking = true; daylight.applied = -1;
       try { bakeInfo = await bakeLighting(nextFrame); if (SNAP) window.__bake = bakeInfo; } catch (e) { console.warn('light bake failed, staying real-time', e); }
       daylight.baking = false;
     }
-    onStep('Shader werden vorbereitet …'); await nextFrame();
+    onStep('shaders'); await nextFrame();
     // every hidden object is shown, but lights keep the setup they have at runtime: the number of visible lights is
     // part of every program, so compiling with lights that are off at runtime (the bounce fills on the lower quality
     // levels) would compile programs that are never used and leave the real ones for the first frames
@@ -4306,20 +4322,20 @@ window.FrugioWorld = function (ctx) {
         while (performance.now() - tc < 20000) {
           const progs = R.info.programs, done = progs.filter((p) => gl.getProgramParameter(p.program, pext.COMPLETION_STATUS_KHR)).length;
           if (done >= progs.length) break;
-          onStep(`Shader werden vorbereitet … ${done} / ${progs.length}`); await nextFrame();
+          onStep('shaders', `${done} von ${progs.length} Programmen`, done / progs.length); await nextFrame();
         }
       }
     };
     await compileAll();
-    onStep('Texturen werden hochgeladen …'); await nextFrame();
+    onStep('upload'); await nextFrame();
     // a few textures per frame (about 12 ms of uploads), so the loading animation keeps moving
     const seen = new Set(), texs = [];
     scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); texs.push(v); } } }); });
     let tu = performance.now();
-    for (const t2 of texs) { R.initTexture(t2); if (performance.now() - tu > 12) { await nextFrame(); tu = performance.now(); } }
+    for (let i = 0; i < texs.length; i++) { R.initTexture(texs[i]); if (performance.now() - tu > 12) { onStep('upload', `${i + 1} von ${texs.length}`, (i + 1) / texs.length); await nextFrame(); tu = performance.now(); } }
     // the baked files bring both reflection captures; only without them are they rendered here
-    if (!envCaptured) { onStep('Licht und Spiegelungen werden berechnet …'); await nextFrame(); captureEnv(); }
-    onStep('Erstes Bild wird gerechnet …'); await nextFrame();
+    onStep('frame'); await nextFrame();
+    if (!envCaptured) { onStep('frame', 'Spiegelungsaufnahmen'); await nextFrame(); captureEnv(); }
     // one full offscreen frame from a viewpoint that sees fridge contents, dish and phone: exercises shadows,
     // refraction, reflection, occlusion, depth of field, bloom, grading and anti-aliasing passes
     const camSaved = [cam.position.clone(), cam.quaternion.clone()];
@@ -4340,7 +4356,7 @@ window.FrugioWorld = function (ctx) {
       else {
         const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         const bench = () => { R.shadowMap.needsUpdate = false; composer.render(0.016); sync(); const t0 = performance.now(); for (let i = 0; i < 4; i++) { refl.update(); composer.render(0.016); } sync(); return (performance.now() - t0) / 4; };
-        onStep('Leistung wird gemessen …'); await nextFrame();
+        onStep('bench', 'misst ein paar Bilder pro Stufe'); await nextFrame();
         for (const name of ['high', 'medium', 'low']) {
           if (name !== Q.name) { applyTier(name, 'auto'); markAllShadows(); composer.render(0.016); } // compiles the programs this level needs
           const ms = bench();
@@ -4358,7 +4374,14 @@ window.FrugioWorld = function (ctx) {
     await nextFrame();
   }
   if (qParam) applyTier(qParam, 'URL');
-  return { prewarm, scanLines, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
+  // the live prototype for the speaker notes' mirror (mirror.js): the iframe, the element over it for the virtual
+  // pointer, its size (the notes show their copy of the app at exactly this size) and a fresh start for both copies
+  const liveApi = {
+    frame: () => (live.state === 'ready' ? live.frame : null), box: () => live.box, size: [LIVE_W, LIVE_H],
+    ready: () => live.state === 'ready', path: () => live.path || null,
+    reload() { if (!live.frame || live.state !== 'ready') return; live.state = 'loading'; live.sent = -1; live.frame.src = liveBase.href + '?embed=1'; },
+  };
+  return { prewarm, scanLines, live: liveApi, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
 };
 
 // ------------------------------------------------------------------ files from the offline bake (img/bake/)

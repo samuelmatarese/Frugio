@@ -52,6 +52,7 @@
     ruleCat: 'crit', hover: null, open: null,
     scan: { on: false, t0: 0, dur: 0, state: [], rev: 0, done: false }, buyKeep: null, // the receipt scan and the reviewed purchase (3D)
     screen: 0, pointer: { x: 0, y: 0 },
+    proto: false, // operating the live prototype: the slides stand still (see setProto)
   };
 
   // ---------------------------------------------------------------- chapters
@@ -103,7 +104,7 @@
     { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
       notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. Frugio nimmt einem das Nachdenken ab, was aus den Resten werden soll. Fehlende Zutaten werden ehrlich genannt.' },
     { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, door: 0, phone: 1, dof: 1.4 })),
-      notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App mit Beispieldaten: antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Die Bildunterschriften sind die Fragen, die man sich im Alltag stellt. Sonst sind es Screenshots aus der App.' },
+      notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App mit Beispieldaten: antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Mit I in den Bedienmodus: Scrollen und Pfeiltasten wirken dann nur auf die App, I beendet ihn. Hier in den Notizen läuft dieselbe App daneben; was du hier antippst, passiert auch auf dem Handy, mit sichtbarem Zeiger. Die Bildunterschriften sind die Fragen, die man sich im Alltag stellt. Sonst sind es Screenshots aus der App.' },
     { id: 'daten', title: 'Daten', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: 'Wer seinen Einkauf fotografiert, will wissen, was mit dem Foto passiert. Es wird gelöscht, sobald die Liste steht, auch bei Fehlern. Ausgewertet wird mit Apertus beim CSCS in der Schweiz. Für Fragen: Der Schlüssel zur KI liegt nie in der App, sondern nur auf dem Server.' },
     { id: 'gelernt', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
@@ -134,6 +135,7 @@
     if (changed && hooksLeave) { hooksLeave(); hooksLeave = null; }
     const prevStep = changed ? -1 : S.step;
     S.ch = ci; S.step = si; go.did = true;
+    if (S.proto && c.id !== 'prototyp') setProto(false);
     c.el.dataset.step = si;
     if (changed) c.el.scrollTop = 0; // phones: each chapter starts with the scene in view
     CH.forEach((x, i) => x.el.classList.toggle('on', i === ci));
@@ -166,13 +168,15 @@
   let watchStart = null; // epoch ms, null until the first navigation key
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('frugio-notes') : null;
   const notesState = () => ({
-    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart,
+    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart, proto: !!S.proto,
+    live: three && three.live && three.live.ready() ? { w: three.live.size[0], h: three.live.size[1], path: three.live.path() } : null,
     presenters: PRESENTERS,
     chapters: CH.map((c) => ({ id: c.id, title: c.title, notes: c.notes, steps: c.views.length, by: c.by || null })),
   });
   const notesSync = () => { if (bc) try { bc.postMessage(notesState()); } catch (e) { /* closed */ } };
   function navKey(k) {
     const fwd = NAV_FWD.includes(k), back = NAV_BACK.includes(k);
+    if (S.proto && (fwd || back || k === 'Home' || k === 'End')) { protoNudge(); return true; } // the slides stand still while the app is operated
     if ((fwd || back) && watchStart === null) watchStart = Date.now();
     if (fwd) next();
     else if (back) prev();
@@ -188,7 +192,37 @@
     else if (m.type === 'key') navKey(m.key);
     else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
     else if (m.type === 'reset') { watchStart = null; notesSync(); }
+    else if (m.type === 'proto') setProto(!S.proto);
+    else if (m.type === 'mirror' && m.ev && mirror) mirror.replay(m.ev);
+    else if (m.type === 'mirror-reset' && three && three.live) three.live.reload();
   };
+
+  // ---------------------------------------------------------------- operating the live prototype
+  // In the prototype chapter «I» (or the button on the slide, or «I» in the notes) switches to operating the app:
+  // scrolling, swiping and the arrow keys then only act on the app, never on the slides. «I» or Escape ends it, and
+  // so does leaving the chapter from the notes.
+  function setProto(on) {
+    if (on && (CH[S.ch].id !== 'prototyp' || !document.body.classList.contains('live-ok'))) return;
+    S.proto = !!on;
+    document.body.classList.toggle('proto', S.proto);
+    const b = $('#protobtn'); if (b) b.setAttribute('aria-pressed', String(S.proto));
+    if (S.proto) { S.pointer.x = 0; S.pointer.y = 0; } // the camera holds still while the app is operated
+    notesSync();
+  }
+  $('#protobtn').addEventListener('click', (e) => { e.currentTarget.blur(); setProto(!S.proto); });
+  let nudgeT = 0;
+  function protoNudge() { const el = $('#protobadge'); el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); clearTimeout(nudgeT); nudgeT = setTimeout(() => el.classList.remove('nudge'), 700); }
+  // the speaker notes show a second copy of the app; taps there are replayed here (and the other way round), with a
+  // virtual pointer over the phone, see mirror.js
+  let mirror = null;
+  function liveEvent(kind, path) {
+    if (kind === 'ready' && !mirror && bc && window.FrugioMirror && three && three.live) {
+      mirror = window.FrugioMirror({ frame: three.live.frame, overlay: three.live.box, send: (ev) => { try { bc.postMessage({ type: 'mirror', ev }); } catch (e) { /* closed */ } } });
+    }
+    if (kind === 'ready' && mirror) { mirror.reset(); mirror.attach(); }
+    if (kind === 'nav' && bc) try { bc.postMessage({ type: 'live-nav', path }); } catch (e) { /* closed */ }
+    notesSync();
+  }
   function openNotes() {
     let w = null;
     if (bc) try { w = window.open('notes.html', 'frugio-notes'); } catch (e) { /* sandboxed */ }
@@ -200,6 +234,8 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typing(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
     const k = e.key;
+    if (k === 'i' || k === 'I') { setProto(!S.proto); return; }
+    if (k === 'Escape' && S.proto) { setProto(false); return; }
     if (NAV_FWD.includes(k) || NAV_BACK.includes(k)) { e.preventDefault(); navKey(k); }
     else if (k === 'Home' || k === 'End') navKey(k);
     else if (k === 'n') openNotes();
@@ -208,7 +244,7 @@
   });
   let wheelAcc = 0, wheelLock = 0;
   addEventListener('wheel', (e) => {
-    if (innerWidth <= 820) return;
+    if (innerWidth <= 820 || S.proto) return;
     for (let n = e.target; n && n !== document.body; n = n.parentElement) {
       if (n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY)) {
         if ((e.deltaY > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) || (e.deltaY < 0 && n.scrollTop > 0)) return;
@@ -222,7 +258,7 @@
   let tx = 0, ty = 0;
   addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
   addEventListener('touchend', (e) => {
-    if (e.target.closest('input[type=range]')) return;
+    if (S.proto || e.target.closest('input[type=range]')) return;
     const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) dx < 0 ? next() : prev();
   }, { passive: true });
@@ -230,7 +266,7 @@
   // so its app layout stays that of a real screen: up to 74 % of the height (620 px on phones), 86 % of the width
   const fitPhone = () => document.documentElement.style.setProperty('--pz', Math.min(1, (innerWidth <= 820 ? 620 : 0.74 * innerHeight) / 740, 0.86 * innerWidth / 360).toFixed(3));
   addEventListener('resize', fitPhone); fitPhone();
-  addEventListener('pointermove', (e) => { S.pointer.x = (e.clientX / innerWidth) * 2 - 1; S.pointer.y = (e.clientY / innerHeight) * 2 - 1; });
+  addEventListener('pointermove', (e) => { if (S.proto) return; S.pointer.x = (e.clientX / innerWidth) * 2 - 1; S.pointer.y = (e.clientY / innerHeight) * 2 - 1; });
 
   // ---------------------------------------------------------------- chapter hooks
   let runId = 0;
@@ -590,23 +626,45 @@
   let three = null;
   function init3D(pack) {
     if (!window.THREE || !THREE.RoomEnvironment || !THREE.RoundedBoxGeometry || !THREE.EffectComposer || !window.FrugioWorld) throw new Error('three.js not loaded');
-    three = window.FrugioWorld({ S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack });
+    three = window.FrugioWorld({ onLive: liveEvent, S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack });
   }
 
   // ---------------------------------------------------------------- boot
+  // The loading screen lists what happens before the kitchen appears, one row per step: done steps get a tick,
+  // the running one a short detail (e.g. «412 von 530 Programmen»), and the bar below fills with the real progress.
+  const LOAD_STEPS = [
+    ['files', 'Dateien laden', 'Texturen und vorberechnetes Licht'],
+    ['light', 'Licht übernehmen', ''],
+    ['shaders', 'Shader kompilieren', 'die Grafikkarte übersetzt jedes Material einmal'],
+    ['upload', 'Texturen zur Grafikkarte', ''],
+    ['frame', 'Probebild mit allen Effekten', 'Schatten, Spiegelung, Unschärfe, Bloom'],
+    ['bench', 'Qualität für dieses Gerät wählen', ''],
+  ];
+  let loadAt = -1;
+  const loadList = $('#loadsteps');
+  if (loadList) loadList.innerHTML = LOAD_STEPS.map(([id, t]) => `<li data-id="${id}"><b></b><span>${t}<small></small></span></li>`).join('');
+  function loadStep(id, detail, sub = 0) {
+    const i = LOAD_STEPS.findIndex((x) => x[0] === id);
+    if (i < 0 || i < loadAt || !loadList) return; // never step back (a late re-check of the shaders belongs to the last step)
+    loadAt = i;
+    $$('li', loadList).forEach((li, j) => { li.className = j < i ? 'ok' : j === i ? 'now' : ''; });
+    loadList.children[i].querySelector('small').textContent = detail || LOAD_STEPS[i][2];
+    $('#loadbar').style.width = `${Math.round(((i + clamp(sub, 0, 1)) / LOAD_STEPS.length) * 100)}%`;
+  }
+  const loadDone = () => { if (!loadList) return; $$('li', loadList).forEach((li) => { li.className = 'ok'; }); $('#loadbar').style.width = '100%'; };
   async function boot() {
     let ok = true, pack = null;
     // light, reflections and textures computed offline (img/bake/), if they match this version of the scene
-    if (window.FrugioWorld && window.FrugioWorld.preload) { const m = $('#loadmsg'); if (m) m.textContent = 'Vorberechnetes Licht wird geladen …'; pack = await window.FrugioWorld.preload({ PRODUCTS, PURCHASE, RECEIPT, PH }); }
+    loadStep('files');
+    if (window.FrugioWorld && window.FrugioWorld.preload) pack = await window.FrugioWorld.preload({ PRODUCTS, PURCHASE, RECEIPT, PH });
     try { init3D(pack); } catch (e) { ok = false; console.warn('3D disabled:', e); document.body.classList.add('no3d'); }
     const h = (location.hash || '').slice(1);
     const ci = Math.max(0, CH.findIndex((c) => c.id === h));
     go(ci, 0);
-    const done = () => setTimeout(() => $('#loader').classList.add('done'), 150);
+    const done = () => { loadDone(); setTimeout(() => $('#loader').classList.add('done'), 250); };
     if (!ok) return done();
     // compile shaders and upload textures behind the loading screen, then start: no stutter later on
-    const msg = $('#loadmsg');
-    three.prewarm((t) => { if (msg) msg.textContent = t; })
+    three.prewarm(loadStep)
       .catch((e) => console.warn('prewarm skipped:', e))
       .then(() => { three.start(); done(); });
   }
