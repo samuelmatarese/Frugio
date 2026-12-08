@@ -26,7 +26,7 @@ Stand: 07.12.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 | Entfernen |
 |---|
 | <img src="screenshots/23-remove-sheet.png" alt="Was ist damit passiert?" width="240"> |
-| Wie Figma «10»: «Gegessen» oder «Weggeworfen» wählen, erst dann ist «Eintragen» aktiv (Nr. 13). |
+| Wie Figma «10»: «Gegessen», «Weggeworfen» oder «Verschenkt» wählen, erst dann ist «Eintragen» aktiv (Nr. 13). Bei «Weggeworfen» erscheint «Warum?» (optional) als Raster mit vier gleich breiten Gründen; nochmals antippen hebt die Wahl auf. |
 
 ## Einkauf per Foto (Nr. 1, 4, 10, 11, 16)
 
@@ -71,4 +71,4 @@ Stand: 07.12.2026. Alle Bilder sind im Browser in Handygrösse (390 × 844) aufg
 ## Noch nicht wie in Figma
 
 - Rezeptfotos nur für Suppen und Poulet-/Pfannengerichte (Figma hat nur zwei), Portionen, Schwierigkeit, Filter
-- Bewusst nicht gebaut (keine Anforderung): Einkaufsliste, Meine Bilanz, Familie, Einfrieren, Geöffnet, Verschenkt, «Warum?»
+- Bewusst nicht gebaut (keine Anforderung): Einkaufsliste, Meine Bilanz, Familie, Einfrieren, Geöffnet, «Auf die Einkaufsliste setzen»

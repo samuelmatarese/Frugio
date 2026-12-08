@@ -8,3 +8,4 @@ export * from './reminders';
 export * from './recipes';
 export * from './categorySuggestion';
 export * from './dateInput';
+export * from './removal';

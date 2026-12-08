@@ -1,6 +1,6 @@
 // All visible UI texts (German, Swiss spelling: "ss" instead of "ß").
 import type { FoodKind } from '@/domain/horseGame';
-import type { Category, DateType, Retailer, StorageLocation } from '@/domain/types';
+import type { Category, DateType, DiscardReason, Retailer, StorageLocation } from '@/domain/types';
 
 const WEEKDAYS_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -102,16 +102,27 @@ export const de = {
   actions: {
     eaten: 'Gegessen',
     discarded: 'Weggeworfen',
+    givenAway: 'Verschenkt',
     whatHappened: 'Was ist damit passiert?',
     enterDate: 'Datum eingeben',
     changeDate: 'Ändern',
     markedEaten: (name: string) => `${name} als gegessen ausgetragen`,
     markedDiscarded: (name: string) => `${name} als weggeworfen ausgetragen`,
+    markedGivenAway: (name: string) => `${name} als verschenkt ausgetragen`,
+    why: 'Warum?',
+    optional: 'optional',
+    reasons: {
+      expired: 'Abgelaufen',
+      spoiledEarly: 'Früher verdorben',
+      boughtTooMuch: 'Zu viel gekauft',
+      dislike: 'Schmeckt nicht',
+    } as Record<DiscardReason, string>,
     undo: 'Rückgängig',
     remove: 'Entfernen',
     confirmEaten: 'Als gegessen eintragen',
     confirmNone: 'Eintragen',
     confirmDiscarded: 'Als weggeworfen eintragen',
+    confirmGivenAway: 'Als verschenkt eintragen',
   },
 
   badge: {

@@ -102,7 +102,8 @@ Handy (Expo-App)                          Supabase (Free Plan)
 | DatumQuelle: Schätzung / Etikett / Manuell | `DateSource`: `'estimate'` / `'label'` (nur Altdaten) / `'manual'` |
 | Kategorie | `Category` |
 | Lagerort: Kühlschrank / Tiefkühler / Vorrat | `StorageLocation`: `'fridge'` / `'freezer'` / `'pantry'` |
-| ProduktStatus: ImVorrat / Gegessen / Weggeworfen | `ProductStatus`: `'inStock'` / `'eaten'` / `'discarded'` |
+| ProduktStatus: ImVorrat / Gegessen / Weggeworfen / Verschenkt | `ProductStatus`: `'inStock'` / `'eaten'` / `'discarded'` / `'givenAway'` |
+| Grund (Warum weggeworfen?): Abgelaufen / Früher verdorben / Zu viel gekauft / Schmeckt nicht | `DiscardReason`: `'expired'` / `'spoiledEarly'` / `'boughtTooMuch'` / `'dislike'` |
 | EinkaufStatus: InPrüfung / Gespeichert | `PurchaseStatus`: `'inReview'` / `'saved'` |
 | Händler | `Retailer` |
 | Erinnerung | `Reminder` |
@@ -116,7 +117,8 @@ Handy (Expo-App)                          Supabase (Free Plan)
 ```ts
 type StorageLocation = 'fridge' | 'freezer' | 'pantry';
 type Category = 'meat' | 'fish' | 'dairy' | 'readyMeals' | 'vegetables' | 'fruit' | 'sauces' | 'drinks' | 'other';
-type ProductStatus = 'inStock' | 'eaten' | 'discarded';
+type ProductStatus = 'inStock' | 'eaten' | 'discarded' | 'givenAway';
+type DiscardReason = 'expired' | 'spoiledEarly' | 'boughtTooMuch' | 'dislike';
 type DateSource = 'estimate' | 'label' | 'manual';
 type DateType = 'useBy' | 'bestBefore';
 type PurchaseStatus = 'inReview' | 'saved';
@@ -129,6 +131,7 @@ interface Product {
   id: string; userId: string; purchaseId: string | null;
   name: string; quantity: number; category: Category; storageLocation: StorageLocation;
   status: ProductStatus; expiry: ExpiryDate;
+  discardReason?: DiscardReason | null; // only for 'discarded'
 }
 interface Purchase { id: string; userId: string; date: string; captureMethod: CaptureMethod; status: PurchaseStatus; retailer?: Retailer }
 interface Recipe { title: string; durationMinutes: number; instructions: string; productIds: string[]; missingIngredients: string[] }
