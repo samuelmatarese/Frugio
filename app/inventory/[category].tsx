@@ -35,20 +35,19 @@ export default function CategoryScreen() {
   const category = isCategory(params.category) ? params.category : null;
   const { products } = useApp();
   const [sheet, setSheet] = useState<{ id: string; remove: boolean } | null>(null);
-  useCompartmentZoomExit();
+  const { onLayout } = useCompartmentZoomExit();
 
   const items = byStorageLocation(products, location).filter((p) => !category || p.category === category);
   const selected: Product | null = products.find((p) => p.id === sheet?.id && p.status === 'inStock') ?? null;
 
   return (
-    <Screen>
-      <Entrance>
-        <Header
-          title={category ? de.category[category] : de.inventory.all}
-          subtitle={de.inventory.listSubtitle(de.storageLocation[location], items.length)}
-          onBack
-        />
-      </Entrance>
+    <Screen onLayout={onLayout}>
+      {/* No entrance for the header: the transition overlay ends exactly on this title and back arrow. */}
+      <Header
+        title={category ? de.category[category] : de.inventory.all}
+        subtitle={de.inventory.listSubtitle(de.storageLocation[location], items.length)}
+        onBack
+      />
       <ScrollView contentContainerStyle={styles.content}>
         {items.length === 0 ? (
           <Entrance index={1}>
@@ -56,20 +55,23 @@ export default function CategoryScreen() {
           </Entrance>
         ) : (
           <>
-            <View style={styles.card}>
-              {items.map((product, index) => (
-                <Entrance key={product.id} index={index + 1}>
-                  {index > 0 && <View style={styles.divider} />}
-                  <SwipeRow
-                    actionLabel={de.actions.remove}
-                    onPress={() => setSheet({ id: product.id, remove: false })}
-                    onAction={() => setSheet({ id: product.id, remove: true })}
-                  >
-                    <Row product={product} />
-                  </SwipeRow>
-                </Entrance>
-              ))}
-            </View>
+            {/* The card rises with its first row, so it never shows up empty. */}
+            <Entrance>
+              <View style={styles.card}>
+                {items.map((product, index) => (
+                  <Entrance key={product.id} index={index + 1}>
+                    {index > 0 && <View style={styles.divider} />}
+                    <SwipeRow
+                      actionLabel={de.actions.remove}
+                      onPress={() => setSheet({ id: product.id, remove: false })}
+                      onAction={() => setSheet({ id: product.id, remove: true })}
+                    >
+                      <Row product={product} />
+                    </SwipeRow>
+                  </Entrance>
+                ))}
+              </View>
+            </Entrance>
             <Entrance index={items.length + 1}>
               <View style={styles.hint}>
                 <Icon name="info" size={14} color={colors.inkMuted} />

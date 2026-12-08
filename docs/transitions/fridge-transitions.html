@@ -135,7 +135,7 @@ h3{font-size:24px;margin:0 0 12px;letter-spacing:-.01em}
 <body>
 <header class="band"><div class="wrap">
 <h1>Kühlschrank → Fach: fünf Übergänge zur Auswahl</h1>
-<p class="lede">Heute läuft der Übergang in drei Stufen ab: hineinzoomen, eine flache grüne Fläche, dann eine leere Karte, die sich erst danach füllt. Das wirkt wie ein Flackern. Unten laufen dieselben zwei Screens fünfmal, jeweils anders verbunden. Die Animationen sind vereinfachte Skizzen, nicht die App.</p>
+<p class="lede"><b>Entschieden am 8. Dezember 2026: Variante A ist gebaut.</b> Bis dahin lief der Übergang in drei Stufen ab: hineinzoomen, eine flache grüne Fläche, dann eine leere Karte, die sich erst danach füllt. Das wirkte wie ein Flackern. Unten laufen dieselben zwei Screens fünfmal, jeweils anders verbunden. Die Animationen sind vereinfachte Skizzen, nicht die App.</p>
 <div class="bar">
 <button id="slow" aria-pressed="false">Langsam (0,4×)</button>
 <button id="pause" aria-pressed="false">Anhalten</button>
@@ -163,8 +163,8 @@ h3{font-size:24px;margin:0 0 12px;letter-spacing:-.01em}
 <script>
 {
 const OPTS=[
-{k:'v0',tag:'Heute',bad:true,name:'Zoom mit Farbfläche',what:'Der Kühlschrank zoomt ins Fach und verblasst, eine flache grüne Fläche deckt kurz alles ab, dann erscheint eine leere Karte und erst danach die Artikel.',feel:'Drei Stufen, dazwischen ein leerer Moment. Zurück blitzt die Fläche nochmals auf.',effort:'besteht',risk:'–'},
-{k:'vA',tag:'Empfehlung',rec:true,name:'A · Fach wird zur Seite',what:'Das angetippte Fach wächst zur ganzen Seite. Sein Name wandert dabei an die Stelle des Titels, die Artikel gleiten nacheinander von unten herein.',feel:'Ein einziger Bewegungsbogen, man sieht, woher die Liste kommt. Bekannt als «Container Transform».',effort:'mittel, ca. 1 Tag',risk:'gering'},
+{k:'v0',tag:'Bisher',bad:true,name:'Zoom mit Farbfläche',what:'Der Kühlschrank zoomt ins Fach und verblasst, eine flache grüne Fläche deckt kurz alles ab, dann erscheint eine leere Karte und erst danach die Artikel.',feel:'Drei Stufen, dazwischen ein leerer Moment. Zurück blitzt die Fläche nochmals auf.',effort:'besteht',risk:'–'},
+{k:'vA',tag:'Gewählt',rec:true,name:'A · Fach wird zur Seite',what:'Das angetippte Fach wächst zur ganzen Seite. Sein Name wandert dabei an die Stelle des Titels, die Artikel gleiten nacheinander von unten herein.',feel:'Ein einziger Bewegungsbogen, man sieht, woher die Liste kommt. Bekannt als «Container Transform».',effort:'mittel, ca. 1 Tag',risk:'gering'},
 {k:'vB',tag:'Alternative',name:'B · Fach als Blatt',what:'Das Fach hebt sich leicht an, die Liste fährt als Blatt von unten hoch. Der Kühlschrank bleibt abgedunkelt dahinter, nach unten ziehen schliesst.',feel:'Leicht und schnell, der Ort bleibt sichtbar. Passt zu den anderen Blättern der App.',effort:'klein bis mittel',risk:'Artikeldetail öffnet ein zweites Blatt darüber'},
 {k:'vC',tag:'Kleinste Änderung',name:'C · Ein ruhiger Zoom',what:'Die heutige Kamerafahrt ins Fach, aber ohne Farbfläche: während der Zoom ausläuft, blendet die Liste schon ein. Kein leerer Zwischenschritt.',feel:'Behält den Kühlschrank-Effekt, wirkt aber aus einem Guss.',effort:'klein',risk:'starker Zoom kann kurz unscharf wirken'},
 {k:'vD',tag:'Am einfachsten',name:'D · Normaler Wechsel',what:'Die Liste schiebt sich von rechts herein wie jeder andere Screen, Wischen vom Rand geht zurück.',feel:'Vertraut und schnell, aber ohne Bezug zum angetippten Fach.',effort:'sehr klein',risk:'keins'}

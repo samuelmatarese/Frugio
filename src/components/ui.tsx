@@ -27,13 +27,15 @@ export function Screen({
   children,
   edges = ['top'],
   style,
+  onLayout,
 }: {
   children: ReactNode;
   edges?: Edge[];
   style?: StyleProp<ViewStyle>;
+  onLayout?: () => void;
 }) {
   return (
-    <SafeAreaView edges={edges} style={[styles.screen, style]}>
+    <SafeAreaView edges={edges} style={[styles.screen, style]} onLayout={onLayout}>
       {children}
     </SafeAreaView>
   );

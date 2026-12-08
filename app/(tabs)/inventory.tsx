@@ -9,7 +9,7 @@ import { Animated, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 
 import { ICONS } from '@/components/assets';
 import { AvatarButton } from '@/components/AvatarButton';
-import { chromeLayer, useCompartmentZoom, type WindowRect } from '@/components/CompartmentZoom';
+import { chromeLayer, useCompartmentZoom, type CompartmentShape } from '@/components/CompartmentZoom';
 import { InfoHint, StorageView } from '@/components/FridgeView';
 import { ProductRow } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
@@ -36,74 +36,83 @@ export default function InventoryScreen() {
     : [];
   const selected: Product | null = products.find((p) => p.id === selectedId && p.status === 'inStock') ?? null;
 
-  const { ref: zoomRef, cameraStyle, progress, active, open: zoomInto } = useCompartmentZoom<Category>();
-  const open = (category: Category, rect: WindowRect | null) =>
-    zoomInto(category, rect, () => router.push({ pathname: '/inventory/[category]', params: { category, location } }));
-  // Title, search, switch and hint are the nearest layer: they leave first while the camera moves in.
+  const { progress, active, open: zoomInto } = useCompartmentZoom<Category>();
+  const open = (category: Category, shape: CompartmentShape | null) =>
+    zoomInto(
+      category,
+      // Same subtitle as the list's header, so the overlay can end exactly on it.
+      shape && {
+        ...shape,
+        subtitle: de.inventory.listSubtitle(
+          de.storageLocation[location],
+          byStorageLocation(products, location).filter((p) => p.category === category).length,
+        ),
+      },
+      () => router.push({ pathname: '/inventory/[category]', params: { category, location } }),
+    );
+  // Title, search, switch and hint leave first while the tapped compartment grows into the page.
   const chrome = active ? chromeLayer(progress) : null;
 
   return (
-    <Animated.View ref={zoomRef} style={cameraStyle} collapsable={false}>
-      <Screen>
-        <Animated.View style={chrome}>
-          <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
+    <Screen>
+      <Animated.View style={chrome}>
+        <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
+      </Animated.View>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Animated.View style={[styles.search, chrome]}>
+          <Image source={ICONS.search} style={styles.searchIcon} tintColor={colors.inkMuted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={de.inventory.search}
+            placeholderTextColor={colors.inkMuted}
+            style={[typography.body, styles.searchInput]}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            accessibilityLabel={de.inventory.search}
+          />
         </Animated.View>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Animated.View style={[styles.search, chrome]}>
-            <Image source={ICONS.search} style={styles.searchIcon} tintColor={colors.inkMuted} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder={de.inventory.search}
-              placeholderTextColor={colors.inkMuted}
-              style={[typography.body, styles.searchInput]}
-              returnKeyType="search"
-              clearButtonMode="while-editing"
-              accessibilityLabel={de.inventory.search}
-            />
-          </Animated.View>
 
-          {searching ? (
-            results.length === 0 ? (
-              <EmptyState text={de.inventory.noResults} icon="search" />
-            ) : (
-              <Card style={styles.results}>
-                {results.map((product, index) => (
-                  <View key={product.id}>
-                    {index > 0 && <View style={styles.divider} />}
-                    <ProductRow product={product} onPress={() => setSelectedId(product.id)} />
-                  </View>
-                ))}
-              </Card>
-            )
+        {searching ? (
+          results.length === 0 ? (
+            <EmptyState text={de.inventory.noResults} icon="search" />
           ) : (
-            <>
-              <Animated.View style={chrome}>
-                <Segmented
-                  options={LOCATIONS.map((value) => ({
-                    value,
-                    label: de.storageLocation[value],
-                    disabled: !ENABLED_LOCATIONS.includes(value),
-                  }))}
-                  value={location}
-                  onChange={setLocation}
-                />
-              </Animated.View>
-              <StorageView
-                location={location}
-                products={byStorageLocation(products, location)}
-                onOpen={open}
-                zoom={{ progress, active }}
+            <Card style={styles.results}>
+              {results.map((product, index) => (
+                <View key={product.id}>
+                  {index > 0 && <View style={styles.divider} />}
+                  <ProductRow product={product} onPress={() => setSelectedId(product.id)} />
+                </View>
+              ))}
+            </Card>
+          )
+        ) : (
+          <>
+            <Animated.View style={chrome}>
+              <Segmented
+                options={LOCATIONS.map((value) => ({
+                  value,
+                  label: de.storageLocation[value],
+                  disabled: !ENABLED_LOCATIONS.includes(value),
+                }))}
+                value={location}
+                onChange={setLocation}
               />
-              <Animated.View style={chrome}>
-                <InfoHint>{de.inventory.hint}</InfoHint>
-              </Animated.View>
-            </>
-          )}
-        </ScrollView>
-        <ProductSheet product={selected} onClose={() => setSelectedId(null)} />
-      </Screen>
-    </Animated.View>
+            </Animated.View>
+            <StorageView
+              location={location}
+              products={byStorageLocation(products, location)}
+              onOpen={open}
+              zoom={{ progress, active }}
+            />
+            <Animated.View style={chrome}>
+              <InfoHint>{de.inventory.hint}</InfoHint>
+            </Animated.View>
+          </>
+        )}
+      </ScrollView>
+      <ProductSheet product={selected} onClose={() => setSelectedId(null)} />
+    </Screen>
   );
 }
 
