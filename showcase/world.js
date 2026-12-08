@@ -72,6 +72,7 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ procedural texture toolkit
   let sd = 11;
   const rand = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const TIME_CH = ctx.chIndex ? ctx.chIndex('zeit') : 7; // the time machine chapter
   const PERM = new Uint16Array(512), VAL = new Float32Array(256);
   for (let i = 0; i < 256; i++) { PERM[i] = i; VAL[i] = rand(); }
   for (let i = 255; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = PERM[i]; PERM[i] = PERM[j]; PERM[j] = t; }
@@ -1643,7 +1644,56 @@ window.FrugioWorld = function (ctx) {
     (par === 'door' ? pivot : fridge).add(g);
     g.traverse((o) => { if (o.isMesh && o !== aura && o.material.color && o.material.color.r !== 0) { o.userData.pid = p.id; pickables.push(o); } });
     Object.assign(p, { g, aura, glow, home: g.position.clone(), anchor: new V3(ctr.x, top + 0.02, ctr.z), auraV: 0, outT: 0, rotV: 0 });
+    // spoiling (time chapter): fruit and vegetables left past their date wilt and grow mould; the spots sit on the
+    // upward-facing surfaces of the food itself and appear one after another as it spoils
+    p.produce = p.cat === 'vegetables' || p.cat === 'fruit';
+    if (p.produce) {
+      g.updateMatrixWorld(true);
+      const inv = new T.Matrix4().copy(g.matrixWorld).invert(), tris = [], va = new V3(), vb = new V3(), vc = new V3(), nn = new V3();
+      let total = 0;
+      g.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || !p.food.some((f) => f.m === o.material)) return;
+        const m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), pos = o.geometry.attributes.position, idx = o.geometry.index;
+        const n = idx ? idx.count / 3 : pos.count / 3;
+        for (let t = 0; t < n; t++) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          va.fromBufferAttribute(pos, i0).applyMatrix4(m); vb.fromBufferAttribute(pos, i1).applyMatrix4(m); vc.fromBufferAttribute(pos, i2).applyMatrix4(m);
+          nn.subVectors(vb, va).cross(vc.clone().sub(va)); const area = nn.length() / 2; nn.normalize();
+          if (area < 1e-9 || nn.y < 0.25) continue; // only surfaces that face up
+          total += area; tris.push({ a: va.clone(), b: vb.clone(), c: vc.clone(), n: nn.clone(), cum: total });
+        }
+      });
+      if (tris.length) {
+        let seed = [...p.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
+        const COUNT = 26, rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const mould = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), std('#ffffff', 1, 0, { envMapIntensity: 0.1 }), COUNT);
+        const base = [], cols = ['#dfe3d2', '#c9d3b8', '#9fb39a', '#eef0e6', '#7f9a86'].map((c) => new T.Color(c));
+        const q = new T.Quaternion(), up = new V3(0, 1, 0);
+        for (let i = 0; i < COUNT; i++) {
+          const r = rnd() * total; const t = tris.find((x) => x.cum >= r) || tris[tris.length - 1];
+          let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+          const pt = t.a.clone().addScaledVector(t.b.clone().sub(t.a), u).addScaledVector(t.c.clone().sub(t.a), v);
+          q.setFromUnitVectors(up, t.n);
+          base.push({ pt, q: q.clone(), size: 0.003 + rnd() * 0.006, th: 0.15 + rnd() * 0.6 });
+          mould.setColorAt(i, cols[i % cols.length]);
+          mould.setMatrixAt(i, new T.Matrix4().makeScale(1e-5, 1e-5, 1e-5)); // grown in later by setMould
+        }
+        mould.frustumCulled = false; mould.castShadow = false; mould.visible = false; mould.userData.base = base; mould.count = COUNT; g.add(mould);
+        p.mould = mould; p.mouldV = -1;
+      }
+    }
   });
+  const mouldM = new T.Matrix4(), mouldS = new V3();
+  // place the mould spots for a degree of spoiling k (0 fresh, 1 fully spoiled): fuzzy flattened dots that grow in
+  function setMould(p, k) {
+    if (!p.mould || Math.abs(k - p.mouldV) < 0.004) return; p.mouldV = k;
+    p.mould.userData.base.forEach((b, i) => {
+      const s = clamp((k - b.th) / 0.25, 0, 1) * b.size;
+      mouldS.set(s, s * 0.45, s); mouldM.compose(b.pt, b.q, s > 0 ? mouldS : mouldS.setScalar(1e-5));
+      p.mould.setMatrixAt(i, mouldM);
+    });
+    p.mould.instanceMatrix.needsUpdate = true; p.mould.visible = k > 0.15;
+  }
   { const r = PRODUCTS.find((p) => p.id === 'rueebli'); if (r) drawer.add(r.g); } // same local frame: the drawer sits at the origin when shut
   // decoration so the fridge looks lived in (not tracked)
   const deco = (parent, x, y, z, fn) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); fn(g); const b = new T.Box3().setFromObject(g); const s = b.getSize(new V3()); contact(g, s.x * 1.3, s.z * 1.3, 0, 0.001, 0, 0.4); return g; };
@@ -2789,14 +2839,14 @@ window.FrugioWorld = function (ctx) {
     const frustum = new T.Frustum(), pm = new T.Matrix4(), box = new T.Box3();
     const hideR = (o) => { o.userData.rv = o.visible; o.visible = false; }, showR = (o) => { o.visible = o.userData.rv; };
     const uniforms = { reflMap: { value: rt.texture }, reflTexMatrix: { value: texMat }, reflStrength: { value: 1.4 },
-      reflBake: { value: null }, reflBakeOn: { value: 0 }, reflBoxMin: { value: new V3(-5.4, 0, -0.42) }, reflBoxMax: { value: new V3(5.4, 4.2, 4.2) }, reflCap: { value: new V3(1.6, 1.35, 0.6) } };
+      reflBake: { value: null }, reflBakeOn: { value: 0 }, reflBoxMin: { value: new V3(-5.4, 0, -0.42) }, reflBoxMax: { value: new V3(5.4, 4.2, 4.2) }, reflCap: { value: new V3(1.6, 1.35, 0.6) }, reflSeed: { value: 0 } };
     stoneM.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nuniform mat4 reflTexMatrix; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvReflUv = reflTexMatrix * vec4(transformed, 1.0); vReflUp = normal.y; vReflW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvReflW = (modelMatrix * vec4(transformed, 1.0)).xyz; vReflUv = reflTexMatrix * vec4(vReflW, 1.0); vReflUp = normal.y;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D reflMap; uniform samplerCube reflBake; uniform float reflStrength, reflBakeOn; uniform vec3 reflBoxMin, reflBoxMax, reflCap; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D reflMap; uniform samplerCube reflBake; uniform float reflStrength, reflBakeOn, reflSeed; uniform vec3 reflBoxMin, reflBoxMax, reflCap; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
         .replace('#include <opaque_fragment>', `
           {
             float top = smoothstep(0.85, 0.98, vReflUp);
@@ -2807,7 +2857,7 @@ window.FrugioWorld = function (ctx) {
             // glossy blur: 12-tap rotated disc, wider where the stone is rougher and further from the contact point
             float rough = saturate((roughnessFactor - 0.1) / 0.25);
             float rad = mix(0.003, 0.016, rough);
-            float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+            float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453 + reflSeed) * 6.2831853;
             vec3 r;
             #ifdef ENVMAP_TYPE_PMREM
             if (reflBakeOn > 0.5) {
@@ -2854,7 +2904,7 @@ window.FrugioWorld = function (ctx) {
       target.subVectors(P0, look).reflect(N0).negate().add(P0);
       rCam.position.copy(view); rCam.up.set(0, 1, 0).applyMatrix4(rot).reflect(N0); rCam.lookAt(target);
       rCam.near = cam.near; rCam.far = cam.far; rCam.updateMatrixWorld(); rCam.projectionMatrix.copy(cam.projectionMatrix);
-      texMat.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(rCam.projectionMatrix).multiply(rCam.matrixWorldInverse).multiply(counterTop.matrixWorld);
+      texMat.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(rCam.projectionMatrix).multiply(rCam.matrixWorldInverse); // world space: the stone meshes are merged in world coordinates
       plane.setFromNormalAndCoplanarPoint(N0, P0).applyMatrix4(rCam.matrixWorldInverse);
       clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
       const e = rCam.projectionMatrix.elements;
@@ -2869,7 +2919,7 @@ window.FrugioWorld = function (ctx) {
       R.setRenderTarget(rt); R.clear(); KARIS.value = 0; R.render(scene, rCam); KARIS.value = 1; R.setRenderTarget(null);
       fx.forEach(showR); reflHide.forEach(showR);
     };
-    return { update, setSize, setQuality, setBaked, dayNight };
+    return { update, setSize, setQuality, setBaked, dayNight, seed: (v) => { uniforms.reflSeed.value = v; } };
   })();
 
   // ---- static mesh merging: meshes that never move relative to each other and share a material become one mesh.
@@ -3746,7 +3796,7 @@ window.FrugioWorld = function (ctx) {
   const ray = new T.Raycaster(), ndc = new T.Vector2(-9, -9);
   let hoverId = null;
   addEventListener('pointermove', (e) => { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
-  canvas.addEventListener('click', () => { if (S.ch === 7 && hoverId) S.open = S.open === hoverId ? null : hoverId; });
+  canvas.addEventListener('click', () => { if (S.ch === TIME_CH && hoverId) S.open = S.open === hoverId ? null : hoverId; });
 
   const isPortrait = () => innerWidth < 820 || innerWidth / innerHeight < 0.9;
   const gF = new V3(), gDir = new V3(), gRight = new V3(), qrClose = new V3(), qrCloseT = new V3(), qrCloseOff = new V3(0.02, -0.12, 0.46), qrCloseTOff = new V3(-0.08, -0.14, 0); // the starting corner sits right of the chapter text
@@ -3818,6 +3868,7 @@ window.FrugioWorld = function (ctx) {
     const bw = R.domElement.width, bh = R.domElement.height, n = acc.n;
     if (acc.a.width !== bw || acc.a.height !== bh) { acc.a.setSize(bw, bh); acc.b.setSize(bw, bh); }
     cam.setViewOffset(bw, bh, halton(n + 1, 2) - 0.5, halton(n + 1, 3) - 0.5, bw, bh); // sub-pixel shift (n = 0: none)
+    refl.seed(n * 0.618034); // the reflection's blur pattern too, so its grain averages out
     composer.renderToScreen = false; composer.render(0);
     cam.clearViewOffset();
     accMat.uniforms.tNew.value = composer.readBuffer.texture; accMat.uniforms.tPrev.value = acc.a.texture; accMat.uniforms.w.value = 1 / (n + 1);
@@ -3906,10 +3957,10 @@ window.FrugioWorld = function (ctx) {
 
     // time & products
     // about 3 s per day: slow enough to read each day as a cycle of night, morning, day and evening
-    if (S.playing && S.ch === 7) { S.day = Math.min(10, S.day + dt * 0.3); if (S.day >= 10) { S.playing = false; playIcon(); } timeUI(); }
-    const tDay = S.ch === 7 ? S.day : 0;
-    { const hr = ((S.day % 1) + 1) % 1 * 24, dk = S.ch === 7 ? dayAt(hr) : 0; applyDaylight(SNAP ? dk : damp(daylight.k, dk, 10, dt)); if (aimWindow(daylight.k, hr)) daylight.moved = true;
-      const now = new Date(), ch = S.ch === 7 ? hr : now.getHours() + now.getMinutes() / 60; /* outside the time chapter the clock shows the viewer's own time */ clockHands.h.rotation.z = -((ch % 12) / 12) * Math.PI * 2; clockHands.m.rotation.z = -(ch % 1) * Math.PI * 2; if (envTex.night) setEnv(daylight.k > 0.5 ? envTex.day : envTex.night); refl.dayNight(daylight.k > 0.5); }
+    if (S.playing && S.ch === TIME_CH) { S.day = Math.min(10, S.day + dt * 0.3); if (S.day >= 10) { S.playing = false; playIcon(); } timeUI(); }
+    const tDay = S.ch === TIME_CH ? S.day : 0;
+    { const hr = ((S.day % 1) + 1) % 1 * 24, dk = S.ch === TIME_CH ? dayAt(hr) : 0; applyDaylight(SNAP ? dk : damp(daylight.k, dk, 10, dt)); if (aimWindow(daylight.k, hr)) daylight.moved = true;
+      const now = new Date(), ch = S.ch === TIME_CH ? hr : now.getHours() + now.getMinutes() / 60; /* outside the time chapter the clock shows the viewer's own time */ clockHands.h.rotation.z = -((ch % 12) / 12) * Math.PI * 2; clockHands.m.rotation.z = -(ch % 1) * Math.PI * 2; if (envTex.night) setEnv(daylight.k > 0.5 ? envTex.day : envTex.night); refl.dayNight(daylight.k > 0.5); }
     C.fly = damp(C.fly, v.fly, 1.8, dt);
     // transformation, ~3 s on smooth curves: the two ingredients glide together and settle, dissolve from the top
     // with a hairline warm edge, and the plated dish builds up from the plate, rising gently into place
@@ -3923,7 +3974,8 @@ window.FrugioWorld = function (ctx) {
     PRODUCTS.forEach((p, i) => {
       const L = p.days - tDay, n = Math.floor(L + 1e-6);
       p.rotV = damp(p.rotV, clamp(-L / 4, 0, 1), 3, dt);
-      for (const f of p.food) f.m.color.copy(f.base).lerp(ROT, p.rotV * 0.6);
+      for (const f of p.food) f.m.color.copy(f.base).lerp(ROT, p.rotV * (p.produce ? 0.8 : 0.6));
+      if (p.produce) setMould(p, S.ch === TIME_CH ? p.rotV : 0);
       let a = 0, col = freshColor(n);
       if (v.tags === 'urgent' || v.tags === 'time') a = n <= 3 ? 1 : 0.35;
       if (v.tags === 'forgot') a = p.id === 'alt' ? 1 : 0;
@@ -3948,6 +4000,7 @@ window.FrugioWorld = function (ctx) {
         p.g.rotation.set(0.38 * fk, p.spinA * fk, 0.06 * side * fk);
       } else p.g.rotation.set(0, 0, 0);
       p.g.scale.setScalar(Math.max(0.0001, (1 + 0.2 * fk) * (1 - p.outT)));
+      if (p.produce && S.ch === TIME_CH) { const w = p.rotV; p.g.scale.x *= 1 - 0.06 * w; p.g.scale.z *= 1 - 0.06 * w; p.g.scale.y *= 1 - 0.22 * w; } // wilts and slumps
       if ((fk > 0.05) !== !!p.flyOff) { p.flyOff = fk > 0.05; p.g.traverse((o) => { if (o.isMesh && o.material.alphaMap === blobA) o.visible = !p.flyOff; }); }
       p.g.position.y += p.out === 'eaten' ? p.outT * 0.12 : p.out === 'discarded' ? -p.outT * 0.05 : 0;
       p.g.visible = p.outT < 0.99 && !(flying && prodDis.value > 0.995);
@@ -4003,7 +4056,7 @@ window.FrugioWorld = function (ctx) {
     { const l = daylight.lamp; bulb.material.color.setRGB(0.7 + 8.3 * l, 0.68 + 5.82 * l, 0.62 + 3.18 * l); } // switched off: plain frosted glass
 
     hoverId = null;
-    if (S.ch === 7) {
+    if (S.ch === TIME_CH) {
       ray.setFromCamera(ndc, cam);
       const hit = ray.intersectObjects(pickables, false).find((h) => h.object.visible && h.object.parent.visible);
       if (hit) hoverId = hit.object.userData.pid;
@@ -4083,7 +4136,7 @@ window.FrugioWorld = function (ctx) {
       const el = it.p.tag;
       if (!el) continue;
       el.classList.toggle('show', it.show);
-      el.classList.toggle('open', S.open === it.p.id && S.ch === 7);
+      el.classList.toggle('open', S.open === it.p.id && S.ch === TIME_CH);
       if (!it.show) { el.style.pointerEvents = 'none'; continue; }
       el.style.pointerEvents = 'auto';
       el.style.setProperty('--c', it.col);

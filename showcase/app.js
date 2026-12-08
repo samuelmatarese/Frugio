@@ -483,7 +483,18 @@
   const tr = $('#trange');
   const REMIND = 0.75; // 18:00 as a fraction of the day
   const left = (p) => p.days - Math.floor(S.day + 1e-6);
+  // the household eats on its own while time runs (day + time of the meal): the reminded chicken that evening, the
+  // salmon the next day, and so on. What nobody eats in time is left to spoil (spinach, yoghurt, carrots).
+  const AUTO_EAT = { poulet: 0.8, lachs: 1.8, milch: 2.3, reste: 2.55, eier: 3.33, tomaten: 4.8, aepfel: 6.45 };
+  function autoEat() {
+    PRODUCTS.forEach((p) => {
+      const t = AUTO_EAT[p.id]; if (t === undefined) return;
+      if (S.day >= t && !p.out) { p.out = 'eaten'; p.autoOut = true; S.eaten++; }
+      else if (S.day < t && p.autoOut) { p.out = null; p.autoOut = false; S.eaten--; } // scrubbed back: it is back in the fridge
+    });
+  }
   function timeUI() {
+    autoEat();
     const d = Math.floor(S.day + 1e-6), mins = Math.floor((((S.day % 1) + 1) % 1) * 24 * 60 + 1e-3);
     const clock = `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(Math.floor(mins / 15) * 15 % 60).padStart(2, '0')}`;
     const html = `${fmtDay(d)}<span>${d === 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${d} Tagen`} · ${clock}</span>`;
@@ -512,7 +523,7 @@
   tr.addEventListener('input', () => { S.day = +tr.value; S.playing = false; playIcon(); timeUI(); });
   const playIcon = () => ($('#tplayi').innerHTML = S.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>');
   $('#tplay').onclick = () => { if (S.day >= 10) S.day = REMIND; S.playing = !S.playing; playIcon(); };
-  function resetTime() { S.day = REMIND; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.outT = 0; }); timeUI.last = -2; playIcon(); }
+  function resetTime() { S.day = REMIND; S.playing = false; S.eaten = 0; S.binned = 0; S.open = null; PRODUCTS.forEach((p) => { p.out = null; p.autoOut = false; p.outT = 0; }); timeUI.last = -2; playIcon(); }
   HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
