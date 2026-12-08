@@ -220,6 +220,10 @@
     const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) dx < 0 ? next() : prev();
   }, { passive: true });
+  // the review phone (360 x 740, a real phone's proportions) is scaled as a whole to fit, like a photo of a phone,
+  // so its app layout stays that of a real screen: up to 74 % of the height (620 px on phones), 86 % of the width
+  const fitPhone = () => document.documentElement.style.setProperty('--pz', Math.min(1, (innerWidth <= 820 ? 620 : 0.74 * innerHeight) / 740, 0.86 * innerWidth / 360).toFixed(3));
+  addEventListener('resize', fitPhone); fitPhone();
   addEventListener('pointermove', (e) => { S.pointer.x = (e.clientX / innerWidth) * 2 - 1; S.pointer.y = (e.clientY / innerHeight) * 2 - 1; });
 
   // ---------------------------------------------------------------- chapter hooks
