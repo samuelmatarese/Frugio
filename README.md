@@ -15,4 +15,4 @@ Beide werden bei jedem Push auf `main` über GitHub Pages veröffentlicht (`.git
 
 - [`CLAUDE.md`](CLAUDE.md): Projektkontext, Anforderungen, Architektur, Glossar und Befehle
 - [`ROADMAP.md`](ROADMAP.md): Phasen, Entscheide und offene Fragen
-- [`showcase/`](showcase/README.md): die Präsentation
+- [`showcase/`](showcase/README.md): die Präsentation findet man hier
