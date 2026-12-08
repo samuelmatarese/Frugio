@@ -255,7 +255,18 @@ window.FrugioWorld = function (ctx) {
   const blobA = grayTex(128, 128, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.pow(clamp(1 - d, 0, 1), 1.6); });
   const rectA = grayTex(128, 128, (u, v) => { const dx = Math.max(0, Math.abs(u - 0.5) - 0.3), dy = Math.max(0, Math.abs(v - 0.5) - 0.3); return Math.pow(clamp(1 - Math.hypot(dx, dy) / 0.2, 0, 1), 1.8); });
   const shadowMat = (a, op) => new T.MeshBasicMaterial({ color: 0x000000, alphaMap: a, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 });
-  const contact = (parent, w, d, x, y, z, op = 0.6, rect = false) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), shadowMat(rect ? rectA : blobA, op)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; parent.add(m); return m; };
+  // the tight, dark seam where an object meets the surface (what soft shadow maps and half-resolution occlusion
+  // miss): a squircle the size of the footprint, fully dark under the object and falling off within a few mm
+  // outside it. The quad is the footprint / 0.8, so the falloff scales with the object, like real occlusion does.
+  const coreA = grayTex(128, 128, (u, v) => { const x = Math.abs(u - 0.5) * 2, y = Math.abs(v - 0.5) * 2, d = Math.cbrt(x * x * x + y * y * y); return d < 0.8 ? 1 : Math.pow(clamp(1 - (d - 0.8) / 0.2, 0, 1), 2.4); });
+  // the same for flat things lying on a surface (a slice of toast): the dark band is only a few mm wide
+  const coreFlatA = grayTex(128, 128, (u, v) => { const x = Math.abs(u - 0.5) * 2, y = Math.abs(v - 0.5) * 2, d = Math.cbrt(x * x * x + y * y * y); return d < 0.93 ? 1 : Math.pow(clamp(1 - (d - 0.93) / 0.07, 0, 1), 2); });
+  // core: [footprint width, footprint depth, opacity] adds that seam as a child, so it shows and hides with the blob
+  const contact = (parent, w, d, x, y, z, op = 0.6, rect = false, core = null) => {
+    const m = new T.Mesh(new T.PlaneGeometry(w, d), shadowMat(rect ? rectA : blobA, op)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; parent.add(m);
+    if (core) { const c = new T.Mesh(new T.PlaneGeometry(core[0] / 0.8, core[1] / 0.8), shadowMat(coreA, core[2])); c.position.z = 0.0002; c.renderOrder = 2; m.add(c); }
+    return m;
+  };
   const wallShadow = (w, h, x, y, z, op) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), shadowMat(rectA, op)); m.position.set(x, y, z); scene.add(m); return m; };
 
   // ------------------------------------------------------------------ product surface sets
@@ -436,7 +447,67 @@ window.FrugioWorld = function (ctx) {
     });
   }
   // polished, sealed stone: a thin clear coat gives the crisp lamp highlight, the planar reflection below gives the mirror image
-  const stoneM = phys(Object.assign({ color: '#ffffff', roughness: 1, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }, stoneSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.4 }));
+  // the colour sits a shade below white: right under the lamp the stone stayed at the white point and lost its veins
+  const stoneM = phys(Object.assign({ color: '#e6e1d8', roughness: 1, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }, stoneSet, { normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 0.4 }));
+  // traces of use on the worktop, in world space over both runs (nothing repeats): r = dull film (cloth streaks
+  // from wiping, dried water rings and drops around the sink), g = polished by hands along the front edge,
+  // b = stains (a coffee ring and drips by the espresso machine). They vary the roughness and the clear coat, so the
+  // lamp's highlight breaks up instead of clipping into one flat patch, and the mirror image shows the streaks.
+  // Applied by the planar reflection's shader further down (stoneWear), which replaces stoneM.onBeforeCompile.
+  const stoneWear = (() => {
+    let ws = 4711; const wr = () => (ws = (ws * 16807) % 2147483647) / 2147483647;
+    const SB = new T.Vector4(-2.7, -0.45, 5.8, 0.7), SW = 2048, SH = 256; // x0, z0, width, depth
+    const c = mkCanvas(SW, SH), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, SW, SH);
+    const px = (x) => ((x - SB.x) / SB.z) * SW, pz = (z) => ((z - SB.y) / SB.w) * SH, mm = SW / SB.z / 1000; // pixels per mm
+    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    const blob = (x, y, rx, ry, rgb, a) => { const g2 = g.createRadialGradient(x, y, 0, x, y, rx); g2.addColorStop(0, `rgba(${rgb},${a})`); g2.addColorStop(1, `rgba(${rgb},0)`); g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = g2; g.beginPath(); g.arc(x, y, rx, 0, 7); g.fill(); g.restore(); };
+    // cloth wipes: sweeping arcs of fine parallel streaks, each sweep a few strokes of the hand
+    [[0.45, 1.6], [1.6, 2.3], [2.8, 3.02], [-2.6, -1.1]].forEach(([x0, x1]) => {
+      const n = Math.round((x1 - x0) * 5) + 1;
+      for (let k = 0; k < n; k++) {
+        const cx = px(x0 + wr() * (x1 - x0)), cz = pz(-0.1 + (wr() - 0.5) * 0.3), R = (120 + wr() * 260) * mm, a0 = wr() * 6.28, span = 0.5 + wr() * 0.9;
+        const ox = cx - Math.cos(a0) * R, oz = cz - Math.sin(a0) * R; // centre of the arc, the streaks pass through (cx, cz)
+        for (let i = 0; i < 9; i++) {
+          g.strokeStyle = `rgba(255,0,0,${0.05 + wr() * 0.1})`; g.lineWidth = (2 + wr() * 7) * mm;
+          g.beginPath(); g.arc(ox, oz, R + (i - 4) * (6 + wr() * 4) * mm, a0 - span / 2, a0 + span / 2); g.stroke();
+        }
+      }
+    });
+    // around the sink: a splashy zone, drops, and dried rings where glasses stood
+    blob(px(2.55), pz(-0.08), 260 * mm, 230 * mm, '255,0,0', 0.18);
+    for (let k = 0; k < 70; k++) { const a = wr() * 6.28, d = (0.2 + wr() * 0.18), x = px(2.55 + Math.cos(a) * d * 1.2), z = pz(-0.08 + Math.sin(a) * d * 0.6), r = (1.5 + wr() * 4) * mm; g.strokeStyle = `rgba(255,0,0,${0.3 + wr() * 0.3})`; g.lineWidth = 1; g.beginPath(); g.arc(x, z, r, 0, 7); g.stroke(); blob(x, z, r, r, '255,0,0', 0.25); }
+    [[2.12, -0.2], [2.2, 0.02], [2.93, -0.3], [1.95, -0.31]].forEach(([x, z]) => { const r = (33 + wr() * 6) * mm; g.strokeStyle = 'rgba(255,0,0,0.45)'; g.lineWidth = 2.2 * mm; g.beginPath(); g.ellipse(px(x), pz(z), r, r * (0.96 + wr() * 0.08), wr() * 3, 0, 6.28); g.stroke(); blob(px(x), pz(z), r, r, '255,0,0', 0.12); });
+    // coffee corner: a cup ring and a few drips in front of the machine
+    g.strokeStyle = 'rgba(0,0,255,0.5)'; g.lineWidth = 2.5 * mm; g.beginPath(); g.arc(px(-1.2), pz(0.05), 30 * mm, 0.4, 5.6); g.stroke();
+    for (let k = 0; k < 9; k++) blob(px(-1.42 + wr() * 0.2), pz(-0.02 + wr() * 0.12), (2 + wr() * 4) * mm, (2 + wr() * 4) * mm, '0,0,255', 0.5);
+    // the front edge, where hands and forearms rest: polished a little
+    const fe = g.createLinearGradient(0, pz(0.23), 0, pz(0.08)); fe.addColorStop(0, 'rgba(0,255,0,0.5)'); fe.addColorStop(1, 'rgba(0,255,0,0)'); g.fillStyle = fe; g.fillRect(0, pz(0.08), SW, pz(0.23) - pz(0.08));
+    const map = tx(c); map.wrapS = map.wrapT = T.ClampToEdgeWrapping;
+    // broad cloudy sheen (r) and a fine mottle (g) for the whole surface, tiled
+    const cc = mkCanvas(128, 128), cg = cc.getContext('2d'), id = cg.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const k = (y * 128 + x) * 4; id.data[k] = fbm(x / 128, y / 128, 4, 4, 4) * 255; id.data[k + 1] = vn(x / 128 * 64, y / 128 * 64, 64, 64) * 255; id.data[k + 3] = 255; }
+    cg.putImageData(id, 0, 0); const cloud = tx(cc);
+    const U = { stWearMap: { value: map }, stWearBox: { value: SB }, stWearCloud: { value: cloud } };
+    return (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStW; varying float vStUp;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvStW = (modelMatrix * vec4(transformed, 1.0)).xyz; vStUp = normalize(mat3(modelMatrix) * objectNormal).y;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D stWearMap, stWearCloud; uniform vec4 stWearBox; varying vec3 vStW; varying float vStUp;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec2 stUv = (vStW.xz - stWearBox.xy) / stWearBox.zw;
+          vec3 stWm = texture2D(stWearMap, stUv).rgb * step(0.5, vStUp);
+          vec2 stCl = texture2D(stWearCloud, vStW.xz * 0.7).rg;
+          diffuseColor.rgb *= (0.95 + 0.07 * stCl.r) * (1.0 - 0.3 * stWm.b);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = clamp(roughnessFactor + stWm.r * 0.3 - stWm.g * 0.08 + (stCl.r - 0.5) * 0.12 + (stCl.g - 0.5) * 0.05, 0.04, 1.0);`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+          #ifdef USE_CLEARCOAT
+          material.clearcoatRoughness = clamp(material.clearcoatRoughness + stWm.r * 0.3 + stWm.b * 0.2 - stWm.g * 0.06 + (stCl.r - 0.5) * 0.14 + (stCl.g - 0.5) * 0.08, 0.0525, 1.0);
+          material.clearcoat *= 1.0 - 0.35 * stWm.r;
+          #endif`);
+    };
+  })();
   // carcass; the last cabinet holds the sink, so it is open at the top (a low box, an end panel and a front rail)
   mk(new T.BoxGeometry(1.84, 0.82, 0.6), cab, 1.35, 0.47, -0.12, scene);
   mk(new T.BoxGeometry(0.76, 0.64, 0.6), cab, 2.65, 0.38, -0.12, scene);
@@ -1635,7 +1706,7 @@ window.FrugioWorld = function (ctx) {
     p.food = food.slice(f0);
     const box = new T.Box3().setFromObject(g), size = box.getSize(new V3()), ctr = box.getCenter(new V3());
     const r = Math.max(size.x, size.z) * 0.85 + 0.03;
-    contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, ctr.x, 0.001, ctr.z, 0.45);
+    contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, ctr.x, 0.001, ctr.z, 0.45, false, [size.x, size.z, 0.55]);
     const aura = new T.Mesh(new T.PlaneGeometry(r * 2, r * 2), new T.MeshBasicMaterial({ map: ringTex, color: '#5fae7d', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
     aura.rotation.x = -Math.PI / 2; aura.position.set(ctr.x, 0.006, ctr.z); g.add(aura); fx.push(aura);
     const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
@@ -1696,7 +1767,7 @@ window.FrugioWorld = function (ctx) {
   }
   { const r = PRODUCTS.find((p) => p.id === 'rueebli'); if (r) drawer.add(r.g); } // same local frame: the drawer sits at the origin when shut
   // decoration so the fridge looks lived in (not tracked)
-  const deco = (parent, x, y, z, fn) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); fn(g); const b = new T.Box3().setFromObject(g); const s = b.getSize(new V3()); contact(g, s.x * 1.3, s.z * 1.3, 0, 0.001, 0, 0.4); return g; };
+  const deco = (parent, x, y, z, fn) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); fn(g); const b = new T.Box3().setFromObject(g); const s = b.getSize(new V3()); contact(g, s.x * 1.3, s.z * 1.3, 0, 0.001, 0, 0.4, false, [s.x, s.z, 0.5]); return g; };
   deco(pivot, 0.2, BINS[1] + 0.004, -0.08, (g) => { g.rotation.y = Math.PI; return B.jar(g, '#8e1a26', '#d8d2c2', 'Konfi', 0.07, 0.03); });
   deco(pivot, 0.56, BINS[1] + 0.004, -0.08, (g) => { g.rotation.y = Math.PI; return B.jar(g, '#d9a521', '#2e6b46', 'Senf', 0.09, 0.026); });
   deco(pivot, 0.62, BINS[0] + 0.004, -0.08, (g) => { mk(lathe([[0, 0], [0.032, 0], [0.034, 0.008], [0.034, 0.2], [0.02, 0.24], [0.014, 0.27], [0.014, 0.29]], 40), glassMat({ color: '#e3f3fb', thickness: 0.004 }), 0, 0, 0, g, false); mk(new T.CylinderGeometry(0.016, 0.016, 0.02, 24), plastic({ color: '#1b5f8a' }), 0, 0.3, 0, g); });
@@ -2116,7 +2187,7 @@ window.FrugioWorld = function (ctx) {
     const box = new T.Box3().setFromObject(g), size = box.getSize(new V3()), ctr = box.getCenter(new V3());
     // centre the group on its footprint so it turns about its middle
     g.children.forEach((o) => { o.position.x -= ctr.x; o.position.z -= ctr.z; });
-    const blob = contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, 0, 0.001, 0, 0.45);
+    const blob = contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, 0, 0.001, 0, 0.45, false, [size.x, size.z, 0.6]);
     const d = BUY_DEST[p.model] || [1.07, 0.92, -0.33, 0], u = BUY_UNPACK[p.model] || [0.6, 0, 0];
     g.visible = false; scene.add(g);
     return Object.assign(p, { g, blob, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', keep: 1, anchor: new V3(0, top + 0.02, 0) });
@@ -2445,20 +2516,24 @@ window.FrugioWorld = function (ctx) {
     root.position.copy(P); root.rotation.y = Math.atan2(QR_EYE.x - P.x, QR_EYE.z - P.z); root.visible = false; root.scale.setScalar(0.001);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(root);
+    // contact under its feet on the stone; it stays down and fades a little while the mascot is in the air
+    const feet = new T.Mesh(new T.PlaneGeometry(W * SC * 0.8 / 0.8, D * SC * 0.85 / 0.8), shadowMat(coreA, 0.6));
+    feet.rotation.set(-Math.PI / 2, 0, root.rotation.y); feet.position.set(P.x, P.y + 0.0004, P.z); feet.renderOrder = 2; feet.visible = false; scene.add(feet);
     function update(k, t) {
       const a = clamp((k - 0.55) / 0.3, 0, 1); // pops up once the wave has nearly turned every tile
-      root.visible = a > 0; if (!root.visible) return;
+      root.visible = feet.visible = a > 0; if (!root.visible) return;
       const b = a - 1, pop = 1 + 2.70158 * b * b * b + 1.70158 * b * b; // ease out with a little overshoot
       const h = t / (BEAT / 2), i = Math.floor(h), f = h - i, e = f * f * (3 - 2 * f), A = K[i % K.length], B = K[(i + 1) % K.length];
       const L = (key) => lerp(A[key], B[key], e);
       root.scale.setScalar(SC * Math.max(0.001, pop)); root.position.y = P.y + L('hop') * SC;
+      feet.scale.setScalar(Math.max(0.001, pop)); feet.material.opacity = 0.6 * (1 - 0.6 * clamp(L('hop') / 0.6, 0, 1));
       torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0, L('tw'), L('tl'));
       sprout.rotation.z = -L('tl') * 1.6 + 0.08 * Math.sin(t * Math.PI * 2 / BEAT);
       legs[0].rotation.z = -L('kL'); legs[1].rotation.z = L('kR');
       arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
     }
-    const nodes = [root, torso, sprout, ...legs, ...arms];
-    return { root, nodes, update, glow: cream };
+    const nodes = [root, torso, sprout, feet, ...legs, ...arms];
+    return { root, feet, nodes, update, glow: cream };
   })();
   // disco lights while the mascot starts dancing: three coloured beams from above sweep over it, coloured pools of
   // light wander over the stone around its feet and the mascot itself takes on their colours. They come with the
@@ -2902,6 +2977,7 @@ window.FrugioWorld = function (ctx) {
     const uniforms = { reflMap: { value: rt.texture }, reflTexMatrix: { value: texMat }, reflStrength: { value: 1.4 },
       reflBake: { value: null }, reflBakeOn: { value: 0 }, reflBoxMin: { value: new V3(-5.4, 0, -0.42) }, reflBoxMax: { value: new V3(5.4, 4.2, 4.2) }, reflCap: { value: new V3(1.6, 1.35, 0.6) }, reflSeed: { value: 0 } };
     stoneM.onBeforeCompile = (sh) => {
+      stoneWear(sh);
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nuniform mat4 reflTexMatrix; varying vec4 vReflUv; varying float vReflUp; varying vec3 vReflW;')
@@ -2918,7 +2994,7 @@ window.FrugioWorld = function (ctx) {
             // glossy blur: 12-tap rotated disc, wider where the stone is rougher and further from the contact point
             float rough = saturate((roughnessFactor - 0.1) / 0.25);
             float rad = mix(0.003, 0.016, rough);
-            float k = saturate(fres * reflStrength * top * (1.0 - 0.6 * rough));
+            float k = saturate(fres * reflStrength * top * (1.0 - 0.6 * rough) * (1.0 - 0.45 * stWm.r)); // streaks and rings dull the mirror image
             // the front edges and sides of the stone mirror nothing (k = 0): no samples there
             if (k > 0.002) {
             float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453 + reflSeed) * 6.2831853;
@@ -2930,6 +3006,11 @@ window.FrugioWorld = function (ctx) {
               vec3 t1 = (reflBoxMax - vReflW) / Rw, t2 = (reflBoxMin - vReflW) / Rw, tf = max(t1, t2);
               vec3 hit = vReflW + Rw * min(min(tf.x, tf.y), tf.z);
               r = textureLod(reflBake, normalize(hit - reflCap), roughnessToMip(mix(0.05, 0.35, rough))).rgb;
+              // the capture sees the open room from one point: under the shelf, beside the machine and in corners the
+              // baked occlusion dims it (the live mirror image above needs nothing: it renders what is really there)
+              #ifdef PK_DIRECT
+              r *= computeSpecularOcclusion(ndv, pkAO, mix(0.05, 0.35, rough));
+              #endif
             } else
             #endif
             {
@@ -3046,7 +3127,7 @@ window.FrugioWorld = function (ctx) {
     saved += mergeStatic(fridge, new Set([pivot, drawer, ...prodGroups]), insideCavity);
     buyItems.forEach((it) => { saved += mergeStatic(it.g, new Set(), null); });
     // the clock hands and the window shadow caster move
-    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, ...disco.nodes, ...buyItems.map((it) => it.g)]), null);
+    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, mascot.feet, ...disco.nodes, ...buyItems.map((it) => it.g)]), null);
     pickables.length = 0;
     PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
     if (SNAP) window.__merged = saved;
@@ -3095,6 +3176,12 @@ window.FrugioWorld = function (ctx) {
     const o = new T.Mesh(slice, [crumb, crust]); o.castShadow = true; o.receiveShadow = true; g.add(o); // faces crumb, sides crust
     g.position.z = -D / 2; // the pivot sits on the front bottom edge: it falls forwards, towards the room
     scene.add(pivot);
+    // contact on the stone: a thin dark line under the standing slice, the whole slice's footprint once it lies flat.
+    // Both stay on the worktop (outside the turning pivot), positioned in the pivot's frame without its tilt
+    const base = new T.Group(); base.position.copy(pivot.position); base.rotation.y = pivot.rotation.y; scene.add(base);
+    const seam = (w, d, z, op, a = coreA, k = 0.8) => { const m = new T.Mesh(new T.PlaneGeometry(w / k, d / k), shadowMat(a, op)); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.0004, z); m.renderOrder = 2; base.add(m); return m; };
+    const upS = seam(0.1, D, -D / 2, 0.7), flatS = seam(0.112, 0.116, 0.058, 0.6, coreFlatA, 0.93), flatOp = flatS.material.opacity;
+    flatS.visible = false;
     let t = 0, ang = 0;
     const FOTO = ctx.chIndex ? ctx.chIndex('foto') : 3;
     function update(dt, ch) {
@@ -3110,7 +3197,12 @@ window.FrugioWorld = function (ctx) {
         a = (Math.PI / 2) * (0.02 + 0.98 * k * k * k);
         if (u > fall) { const r = u - fall; a = Math.PI / 2 - 0.06 * Math.abs(Math.sin(r * 14)) * Math.exp(-r * 7); }
       }
-      if (a !== ang) { ang = a; pivot.rotation.x = a; shadowDirty = true; }
+      if (a !== ang) {
+        ang = a; pivot.rotation.x = a; shadowDirty = true;
+        const s2 = a / (Math.PI / 2); // 0 upright, 1 flat: while it tips only the front edge touches
+        upS.material.opacity = 0.7 * clamp(1 - s2 * 3, 0.25, 1);
+        flatS.visible = s2 > 0.9; flatS.material.opacity = flatOp * clamp((s2 - 0.9) / 0.1, 0, 1);
+      }
     }
     function reset() { t = 0; }
     return { root: pivot, update, reset, get angle() { return ang; }, get moving() { return t > 3.4 && t < 6; } };
