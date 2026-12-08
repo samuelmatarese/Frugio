@@ -236,11 +236,15 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .ch[data-id=problem][data-step="3"] .who{display:block}
 .personas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
 .persona{display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
-.persona i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:20px;background:rgba(95,174,125,.14);color:var(--basil);margin-bottom:4px}
+.persona img{width:64px;height:64px;border-radius:50%;object-fit:cover;margin-bottom:4px}
+.persona i{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:20px;background:rgba(95,174,125,.14);color:var(--basil);margin-bottom:4px}
 .persona b{font-size:18px}
 .persona span{font-size:15px;color:#d6dbd5;flex:1}
 .persona em{font-style:normal;font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
 .persona u{text-decoration:none;display:inline-block;color:var(--cream);border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin:2px 0 0 4px}
+
+.swiss{display:flex;gap:12px;align-items:center;margin:4px 0 14px;font-size:15px;color:#d6dbd5}
+.swiss svg{flex:none;width:26px;height:26px}
 
 /* Trust */
 .trust{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;align-items:center;max-width:1240px;width:100%;margin:0 auto}
@@ -367,9 +371,9 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
       <h2>Für wen ist Frugio?</h2>
       <p class="lead">Für alle, die mehr einkaufen, als sie im Kopf behalten.</p>
       <div class="personas">
-        <div class="persona"><i>L</i><b>Luca, wohnt in einer WG</b><span>Teilt den Kühlschrank. Mehrere greifen hinein, und niemand fühlt sich für den Überblick zuständig.</span><em>Hilft: <u>Foto vom Kassenbon</u></em></div>
+        <div class="persona"><img src="img/persona-luca.jpg" alt="Luca"><b>Luca, wohnt in einer WG</b><span>Teilt den Kühlschrank. Mehrere greifen hinein, und niemand fühlt sich für den Überblick zuständig.</span><em>Hilft: <u>Foto vom Kassenbon</u></em></div>
         <div class="persona"><i>B</i><b>Berufstätig, wenig Zeit</b><span>Kauft spontan nach der Arbeit ein. Was mehr als ein paar Sekunden kostet, bleibt liegen.</span><em>Hilft: <u>Sprache</u> <u>Erinnerung</u></em></div>
-        <div class="persona"><i>M</i><b>Monika, Familie</b><span>Kauft für mehrere ein, die Kinder essen mit. Reste bleiben übrig.</span><em>Hilft: <u>Rezepte</u> <u>Heikles markiert</u></em></div>
+        <div class="persona"><img src="img/persona-monika.jpg" alt="Monika"><b>Monika, Familie</b><span>Kauft für mehrere ein, die Kinder essen mit. Reste bleiben übrig.</span><em>Hilft: <u>Rezepte</u> <u>Heikles markiert</u></em></div>
       </div>
       <p class="src">Nutzergruppen aus unseren Interviews</p>
     </div>
@@ -459,6 +463,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
       <div>
         <h2 data-s="0">Oder einfach sagen, was du gekauft hast.</h2>
         <p class="lead" data-s="0">In deiner Sprache. Wer Mundart spricht, muss nicht erst ins Hochdeutsch übersetzen. Das senkt die Hürde, es überhaupt zu benutzen.</p>
+        <p class="swiss" data-s="0"><svg viewBox="0 0 32 32" aria-label="Schweizer Flagge" role="img"><rect width="32" height="32" rx="4" fill="#d52b1e"/><path fill="#fff" d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z"/></svg><span>Gemacht für die Schweiz. Andere Apps erkennen Schweizer Produkte und Mundart oft nicht, oder nur mit einem kostenpflichtigen Abo.</span></p>
         <div class="transcript live" id="trans" data-s="0"></div>
         <div class="row" data-s="0"><button class="ghost" id="replay">Nochmals abspielen</button></div>
       </div>
