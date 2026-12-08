@@ -2349,6 +2349,72 @@ window.FrugioWorld = function (ctx) {
     }
     flipTiles.instanceMatrix.needsUpdate = true;
   }
+  // The mascot (img/mascot.svg) as a little 3D figure: it pops up on the worktop under the QR code once the code stands
+  // and dances. Built in the SVG's units (torso origin = bottom of the body), then scaled to about 15 cm. The SVG has
+  // no arms; the dance needs some, so it gets stubby green ones like its legs. Plain colours, no textures and no
+  // rand(): the shared random sequence and the baked texture list stay as they were. It moves, so like the products it
+  // keeps the real lights and the probe grid and is left out of the bake.
+  // The dance is hand-keyed after the well-known default dance emote, an approximation from memory, not motion data:
+  // four beats of both arms swinging across the body with a bounce, four beats of alternating arm pumps with side kicks.
+  const mascot = (() => {
+    const sc = (h) => new T.Color(h).convertSRGBToLinear(); // the SVG's colours are sRGB, the scene's are linear
+    const cream = std(sc('#FFFDF8'), 0.45), seam = std(sc('#E6DCC8'), 0.55), green = std(sc('#1F4E33'), 0.5), ink = std(sc('#1C2621'), 0.25);
+    const W = 19.44, H = 27, D = 14, BR = 5.4, BY = 2.16, FX = W / 2 - BR; // body: width, height, depth, corner radius, height above the feet, flat half-width of the front
+    const frontZ = (x) => D / 2 - BR + Math.sqrt(BR * BR - Math.max(0, Math.abs(x) - FX) ** 2);
+    const root = new T.Group(), torso = new T.Group(), sprout = new T.Group(); root.add(torso);
+    torso.position.y = BY;
+    mk(new T.RoundedBoxGeometry(W, H, D, 5, BR), cream, 0, H / 2, 0, torso);
+    const rr = (w, d, r) => { const s = new T.Shape(), x = -w / 2, y = -d / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); s.lineTo(x + w, y + d - r); s.absarc(x + w - r, y + d - r, r, 0, Math.PI / 2); s.lineTo(x + r, y + d); s.absarc(x + r, y + d - r, r, Math.PI / 2, Math.PI); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5); return s; };
+    const band = new T.ExtrudeGeometry(rr(W + 0.3, D + 0.3, BR + 0.15), { depth: 0.81, bevelEnabled: false, curveSegments: 8 }); band.rotateX(-Math.PI / 2);
+    mk(band, seam, 0, 17.82, 0, torso); // the lid seam
+    // face, centred on the front (the SVG draws it in three-quarter view)
+    const ball = new T.SphereGeometry(1, 16, 12), dot = (mat, x, y, sx, sy, sz, dz = 0) => { const m = mk(ball, mat, x, y, frontZ(x) + dz, torso, false); m.scale.set(sx, sy, sz); return m; };
+    for (const sx of [-1, 1]) {
+      dot(ink, sx * 2.97, 11.34, 1.35, 1.755, 0.6);
+      dot(std('#ffffff', 0.3), sx * 2.97 + 0.486, 12.04, 0.513, 0.513, 0.3, 0.5);
+      dot(std(sc('#F4A98C').lerp(sc('#FFFDF8'), 0.25), 0.6), sx * 4.6, 8.37, 1.35, 0.81, 0.15);
+      mk(new T.CapsuleGeometry(0.675, sx < 0 ? 3.1 : 5.1, 4, 8), std(sc('#2E6B46'), 0.5), -6.6, sx < 0 ? 22.4 : 12.7, frontZ(-6.6) - 0.35, torso, false); // the two green streaks on the left
+    }
+    const flat = (pts, mat, y, depth, dz) => { const s = new T.Shape(); s.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 6) s.bezierCurveTo(...pts.slice(i, i + 6)); const g = new T.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }); return mk(g, mat, 0, y, frontZ(0) + dz, torso, false); };
+    flat([-1.755, 0, -1.35, -2.025, 1.35, -2.025, 1.755, 0], ink, 9.045, 0.15, -0.05); // mouth
+    flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
+    // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
+    sprout.position.y = H; torso.add(sprout);
+    mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
+    const leaf = (pts, col, ry) => { const m = flat(pts, std(sc(col), 0.55, 0, { side: T.DoubleSide }), 0, 0.25, 0); torso.remove(m); sprout.add(m); m.position.set(0, -27, -0.125); m.rotation.y = ry; return m; };
+    leaf([0.27, 28.62, -2.295, 28.215, -4.32, 29.7, -4.86, 32.13, -2.295, 32.67, -0.27, 31.32, 0.27, 28.62], '#6FB57F', 0.5);
+    leaf([0.675, 29.97, 1.215, 32.535, 3.375, 34.02, 5.94, 33.48, 5.67, 30.915, 3.375, 29.43, 0.675, 29.97], '#A6DBB0', -0.5);
+    // legs (pivot at the hip, inside the body) and arms (pivot at the shoulder, a little forward so they swing in front)
+    const legGeo = new T.RoundedBoxGeometry(3.51, 4.86, 3.51, 3, 1.4), legs = [-1, 1].map((sx) => { const p = new T.Group(); p.position.set(sx * 4.725, 4.86, 0); root.add(p); mk(legGeo, green, 0, -2.43, 0, p); return p; });
+    const armGeo = new T.CapsuleGeometry(1.1, 5.2, 4, 10); armGeo.translate(0, -3.7, 0);
+    const handGeo = new T.SphereGeometry(1.45, 12, 10); handGeo.translate(0, -6.9, 0);
+    const arms = [-1, 1].map((sx) => { const p = new T.Group(); p.position.set(sx * 9.4, 13, 2.5); torso.add(p); mk(armGeo, green, 0, 0, 0, p); mk(handGeo, green, 0, 0, 0, p); return p; });
+    // the dance: one key per half beat (120 bpm), eased in between. aL/aR: arm directions, kL/kR: side kicks (rad),
+    // tw/tl: torso twist and tilt (rad), dy: knee dip, hop (SVG units)
+    const K = [];
+    for (let n = 0; n < 4; n++) { const s = n % 2 ? -1 : 1; K.push({ aL: [0.55 * s, -0.15, 0.82], aR: [0.55 * s, -0.15, 0.82], kL: 0, kR: 0, tw: 0.3 * s, tl: -0.05 * s, dy: 0, hop: 0 }, { aL: [0.1, -0.8, 0.6], aR: [-0.1, -0.8, 0.6], kL: 0, kR: 0, tw: 0, tl: 0, dy: 1.2, hop: 0 }); }
+    for (let n = 0; n < 4; n++) { const u = n % 2 ? -1 : 1; K.push({ aL: u > 0 ? [0.45, -0.55, 0.7] : [-0.4, 0.9, 0.2], aR: u > 0 ? [0.4, 0.9, 0.2] : [-0.45, -0.55, 0.7], kL: u < 0 ? 0.55 : 0, kR: u > 0 ? 0.55 : 0, tw: -0.2 * u, tl: 0.12 * u, dy: 0, hop: 0.6 }, { aL: [-0.3, -0.5, 0.8], aR: [0.3, -0.5, 0.8], kL: 0, kR: 0, tw: 0, tl: 0, dy: 1, hop: 0 }); }
+    const BEAT = 0.5, DOWN = new V3(0, -1, 0), dA = new V3(), dB = new V3();
+    const P = new V3(QR_C.x, 0.92, -0.33), SC = 0.0042; // on the stone under the code's centre, a hand's width from the wall
+    root.position.copy(P); root.rotation.y = Math.atan2(QR_EYE.x - P.x, QR_EYE.z - P.z); root.visible = false; root.scale.setScalar(0.001);
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(root);
+    function update(k, t) {
+      const a = clamp((k - 0.55) / 0.3, 0, 1); // pops up once the wave has nearly turned every tile
+      root.visible = a > 0; if (!root.visible) return;
+      const b = a - 1, pop = 1 + 2.70158 * b * b * b + 1.70158 * b * b; // ease out with a little overshoot
+      const h = t / (BEAT / 2), i = Math.floor(h), f = h - i, e = f * f * (3 - 2 * f), A = K[i % K.length], B = K[(i + 1) % K.length];
+      const L = (key) => lerp(A[key], B[key], e);
+      root.scale.setScalar(SC * Math.max(0.001, pop)); root.position.y = P.y + L('hop') * SC;
+      torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0, L('tw'), L('tl'));
+      sprout.rotation.z = -L('tl') * 1.6 + 0.08 * Math.sin(t * Math.PI * 2 / BEAT);
+      legs[0].rotation.z = -L('kL'); legs[1].rotation.z = L('kR');
+      arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
+    }
+    const nodes = [root, torso, sprout, ...legs, ...arms];
+    return { root, nodes, update };
+  })();
+  let danceT = 0;
   // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
   const beanGeo = displace(new T.SphereGeometry(0.5, 20, 14), (p) => {
     p.z *= 0.78; p.y *= p.y > 0 ? 0.55 : 0.28;
@@ -2866,7 +2932,7 @@ window.FrugioWorld = function (ctx) {
     saved += mergeStatic(fridge, new Set([pivot, drawer, ...prodGroups]), insideCavity);
     buyItems.forEach((it) => { saved += mergeStatic(it.g, new Set(), null); });
     // the clock hands and the window shadow caster move
-    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, ...buyItems.map((it) => it.g)]), null);
+    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, ...buyItems.map((it) => it.g)]), null);
     pickables.length = 0;
     PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
     if (SNAP) window.__merged = saved;
@@ -2888,7 +2954,7 @@ window.FrugioWorld = function (ctx) {
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s)]);
+    const moving = new Set([pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
@@ -3211,7 +3277,7 @@ window.FrugioWorld = function (ctx) {
     pbTex: { value: null }, pbMin: { value: PROBE.min.clone() }, pbInv: { value: new V3(1, 1, 1).divide(PROBE.max.clone().sub(PROBE.min)) }, pbDim: { value: new V3(...PROBE.dim) },
   };
   let packOn = false;
-  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, flipTiles, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
+  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
   // what counts as static: lit, opaque, never moved. Decided the same way when baking and when loading (the bake
   // records count and size of each, and the page refuses files that do not match).
   const litOpaque = (o) => o.isMesh && [].concat(o.material).every((m) => m && m.isMeshStandardMaterial && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false && m.visible !== false);
@@ -3971,6 +4037,7 @@ window.FrugioWorld = function (ctx) {
       if ((flyMoving || dish.visible) && slow) key.shadow.needsUpdate = true;
       if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
       if (dish.visible) dishKey.shadow.needsUpdate = true;
+      if (mascot.root.visible) { key.shadow.needsUpdate = true; if (slow) moon.shadow.needsUpdate = true; } // the dancing mascot under the lamp
       R.shadowMap.needsUpdate = shadowLights.some((l) => l.shadow.needsUpdate);
       { const pf = packFrame(); if (pf === 2 || (pf && (R.shadowMap.needsUpdate || doorMoving || frameNo < 3))) renderDyn(); } // moving things' shadows on the baked surfaces
       if (accumulating) accumulate(); else { composer.renderToScreen = true; composer.render(dt); }
@@ -3978,9 +4045,11 @@ window.FrugioWorld = function (ctx) {
     updateTags(v, tDay);
     updateLive(dt);
     updateTiles(C.qr || 0);
+    if (mascot.root.visible && !reduce) danceT += dt; // real time, not the idle clock: it keeps dancing while the camera rests
+    mascot.update(C.qr || 0, SNAP ? (window.__danceT ?? 2.05) : danceT); // test hook: pose at a given time
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
-    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py].forEach(restPut);
+    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py].forEach(restPut);
     if (rest.moved) rest.stable = now;
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
