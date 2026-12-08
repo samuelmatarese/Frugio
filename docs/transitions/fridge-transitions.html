@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Übergang Kühlschrank → Fach</title>
+<meta name="claude:search" content="Vergleich von fünf Übergängen zwischen einer Kühlschrank-Ansicht und der Artikelliste eines Fachs in einer Lebensmittel-App. Jede Variante läuft als Animation in einem kleinen Handy-Rahmen, darunter stehen Wirkung, Aufwand und Risiko. Zum Auswählen einer Variante, ähnlich einem Bewegungs-Storyboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design decision for the team, calm and exact
+   IDEA a motion storyboard: the same two screens played five ways, side by side
+   PICTURE five live phone demos in a row, looping in sync
+   COLOUR Frugio paper #faf8f3, basil #2e6b46 as the dominant field, tomato only for "problem"
+   TYPE Figtree (the app's own face) throughout
+   LAYOUT title + speed control on top, phones in a grid (5/3/2/1 columns), comparison table below */
+:root{color-scheme:light dark;--bg:light-dark(#faf8f3,#0f1712);--ink:light-dark(#1c2621,#e8eee9);--muted:light-dark(#5a6560,#a3ada6);--line:light-dark(#e2ded3,#2a352f);--card:light-dark(#ffffff,#16201a);--basil:#2e6b46;--basilSoft:#e2efe6;--band:light-dark(#2e6b46,#173823)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(4vw,16px)}
+.wrap{max-width:1400px;margin:0 auto}
+header.band{background:var(--band);color:#fff;padding-bottom:28px}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance;font-weight:800}
+.lede{max-width:68ch;margin:0;color:#dcebe1}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+.bar button{font:600 15px Figtree,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #fff;background:transparent;color:#fff;cursor:pointer}
+.bar button[aria-pressed=true]{background:#fff;color:var(--basil)}
+.bar button:focus-visible,.again:focus-visible{outline:3px solid #f5d18c;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+@media(max-width:1300px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:860px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.opt.rec{border:2px solid var(--basil)}
+.tag{align-self:flex-start;font:700 13px Figtree,sans-serif;padding:3px 10px;border-radius:999px;background:var(--basilSoft);color:var(--basil)}
+.tag.bad{background:#fbe5e2;color:#b3261e}
+.opt h2{font-size:21px;line-height:1.15;margin:0;letter-spacing:-.01em;min-height:2.3em}
+@media(max-width:560px){.opt h2{min-height:0}}
+.opt p{margin:0;font-size:15px}
+.opt dl{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}
+.opt dt{color:var(--muted)}
+.opt dd{margin:0}
+.stage{display:flex;justify-content:center;padding:6px 0}
+.again{font:600 14px Figtree,sans-serif;min-height:40px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+/* phone */
+.phone{--c:6s;position:relative;width:240px;height:500px;border-radius:30px;background:#faf8f3;border:7px solid #1c2621;overflow:hidden;color:#1c2621;flex:none;box-shadow:0 1px 0 #0001}
+.phone *{animation-duration:var(--c);animation-iteration-count:infinite;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+.paused .phone *{animation-play-state:paused}
+.L{position:absolute;inset:0}
+.fr{transform-origin:50% 50%}
+.t{position:absolute;left:14px;top:26px;font-weight:800;font-size:17px}
+.s{position:absolute;left:14px;right:14px;top:56px;height:26px;border:1px solid #5a6560;border-radius:8px;background:#fff}
+.seg{position:absolute;left:14px;right:14px;top:90px;height:24px;border-radius:999px;background:#efece4;display:flex;gap:4px;padding:3px}
+.seg i{flex:1;border-radius:999px}.seg i:first-child{background:#2e6b46}
+.box{position:absolute;left:14px;right:14px;top:124px;height:300px;border-radius:14px;background:#dfeee4;border:2px solid #c9dccf}
+.tile{position:absolute;background:#f1f7f2;border-radius:8px;padding:5px 6px;font-size:9px;font-weight:600;line-height:1.2;color:#2e6b46}
+.tile b{display:block;width:12px;height:12px;border-radius:3px;background:#9ebfa8;margin-bottom:3px}
+.tile.hit{background:#f1f7f2}
+.pill{display:inline-block;margin-top:4px;font-size:8px;padding:1px 5px;border-radius:999px;background:#fcefd9;color:#9c5500}
+.tab{position:absolute;left:0;right:0;bottom:0;height:46px;background:#fff;border-top:1px solid #e2ded3;display:flex;justify-content:space-around;align-items:center}
+.tab i{width:14px;height:14px;border-radius:4px;background:#c8cfca}.tab i.cam{width:30px;height:30px;border-radius:50%;background:#2e6b46;margin-top:-16px}
+.li{background:#faf8f3}
+.hd{position:absolute;left:14px;top:24px;right:14px}
+.hd .bk{position:absolute;left:0;top:3px;width:10px;height:10px;border-left:2.5px solid #1c2621;border-bottom:2.5px solid #1c2621;transform:rotate(45deg)}
+.hd .nm{margin-left:18px;font-weight:800;font-size:16px}
+.hd .sb{margin-left:18px;font-size:10px;color:#5a6560}
+.lc{position:absolute;left:14px;right:14px;top:78px;background:#fff;border:1px solid #e2ded3;border-radius:12px;overflow:hidden}
+.row{padding:9px 10px;border-top:1px solid #eeebe3;font-size:11px;font-weight:700}
+.row:first-child{border-top:0}
+.row span{display:block;font-weight:400;font-size:9px;color:#5a6560}
+.row.w span{color:#9c5500}
+.tap{position:absolute;width:26px;height:26px;border-radius:50%;background:#1c262155;left:96px;top:236px;opacity:0;animation-name:tap}
+@keyframes tap{0%,7%{opacity:0;transform:scale(.4)}9%{opacity:1;transform:scale(1)}12%,100%{opacity:0;transform:scale(1.3)}}
+/* timeline (6 s): 0–10 % fridge, 10–24 % in, 24–55 % list, 55–68 % back, 68–100 % fridge */
+/* 0 · today */
+.v0 .fr{transform-origin:105px 230px;animation-name:z0}
+@keyframes z0{0%,10%{transform:none;opacity:1}20%{transform:scale(2.6);opacity:.2}21%,58%{opacity:0;transform:scale(2.6)}66%{opacity:1;transform:scale(1.15)}70%,100%{transform:none;opacity:1}}
+.v0 .cv{position:absolute;inset:0;background:#cfe3d6;opacity:0;animation-name:c0}
+@keyframes c0{0%,16%{opacity:0}19%,22%{opacity:1}24%,54%{opacity:0}56%,59%{opacity:1}63%,100%{opacity:0}}
+.v0 .li{opacity:0;animation-name:l0}
+@keyframes l0{0%,22%{opacity:0}23%,55%{opacity:1}56%,100%{opacity:0}}
+.v0 .row{opacity:0;animation-name:r0}
+@keyframes r0{0%,25%{opacity:0;transform:translateY(10px)}29%,54%{opacity:1;transform:none}55%,100%{opacity:0}}
+/* A · container transform */
+.vA .fr{animation-name:fa}
+@keyframes fa{0%,10%{transform:none;opacity:1}22%{transform:scale(.94);opacity:.35}24%,55%{opacity:0;transform:scale(.94)}64%{opacity:.6}68%,100%{transform:none;opacity:1}}
+.vA .mo{position:absolute;left:22px;top:203px;width:196px;height:62px;border-radius:8px;background:#f1f7f2;transform-origin:0 0;opacity:0;animation-name:ma}
+@keyframes ma{0%,10%{opacity:0;transform:none;background:#f1f7f2}10.5%{opacity:1}22%{transform:translate(-22px,-203px) scale(1.153,7.84);background:#faf8f3;border-radius:0}24%,55%{opacity:1;transform:translate(-22px,-203px) scale(1.153,7.84);background:#faf8f3}66%{transform:none;background:#f1f7f2;opacity:1}68%,100%{opacity:0;transform:none}}
+.vA .mt{position:absolute;left:28px;top:226px;font-size:9px;font-weight:600;color:#2e6b46;transform-origin:0 0;opacity:0;animation-name:mta;white-space:nowrap}
+@keyframes mta{0%,10%{opacity:0;transform:none;color:#2e6b46}10.5%{opacity:1}22%,55%{transform:translate(4px,-197px) scale(1.78);color:#1c2621;opacity:1;font-weight:800}23%,54%{opacity:0}66%{opacity:1;transform:none}68%,100%{opacity:0}}
+.vA .li{opacity:0;animation-name:la}
+@keyframes la{0%,21%{opacity:0}23%,55%{opacity:1}56%,100%{opacity:0}}
+.vA .row{opacity:0;animation-name:ra}
+@keyframes ra{0%,19%{opacity:0;transform:translateY(14px)}25%,54%{opacity:1;transform:none}57%,100%{opacity:0;transform:translateY(8px)}}
+.vA .row:nth-child(2){animation-delay:calc(var(--c) * .012)}.vA .row:nth-child(3){animation-delay:calc(var(--c) * .024)}.vA .row:nth-child(4){animation-delay:calc(var(--c) * .036)}
+.vA .lc{opacity:0;animation-name:lca}
+@keyframes lca{0%,18%{opacity:0}22%,55%{opacity:1}58%,100%{opacity:0}}
+/* B · sheet out of the compartment */
+.vB .sc{position:absolute;inset:0;background:#1c2621;opacity:0;animation-name:sb}
+@keyframes sb{0%,11%{opacity:0}20%,55%{opacity:.42}65%,100%{opacity:0}}
+.vB .hit{animation-name:hb;transform-origin:50% 50%}
+@keyframes hb{0%,9%{transform:none;box-shadow:none}12%,58%{transform:scale(1.04);box-shadow:0 6px 14px #0003}64%,100%{transform:none;box-shadow:none}}
+.vB .sh{position:absolute;left:0;right:0;top:120px;bottom:0;background:#faf8f3;border-radius:20px 20px 0 0;transform:translateY(100%);animation-name:shb}
+@keyframes shb{0%,11%{transform:translateY(100%)}22%,55%{transform:none}65%,100%{transform:translateY(100%)}}
+.vB .sh .hd{top:14px}.vB .sh .lc{top:62px}
+.vB .gr{position:absolute;left:50%;top:6px;width:32px;height:4px;margin-left:-16px;border-radius:2px;background:#d8d3c7}
+/* C · one smooth zoom */
+.vC .fr{transform-origin:120px 234px;animation-name:zc}
+@keyframes zc{0%,10%{transform:none}24%,55%{transform:scale(8.5)}68%,100%{transform:none}}
+.vC .oth{animation-name:oc}
+@keyframes oc{0%,10%{opacity:1}16%,60%{opacity:0}66%,100%{opacity:1}}
+.vC .li{opacity:0;animation-name:lc}
+@keyframes lc{0%,16%{opacity:0}23%,55%{opacity:1}62%,100%{opacity:0}}
+.vC .row{animation-name:rc}
+@keyframes rc{0%,17%{transform:translateY(10px)}25%,100%{transform:none}}
+/* D · standard push */
+.vD .fr{animation-name:fd}
+@keyframes fd{0%,10%{transform:none;filter:none}22%,55%{transform:translateX(-30%);filter:brightness(.85)}67%,100%{transform:none;filter:none}}
+.vD .li{transform:translateX(100%);box-shadow:-6px 0 14px #0002;animation-name:ld}
+@keyframes ld{0%,10%{transform:translateX(100%)}22%,55%{transform:none}67%,100%{transform:translateX(100%)}}
+.vD .tab{animation-name:td}
+@keyframes td{0%,10%{transform:none}22%,55%{transform:translateX(-30%)}67%,100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.phone *{animation-play-state:paused}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+.scroll{overflow-x:auto}
+h3{font-size:24px;margin:0 0 12px;letter-spacing:-.01em}
+.note{color:var(--muted);font-size:14px;margin:12px 0 0}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Kühlschrank → Fach: fünf Übergänge zur Auswahl</h1>
+<p class="lede"><b>Entschieden am 8. Dezember 2026: Variante A ist gebaut.</b> Bis dahin lief der Übergang in drei Stufen ab: hineinzoomen, eine flache grüne Fläche, dann eine leere Karte, die sich erst danach füllt. Das wirkte wie ein Flackern. Unten laufen dieselben zwei Screens fünfmal, jeweils anders verbunden. Die Animationen sind vereinfachte Skizzen, nicht die App.</p>
+<div class="bar">
+<button id="slow" aria-pressed="false">Langsam (0,4×)</button>
+<button id="pause" aria-pressed="false">Anhalten</button>
+<button id="sync">Alle neu starten</button>
+</div>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="grid" id="grid"></div>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h3>Vergleich</h3>
+<div class="scroll"><table>
+<thead><tr><th>Variante</th><th>Gefühl</th><th>Aufwand</th><th>Risiko</th><th>Navigationsplan</th></tr></thead>
+<tbody>
+<tr><td><b>A · Fach wird zur Seite</b></td><td>Ein Stück, Ort bleibt klar</td><td>mittel, ca. 1 Tag; ersetzt <code>CompartmentZoom.tsx</code></td><td>Titel-Verschiebung muss auf iOS und Android sauber sitzen</td><td>unverändert</td></tr>
+<tr><td><b>B · Fach als Blatt</b></td><td>Leicht, Kühlschrank bleibt sichtbar</td><td>klein bis mittel</td><td>Artikeldetail ist schon ein Blatt: Blatt über Blatt</td><td>2.2 wird ein Blatt statt eines Screens</td></tr>
+<tr><td><b>C · Ein ruhiger Zoom</b></td><td>Heutige Idee, ohne Flackern</td><td>klein, Anpassung des Bestehenden</td><td>starker Zoom kann kurz unscharf wirken</td><td>unverändert</td></tr>
+<tr><td><b>D · Normaler Wechsel</b></td><td>Vertraut, ohne Kühlschrank-Gefühl</td><td>sehr klein; ca. 300 Zeilen fallen weg</td><td>keins</td><td>unverändert</td></tr>
+</tbody></table></div>
+<p class="note">Alle Varianten kommen ohne neue Bibliothek aus (React Native <code>Animated</code>). Zurück spielt jeweils dasselbe rückwärts. Bei «Bewegung reduzieren» auf dem Handy wird in allen Varianten nur überblendet.</p>
+</div></section>
+
+<script>
+{
+const OPTS=[
+{k:'v0',tag:'Bisher',bad:true,name:'Zoom mit Farbfläche',what:'Der Kühlschrank zoomt ins Fach und verblasst, eine flache grüne Fläche deckt kurz alles ab, dann erscheint eine leere Karte und erst danach die Artikel.',feel:'Drei Stufen, dazwischen ein leerer Moment. Zurück blitzt die Fläche nochmals auf.',effort:'besteht',risk:'–'},
+{k:'vA',tag:'Gewählt',rec:true,name:'A · Fach wird zur Seite',what:'Das angetippte Fach wächst zur ganzen Seite. Sein Name wandert dabei an die Stelle des Titels, die Artikel gleiten nacheinander von unten herein.',feel:'Ein einziger Bewegungsbogen, man sieht, woher die Liste kommt. Bekannt als «Container Transform».',effort:'mittel, ca. 1 Tag',risk:'gering'},
+{k:'vB',tag:'Alternative',name:'B · Fach als Blatt',what:'Das Fach hebt sich leicht an, die Liste fährt als Blatt von unten hoch. Der Kühlschrank bleibt abgedunkelt dahinter, nach unten ziehen schliesst.',feel:'Leicht und schnell, der Ort bleibt sichtbar. Passt zu den anderen Blättern der App.',effort:'klein bis mittel',risk:'Artikeldetail öffnet ein zweites Blatt darüber'},
+{k:'vC',tag:'Kleinste Änderung',name:'C · Ein ruhiger Zoom',what:'Die heutige Kamerafahrt ins Fach, aber ohne Farbfläche: während der Zoom ausläuft, blendet die Liste schon ein. Kein leerer Zwischenschritt.',feel:'Behält den Kühlschrank-Effekt, wirkt aber aus einem Guss.',effort:'klein',risk:'starker Zoom kann kurz unscharf wirken'},
+{k:'vD',tag:'Am einfachsten',name:'D · Normaler Wechsel',what:'Die Liste schiebt sich von rechts herein wie jeder andere Screen, Wischen vom Rand geht zurück.',feel:'Vertraut und schnell, aber ohne Bezug zum angetippten Fach.',effort:'sehr klein',risk:'keins'}
+];
+const TILES=[[22,134,96,62,'Reste & Fertig­gerichte'],[122,134,96,62,'Sonstiges'],[22,269,96,62,'Fleisch & Geflügel'],[122,269,96,62,'Fisch'],[22,336,96,62,'Gemüse'],[122,336,96,62,'Früchte']];
+const fridge=()=>`<div class="L fr"><div class="t oth">Mein Kühlschrank</div><div class="s oth"></div><div class="seg oth"><i></i><i></i><i></i></div><div class="box oth"></div>${TILES.map(([x,y,w,h,n])=>`<div class="tile oth" style="left:${x}px;top:${y+(y>200?0:0)}px;width:${w}px;height:${h}px"><b></b>${n}</div>`).join('')}<div class="tile hit" style="left:22px;top:203px;width:196px;height:62px"><b></b>Milchprodukte &amp; Eier<br><span class="pill">1 in 2 Tagen</span></div></div>`;
+const list=()=>`<div class="hd"><div class="bk"></div><div class="nm">Milchprodukte &amp; Eier</div><div class="sb">Kühlschrank · 4 Artikel</div></div><div class="lc"><div class="row w">Vollmilch 1 l<span>zu verbrauchen bis Do, 10. Dez. · in 2 Tagen</span></div><div class="row">Rahmjoghurt Nature<span>mindestens haltbar bis So, 13. Dez.</span></div><div class="row">Eier<span>mindestens haltbar bis Di, 22. Dez.</span></div><div class="row">Gruyère 250 g<span>mindestens haltbar bis Mo, 28. Dez.</span></div></div>`;
+const tab='<div class="tab"><i></i><i></i><i class="cam"></i><i></i><i></i></div>';
+const phone=k=>{
+ if(k==='vB')return `<div class="phone ${k}">${fridge()}${tab}<div class="sc"></div><div class="sh"><div class="gr"></div>${list()}</div><div class="tap"></div></div>`;
+ if(k==='vA')return `<div class="phone ${k}">${fridge()}${tab}<div class="mo"></div><div class="mt">Milchprodukte &amp; Eier</div><div class="L li">${list()}</div><div class="tap"></div></div>`;
+ if(k==='v0')return `<div class="phone ${k}">${fridge()}${tab}<div class="cv"></div><div class="L li">${list()}</div><div class="tap"></div></div>`;
+ return `<div class="phone ${k}">${fridge()}${tab}<div class="L li">${list()}</div><div class="tap"></div></div>`;
+};
+const grid=document.getElementById('grid');
+grid.innerHTML=OPTS.map(o=>`<article class="opt${o.rec?' rec':''}"><span class="tag${o.bad?' bad':''}">${o.tag}</span><h2>${o.name}</h2><div class="stage">${phone(o.k)}</div><p>${o.what}</p><dl><dt>Wirkung</dt><dd>${o.feel}</dd><dt>Aufwand</dt><dd>${o.effort}</dd><dt>Risiko</dt><dd>${o.risk}</dd></dl></article>`).join('');
+const restart=()=>{for(const p of document.querySelectorAll('.phone')){for(const a of p.getAnimations({subtree:true}))a.currentTime=0;}};
+const slow=document.getElementById('slow'),pause=document.getElementById('pause');
+slow.addEventListener('click',()=>{const on=slow.getAttribute('aria-pressed')!=='true';slow.setAttribute('aria-pressed',on);for(const p of document.querySelectorAll('.phone'))p.style.setProperty('--c',on?'15s':'6s');requestAnimationFrame(restart);});
+pause.addEventListener('click',()=>{const on=pause.getAttribute('aria-pressed')!=='true';pause.setAttribute('aria-pressed',on);document.body.classList.toggle('paused',on);pause.textContent=on?'Weiter':'Anhalten';});
+document.getElementById('sync').addEventListener('click',restart);
+}
+</script>
+</body>
+</html>

@@ -11,7 +11,9 @@ export type Category =
   | 'sauces'
   | 'drinks'
   | 'other';
-export type ProductStatus = 'inStock' | 'eaten' | 'discarded';
+export type ProductStatus = 'inStock' | 'eaten' | 'discarded' | 'givenAway';
+/** Optional answer to «Warum?» when a product was thrown away (Figma «10 · Entfernen»). */
+export type DiscardReason = 'expired' | 'spoiledEarly' | 'boughtTooMuch' | 'dislike';
 export type DateSource = 'estimate' | 'label' | 'manual';
 export type DateType = 'useBy' | 'bestBefore';
 export type PurchaseStatus = 'inReview' | 'saved';
@@ -29,6 +31,9 @@ export const CATEGORIES: readonly Category[] = [
   'drinks',
   'other',
 ];
+
+/** Order of the «Warum?» grid: the two «it went bad» reasons first, then the two others. */
+export const DISCARD_REASONS: readonly DiscardReason[] = ['expired', 'spoiledEarly', 'boughtTooMuch', 'dislike'];
 
 export interface User {
   id: string;
@@ -55,6 +60,8 @@ export interface Product {
   storageLocation: StorageLocation;
   status: ProductStatus;
   expiry: ExpiryDate;
+  /** Only for status 'discarded'; null or missing when no reason was given. */
+  discardReason?: DiscardReason | null;
 }
 
 export interface Purchase {

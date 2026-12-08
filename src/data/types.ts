@@ -25,7 +25,7 @@ export interface AuthService {
 /** A product before it is saved: no id, user, purchase or status yet. */
 export type NewProduct = Pick<Product, 'name' | 'quantity' | 'category' | 'storageLocation' | 'expiry'>;
 
-export type ProductPatch = Partial<Pick<Product, 'name' | 'quantity' | 'category' | 'storageLocation' | 'status' | 'expiry'>>;
+export type ProductPatch = Partial<Pick<Product, 'name' | 'quantity' | 'category' | 'storageLocation' | 'status' | 'expiry' | 'discardReason'>>;
 
 /**
  * Every call only sees the data of the logged-in user

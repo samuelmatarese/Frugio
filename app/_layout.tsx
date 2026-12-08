@@ -67,7 +67,7 @@ function RootNavigator() {
         <Stack.Protected guard={user !== null}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal' }} />
-          {/* The fridge zooms into the compartment itself (CompartmentZoom), so no slide from the stack. */}
+          {/* The compartment grows into this page itself (CompartmentZoom), so no slide from the stack. */}
           <Stack.Screen name="inventory/[category]" options={{ animation: 'none' }} />
           <Stack.Screen name="recipes/[index]" />
           <Stack.Screen name="menu" options={{ presentation: 'transparentModal', animation: 'fade' }} />

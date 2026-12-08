@@ -47,7 +47,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 - [x] Prüfübersicht (`capture/review.tsx`), die alle Erfassungsarten gemeinsam nutzen: korrigieren, ergänzen, löschen; «X Artikel hinzufügen» speichert (Nr. 10). Seit 2026-12-07 vereinfacht (siehe «Entscheide»)
 - [x] Heikle Produkte stehen in der Prüfübersicht zuoberst, mit Warnsymbol und «Bitte das Datum auf der Packung prüfen» (Nr. 11)
 - [x] Inventar mit Umschalter Kühlschrank / Tiefkühler / Vorrat, nach Datum sortiert (Nr. 14); Fächer pro Kategorie wie in Figma
-- [x] Austragen: «Gegessen» oder «Weggeworfen» (Nr. 13)
+- [x] Austragen: «Gegessen» oder «Weggeworfen» (Nr. 13); ab 2026-12-08 auch «Verschenkt» und optional «Warum?»
 - [x] Home: Liste «Bald verbrauchen» (nächste 3 Tage)
 
 **Abnahme (auf dem Handy)**
@@ -140,6 +140,7 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 - [ ] Supabase-Projekt im Free Plan anlegen, Migration ausführen, Secrets setzen, Edge Function `ai` deployen
 - [ ] Mit `EXPO_PUBLIC_AI=http` alle KI-Aktionen gegen Apertus testen (Prompts in `supabase/functions/ai/index.ts` sind Entwürfe)
 - [ ] `supabase-js` hinzufügen (unter «Entscheide» festhalten) und `src/data/supabase/` gemäss `src/data/types.ts` umsetzen; Login-JWT an den KI-Client geben
+- [ ] Dabei `discardReason` ↔ Spalte `discard_reason` und den Status `'givenAway'` abbilden (Migration `20261208000000_removal_outcome.sql`); der Grund darf nur bei `'discarded'` gesetzt sein, sonst lehnt die Datenbank ab
 - [ ] Aus Phase 2: `testdata/receipts/` mit je mind. 5 eigenen Bon-Fotos von Coop, Migros und Denner und Soll-Liste; `npm run test:receipts` für das 8B- und 70B-Modell
 - [ ] Aus Phase 5: Testset mit 10 Sätzen auf Hoch- und Schweizerdeutsch, Variante A und B messen
 
@@ -214,6 +215,8 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 | 2026-12-07 | **Easter Egg in der Kamera:** zeigt ein Foto vor allem ein Gesicht (mindestens ein Fünftel der kürzeren Bildseite), erscheint statt «Prüfen» eine Karte «1× Mensch erkannt · Mindestens haltbar bis 2071 · Schätzung». Erkannt wird auf dem Handy mit dem Algorithmus pico (eigene Portierung in `src/domain/faceDetection.ts`, Modell «facefinder» von 2013), ohne KI-Aufruf. Das Foto wird wie immer gelöscht, nichts kommt ins Inventar. Beim Beispielfoto wird nicht geprüft. Gemessen auf 240 px: 6 von 6 Gesichtsbildern erkannt, 14 von 14 Bildern ohne Gesicht (Kassenzettel, Textseite, Essen, Katze, Strukturen) nicht | Wunsch des Teams. pico: MIT-Lizenz (Nenad Markus), gratis, läuft lokal, keine Daten verlassen das Handy. `jpeg-js` (JPEG im JavaScript dekodieren, damit es auf iOS, Android und im Browser gleich läuft): BSD-3-Lizenz, gratis. Beide ohne Nutzungsbedingungen, die Tests mit Personen in der Schweiz einschränken. Das npm-Paket `picojs` wird bewusst nicht verwendet (ohne Autor und Quelle) |
 | 2026-12-07 | **Easter Egg «Geheimer Stall»:** Wer sich mit «horse» anmeldet (Passwort egal), kommt ohne Backend-Aufruf zum Minigame «Hü, Ross!» (`app/(auth)/stable.tsx`, Logik in `src/domain/horseGame.ts`). Lebensmittel in der Krippe laufen im Zeitraffer ab; wer zuerst rettet, was zuerst abläuft (FEFO), erhöht den Multiplikator. Was das Ross fressen darf, entscheidet `isCritical()` (Nr. 11): Heikles muss verschenkt werden, ebenso Brot und Pasta (Stärke, Kolik-Gefahr). Auf Android ist jeder Spieltag als Hufschlag spürbar | Wunsch aus dem Team. Keine Anforderung betroffen, normale Anmeldungen bleiben gleich. Nur Bordmittel von React Native (`Animated`, `PanResponder`, `Vibration`), Rekord lokal in AsyncStorage. Keine neue Bibliothek, keine Kosten |
 | 2026-12-07 | **Sound und Musik im «Geheimen Stall»:** Soundeffekte (Mampf, Verschenken, Combo-Arpeggio, Wiehern, Kompost, Spielende, Rekord-Fanfare) und ein «Stall-Ländler» im 6/8-Galopp als Schleife. Die Musik ist die Spieluhr: ihr Tempo folgt der Länge eines Spieltags (1,0 bis 1,6, ohne Tonhöhenkorrektur). Ton-Schalter in der Kopfzeile, Stumm-Schalter des iPhones wird respektiert, andere Musik läuft weiter | Wunsch aus dem Team. Alle Klänge sind selbst synthetisiert (`scripts/horse-sounds.py`, numpy und ffmpeg), also keine fremden Aufnahmen und keine Lizenzfragen. Abgespielt mit `expo-audio`, das schon für die Spracheingabe da ist. Keine neue Bibliothek, keine Kosten |
+| 2026-12-08 | **Entfernen mit «Verschenkt» und «Warum?»:** dritter Ausgang «Verschenkt» (`ProductStatus` `'givenAway'`), bei «Weggeworfen» optional ein Grund (`DiscardReason`: Abgelaufen, Früher verdorben, Zu viel gekauft, Schmeckt nicht) als 2 × 2-Raster. Der Grund wird nur bei «Weggeworfen» gespeichert (`removalPatch()` in `src/domain/removal.ts`, Datenbank-Regel in der Migration `20261208000000_removal_outcome.sql`). «Auf die Einkaufsliste setzen» wird nicht gebaut und ist aus Figma entfernt, weil es keine Einkaufsliste gibt | Wunsch des Teams nach dem Redesign von Figma «10 · Entfernen». Geht über Nr. 13 hinaus; der Grund kann zeigen, warum Lebensmittel weggeworfen werden. Keine neue Bibliothek, keine Kosten |
+| 2026-12-08 | **Übergang Kühlschrank → Fach («Fach wird zur Seite»):** Das angetippte Fach wächst zur ganzen Seite, sein Name wandert an die Stelle des Titels, die Artikel steigen nacheinander herein; zurück spielt es rückwärts. Ersetzt die Kamerafahrt mit grüner Farbfläche, die in drei Stufen ablief und flackerte. Bei «Bewegung reduzieren» ohne Animation (`src/components/CompartmentZoom.tsx`) | Entscheid des Teams aus fünf Varianten (`docs/transitions/fridge-transitions.html`). Nur React Native `Animated`, keine neue Bibliothek, keine Kosten |
 
 ## Offene Fragen
 
@@ -231,7 +234,8 @@ Regeln und Technik stehen in `CLAUDE.md`. Die KI läuft über den Hochschulzugan
 Die Figma-Datei «UCD-Prototype» enthält Punkte, die von `CLAUDE.md` abweichen oder über die Anforderungen 1–18 hinausgehen. Bis zum Entscheid wird nur gebaut, was die Anforderungen verlangen.
 
 - **Datumsbegriffe:** Figma schreibt «Verbrauchen bis» und «Mind. haltbar bis», `CLAUDE.md` verlangt «zu verbrauchen bis» und «mindestens haltbar bis» (LIV, Art. 13). Vorschlag: gesetzliche Begriffe in der App, Figma anpassen
-- **Austragen:** Figma bietet zusätzlich «Verschenkt», «Warum? (optional)», «Einfrieren» und den Zustand «Geöffnet» (ändert das Datum). `ProductStatus` kennt nur gegessen und weggeworfen (Nr. 13)
+- **Austragen:** Figma bietet zusätzlich «Einfrieren» und den Zustand «Geöffnet» (ändert das Datum). «Verschenkt» und «Warum?» sind seit 2026-12-08 gebaut (siehe «Entscheide»)
+- **Einkaufsliste:** Der Schalter «Auf die Einkaufsliste setzen» im Entfernen-Blatt ist nicht gebaut und aus Figma entfernt, weil die App keine Einkaufsliste hat. Idee für später
 - **Screens ohne Anforderung:** Einkaufsliste, Meine Bilanz (gerettet, CHF gespart, Abfallquote), Einstellungen, Hilfe, Über Frugio. Vorschlag: nicht im Prototyp, als Idee für später
 - **Rezepte:** Figma zeigt Bild, Portionen und Schwierigkeit; `Recipe` hat diese Felder nicht (Nr. 7)
 

@@ -20,6 +20,7 @@ import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
+import { HEADER } from './metrics';
 
 export type { IconName } from './Icon';
 
@@ -27,13 +28,15 @@ export function Screen({
   children,
   edges = ['top'],
   style,
+  onLayout,
 }: {
   children: ReactNode;
   edges?: Edge[];
   style?: StyleProp<ViewStyle>;
+  onLayout?: () => void;
 }) {
   return (
-    <SafeAreaView edges={edges} style={[styles.screen, style]}>
+    <SafeAreaView edges={edges} style={[styles.screen, style]} onLayout={onLayout}>
       {children}
     </SafeAreaView>
   );
@@ -57,7 +60,7 @@ export function Header({
     <View style={styles.header}>
       {back && (
         <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel={de.common.back}>
-          <Icon name="back" size={28} />
+          <Icon name="back" size={HEADER.backIconSize} />
         </Pressable>
       )}
       <View style={styles.headerText}>
@@ -365,11 +368,11 @@ export const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[2],
-    paddingHorizontal: 20,
-    paddingVertical: space[2],
+    gap: HEADER.gap,
+    paddingHorizontal: HEADER.paddingHorizontal,
+    paddingVertical: HEADER.paddingVertical,
   },
-  headerText: { flex: 1, gap: 2 },
+  headerText: { flex: 1, gap: HEADER.textGap },
   // Figma «Button»: M = 14/20 px padding (48 px high), S = 8/12 px (36 px), label 14 px SemiBold.
   // The 1.5 px border is part of the height (transparent for all but Secondary).
   button: {

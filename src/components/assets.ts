@@ -43,6 +43,7 @@ export const PRODUCT_ILLUSTRATIONS = {
   pasta: { source: require('../../assets/illustrations/spaghetti.svg'), width: 16, height: 27 },
   eaten: { source: require('../../assets/illustrations/eaten.svg'), width: 32, height: 32 },
   discarded: { source: require('../../assets/illustrations/discarded.svg'), width: 32, height: 32 },
+  givenAway: { source: require('../../assets/illustrations/given-away.svg'), width: 32, height: 32 },
   /** Recipe teaser on Home (Figma «Illustration/topf», 36 × 28). */
   pot: { source: require('../../assets/illustrations/pot.svg'), width: 36, height: 28 },
 } as const;

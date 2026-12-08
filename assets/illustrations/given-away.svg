@@ -1,0 +1,21 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="ga-b" x1="6" y1="0" x2="26" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#F6B55A"/><stop offset="0.6" stop-color="#EFA443"/><stop offset="1" stop-color="#DB8C2E"/></linearGradient>
+<linearGradient id="ga-l" x1="4" y1="0" x2="28" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#EE9A45"/><stop offset="1" stop-color="#D67A2C"/></linearGradient>
+<radialGradient id="ga-r" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(11 7.5) scale(5)"><stop stop-color="#E2705E"/><stop offset="1" stop-color="#C24A39"/></radialGradient>
+<radialGradient id="ga-r2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(21 7.5) scale(5)"><stop stop-color="#E2705E"/><stop offset="1" stop-color="#C24A39"/></radialGradient>
+</defs>
+<ellipse cx="16" cy="29.2" rx="10.5" ry="1.4" fill="#1C2621" fill-opacity="0.12"/>
+<rect x="6" y="16.5" width="20" height="12" rx="1.5" fill="url(#ga-b)"/>
+<rect x="6" y="16.5" width="20" height="2" fill="#B8691F" fill-opacity="0.35"/>
+<rect x="4" y="11" width="24" height="6" rx="1.5" fill="url(#ga-l)"/>
+<rect x="5" y="11.6" width="22" height="1.2" rx="0.6" fill="#FFFFFF" fill-opacity="0.35"/>
+<ellipse cx="11.5" cy="8.4" rx="4.5" ry="3.4" transform="rotate(-18 11.5 8.4)" fill="url(#ga-r)"/>
+<ellipse cx="20.5" cy="8.4" rx="4.5" ry="3.4" transform="rotate(18 20.5 8.4)" fill="url(#ga-r2)"/>
+<ellipse cx="11.8" cy="8.6" rx="1.8" ry="1.1" transform="rotate(-18 11.8 8.6)" fill="#9E2F22" fill-opacity="0.6"/>
+<ellipse cx="20.2" cy="8.6" rx="1.8" ry="1.1" transform="rotate(18 20.2 8.6)" fill="#9E2F22" fill-opacity="0.6"/>
+<rect x="14" y="11" width="4" height="17.5" fill="#D65947"/>
+<rect x="14" y="11" width="1.2" height="17.5" fill="#FFFFFF" fill-opacity="0.25"/>
+<circle cx="16" cy="9.6" r="2.1" fill="#B3261F"/>
+<circle cx="15.4" cy="9" r="0.6" fill="#FFFFFF" fill-opacity="0.5"/>
+</svg>
