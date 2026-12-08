@@ -1831,7 +1831,7 @@ window.FrugioWorld = function (ctx) {
   const rr = (w, h, r) => { const s = new T.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; };
   const flat = (w, h, r) => { const geo = new T.ShapeGeometry(rr(w, h, r), 12); const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, (p.getY(i) + h / 2) / h); return geo; };
   // a current phone: thin even bezels around an edge-to-edge display, large continuous corners, a frame rounded
-  // towards front and back, and a Dynamic Island instead of a notch
+  // towards front and back. No Dynamic Island: it covered the top of the app screens
   const PW = 0.358, BZ = 0.014, SW = PW - 2 * BZ, SH = SW / (780 / 1688), PHh = SH + 2 * BZ, SY = 0, SR = 0.048, PCR = SR + BZ, PD = 0.04;
   const phoneGeo = (() => {
     const bs = 0.007, bt = 0.011, g = new T.ExtrudeGeometry(rr(PW - 2 * bs, PHh - 2 * bs, PCR - bs), { depth: PD - 2 * bt, bevelEnabled: true, bevelThickness: bt, bevelSize: bs, bevelSegments: 8, curveSegments: 24 });
@@ -1848,8 +1848,6 @@ window.FrugioWorld = function (ctx) {
   const scrMesh = mk(flat(SW, SH, SR), scrMats[0], 0, SY, PD / 2 + 0.0006, phone, false);
   mk(flat(SW, SH, SR), scrMats[1], 0, SY, PD / 2 + 0.0008, phone, false);
   scrMats[1].opacity = 0;
-  const ISL = { w: SW * 0.32, h: SW * 0.094, top: SW * 0.028 }; // Dynamic Island, in the proportions of the real one
-  mk(flat(ISL.w, ISL.h, ISL.h / 2), new T.MeshBasicMaterial({ color: '#000' }), 0, SY + SH / 2 - ISL.top - ISL.h / 2, PD / 2 + 0.001, phone, false);
   mk(flat(PW - 0.01, PHh - 0.01, PCR - 0.005), phys({ color: '#ffffff', roughness: 1, roughnessMap: smudgeR, metalness: 0, transparent: true, opacity: 0.04, clearcoat: 1, clearcoatRoughness: 0.4, clearcoatRoughnessMap: smudgeR, envMapIntensity: 0.6, depthWrite: false }), 0, 0, PD / 2 + 0.0012, phone, false);
   [[0.13, 0.09], [0.07, 0.06], [-0.01, 0.06]].forEach(([y, l], i) => mk(RB(0.006, l, 0.012, 0.003), chrome, i ? -PW / 2 - 0.0015 : PW / 2 + 0.0015, y + 0.05, 0, phone));
   const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0.025, blending: T.AdditiveBlending, depthWrite: false }));
@@ -1886,9 +1884,7 @@ window.FrugioWorld = function (ctx) {
     Object.assign(frame.style, { width: '100%', height: '100%', border: 0, display: 'block', background: '#f7f5ef' });
     // a touch of dimming, like the screen in the scene, so the live app does not glow brighter than its surroundings
     const dim = document.createElement('div'); Object.assign(dim.style, { position: 'absolute', inset: 0, background: 'rgba(0,0,0,.06)', pointerEvents: 'none' });
-    // the Dynamic Island stays on top of the live app, as on the real phone
-    const isl = document.createElement('div'); Object.assign(isl.style, { position: 'absolute', left: '50%', top: Math.round(ISL.top / SW * LIVE_W) + 'px', width: Math.round(ISL.w / SW * LIVE_W) + 'px', height: Math.round(ISL.h / SW * LIVE_W) + 'px', transform: 'translateX(-50%)', borderRadius: '999px', background: '#000', pointerEvents: 'none' });
-    box.style.position = 'relative'; box.append(frame, dim, isl);
+    box.style.position = 'relative'; box.append(frame, dim);
     live.obj = new T.CSS3DObject(box); live.obj.matrixAutoUpdate = false;
     live.scene = new T.Scene(); live.scene.matrixWorldAutoUpdate = false; live.scene.add(live.obj);
     live.css.render(live.scene, cam); // puts the iframe into the page (hidden), so the app starts loading now
