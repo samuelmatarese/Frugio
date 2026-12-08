@@ -2458,9 +2458,62 @@ window.FrugioWorld = function (ctx) {
       arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
     }
     const nodes = [root, torso, sprout, ...legs, ...arms];
-    return { root, nodes, update };
+    return { root, nodes, update, glow: cream };
   })();
-  let danceT = 0;
+  // disco lights while the mascot starts dancing: three coloured beams from above sweep over it, coloured pools of
+  // light wander over the stone around its feet and the mascot itself takes on their colours. They come with the
+  // jump, stay for about four bars, and fade out, so the code behind it scans cleanly and the joke does not drag on.
+  // No real lights: a light added later would recompile every material; these are additive meshes and one emissive.
+  const disco = (() => {
+    const COLS = ['#ff3d9a', '#33d6ff', '#ffd23d', '#7dff5a'].map((h) => new T.Color(h));
+    const g = new T.Group(); g.visible = false; scene.add(g);
+    const beamGeo = new T.CylinderGeometry(0.004, 0.06, 1, 24, 1, true); beamGeo.translate(0, -0.5, 0); // apex at the top
+    const beamM = () => new T.ShaderMaterial({
+      uniforms: { color: { value: new T.Color() }, opacity: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+      vertexShader: 'varying float vH; varying vec3 vN, vV; void main(){ vH=-position.y; vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
+      fragmentShader: 'uniform vec3 color; uniform float opacity; varying float vH; varying vec3 vN, vV; void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.5); gl_FragColor=vec4(color*opacity*f*(.25+.75*vH)*(1.-smoothstep(.85,1.,vH)),1.); }',
+    });
+    const poolGeo = new T.PlaneGeometry(1, 1); poolGeo.rotateX(-Math.PI / 2);
+    const poolM = () => new T.ShaderMaterial({
+      uniforms: { color: { value: new T.Color() }, opacity: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'uniform vec3 color; uniform float opacity; varying vec2 vUv; void main(){ float d=length(vUv-.5)*2.; gl_FragColor=vec4(color*opacity*(1.-smoothstep(.55,1.,d)),1.); }',
+    });
+    const beams = [0, 1, 2].map(() => { const m = new T.Mesh(beamGeo, beamM()); m.frustumCulled = false; g.add(m); return m; });
+    const pools = [0, 1, 2, 3].map(() => { const m = new T.Mesh(poolGeo, poolM()); m.scale.setScalar(0.11); g.add(m); return m; });
+    const base = mascot.root.position, glow = mascot.glow, glowBase = glow.emissive.clone(), tmpC = new T.Color(), up = new V3(0, 1, 0), dir = new V3();
+    let t = 0, k = 0;
+    function update(dt, on, beatT) {
+      t = on ? t + dt : 0;
+      if (SNAP && window.__disco !== undefined) { t = window.__disco; on = true; } // test hook: a given moment of the disco
+      // in 0.4 s, hold for four bars (4 s at the mascot's beat), out over 1.2 s
+      k = on && !reduce ? clamp((t - 0.3) / 0.4, 0, 1) * (1 - clamp((t - 4.6) / 1.2, 0, 1)) : 0;
+      if (SNAP && window.__disco === undefined) k = 0; // slide pictures show the scannable code
+      g.visible = k > 0.001;
+      glow.emissive.copy(glowBase);
+      if (!g.visible) return;
+      const beat = Math.floor(beatT / 0.5);
+      beams.forEach((b, i) => {
+        // hung above the worktop, each swinging on its own slow circle, aimed at the mascot's chest
+        const a = beatT * (0.9 + i * 0.35) + i * 2.1;
+        b.position.set(base.x + Math.cos(a) * 0.32 + (i - 1) * 0.25, base.y + 0.85, base.z + 0.3 + Math.sin(a) * 0.12);
+        dir.set(base.x + Math.sin(a * 1.7) * 0.05, base.y + 0.05, base.z + 0.02).sub(b.position);
+        const len = dir.length(); b.quaternion.setFromUnitVectors(up, dir.multiplyScalar(-1 / len)); b.scale.set(1, len * 1.05, 1);
+        b.material.uniforms.color.value.copy(COLS[(beat + i) % COLS.length]); b.material.uniforms.opacity.value = 0.42 * k;
+      });
+      pools.forEach((pl, i) => {
+        const a = beatT * 1.3 + i * Math.PI / 2;
+        pl.position.set(base.x + Math.cos(a) * 0.12, base.y + 0.0015, base.z + 0.06 + Math.sin(a) * 0.07);
+        pl.material.uniforms.color.value.copy(COLS[(beat + i + 1) % COLS.length]); pl.material.uniforms.opacity.value = 0.6 * k;
+      });
+      // the mascot glows in the colour of the moment, pulsing on the beat
+      const f = beatT / 0.5 - beat;
+      glow.emissive.lerp(tmpC.copy(COLS[beat % COLS.length]), 0.35 * k * (0.6 + 0.4 * Math.cos(f * Math.PI * 2)));
+    }
+    return { update, nodes: [g, ...beams, ...pools], get k() { return k; } };
+  })();
+  let danceT = 0, toastCh = -1;
+  const chFoto = ctx.chIndex ? ctx.chIndex('foto') : 3;
   // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
   const beanGeo = displace(new T.SphereGeometry(0.5, 20, 14), (p) => {
     p.z *= 0.78; p.y *= p.y > 0 ? 0.55 : 0.28;
@@ -2993,7 +3046,7 @@ window.FrugioWorld = function (ctx) {
     saved += mergeStatic(fridge, new Set([pivot, drawer, ...prodGroups]), insideCavity);
     buyItems.forEach((it) => { saved += mergeStatic(it.g, new Set(), null); });
     // the clock hands and the window shadow caster move
-    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, ...buyItems.map((it) => it.g)]), null);
+    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, ...disco.nodes, ...buyItems.map((it) => it.g)]), null);
     pickables.length = 0;
     PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
     if (SNAP) window.__merged = saved;
@@ -3015,102 +3068,52 @@ window.FrugioWorld = function (ctx) {
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes]);
+    const moving = new Set([pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
-  // ---- easter egg: typing «toast» drops a slice of buttered toast into whatever view is on screen. It falls from
-  // above the frame, turns over in the air and lands butter side down on whatever lies below (a ray down onto the
-  // visible scene), bounces once, a line appears, and after a few seconds it shrinks away. Created hidden here, after
-  // the static merge, so it keeps its own matrices and is compiled with everything else behind the loading screen.
-  const egg = (() => {
-    const g = new T.Group(); g.visible = false; g.name = 'toastEgg';
+  // ---- a slice of toast stands upright on the worktop, beside the receipt. A few seconds into the «Foto» chapter
+  // (where the camera is close enough to see it) it starts to lean, slowly tips over and then just lies there. No
+  // caption, no sound. Before that chapter it stands; going back to it (or before it) stands it up again.
+  // Created after the static merge, so it keeps its own matrices; hidden objects are compiled behind the loading screen.
+  const toast = (() => {
+    const pivot = new T.Group(); pivot.position.set(0.7, 0.921, -0.12); pivot.rotation.y = 0.35; // the edge it tips over
+    const g = new T.Group(); pivot.add(g);
     const crumb = new T.MeshStandardMaterial({ color: '#efd4a0', roughness: 0.95 });
     const crust = new T.MeshStandardMaterial({ color: '#b8742e', roughness: 0.85 });
-    const butter = new T.MeshStandardMaterial({ color: '#f7df82', roughness: 0.35 });
-    const W = 0.108, D = 0.1, H = 0.013;
-    const add = (geo, m, y) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
-    add(RB(W + 0.006, H, D + 0.006, 0.005), crust, 0); // crust all round
-    add(RB(W - 0.004, 0.0012, D - 0.004, 0.0006), crumb, H / 2); // the pale crumb on top
-    add(RB(W - 0.004, 0.0012, D - 0.004, 0.0006), crumb, -H / 2);
-    add(RB(0.07, 0.004, 0.058, 0.0019), butter, H / 2 + 0.002); // the butter: on top now, at the bottom once it lands
-    scene.add(g);
-    const ray = new T.Raycaster(), down = new V3(0, -1, 0), tmp = new V3();
-    const shown = (o) => { for (let n = o; n; n = n.parent) if (!n.visible) return false; return true; };
-    const st = { active: false, t: 0, phase: '', from: new V3(), to: new V3(), dur: 0.8, spin: 0, yaw: 0, size: 1, note: null };
-    const note = () => {
-      if (st.note) return st.note;
-      const el = st.note = document.createElement('div');
-      el.textContent = 'Butterseite unten. Wie immer.';
-      Object.assign(el.style, { position: 'fixed', left: 0, top: 0, zIndex: 9, pointerEvents: 'none', padding: '7px 14px', borderRadius: '999px', background: 'rgba(18,26,21,.92)', color: '#f3efe6', font: "600 15px Figtree, system-ui, sans-serif", border: '1px solid rgba(243,239,230,.18)', boxShadow: '0 8px 24px rgba(0,0,0,.4)', opacity: 0, transition: 'opacity .3s', whiteSpace: 'nowrap' });
-      document.body.appendChild(el);
-      return el;
+    // the classic slice: a square base and a domed top that bulges out a little on both sides
+    const D = 0.013, outline = (inset) => {
+      const w = 0.05 - inset, sh = new T.Shape();
+      sh.moveTo(-w, inset); sh.lineTo(w, inset); sh.lineTo(w, 0.068);
+      sh.bezierCurveTo(w + 0.012, 0.074, w + 0.012, 0.098, w - 0.008, 0.103 - inset);
+      sh.bezierCurveTo(0.025, 0.118 - inset, -0.025, 0.118 - inset, -w + 0.008, 0.103 - inset);
+      sh.bezierCurveTo(-w - 0.012, 0.098, -w - 0.012, 0.074, -w, 0.068);
+      sh.closePath(); return sh;
     };
-    // a spot is good when there is the same surface under all four corners of the slice (not half over an edge)
-    function supported(pt, solid) {
-      for (const [dx, dz] of [[-0.07, -0.07], [0.07, -0.07], [-0.07, 0.07], [0.07, 0.07]]) {
-        ray.set(new V3(pt.x + dx, pt.y + 0.3, pt.z + dz), down); ray.far = 0.6;
-        const h = ray.intersectObjects(solid, false)[0];
-        if (!h || Math.abs(h.point.y - pt.y) > 0.015) return false;
+    const slice = new T.ExtrudeGeometry(outline(0), { depth: D - 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 2, curveSegments: 16 });
+    slice.translate(0, 0.0015, -(D - 0.003) / 2);
+    const o = new T.Mesh(slice, [crumb, crust]); o.castShadow = true; o.receiveShadow = true; g.add(o); // faces crumb, sides crust
+    g.position.z = -D / 2; // the pivot sits on the front bottom edge: it falls forwards, towards the room
+    scene.add(pivot);
+    let t = 0, ang = 0;
+    const FOTO = ctx.chIndex ? ctx.chIndex('foto') : 3;
+    function update(dt, ch) {
+      if (ch < FOTO) t = 0; // still standing
+      else if (ch > FOTO) t = Math.max(t, 6); // fallen (also when the talk starts further on)
+      else t += dt;
+      if (SNAP) t = window.__toastT ?? (ch <= FOTO ? 0 : 6); // slide pictures: standing up to «Foto», lying after it (test hook: a given time)
+      // stand still for 3.5 s, then a slow lean that gathers pace (an inverted pendulum), a small rebound, lying flat
+      const u = t - 3.5;
+      let a = 0;
+      if (u > 0) {
+        const fall = 1.7, k = Math.min(u / fall, 1);
+        a = (Math.PI / 2) * (0.02 + 0.98 * k * k * k);
+        if (u > fall) { const r = u - fall; a = Math.PI / 2 - 0.06 * Math.abs(Math.sin(r * 14)) * Math.exp(-r * 7); }
       }
-      ray.far = 12; return true;
+      if (a !== ang) { ang = a; pivot.rotation.x = a; shadowDirty = true; }
     }
-    function drop() {
-      // land where it can be seen: aim through a few points of the screen (right of the text column, lower half
-      // first) and take the first visible surface that faces up (worktop, shelf, floor), never a wall
-      cam.updateMatrixWorld();
-      const solid = []; scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.parent !== g && !fx.includes(o) && o.material && !o.material.transparent && !(o.material.alphaTest > 0) && shown(o)) solid.push(o); });
-      ray.camera = cam; ray.far = 12;
-      const nrm = new V3(), nm = new T.Matrix3();
-      let p = null;
-      for (const [sx, sy] of [[0.25, -0.25], [0.05, -0.3], [0.4, -0.1], [0.2, -0.5], [0.5, -0.45], [-0.1, -0.5], [0.3, 0.1], [0, 0]]) {
-        ray.setFromCamera({ x: sx, y: sy }, cam);
-        const h = ray.intersectObjects(solid, false)[0];
-        if (!h || !h.face) continue;
-        nrm.copy(h.face.normal).applyMatrix3(nm.getNormalMatrix(h.object.matrixWorld)).normalize();
-        if (nrm.y > 0.7 && supported(h.point, solid)) { p = h.point; break; }
-      }
-      if (!p) { ray.set(tmp.copy(C.tgt), down); const h = ray.intersectObjects(solid, false)[0]; p = h ? h.point : tmp.copy(C.tgt).setY(0); }
-      const y = p.y;
-      // in wide views a real slice is a few pixels: up to twice its size there, so it still reads
-      const dist = cam.position.distanceTo(p); st.size = T.MathUtils.clamp(dist / 2.2, 1, 2);
-      st.to.set(p.x, y + (H / 2 + 0.006) * st.size, p.z);
-      // start just above the top of the frame at that distance
-      const half = dist * Math.tan(T.MathUtils.degToRad(cam.fov / 2));
-      st.from.set(p.x, Math.max(st.to.y + 0.3, cam.position.y + half * 0.9 + 0.1), p.z);
-      st.dur = Math.sqrt((2 * (st.from.y - st.to.y)) / 7); // a slightly slow gravity, so it reads
-      st.yaw = Math.random() * Math.PI * 2; st.spin = Math.PI * (Math.random() < 0.5 ? 3 : 1); // lands upside down either way
-      st.t = 0; st.phase = reduce ? 'rest' : 'fall'; st.active = true; g.visible = true; g.scale.setScalar(st.size);
-      if (reduce) { g.position.copy(st.to); g.rotation.set(Math.PI, st.yaw, 0); }
-      const el = note(); el.style.opacity = 0;
-    }
-    function update(dt) {
-      if (!st.active) return;
-      st.t += dt;
-      if (st.phase === 'fall') {
-        const k = Math.min(st.t / st.dur, 1);
-        g.position.lerpVectors(st.from, st.to, k * k); // falling: quadratic in time
-        g.rotation.set(st.spin * Math.pow(k, 0.9), st.yaw, 0.25 * Math.sin(k * Math.PI));
-        if (k >= 1) { st.phase = 'bounce'; st.t = 0; }
-      } else if (st.phase === 'bounce') {
-        const k = Math.min(st.t / 0.35, 1);
-        g.position.copy(st.to); g.position.y += 0.018 * Math.sin(k * Math.PI) * (1 - k);
-        g.rotation.set(Math.PI + 0.12 * Math.sin(k * Math.PI * 2) * (1 - k), st.yaw, 0);
-        g.scale.set(1 + 0.08 * (1 - k) * Math.sin(k * 9), 1 - 0.15 * (1 - k) * Math.sin(k * 9), 1 + 0.08 * (1 - k) * Math.sin(k * 9)).multiplyScalar(st.size);
-        if (k >= 1) { st.phase = 'rest'; st.t = 0; g.scale.setScalar(st.size); }
-      } else if (st.phase === 'rest') {
-        if (st.t > 4.2) { st.phase = 'out'; st.t = 0; }
-      } else if (st.phase === 'out') {
-        const k = Math.min(st.t / 0.4, 1); g.scale.setScalar(Math.max(1e-3, 1 - k * k) * st.size);
-        if (k >= 1) { st.active = false; g.visible = false; }
-      }
-      // the line sits above the toast once it has landed
-      const el = note();
-      const on = st.active && (st.phase === 'rest' || st.phase === 'bounce');
-      el.style.opacity = on ? 1 : 0;
-      if (on) { tmp.copy(st.to); tmp.y += 0.06 * st.size; tmp.project(cam); el.style.transform = `translate(${((tmp.x + 1) / 2) * innerWidth}px, ${((1 - tmp.y) / 2) * innerHeight}px) translate(-50%, -100%)`; }
-    }
-    return { g, drop, update, st };
+    function reset() { t = 0; }
+    return { root: pivot, update, reset, get angle() { return ang; }, get moving() { return t > 3.4 && t < 6; } };
   })();
   const setInterior = (hide) => { interiorHidden = hide; interior.forEach((o) => { if (hide) { o.userData.ih = o.visible; o.visible = false; } else if (o.userData.ih !== undefined) o.visible = o.userData.ih; }); shadowDirty = true; };
 
@@ -3431,7 +3434,7 @@ window.FrugioWorld = function (ctx) {
     pbTex: { value: null }, pbMin: { value: PROBE.min.clone() }, pbInv: { value: new V3(1, 1, 1).divide(PROBE.max.clone().sub(PROBE.min)) }, pbDim: { value: new V3(...PROBE.dim) },
   };
   let packOn = false;
-  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, egg.g, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
+  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, toast.root, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
   // what counts as static: lit, opaque, never moved. Decided the same way when baking and when loading (the bake
   // records count and size of each, and the page refuses files that do not match).
   const litOpaque = (o) => o.isMesh && [].concat(o.material).every((m) => m && m.isMeshStandardMaterial && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false && m.visible !== false);
@@ -4201,7 +4204,7 @@ window.FrugioWorld = function (ctx) {
       if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
       if (dish.visible) dishKey.shadow.needsUpdate = true;
       if (mascot.root.visible) { key.shadow.needsUpdate = true; if (slow) moon.shadow.needsUpdate = true; } // the dancing mascot under the lamp
-      if (egg.st.active) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; } // the falling toast
+      if (toast.moving) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; } // the toast tipping over
       R.shadowMap.needsUpdate = shadowLights.some((l) => l.shadow.needsUpdate);
       { const pf = packFrame(); if (pf === 2 || (pf && (R.shadowMap.needsUpdate || doorMoving || frameNo < 3))) renderDyn(); } // moving things' shadows on the baked surfaces
       if (accumulating) accumulate(); else { composer.renderToScreen = true; composer.render(dt); }
@@ -4211,10 +4214,12 @@ window.FrugioWorld = function (ctx) {
     updateTiles(C.qr || 0);
     if (mascot.root.visible && !reduce) danceT += dt; // real time, not the idle clock: it keeps dancing while the camera rests
     mascot.update(C.qr || 0, SNAP ? (window.__danceT ?? 2.05) : danceT); // test hook: pose at a given time
-    egg.update(dt);
+    disco.update(dt, mascot.root.visible, danceT);
+    if (S.ch !== toastCh && S.ch === chFoto) toast.reset(); // arriving at «Foto»: it stands up and tips over again
+    toastCh = S.ch; toast.update(dt, S.ch);
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
-    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, egg.st.active ? now : 0].forEach(restPut);
+    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, toast.angle, disco.k].forEach(restPut);
     if (rest.moved) rest.stable = now;
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
@@ -4476,7 +4481,7 @@ window.FrugioWorld = function (ctx) {
     ready: () => live.state === 'ready', path: () => live.path || null,
     reload() { if (!live.frame || live.state !== 'ready') return; live.state = 'loading'; live.sent = -1; live.frame.src = liveBase.href + '?embed=1'; },
   };
-  return { prewarm, scanLines, live: liveApi, toast: () => egg.drop(), start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
+  return { prewarm, scanLines, live: liveApi, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
 };
 
 // ------------------------------------------------------------------ files from the offline bake (img/bake/)

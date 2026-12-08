@@ -372,10 +372,8 @@ body.away #back{display:inline-block}
   // same keys as in the presentation: they are sent over and the presentation steps
   const NAV = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'ArrowLeft', 'ArrowUp', 'PageUp', 'Home', 'End'];
   const reset = () => bc.postMessage({ type: 'reset' });
-  let eggBuf = '', eggAt = 0; // typing «toast» here drops the toast in the presentation too
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key.length === 1) { const t = performance.now(); if (t - eggAt > 2500) eggBuf = ''; eggAt = t; eggBuf = (eggBuf + e.key.toLowerCase()).slice(-5); if (eggBuf === 'toast') { eggBuf = ''; bc.postMessage({ type: 'toast' }); return; } }
     if (NAV.includes(e.key)) { e.preventDefault(); bc.postMessage({ type: 'key', key: e.key }); }
     else if (e.key === 'r' || e.key === 'R') reset();
     else if (e.key === 'i' || e.key === 'I') bc.postMessage({ type: 'proto' });
