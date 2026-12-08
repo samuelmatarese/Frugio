@@ -193,9 +193,23 @@
     else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
     else if (m.type === 'reset') { watchStart = null; notesSync(); }
     else if (m.type === 'proto') setProto(!S.proto);
+    else if (m.type === 'toast' && three && three.toast) three.toast();
     else if (m.type === 'mirror' && m.ev && mirror) mirror.replay(m.ev);
     else if (m.type === 'mirror-reset' && three && three.live) three.live.reload();
   };
+
+  // ---------------------------------------------------------------- easter egg
+  // typing «toast» (here or in the notes) drops a slice of toast into the scene; five letters in a row within a few
+  // seconds never happen by accident while presenting, and none of them is a slide key
+  let eggBuf = '', eggAt = 0;
+  function eggKey(k) {
+    if (k.length !== 1) return false;
+    const now = performance.now(); if (now - eggAt > 2500) eggBuf = ''; eggAt = now;
+    eggBuf = (eggBuf + k.toLowerCase()).slice(-5);
+    if (eggBuf !== 'toast') return false;
+    eggBuf = ''; if (three && three.toast) three.toast();
+    return true;
+  }
 
   // ---------------------------------------------------------------- operating the live prototype
   // In the prototype chapter «I» (or the button on the slide, or «I» in the notes) switches to operating the app:
@@ -234,6 +248,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typing(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
     const k = e.key;
+    if (eggKey(k)) return;
     if (k === 'i' || k === 'I') { setProto(!S.proto); return; }
     if (k === 'Escape' && S.proto) { setProto(false); return; }
     if (NAV_FWD.includes(k) || NAV_BACK.includes(k)) { e.preventDefault(); navKey(k); }

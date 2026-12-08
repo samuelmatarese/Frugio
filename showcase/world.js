@@ -3019,6 +3019,99 @@ window.FrugioWorld = function (ctx) {
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
+  // ---- easter egg: typing «toast» drops a slice of buttered toast into whatever view is on screen. It falls from
+  // above the frame, turns over in the air and lands butter side down on whatever lies below (a ray down onto the
+  // visible scene), bounces once, a line appears, and after a few seconds it shrinks away. Created hidden here, after
+  // the static merge, so it keeps its own matrices and is compiled with everything else behind the loading screen.
+  const egg = (() => {
+    const g = new T.Group(); g.visible = false; g.name = 'toastEgg';
+    const crumb = new T.MeshStandardMaterial({ color: '#efd4a0', roughness: 0.95 });
+    const crust = new T.MeshStandardMaterial({ color: '#b8742e', roughness: 0.85 });
+    const butter = new T.MeshStandardMaterial({ color: '#f7df82', roughness: 0.35 });
+    const W = 0.108, D = 0.1, H = 0.013;
+    const add = (geo, m, y) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+    add(RB(W + 0.006, H, D + 0.006, 0.005), crust, 0); // crust all round
+    add(RB(W - 0.004, 0.0012, D - 0.004, 0.0006), crumb, H / 2); // the pale crumb on top
+    add(RB(W - 0.004, 0.0012, D - 0.004, 0.0006), crumb, -H / 2);
+    add(RB(0.07, 0.004, 0.058, 0.0019), butter, H / 2 + 0.002); // the butter: on top now, at the bottom once it lands
+    scene.add(g);
+    const ray = new T.Raycaster(), down = new V3(0, -1, 0), tmp = new V3();
+    const shown = (o) => { for (let n = o; n; n = n.parent) if (!n.visible) return false; return true; };
+    const st = { active: false, t: 0, phase: '', from: new V3(), to: new V3(), dur: 0.8, spin: 0, yaw: 0, size: 1, note: null };
+    const note = () => {
+      if (st.note) return st.note;
+      const el = st.note = document.createElement('div');
+      el.textContent = 'Butterseite unten. Wie immer.';
+      Object.assign(el.style, { position: 'fixed', left: 0, top: 0, zIndex: 9, pointerEvents: 'none', padding: '7px 14px', borderRadius: '999px', background: 'rgba(18,26,21,.92)', color: '#f3efe6', font: "600 15px Figtree, system-ui, sans-serif", border: '1px solid rgba(243,239,230,.18)', boxShadow: '0 8px 24px rgba(0,0,0,.4)', opacity: 0, transition: 'opacity .3s', whiteSpace: 'nowrap' });
+      document.body.appendChild(el);
+      return el;
+    };
+    // a spot is good when there is the same surface under all four corners of the slice (not half over an edge)
+    function supported(pt, solid) {
+      for (const [dx, dz] of [[-0.07, -0.07], [0.07, -0.07], [-0.07, 0.07], [0.07, 0.07]]) {
+        ray.set(new V3(pt.x + dx, pt.y + 0.3, pt.z + dz), down); ray.far = 0.6;
+        const h = ray.intersectObjects(solid, false)[0];
+        if (!h || Math.abs(h.point.y - pt.y) > 0.015) return false;
+      }
+      ray.far = 12; return true;
+    }
+    function drop() {
+      // land where it can be seen: aim through a few points of the screen (right of the text column, lower half
+      // first) and take the first visible surface that faces up (worktop, shelf, floor), never a wall
+      cam.updateMatrixWorld();
+      const solid = []; scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.parent !== g && !fx.includes(o) && o.material && !o.material.transparent && !(o.material.alphaTest > 0) && shown(o)) solid.push(o); });
+      ray.camera = cam; ray.far = 12;
+      const nrm = new V3(), nm = new T.Matrix3();
+      let p = null;
+      for (const [sx, sy] of [[0.25, -0.25], [0.05, -0.3], [0.4, -0.1], [0.2, -0.5], [0.5, -0.45], [-0.1, -0.5], [0.3, 0.1], [0, 0]]) {
+        ray.setFromCamera({ x: sx, y: sy }, cam);
+        const h = ray.intersectObjects(solid, false)[0];
+        if (!h || !h.face) continue;
+        nrm.copy(h.face.normal).applyMatrix3(nm.getNormalMatrix(h.object.matrixWorld)).normalize();
+        if (nrm.y > 0.7 && supported(h.point, solid)) { p = h.point; break; }
+      }
+      if (!p) { ray.set(tmp.copy(C.tgt), down); const h = ray.intersectObjects(solid, false)[0]; p = h ? h.point : tmp.copy(C.tgt).setY(0); }
+      const y = p.y;
+      // in wide views a real slice is a few pixels: up to twice its size there, so it still reads
+      const dist = cam.position.distanceTo(p); st.size = T.MathUtils.clamp(dist / 2.2, 1, 2);
+      st.to.set(p.x, y + (H / 2 + 0.006) * st.size, p.z);
+      // start just above the top of the frame at that distance
+      const half = dist * Math.tan(T.MathUtils.degToRad(cam.fov / 2));
+      st.from.set(p.x, Math.max(st.to.y + 0.3, cam.position.y + half * 0.9 + 0.1), p.z);
+      st.dur = Math.sqrt((2 * (st.from.y - st.to.y)) / 7); // a slightly slow gravity, so it reads
+      st.yaw = Math.random() * Math.PI * 2; st.spin = Math.PI * (Math.random() < 0.5 ? 3 : 1); // lands upside down either way
+      st.t = 0; st.phase = reduce ? 'rest' : 'fall'; st.active = true; g.visible = true; g.scale.setScalar(st.size);
+      if (reduce) { g.position.copy(st.to); g.rotation.set(Math.PI, st.yaw, 0); }
+      const el = note(); el.style.opacity = 0;
+    }
+    function update(dt) {
+      if (!st.active) return;
+      st.t += dt;
+      if (st.phase === 'fall') {
+        const k = Math.min(st.t / st.dur, 1);
+        g.position.lerpVectors(st.from, st.to, k * k); // falling: quadratic in time
+        g.rotation.set(st.spin * Math.pow(k, 0.9), st.yaw, 0.25 * Math.sin(k * Math.PI));
+        if (k >= 1) { st.phase = 'bounce'; st.t = 0; }
+      } else if (st.phase === 'bounce') {
+        const k = Math.min(st.t / 0.35, 1);
+        g.position.copy(st.to); g.position.y += 0.018 * Math.sin(k * Math.PI) * (1 - k);
+        g.rotation.set(Math.PI + 0.12 * Math.sin(k * Math.PI * 2) * (1 - k), st.yaw, 0);
+        g.scale.set(1 + 0.08 * (1 - k) * Math.sin(k * 9), 1 - 0.15 * (1 - k) * Math.sin(k * 9), 1 + 0.08 * (1 - k) * Math.sin(k * 9)).multiplyScalar(st.size);
+        if (k >= 1) { st.phase = 'rest'; st.t = 0; g.scale.setScalar(st.size); }
+      } else if (st.phase === 'rest') {
+        if (st.t > 4.2) { st.phase = 'out'; st.t = 0; }
+      } else if (st.phase === 'out') {
+        const k = Math.min(st.t / 0.4, 1); g.scale.setScalar(Math.max(1e-3, 1 - k * k) * st.size);
+        if (k >= 1) { st.active = false; g.visible = false; }
+      }
+      // the line sits above the toast once it has landed
+      const el = note();
+      const on = st.active && (st.phase === 'rest' || st.phase === 'bounce');
+      el.style.opacity = on ? 1 : 0;
+      if (on) { tmp.copy(st.to); tmp.y += 0.06 * st.size; tmp.project(cam); el.style.transform = `translate(${((tmp.x + 1) / 2) * innerWidth}px, ${((1 - tmp.y) / 2) * innerHeight}px) translate(-50%, -100%)`; }
+    }
+    return { g, drop, update, st };
+  })();
   const setInterior = (hide) => { interiorHidden = hide; interior.forEach((o) => { if (hide) { o.userData.ih = o.visible; o.visible = false; } else if (o.userData.ih !== undefined) o.visible = o.userData.ih; }); shadowDirty = true; };
 
   // shadows: each light's map is only re-rendered when something that can change *its* shadows moved
@@ -3338,7 +3431,7 @@ window.FrugioWorld = function (ctx) {
     pbTex: { value: null }, pbMin: { value: PROBE.min.clone() }, pbInv: { value: new V3(1, 1, 1).divide(PROBE.max.clone().sub(PROBE.min)) }, pbDim: { value: new V3(...PROBE.dim) },
   };
   let packOn = false;
-  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
+  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, egg.g, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
   // what counts as static: lit, opaque, never moved. Decided the same way when baking and when loading (the bake
   // records count and size of each, and the page refuses files that do not match).
   const litOpaque = (o) => o.isMesh && [].concat(o.material).every((m) => m && m.isMeshStandardMaterial && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false && m.visible !== false);
@@ -4108,6 +4201,7 @@ window.FrugioWorld = function (ctx) {
       if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
       if (dish.visible) dishKey.shadow.needsUpdate = true;
       if (mascot.root.visible) { key.shadow.needsUpdate = true; if (slow) moon.shadow.needsUpdate = true; } // the dancing mascot under the lamp
+      if (egg.st.active) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; } // the falling toast
       R.shadowMap.needsUpdate = shadowLights.some((l) => l.shadow.needsUpdate);
       { const pf = packFrame(); if (pf === 2 || (pf && (R.shadowMap.needsUpdate || doorMoving || frameNo < 3))) renderDyn(); } // moving things' shadows on the baked surfaces
       if (accumulating) accumulate(); else { composer.renderToScreen = true; composer.render(dt); }
@@ -4117,9 +4211,10 @@ window.FrugioWorld = function (ctx) {
     updateTiles(C.qr || 0);
     if (mascot.root.visible && !reduce) danceT += dt; // real time, not the idle clock: it keeps dancing while the camera rests
     mascot.update(C.qr || 0, SNAP ? (window.__danceT ?? 2.05) : danceT); // test hook: pose at a given time
+    egg.update(dt);
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
-    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py].forEach(restPut);
+    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, egg.st.active ? now : 0].forEach(restPut);
     if (rest.moved) rest.stable = now;
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
@@ -4381,7 +4476,7 @@ window.FrugioWorld = function (ctx) {
     ready: () => live.state === 'ready', path: () => live.path || null,
     reload() { if (!live.frame || live.state !== 'ready') return; live.state = 'loading'; live.sent = -1; live.frame.src = liveBase.href + '?embed=1'; },
   };
-  return { prewarm, scanLines, live: liveApi, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
+  return { prewarm, scanLines, live: liveApi, toast: () => egg.drop(), start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
 };
 
 // ------------------------------------------------------------------ files from the offline bake (img/bake/)
