@@ -1240,7 +1240,8 @@ window.FrugioWorld = function (ctx) {
   let spinachTex = null;
   let padTex = null, padSet = null, yogLid = null;
   let eggBase = null, eggN = null, eggR = null;
-  const spinachLeaves = (count, place, wilted = false) => {
+  const LEAF_DBG = /[?&]leafdbg=1/.test(location.search); // debug: opaque black bags, every leaf in its own colour
+  const spinachLeaves = (count, place, wilted = false, fit = null) => {
     if (!spinachTex) {
       const half = (v) => (v < 0.22 ? 0.035 + v * 0.1 : 0.5 * Math.pow(Math.sin(Math.PI * clamp((v - 0.2) / 0.8, 0, 1) ** 0.75), 0.55));
       const sf = surface(192, 288, (u, v) => {
@@ -1255,13 +1256,27 @@ window.FrugioWorld = function (ctx) {
       const geos = [0.2, 0.5, 0.8].map((seed) => displace(new T.PlaneGeometry(0.03, 0.048, 6, 10).translate(0, 0.024, 0), (p) => { const x = p.x / 0.015, y = p.y / 0.048; p.z = -0.004 * x * x * y + 0.006 * Math.sin(y * 3 + seed * 5) * y + 0.0015 * (vn(x * 4 + seed * 9, y * 6, 64, 64) - 0.5); }));
       spinachTex = { set, alpha, geos };
     }
-    const parts = [];
+    const parts = []; let refits = 0;
     for (let i = 0; i < count; i++) {
-      const gg = spinachTex.geos[i % 3].clone();
-      if (wilted) displace(gg, (p) => { p.z += (vn(p.x * 300 + i, p.y * 300, 256, 256) - 0.5) * 0.008; p.y *= 0.85; });
-      parts.push(gg.applyMatrix4(place(i)));
+      let gg;
+      // fit (optional): checks the placed leaf against its container and returns true (fits), a distance to lower it
+      // by (fits once lowered) or false (try another placement for this leaf only); the others stay where they are
+      for (let tries = 0; tries < 40; tries++) {
+        gg = spinachTex.geos[i % 3].clone();
+        if (wilted) displace(gg, (p) => { p.z += (vn(p.x * 300 + i, p.y * 300, 256, 256) - 0.5) * 0.008; p.y *= 0.85; });
+        gg.applyMatrix4(place(i));
+        const f = fit ? fit(gg) : true;
+        if (f === true) break;
+        if (typeof f === 'number') { gg.translate(0, -f, 0); break; }
+        refits++; gg = null;
+      }
+      if (!gg) continue; // no placement found: leave this leaf out
+      if (LEAF_DBG) { const c = new T.Color().setHSL((i * 0.618) % 1, 0.9, 0.55), n = gg.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++) c.toArray(a, k * 3); gg.setAttribute('color', new T.BufferAttribute(a, 3)); }
+      parts.push(gg);
     }
+    if (SNAP && fit) window.__leafRefits = [(window.__leafRefits || [0])[0] + refits, parts.length, count];
     const mat = phys(Object.assign({ color: wilted ? '#9fb08a' : '#ffffff', roughness: 1, alphaMap: spinachTex.alpha, alphaTest: 0.5, alphaToCoverage: true, side: T.DoubleSide, clearcoat: wilted ? 0.7 : 0.3, clearcoatRoughness: wilted ? 0.15 : 0.3, sheen: 0.2, sheenColor: new T.Color('#8fc070') }, spinachTex.set, { normalScale: new T.Vector2(0.6, 0.6) }));
+    if (LEAF_DBG) { mat.vertexColors = true; mat.map = null; mat.color.set('#ffffff'); }
     return { geo: T.BufferGeometryUtils.mergeGeometries(parts), mat, alpha: spinachTex.alpha };
   };
 
@@ -1572,6 +1587,24 @@ window.FrugioWorld = function (ctx) {
         const y = 0.003 + Math.pow(rand(), 0.75) * Math.max(0, top - 0.003);
         const q = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2 + tilt, rand() * 6.28, roll, 'YXZ'));
         return new T.Matrix4().compose(new V3(x, y, z), q, new V3(sc, sc, sc));
+      }, false, (geo) => {
+        // the leaf's outline (the alpha map's shape) in template uv, so the cut-away corners of its quad don't count
+        const P = geo.attributes.position, UV = geo.attributes.uv;
+        let over = -1, room = 1;
+        for (let k = 0; k < P.count; k++) {
+          const u = UV.getX(k), v = UV.getY(k), half = v < 0.22 ? 0.035 + v * 0.1 : 0.5 * Math.pow(Math.sin(Math.PI * clamp((v - 0.2) / 0.8, 0, 1) ** 0.75), 0.55);
+          if (Math.abs(u - 0.5) > half + 0.02) continue;
+          const x = P.getX(k), y = P.getY(k), z = P.getZ(k);
+          if (Math.abs(x) > 0.071 || Math.abs(z) > 0.096) return false; // into the side or the crimped seam
+          // above the film: the bag is a coarse mesh (24 x 30 quads), whose flat facets cut below the smooth curve near
+          // the rim, so the lowest of the four surrounding grid points counts, less room for the crinkle
+          const gx = Math.floor((x + 0.075) / 0.00625), gz = Math.floor((z + 0.1) / (0.2 / 30)), X = (k2) => -0.075 + k2 * 0.00625, Z = (k2) => -0.1 + k2 * 0.2 / 30;
+          const film = Math.min(bagTop(X(gx), Z(gz)), bagTop(X(gx + 1), Z(gz)), bagTop(X(gx), Z(gz + 1)), bagTop(X(gx + 1), Z(gz + 1)));
+          over = Math.max(over, y - (film - 0.003));
+          room = Math.min(room, y - 0.0015); // below the bottom film
+        }
+        if (over <= 0 && room >= 0) return true;
+        return over > 0 && room - over >= 0 ? over : false;
       });
       mk(leaves.geo, foodMat(leaves.mat), 0, 0, 0, g).userData.leafAlpha = leaves.alpha;
       const pillow = displace(new T.BoxGeometry(0.15, 0.044, 0.2, 24, 4, 30), (p) => {
@@ -1581,7 +1614,7 @@ window.FrugioWorld = function (ctx) {
         p.x *= 1 + 0.03 * Math.sqrt(tt); p.z *= 1 - 0.02 * (1 - tt);
       });
       const film = phys({ color: '#ffffff', metalness: 0, roughness: 1, roughnessMap: filmR, normalMap: crinkleN, normalScale: new T.Vector2(0.35, 0.35), transmission: 1, thickness: 0.0006, ior: 1.45, clearcoat: 0.6, clearcoatRoughness: 0.15, clearcoatNormalMap: crinkleN, envMapIntensity: 0.9, side: T.DoubleSide });
-      mk(pillow, film, 0, 0, 0, g, false);
+      mk(pillow, LEAF_DBG ? new T.MeshBasicMaterial({ color: 0x000000 }) : film, 0, 0, 0, g, false);
       const crimp = draw(128, 32, (c, w2, h2) => { c.fillStyle = '#777'; c.fillRect(0, 0, w2, h2); for (let x = 0; x < w2; x += 4) { c.fillStyle = x % 8 ? '#bbb' : '#444'; c.fillRect(x, 0, 2, h2); } });
       const crN = tx(normalCanvas((() => { const H2 = new Float32Array(128 * 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 128; x++) H2[y * 128 + x] = 0.5 + 0.5 * Math.sin(x * 1.57); return H2; })(), 128, 32, 3));
       [-1, 1].forEach((s) => mk(new T.BoxGeometry(0.156, 0.0016, 0.014), phys({ color: '#f4f7f2', roughness: 0.3, transmission: 0.85, thickness: 0.001, normalMap: crN, normalScale: new T.Vector2(1, 1), map: crimp }), 0, 0.0028, s * 0.104, g, false));
