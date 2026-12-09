@@ -141,7 +141,7 @@
     c.fillStyle = col('#7a847e', '#3a3a3a'); c.font = `400 34px ${PPT_FONT}`; c.fillText('Projektvorstellung · Prototyp', 202, 660);
     if (logo) {
       const r = (logo.naturalHeight || 5) / (logo.naturalWidth || 4), lw = 300;
-      if (thermal) c.filter = 'grayscale(1) contrast(1.6) brightness(0.9)';
+      if (thermal) c.filter = 'grayscale(1) contrast(1.15) brightness(0.78)';
       c.drawImage(logo, 1430 - lw / 2, 520 - (lw * r) / 2, lw, lw * r); c.filter = 'none';
     }
     c.fillStyle = col('#d8dedb', '#3a3a3a');
@@ -615,7 +615,7 @@
   HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
-  const SCREENS = [['home', 'Home', 'Was muss heute weg?'], ['fridge', 'Kühlschrank', 'Wo liegt was?'], ['review', 'Prüfen', 'Stimmt das so?'], ['voice', 'Sprechen', 'Einfach erzählen.'], ['recipes', 'Rezepte', 'Was koche ich damit?']];
+  const SCREENS = [['home', 'Home', 'Was muss heute weg?'], ['fridge', 'Kühlschrank', 'Wo liegt was?'], ['review', 'Prüfen', 'Stimmt das so?'], ['voice', 'Sprechen', 'Was habe ich eingekauft?'], ['recipes', 'Rezepte', 'Was koche ich damit?']];
   $('#screens').innerHTML = SCREENS.map(([, t, d], i) => `<div class="sc" data-i="${i}"><i>0${i + 1}</i><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('');
   HOOKS.prototyp = { step(s) { S.screen = s; $$('#screens .sc').forEach((el, i) => el.classList.toggle('cur', i === s)); } };
   $('#screens').addEventListener('click', (e) => { const sc = e.target.closest('.sc'); if (sc) go(chIndex('prototyp'), +sc.dataset.i); });
