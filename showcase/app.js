@@ -149,13 +149,15 @@
     c.textAlign = 'right'; c.fillText(thermal ? 'Bon 1' : '1', 1770, 1014);
     c.restore();
   }
-  const pptCv = $('#ppt canvas');
+  const pptCv = $('#ppt .col'), pptTh = $('#ppt .th');
   let pptLogo = null;
   function pptFit() {
     const sw = Math.min(innerWidth, (innerHeight * 16) / 9), sh = (sw * 9) / 16, dpr = Math.min(devicePixelRatio || 1, 2);
-    pptCv.style.width = `${sw}px`; pptCv.style.height = `${sh}px`;
-    pptCv.width = Math.round(sw * dpr); pptCv.height = Math.round(sh * dpr);
+    [pptCv, pptTh].forEach((cv) => { cv.style.width = `${sw}px`; cv.style.height = `${sh}px`; cv.width = Math.round(sw * dpr); cv.height = Math.round(sh * dpr); });
     pptSlide(pptCv.getContext('2d'), pptCv.width, pptCv.height, pptLogo);
+    // the same slide as printed on the receipt: the colour drains into this before the camera moves
+    const t = pptTh.getContext('2d'); t.fillStyle = '#f2efe8'; t.fillRect(0, 0, pptTh.width, pptTh.height);
+    pptSlide(t, pptTh.width, pptTh.height, pptLogo, true);
   }
   { const im = new Image(); im.onload = () => { pptLogo = im; pptFit(); }; im.src = 'img/mascot.svg'; }
   addEventListener('resize', pptFit); pptFit();

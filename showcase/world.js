@@ -1250,12 +1250,14 @@ window.FrugioWorld = function (ctx) {
       };
       paint(null);
       { const im = new Image(); im.onload = () => paint(im); im.src = 'img/mascot.svg'; }
-      const paper = mk(curled(RW, RL, 0.008), phys({ color: '#ffffff', map: rt, roughness: 0.7, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12) }), 0, 0, 0.0004, g);
+      const paper = mk(curled(RW, RL, 0.008), phys({ color: '#ffffff', map: rt, roughness: 0.7, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12), emissive: '#ffffff', emissiveMap: rt, emissiveIntensity: 0 }), 0, 0, 0.0004, g);
       decal(g, RW, RL, 0.4);
       roundMagnet(g, 0.0, RL / 2 - 0.012, '#2e6b46');
       const c3 = new V3(), n3 = new V3(), q3 = new T.Quaternion(), loc = new V3(0, RL / 2 - TOP - SH / 2, 0.0006);
       // where the slide on the receipt is and which way it faces, in the world (the door may have moved)
-      slip = { SW, SH, pose: () => { paper.updateWorldMatrix(true, false); c3.copy(loc); paper.localToWorld(c3); n3.set(0, 0, 1).applyQuaternion(paper.getWorldQuaternion(q3)); return { c: c3, n: n3 }; } };
+      // glow: at the start the paper is lit up to the slide's brightness, so the page's slide hands over to it without a
+      // jump; it settles into the room's light as the camera backs away
+      slip = { SW, SH, glow: (k) => { paper.material.emissiveIntensity = 1.05 * k; }, pose: () => { paper.updateWorldMatrix(true, false); c3.copy(loc); paper.localToWorld(c3); n3.set(0, 0, 1).applyQuaternion(paper.getWorldQuaternion(q3)); return { c: c3, n: n3 }; } };
     }
     // magnets holding things, plus a few loose ones
     magnet(p1, 'img/mascot.svg', 0.0, PH2 / 2 - 0.006, -0.12);
@@ -2773,7 +2775,7 @@ window.FrugioWorld = function (ctx) {
     return { update, nodes: [g, ...beams, ...pools], get k() { return k; } };
   })();
   let danceT = 0;
-  const START_CH = ctx.chIndex('start'), INTRO_S = 3.6, iEye = new V3(), iMid = new V3();
+  const START_CH = ctx.chIndex('start'), INTRO_S = 3.6, INTRO_HOLD = 0.7 / 3.6, iEye = new V3(), iMid = new V3();
   const spotP = new V3(), spotQ = new V3(), spotR = new V3(), spotUp = new V3(0, 0.08, 0);
   // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
   const beanGeo = displace(new T.SphereGeometry(0.5, 20, 14), (p) => {
@@ -4416,8 +4418,12 @@ window.FrugioWorld = function (ctx) {
     // the intro: the first step is the head of the receipt on the fridge door filling the view, in the same place and
     // size as the colour slide drawn over it in the page, which fades out as the camera starts to move. Leaving it,
     // the camera backs straight away from the door, then swings round to the kitchen; going back runs the same way
-    C.intro = S.ch !== START_CH ? 0 : SNAP ? (v.intro ? 1 : 0) : clamp((C.intro ?? (v.intro ? 1 : 0)) + (v.intro ? dt : -dt) / INTRO_S, 0, 1);
+    // introR runs past 1 by a short hold: leaving the slide, the camera waits while the page turns the slide into the
+    // printed receipt (index.html), then moves; coming back, it arrives and holds while the slide returns
+    C.introR = S.ch !== START_CH ? 0 : SNAP ? (v.intro ? 1 + INTRO_HOLD : 0) : clamp((C.introR ?? (v.intro ? 1 + INTRO_HOLD : 0)) + (v.intro ? dt : -dt) / INTRO_S, 0, 1 + INTRO_HOLD);
+    C.intro = Math.min(1, C.introR);
     if (SNAP && window.__intro !== undefined) C.intro = window.__intro; // test hook: a moment of the pull-back
+    slip.glow(sstep(0.5, 1, C.intro));
     if (C.intro > 0) {
       const sp = slip.pose(), e = 1 - C.intro, ep = e * e * e * (e * (e * 6 - 15) + 10);
       const th = Math.tan((C.fov * Math.PI) / 360), a = innerWidth / innerHeight;

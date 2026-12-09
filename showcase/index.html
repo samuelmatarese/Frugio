@@ -279,12 +279,18 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .quote cite{font-size:13px}
 
 /* HUD */
-/* the opening slide (app.js draws it): a slide show's letterbox; it dissolves into the printed receipt as the camera
-   starts to move, and comes back only once the camera has returned (the path takes about 3.6 s) */
-#ppt{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#000;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s linear .9s}
+/* the opening slide (app.js draws it). Leaving it, in stages: the colour drains into the receipt's print and the
+   letterbox gives way to the fridge door (0-0.6 s), then the slide hands over to the receipt in 3D (from 0.5 s) as the
+   camera starts to back away (0.7 s, world.js). Coming back, the camera arrives (3.6 s), then the slide returns,
+   colour last */
+#ppt{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(0,0,0,0);pointer-events:none;opacity:0;visibility:hidden;
+  transition:opacity .9s ease .5s,background-color .6s ease,visibility 0s linear 1.4s}
+#ppt .sl{position:relative}
 #ppt canvas{display:block}
-body.ppt #ppt{opacity:1;visibility:visible;transition:opacity .4s ease 3.3s,visibility 0s linear 3.3s}
-body.ppt-now #ppt{transition:none}
+#ppt .col{position:absolute;inset:0;opacity:0;transition:opacity .6s ease}
+body.ppt #ppt{opacity:1;visibility:visible;background:#000;transition:opacity .5s ease 3.6s,background-color .5s ease 3.9s,visibility 0s linear 3.6s}
+body.ppt #ppt .col{opacity:1;transition:opacity .7s ease 4.1s}
+body.ppt-now #ppt,body.ppt-now #ppt .col{transition:none}
 #hud{transition:opacity .5s}
 body.ppt:not(.mouse) #hud{opacity:0}
 /* the title comes in as the camera arrives in the kitchen */
@@ -614,7 +620,7 @@ body.ppt:not(.mouse) #hud{opacity:0}
 
 <div class="notif" id="notif"><img src="img/mascot.svg" alt=""><div><div class="t">Frugio<span>18:00</span></div><p id="notift"></p></div></div>
 
-<div id="ppt" aria-label="Titelfolie: Frugio. Verbrauchen, bevor es verdirbt." role="img"><canvas></canvas></div>
+<div id="ppt" aria-label="Titelfolie: Frugio. Verbrauchen, bevor es verdirbt." role="img"><div class="sl"><canvas class="th"></canvas><canvas class="col"></canvas></div></div>
 
 <nav id="hud">
   <div class="brand"><img src="img/mascot.svg" alt=""><span>Frugio</span></div>
