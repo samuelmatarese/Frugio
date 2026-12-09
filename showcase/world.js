@@ -60,6 +60,14 @@ window.FrugioWorld = function (ctx) {
   const ENV_FILL = ENV_STUDIO ? 0.76 : +((/[?&]envk=([\d.]+)/.exec(location.search) || [])[1] || 1.9);
   const ibl = T.ShaderChunk.envmap_physical_pars_fragment, iblFrom = 'return PI * envMapColor.rgb * envMapIntensity;';
   if (ibl.includes(iblFrom)) T.ShaderChunk.envmap_physical_pars_fragment = ibl.replace(iblFrom, `return PI * envMapColor.rgb * envMapIntensity * ${ENV_FILL.toFixed(3)};`);
+  // Specular anti-aliasing (Kaplanyan / Tokuyoshi): where the normal map's normals vary faster than a pixel can
+  // show (tile cushions and grout seen from afar, brushed metal, stone pores), the highlight is widened by that
+  // variance instead of flickering as single bright pixels. three.js only does this for the geometry's normal.
+  { const lp = T.ShaderChunk.lights_physical_fragment, at = 'material.roughness += geometryRoughness;';
+    if (lp.includes(at)) T.ShaderChunk.lights_physical_fragment = lp.replace(at, at + `
+vec3 saDx = dFdx( normal ), saDy = dFdy( normal );
+float saA2 = pow2( pow2( max( material.roughness, 0.045 ) ) ) + min( 0.5 * ( dot( saDx, saDx ) + dot( saDy, saDy ) ), 0.18 );
+material.roughness = sqrt( sqrt( saA2 ) );`); }
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
   const ENV = 0.26;
@@ -214,6 +222,9 @@ window.FrugioWorld = function (ctx) {
     return tx(sf.rough);
   })();
   const chromeGrip = std('#f4f3ef', 1, 1, { roughnessMap: gripR, envMapIntensity: 1.0 });
+  // brushed brass for the cabinet handles (linear values, ColorManagement is off): warm, a little duller than chrome
+  const brassR = (() => { const sf = surface(256, 256, (u, v) => ({ r: 0.2 + 0.12 * fbm(u * 0.2, v * 6, 24, 48, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 256, 256, 6, 0.25); for (let k = 0; k < 3; k++) fingerprint(g, rand() * 256, rand() * 256, 30, rand() * 3, 0.3); return tx(sf.rough); })();
+  const brass = std('#e0b860', 1, 1, { roughnessMap: brassR, envMapIntensity: 1.0 });
 
   const smudgeR = (() => { const sf = surface(512, 512, (u, v) => ({ r: 0.03 + 0.03 * fbm(u, v, 6, 6, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 512, 512, 12, 0.18); for (let k = 0; k < 6; k++) fingerprint(g, rand() * 512, rand() * 512, 30, rand() * 3, 0.35); scratches(g, 512, 512, 30, 0.2); return tx(sf.rough); })();
   const glassMat = (o = {}) => phys(Object.assign({ color: '#ffffff', metalness: 0, roughness: 1, roughnessMap: smudgeR, transmission: 1, thickness: 0.006, ior: 1.5, envMapIntensity: 0.7, specularIntensity: 1 }, o));
@@ -311,6 +322,29 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ geometry helpers
   const RB = (w, h, d, r = 0.01, seg = 3) => new T.RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
   const mk = (geo, mat, x = 0, y = 0, z = 0, parent, cast = true) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; if (parent) parent.add(m); return m; };
+  // shaker front: a frame of two stiles and two rails with softly rounded edges around a panel set back 8 mm.
+  // One mesh, kept in the bake's lightmap atlas (its narrow parts alone would be baked per vertex), so the frame's
+  // shadow and occlusion in the recess show on the panel
+  const shakerGeo = (w, h, d = 0.02) => {
+    const fw = Math.min(0.065, Math.min(w, h) * 0.2), r = 0.004, iw = w - 2 * fw, ih = h - 2 * fw;
+    // wearInner: 1 on the edges facing the panel and on the panel itself, which no hand rubs through (see the wear shader)
+    const part = (g, x, y, z, inner) => {
+      g.deleteAttribute('uv'); const N = g.attributes.normal, a = new Float32Array(N.count);
+      for (let i = 0; i < N.count; i++) a[i] = inner(N.getX(i), N.getY(i)) ? 1 : 0;
+      g.setAttribute('wearInner', new T.BufferAttribute(a, 1)); return g.translate(x, y, z);
+    };
+    const parts = [
+      part(RB(fw, h, d, r), -(w - fw) / 2, 0, 0, (nx) => nx > 0.05), part(RB(fw, h, d, r), (w - fw) / 2, 0, 0, (nx) => nx < -0.05),
+      part(RB(iw + 0.004, fw, d, r), 0, (h - fw) / 2, 0, (nx, ny) => ny < -0.05), part(RB(iw + 0.004, fw, d, r), 0, -(h - fw) / 2, 0, (nx, ny) => ny > 0.05),
+      part(RB(iw + 0.006, ih + 0.006, d - 0.008, 0.003), 0, 0, -0.004, () => true),
+    ];
+    // planar uv in the front's plane (metres), so the paint's grain runs on uninterrupted across frame and panel
+    const g = T.BufferGeometryUtils.mergeGeometries(parts), P = g.attributes.position, uv = new Float32Array(P.count * 2);
+    for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 0.6 + 0.5; uv[i * 2 + 1] = P.getY(i) / 0.6 + 0.5; }
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    return g;
+  };
+  const shaker = (w, h, x, y, z, parent) => { const m = mk(shakerGeo(w, h), frontSh, x, y, z, parent); m.userData.bakeLm = true; return m; };
   const lathe = (pts, seg = 40) => new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), seg);
   const smooth = (pts, n = 28) => new T.SplineCurve(pts.map(([x, y]) => new T.Vector2(x, y))).getPoints(n).map((p) => [Math.max(0, p.x), p.y]);
   const displace = (geo, fn) => { const p = geo.attributes.position, v = new V3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); fn(v); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); return geo; };
@@ -319,7 +353,7 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ room
   // the floor's glossy reflection (set once the kitchen capture exists, see setEnv); the projection box is the room's
   const FLOOR_REFL = { floorEnv: { value: null }, floorGloss: { value: 0 }, fbMin: { value: new V3(-5.4, 0, -0.42) }, fbMax: { value: new V3(5.4, 4.2, 4.2) }, fbCap: { value: new V3(0.3, 1.25, 0.95) } };
-  const floor = mk(new T.PlaneGeometry(16, 16), std(new T.Color(0.2, 0.12, 0.075), 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
+  const floor = mk(new T.PlaneGeometry(16, 16), std(new T.Color(0.25, 0.135, 0.068), 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
   // lived-in floor: one non-repeating grime map over the kitchen area (R dust, G scuffs, B worn varnish),
   // applied in world space so nothing tiles. Dust gathers along the wall, toe kicks and around the fridge.
   {
@@ -382,9 +416,40 @@ window.FrugioWorld = function (ctx) {
   }
   floor.rotation.x = -Math.PI / 2;
   const wall = mk(new T.PlaneGeometry(10.8, 4.2), std(new T.Color(0.72, 0.48, 0.54), 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
+  // hand-made tiles: the texture repeats every 90 cm, so each tile (found from the map's uv: 4 per row, every
+  // other row shifted by half a tile) gets its own shade, gloss and a slight tilt and bulge, so reflections run
+  // wavy across the wall instead of in one flat sheet; the grout lines sit a little deeper in shadow
+  wall.material.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        vec4 tileHash(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(0.1031, 0.1030, 0.0973, 0.1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
+        vec4 tileId; vec2 tileL;`)
+      .replace('#include <map_fragment>', `
+        {
+          float rowF = (1.0 - vMapUv.y) * 12.0, row = floor(rowF), odd = mod(row, 2.0);
+          float colF = vMapUv.x * 4.0 + 0.5 * odd;
+          tileId = tileHash(vec2(floor(colF), row) + 17.0); tileL = vec2(fract(colF), 1.0 - fract(rowF));
+        }
+        #include <map_fragment>
+        {
+          diffuseColor.rgb *= (0.9 + 0.2 * tileId.x) * vec3(1.0, 1.0 + 0.05 * (tileId.y - 0.5), 1.0 + 0.06 * (tileId.z - 0.5));
+          // deeper grout: occlusion within a few millimetres of each tile's edge, filtered by its screen size
+          vec2 ed = min(tileL, 1.0 - tileL) * vec2(0.225, 0.075); float e = min(ed.x, ed.y), fw = fwidth(e);
+          diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0008, 0.0045 + fw, e + 0.5 * fw));
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * (0.8 + 0.45 * tileId.w), 0.03, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          // world x and y on this wall (a plane facing +z) in view space: a random tilt per tile plus a soft bulge
+          vec2 tilt = (tileId.yz - 0.5) * 0.035 + (tileL - 0.5) * vec2(0.03, 0.05);
+          normal = normalize(normal + mat3(viewMatrix) * vec3(tilt, 0.0));
+        }`);
+  };
+  wall.material.customProgramCacheKey = () => 'wall-tiles';
 
   const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.14 }));
   const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.16 }));
+  const frontSh = front.clone(); // the shaker fronts: the same paint, their geometry marks the edges that do not wear
   // wear on the painted cabinets, in world space so nothing repeats: the paint varies in broad cloudy patches, the
   // rounded edges are rubbed through to a lighter undercoat, the fronts carry greasy prints and rubbed paint around
   // the handles and scuffs along the bottom from feet and the mop. Own random sequence (wr), so the shared one stays.
@@ -413,13 +478,14 @@ window.FrugioWorld = function (ctx) {
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const v = fbm(x / 128, y / 128, 4, 4, 4) * 255, k = (y * 128 + x) * 4; ci2.data[k] = v; ci2.data[k + 1] = vn(x / 128 * 48, y / 128 * 48, 48, 48) * 255; ci2.data[k + 2] = 0; ci2.data[k + 3] = 255; }
     cc2.putImageData(ci2, 0, 0); const cloud = tx(cloudC);
     const WU = { wearMap: { value: wearMap }, wearBox: { value: WB }, wearCloud: { value: cloud } };
-    [cab, front].forEach((m) => {
+    [cab, front, frontSh].forEach((m) => {
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, WU);
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearW; varying vec3 vWearN;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWearW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWearN = normalize(mat3(modelMatrix) * objectNormal);');
+        const inner = m === frontSh;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearW; varying vec3 vWearN; varying float vWearIn;' + (inner ? '\nattribute float wearInner;' : ''))
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvWearW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWearN = normalize(mat3(modelMatrix) * objectNormal); vWearIn = ' + (inner ? 'wearInner' : '0.0') + ';');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform sampler2D wearMap, wearCloud; uniform vec4 wearBox; varying vec3 vWearW; varying vec3 vWearN;')
+          .replace('#include <common>', '#include <common>\nuniform sampler2D wearMap, wearCloud; uniform vec4 wearBox; varying vec3 vWearW; varying vec3 vWearN; varying float vWearIn;')
           .replace('#include <map_fragment>', `#include <map_fragment>
             vec3 wN = normalize(vWearN), wA = abs(wN);
             vec2 wuv = (vWearW.xy - wearBox.xy) / wearBox.zw;
@@ -428,14 +494,14 @@ window.FrugioWorld = function (ctx) {
             vec2 cuv = wA.z > 0.5 ? vWearW.xy : (wA.x > 0.5 ? vWearW.zy : vWearW.xz);
             vec2 cl = texture2D(wearCloud, cuv * 0.45).rg;
             float edge = 1.0 - smoothstep(0.9, 0.995, max(max(wA.x, wA.y), wA.z));          // the rounded edges of each board
-            float chip = edge * smoothstep(0.45, 0.7, texture2D(wearCloud, cuv * 3.1).g);    // only rubbed through in places
+            float chip = edge * smoothstep(0.45, 0.7, texture2D(wearCloud, cuv * 3.1).g) * (1.0 - vWearIn); // only rubbed through in places, never inside a shaker frame
             diffuseColor.rgb *= 0.9 + 0.2 * cl.r;                                            // uneven paint
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.21, 0.18), chip * 0.7);     // lighter undercoat on worn edges
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.45 + 0.01, wm.g);  // rubbed paint around the handles
             diffuseColor.rgb *= 1.0 - wm.b * 0.55;                                           // scuffs at the bottom`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - wm.r * 0.4 + chip * 0.15 + (cl.r - 0.5) * 0.12, 0.05, 1.0);');
       };
-      m.customProgramCacheKey = () => 'cab-wear';
+      m.customProgramCacheKey = () => (m === frontSh ? 'cab-wear-shaker' : 'cab-wear');
     });
   }
   // polished, sealed stone: a thin clear coat gives the crisp lamp highlight, the planar reflection below gives the mirror image
@@ -578,15 +644,46 @@ window.FrugioWorld = function (ctx) {
   }
   for (let i = 2; i < 4; i++) {
     const x = 0.75 + i * 0.6;
-    mk(RB(0.585, 0.76, 0.02, 0.005), front, x, 0.47, 0.19, scene);
-    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), chrome, x + (i % 2 ? -0.24 : 0.24), 0.72, 0.218, scene);
-    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10), chrome, x + (i % 2 ? -0.24 : 0.24), y, 0.207, scene).rotation.x = Math.PI / 2);
+    shaker(0.585, 0.76, x, 0.47, 0.19, scene);
+    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), brass, x + (i % 2 ? -0.24 : 0.24), 0.72, 0.218, scene);
+    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10), brass, x + (i % 2 ? -0.24 : 0.24), y, 0.207, scene).rotation.x = Math.PI / 2);
   }
   // flat-topped slab (a low-segment rounded box bends its top normals, which would smear the reflection)
   // the sink opening (world x, z) in the last cabinet; the basin sits under the stone (undermount)
   const SINK = { x0: 2.34, x1: 2.76, z0: -0.27, z1: 0.11 };
+  // the worktop's front edge: a 6 cm thick nosing (the slab behind it stays 4 cm) with a pencil-rounded top edge
+  // and a softer bottom one, so the lamp draws a highlight along it instead of a hard line. Smooth normals around
+  // the profile, end caps at both ends; x0..x1 along the front, zf = world z of the front face, top at y 0.92
+  const NOSE = { D: 0.02, H: 0.06, rt: 0.007, rb: 0.003 };
+  const nosing = (x0, x1, zf) => {
+    const { D, H, rt, rb } = NOSE, prof = [], pos = [], nrm = [], uv = [], idx = [];
+    prof.push([-D, 0, 0, 1]);
+    for (let k = 0; k <= 6; k++) { const a = Math.PI / 2 * (1 - k / 6); prof.push([-rt + rt * Math.cos(a), -rt + rt * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+    for (let k = 0; k <= 4; k++) { const a = -Math.PI / 2 * k / 4; prof.push([-rb + rb * Math.cos(a), -H + rb + rb * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+    prof.push([-D, -H, 0, -1]);
+    const len = [0]; for (let i = 1; i < prof.length; i++) len.push(len[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]));
+    const nx = Math.max(2, Math.ceil((x1 - x0) / 0.1));
+    const strip = (pts, ls) => {
+      const b = pos.length / 3;
+      for (let i = 0; i <= nx; i++) { const x = x0 + (x1 - x0) * i / nx; pts.forEach(([z, y, nz, ny], j) => { pos.push(x, 0.92 + y, zf + z); nrm.push(0, ny, nz); uv.push(x / 2.64, ls[j] / 2.64); }); }
+      const m = pts.length;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < m - 1; j++) { const a = b + i * m + j, c = a + m; idx.push(a, a + 1, c, c, a + 1, c + 1); }
+    };
+    strip(prof, len);
+    strip([[-D, -H], [-D, -0.04]].map(([z, y]) => [z, y, -1, 0]), [0, 0.02]); // the back face, under the slab
+    // end caps: the closed profile is convex, a fan from its middle
+    [[x0, -1], [x1, 1]].forEach(([x, sx]) => {
+      const b = pos.length / 3; pos.push(x, 0.92 - H / 2, zf - D / 2); nrm.push(sx, 0, 0); uv.push(0.5, 0.5);
+      prof.forEach(([z, y]) => { pos.push(x, 0.92 + y, zf + z); nrm.push(sx, 0, 0); uv.push(z / 2.64 + 0.5, y / 2.64 + 0.5); });
+      const m = prof.length;
+      for (let j = 0; j < m; j++) { const a = b + 1 + j, c = b + 1 + ((j + 1) % m); if (sx > 0) idx.push(b, a, c); else idx.push(b, c, a); }
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = mk(g, stoneM, 0, 0, 0, scene); m.userData.bakeLm = true; return m;
+  };
   const counterTop = mk((() => {
-    const sh = new T.Shape(); sh.moveTo(-1.32, -0.33); sh.lineTo(1.32, -0.33); sh.lineTo(1.32, 0.33); sh.lineTo(-1.32, 0.33); sh.lineTo(-1.32, -0.33);
+    const f = -0.33 + NOSE.D, sh = new T.Shape(); sh.moveTo(-1.32, f); sh.lineTo(1.32, f); sh.lineTo(1.32, 0.33); sh.lineTo(-1.32, 0.33); sh.lineTo(-1.32, f);
     // shape y is -z after the rotation below; the slab's centre is (1.73, -0.1)
     const hx0 = SINK.x0 - 1.73, hx1 = SINK.x1 - 1.73, hy0 = -(SINK.z1 + 0.1), hy1 = -(SINK.z0 + 0.1), hole = new T.Path();
     hole.moveTo(hx0, hy0); hole.lineTo(hx0, hy1); hole.lineTo(hx1, hy1); hole.lineTo(hx1, hy0); hole.lineTo(hx0, hy0); sh.holes.push(hole);
@@ -601,6 +698,7 @@ window.FrugioWorld = function (ctx) {
     }
     return g;
   })(), stoneM, 1.73, 0.9, -0.1, scene);
+  nosing(1.73 - 1.32, 1.73 + 1.32, 0.23);
   {
     // brushed steel basin (inner faces only), drain, and a chrome mixer tap behind it
     const steelS = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.6 });
@@ -642,9 +740,10 @@ window.FrugioWorld = function (ctx) {
     caulk.rotation.y = -Math.PI / 2; // shape x -> away from the wall (+z), extrusion -> along the worktop (-x)
   }
   mk(RB(0.6, 2.1, 0.62, 0.006), cab, -0.73, 1.05, -0.11, scene);
-  mk(RB(0.58, 1.3, 0.02, 0.005), front, -0.73, 1.4, 0.2, scene);
-  mk(RB(0.58, 0.68, 0.02, 0.005), front, -0.73, 0.38, 0.2, scene);
-  mk(new T.CylinderGeometry(0.006, 0.006, 0.2, 16), chrome, -0.48, 0.95, 0.228, scene);
+  shaker(0.58, 1.3, -0.73, 1.4, 0.2, scene);
+  shaker(0.58, 0.68, -0.73, 0.38, 0.2, scene);
+  mk(new T.CylinderGeometry(0.006, 0.006, 0.2, 16), brass, -0.48, 0.95, 0.228, scene);
+  [0.87, 1.03].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.018, 10).rotateX(Math.PI / 2), brass, -0.48, y, 0.219, scene));
   // grounding: contact shadows and wall occlusion (painted stand-ins; with the bake, its occlusion replaces them)
   const staticDecals = [
     contact(scene, 1.15, 1.1, 0, 0.002, 0.0, 0.85, true),
@@ -953,11 +1052,11 @@ window.FrugioWorld = function (ctx) {
   const LSX = -1.85, LSY = 1.5, LSD = 0.24, LSZ = -0.42 + LSD / 2; // shelf centre, height, depth
   const shelfLed = new T.PointLight('#ffc78f', 2.2, 2.4, 2); shelfLed.position.set(LSX, LSY - 0.05, -0.3); scene.add(shelfLed);
   {
-    mk(RB(1.4, 0.035, LSD, 0.004), oakM, LSX, LSY, LSZ, scene);
+    mk(RB(1.4, 0.05, LSD, 0.005), oakM, LSX, LSY - 0.0075, LSZ, scene); // 5 cm solid oak, top at LSY + 0.0175
     dust(scene, 1.38, LSD - 0.01, LSX, LSY + 0.0185, LSZ);
     const steelBlack = std('#1c1d1c', 0.55, 0.6);
-    [-0.5, 0.5].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.098, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0205, LSZ - 0.01, scene); });
-    mk(new T.BoxGeometry(1.3, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.021, LSZ + 0.07, scene, false); // the LED strip itself
+    [-0.5, 0.5].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.113, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0355, LSZ - 0.01, scene); });
+    mk(new T.BoxGeometry(1.3, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.036, LSZ + 0.07, scene, false); // the LED strip itself
     // storage jars: glass with a cork lid, filled with pasta, rice, red lentils and coffee
     const grainSf = surface(128, 128, (u, v) => { const c = cells(u, v, 16); const k = 0.75 + 0.25 * (1 - sstep(0.15, 0.5, c.d)) * c.h; return { c: [k, k, k], h: 1 - sstep(0.1, 0.5, c.d), r: 0.8 }; });
     const grainSet = pbr(grainSf, 3, [2, 3]), corkM = std('#9c7650', 0.85);
@@ -983,17 +1082,18 @@ window.FrugioWorld = function (ctx) {
     [R0 + 0.009, U1 - 0.009].forEach((x) => mk(new T.BoxGeometry(0.018, 0.82, 0.6), cab, x, 0.47, -0.12, scene));
     mk(new T.BoxGeometry(0.282, 0.82, 0.012), cab, (R0 + U1) / 2, 0.47, -0.414, scene);
     [0.09, 0.36, 0.62].forEach((y) => mk(new T.BoxGeometry(0.264, 0.018, 0.58), oakM, (R0 + U1) / 2, y, -0.12, scene));
-    mk(new T.BoxGeometry(R1 - R0 + 0.045, 0.04, 0.66), stoneM, (R0 + R1) / 2 - 0.0075, 0.9, -0.1, scene);
+    mk(new T.BoxGeometry(R1 - R0 + 0.045, 0.04, 0.66 - NOSE.D), stoneM, (R0 + R1) / 2 - 0.0075, 0.9, -0.1 - NOSE.D / 2, scene);
+    nosing(R0 - 0.03, R1 + 0.015, 0.23);
     // drawer stack: three drawers with bar handles
     [0.215, 0.47, 0.725].forEach((y) => {
-      mk(RB(0.585, 0.24, 0.02, 0.005), front, -2.02, y, 0.19, scene);
-      mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16).rotateZ(Math.PI / 2), chrome, -2.02, y + 0.085, 0.218, scene);
-      [-0.07, 0.07].forEach((dx) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), chrome, -2.02 + dx, y + 0.085, 0.207, scene));
+      shaker(0.585, 0.24, -2.02, y, 0.19, scene);
+      mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16).rotateZ(Math.PI / 2), brass, -2.02, y + 0.085, 0.218, scene);
+      [-0.07, 0.07].forEach((dx) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), brass, -2.02 + dx, y + 0.085, 0.207, scene));
     });
     // door next to the tall cabinet
-    mk(RB(0.585, 0.76, 0.02, 0.005), front, -1.415, 0.47, 0.19, scene);
-    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), chrome, -1.175, 0.72, 0.218, scene);
-    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), chrome, -1.175, y, 0.207, scene));
+    shaker(0.585, 0.76, -1.415, 0.47, 0.19, scene);
+    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), brass, -1.175, 0.72, 0.218, scene);
+    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), brass, -1.175, y, 0.207, scene));
     staticDecals.push(contact(scene, 1.65, 0.8, (R0 + R1) / 2, 0.002, -0.12, 0.75, true), wallShadow(1.6, 0.22, (R0 + R1) / 2, 0.95, -0.417, 0.4));
   }
   {
@@ -3564,7 +3664,7 @@ window.FrugioWorld = function (ctx) {
   const markAllShadows = () => { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); R.shadowMap.needsUpdate = true; };
 
   // local reflection environment for chrome: one HDR cube capture of the kitchen from in front of the door, roughness-prefiltered
-  const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && (o.material === chrome || o.material === chromeGrip)) chromeMeshes.push(o); });
+  const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && (o.material === chrome || o.material === chromeGrip || o.material === brass)) chromeMeshes.push(o); });
   let envCaptured = false;
   const envTex = { night: null, day: null, cur: null };
   // box projection: the capture shows the room from one point; a reflection seen from elsewhere follows its ray to
@@ -3594,7 +3694,7 @@ window.FrugioWorld = function (ctx) {
     m.customProgramCacheKey = () => prevKey + '|box';
     m.needsUpdate = true;
   }
-  [chrome, chromeGrip, phoneBody.material].forEach(boxProject);
+  [chrome, chromeGrip, brass, phoneBody.material].forEach(boxProject);
   function captureEnv() {
     envCaptured = true;
     // two captures for the time chapter's day and night; the reflections switch over at twilight
@@ -3606,7 +3706,7 @@ window.FrugioWorld = function (ctx) {
   function setEnv(t) {
     if (!t || envTex.cur === t) return; envTex.cur = t;
     if (!ENV_STUDIO) { scene.environment = t; scene.environmentIntensity = 1; }
-    chrome.envMap = t; chrome.needsUpdate = true; chromeGrip.envMap = t; chromeGrip.needsUpdate = true;
+    chrome.envMap = t; chrome.needsUpdate = true; chromeGrip.envMap = t; chromeGrip.needsUpdate = true; brass.envMap = t; brass.needsUpdate = true;
     FLOOR_REFL.floorEnv.value = t.userData.cube || null; FLOOR_REFL.floorGloss.value = t.userData.cube ? 1 : 0;
     // the phone frame reflects the same kitchen instead of the bright studio environment
     phoneBody.material.envMap = t; phoneBody.material.envMapIntensity = 1; phoneBody.material.needsUpdate = true;
@@ -3939,7 +4039,7 @@ window.FrugioWorld = function (ctx) {
     if (Array.isArray(o.material)) g.groups.forEach((gr) => { for (let t = gr.start / 3; t < (gr.start + gr.count) / 3 && t < triMat.length; t++) triMat[t] = gr.materialIndex || 0; });
     const col = g.attributes.color ? Float32Array.from({ length: n * 3 }, (_, i) => comp(g.attributes.color, (i / 3) | 0, i % 3)) : null;
     const uv = g.attributes.uv ? Float32Array.from({ length: n * 2 }, (_, i) => comp(g.attributes.uv, (i / 2) | 0, i % 2)) : null;
-    return { pos, nrm, uv, col, index, triMat, mats, layered: twoSided(o) };
+    return { pos, nrm, uv, col, index, triMat, mats, layered: twoSided(o), lm: !!o.userData.bakeLm };
   }
   const PK_FRAG = `
     uniform sampler2D pkVT, pkGT; uniform vec2 pkSz; uniform vec4 pkS; uniform float pkFridge, pkDay, pkGiDir;

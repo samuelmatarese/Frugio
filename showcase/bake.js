@@ -68,7 +68,7 @@ window.FrugioBakeTracer = function (api) {
     for (let t = 0; t < nt; t++) A += triArea(it.pos, I[t * 3], I[t * 3 + 1], I[t * 3 + 2]);
     it.area = A; it.tris = nt; it.verts = it.pos.length / 3;
     // big triangles carry shadows across them that their corners cannot hold: those meshes get a lightmap
-    it.mode = A / Math.max(1, nt) > (rays.lmMin || 5e-4) ? 'lm' : 'vx';
+    it.mode = it.lm || A / Math.max(1, nt) > (rays.lmMin || 5e-4) ? 'lm' : 'vx';
   });
 
   // ------------------------------------------------------------------ unwrap: flat projection charts
