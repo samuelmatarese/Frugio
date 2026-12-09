@@ -2794,6 +2794,16 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const zShape = new T.Shape(); [[0, 5], [5, 5], [5, 4], [1.5, 1], [5, 1], [5, 0], [0, 0], [0, 1], [3.5, 4], [0, 4]].forEach(([x, y], n) => (n ? zShape.lineTo(x - 2.5, y - 2.5) : zShape.moveTo(x - 2.5, y - 2.5)));
     const zGeo = new T.ExtrudeGeometry(zShape, { depth: 0.9, bevelEnabled: false }); zGeo.translate(0, 0, -0.45);
     const zs = [0, 1, 2].map(() => { const m = mk(zGeo, cream, 0, 0, 0, root, false); m.visible = false; return m; });
+    // and the anime sleep bubble at the side of its mouth: it swells and shrinks with each breath, every fourth breath
+    // it blows up big and pops, then starts again small. A clear film: see-through in the middle, brighter at the rim,
+    // a faint rainbow sheen. Compiled with everything else (the warm-up shows hidden objects)
+    const bubM = phys({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessRange: [180, 420], envMapIntensity: 1.6 });
+    bubM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
+        float glint = smoothstep(0.93, 0.975, dot(normal, normalize(vec3(-0.45, 0.55, 0.7)))); // the cartoon highlight, fixed to the view
+        outgoingLight += vec3(0.75, 0.9, 1.0) * rim * 0.35 + glint * 1.6; diffuseColor.a = max(mix(0.14, 0.95, rim), glint); }
+      #include <opaque_fragment>`); };
+    bubM.customProgramCacheKey = () => 'sleep-bubble';
+    const BX = 2.3, BY0 = 9.3, bubble = mk(new T.SphereGeometry(1, 32, 20), bubM, BX, BY0, frontZ(BX), torso, false); bubble.receiveShadow = false; bubble.visible = false;
     const SLEEP = { aL: [0.12, -1, 0.2], aR: [-0.12, -1, 0.2], kL: 0, kR: 0, tw: 0.05, tl: 0.13, dy: 1.6, hop: 0 };
     function update(k, t) {
       const a = clamp((k - 0.55) / 0.3, 0, 1); // pops up once the wave has nearly turned every tile
@@ -2812,6 +2822,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       eyes.forEach((m) => { m.scale.y = 1.755 * (1 - 0.88 * shut); });
       glints.forEach((m) => { m.visible = shut < 0.5; });
       tongue.visible = shut < 0.5;
+      {
+        const c = (t - SLEEP_AT - SLEEP_IN) / 3.6, n = Math.floor(c), ph = c - n, ex = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2), q = ((n % 4) + 4) % 4;
+        let r = q === 3 ? (ph < 0.82 ? 1.6 + 3.6 * sstep(0, 0.82, ph) : 0) : 1.1 + 1.6 * ex; // the big one, then pop
+        if (q === 0) r *= sstep(0, 0.35, ph); // a new one after the pop
+        bubble.visible = sl > 0.99 && c > 0 && r > 0.05;
+        if (bubble.visible) { bubble.scale.set(r, r * 0.94, r); bubble.position.set(BX + 0.35 * r, BY0 + 0.1 * r, frontZ(BX) + 0.85 * r); }
+      }
       zs.forEach((m, n) => {
         const ph = (t - SLEEP_AT - SLEEP_IN + n * (ZZ / 3)) / ZZ, u = ph - Math.floor(ph);
         m.visible = sl > 0.99 && ph > 0;
@@ -2821,7 +2838,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         m.rotation.set(0, -0.3, -0.25 + 0.3 * Math.sin(u * 4 + n));
       });
     }
-    const nodes = [root, torso, sprout, ...legs, ...arms, ...eyes, ...zs];
+    const nodes = [root, torso, sprout, ...legs, ...arms, ...eyes, ...zs, bubble];
     return { root, nodes, update, glow: cream };
   })();
   // disco lights while the mascot starts dancing, run like a stage show rather than random party lights: a row of six
