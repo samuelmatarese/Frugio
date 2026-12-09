@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frugio · Notizen</title>
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -50,6 +51,29 @@ button:hover{background:#222220}
 #off{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.92);text-align:center;padding:24px;font-size:20px;color:var(--muted)}
 #off b{display:block;color:var(--amber);font-size:26px;margin-bottom:8px}
 body.offline #off{display:grid}
+/* the live prototype next to the notes (prototype chapter, GitHub Pages only): a second copy of the app, mirrored
+   with the one on the 3D phone (mirror.js). Taps here happen there too, shown with a virtual pointer. */
+#proto{position:fixed;right:clamp(16px,3vw,40px);top:64px;bottom:76px;display:none;flex-direction:column;align-items:center;gap:10px;z-index:3}
+body.live #proto{display:flex}
+body.live:not(.pfold) main{padding-right:calc(var(--pw,400px) + clamp(40px,5vw,72px))}
+#proto .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--muted)}
+#proto .bar b{color:var(--basil);font-weight:700}
+#proto .bar{gap:6px}
+#proto .bar button{padding:4px 10px;font-size:12px}
+#proto .bar button kbd{margin-left:6px;padding:0 5px}
+body.proto #protob{background:var(--basil);border-color:var(--basil);color:#000}
+body.proto #protob kbd{color:#000;border-color:rgba(0,0,0,.3)}
+#proto .ph{position:relative;padding:9px;border-radius:calc(var(--pr,40px) + 9px);background:#1b1b1a;box-shadow:0 0 0 1px #333 inset,0 20px 60px rgba(0,0,0,.6)}
+#proto .scr{position:relative;overflow:hidden;border-radius:var(--pr,40px);background:#f7f5ef;transform-origin:0 0}
+#proto iframe{display:block;border:0;width:100%;height:100%;background:#f7f5ef}
+#proto .st{font-size:12px;color:var(--dim)}
+/* folded: only the slim bar stays; the app keeps running (laid out but invisible), so the mirror stays in step */
+#proto{width:var(--pw,400px)}
+body.pfold #proto{bottom:auto;width:auto}
+body.pfold #proto .ph,body.pfold #proto .st{position:absolute;top:0;right:0;visibility:hidden;pointer-events:none}
+body.pfold #mreset{display:none}
+#pfold .up,body.pfold #pfold .dn{display:inline}
+#pfold .dn,body.pfold #pfold .up{display:none}
 /* slide menu: drops down from the top, for jumping back when there are questions */
 #menubtn{display:flex;align-items:center;gap:8px;flex:none;padding:6px 14px}
 #menubtn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
@@ -115,12 +139,18 @@ body.away #back{display:inline-block}
 <footer>
   <div class="nx" id="next"></div>
   <button id="back" title="Zurück zur Stelle vor dem Sprung (Z)"></button>
-  <span><kbd>←</kbd> <kbd>→</kbd> blättern · <kbd>M</kbd> Folien</span>
+  <span><kbd>←</kbd> <kbd>→</kbd> blättern · <kbd>M</kbd> Folien · <kbd>I</kbd> App bedienen · <kbd>P</kbd> Prototyp ein/aus</span>
   <button id="reset" title="Stoppuhr zurücksetzen (R)">Stoppuhr zurücksetzen</button>
 </footer>
 <div id="scrimm"></div>
 <nav id="menu" aria-label="Folien"><div class="top"><span>Zu einer Folie springen</span><button id="menuclose">Schliessen (Esc)</button></div><div id="grid"></div></nav>
+<aside id="proto" aria-label="Prototyp live">
+  <div class="bar"><b title="Gespiegelt mit dem Handy in der Präsentation">Live</b><button id="protob" title="Bedienmodus: Folien stehen still (I)">Bedienmodus<kbd>I</kbd></button><button id="mreset" title="Beide Kopien der App neu starten, falls sie auseinanderlaufen">Neu starten</button><button id="pfold" title="Prototyp ein- oder ausklappen (P)"><span class="up">Zuklappen</span><span class="dn">Prototyp zeigen</span><kbd>P</kbd></button></div>
+  <div class="ph"><div class="scr" id="scr"></div></div>
+  <div class="st" id="mst">App wird geladen …</div>
+</aside>
 <div id="off"><div><b>Keine Präsentation gefunden</b>Die Präsentation im anderen Tab öffnen (gleiche Adresse) oder dort «N» drücken.</div></div>
+<script src="mirror.js"></script>
 <script>
 (() => {
   'use strict';
@@ -276,10 +306,63 @@ body.away #back{display:inline-block}
     document.body.classList.toggle('offline', performance.now() - lastSeen > 3000);
   }
 
+  // ---- the live prototype, mirrored with the presentation's phone (only where the web app is next to this page)
+  const live = { frame: null, ready: false, path: null, mirror: null, w: 0, h: 0 };
+  const appUrl = () => new URL('app/?embed=1', location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '')).href;
+  function fitLive() {
+    if (!live.w) return;
+    // what is left of the panel's height once its bar (one or two lines) and the status line are placed
+    const room = innerHeight - 64 - 76; // the panel's top and bottom (see #proto)
+    const scr = $('#scr'), k = Math.min(1, (room - $('#proto .bar').offsetHeight - 18 - 18 - 34) / live.h, Math.min(400, innerWidth * 0.34) / live.w);
+    scr.style.width = live.w + 'px'; scr.style.height = live.h + 'px'; scr.style.transform = `scale(${k})`;
+    scr.parentElement.style.width = live.w * k + 18 + 'px'; scr.parentElement.style.height = live.h * k + 18 + 'px';
+    document.body.style.setProperty('--pw', live.w * k + 18 + 'px');
+    document.body.style.setProperty('--pr', Math.round(live.w * 0.12) + 'px');
+  }
+  // folding: remembered per browser; switching to operating mode unfolds it
+  let folded = false; try { folded = localStorage.getItem('frugio-notes-proto-folded') === '1'; } catch (e) { /* storage blocked */ }
+  function setFold(v) { folded = v; document.body.classList.toggle('pfold', v); try { localStorage.setItem('frugio-notes-proto-folded', v ? '1' : '0'); } catch (e) { /* storage blocked */ } }
+  setFold(folded);
+  let wasProto = false;
+  function renderLive() {
+    const on = !!(st && st.live && st.chapters[st.ch] && st.chapters[st.ch].id === 'prototyp');
+    document.body.classList.toggle('live', on);
+    document.body.classList.toggle('proto', !!(st && st.proto));
+    if (st && st.proto && !wasProto && folded) setFold(false);
+    wasProto = !!(st && st.proto);
+    if (!on || live.frame) return;
+    live.w = st.live.w; live.h = st.live.h; fitLive();
+    const f = live.frame = document.createElement('iframe');
+    f.title = 'Frugio Prototyp (gespiegelt)'; f.src = appUrl(); f.setAttribute('allow', 'microphone; camera; autoplay');
+    $('#scr').append(f);
+    live.mirror = window.FrugioMirror({ frame: () => (live.ready ? live.frame : null), overlay: () => $('#scr'), send: (ev) => bc.postMessage({ type: 'mirror', ev }) });
+    const ping = setInterval(() => { if (live.ready) return clearInterval(ping); try { f.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (e) { /* loading */ } }, 700);
+  }
+  function liveNav(path) { live.path = path; if (live.ready && path) live.frame.contentWindow.postMessage({ type: 'frugio:navigate', path }, location.origin); }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !live.frame || e.source !== live.frame.contentWindow) return;
+    const d = e.data || {};
+    if (d.type === 'frugio:ready' && !live.ready) {
+      live.ready = true; $('#mst').textContent = 'Was du hier antippst, passiert auch auf dem Handy.';
+      liveNav(live.path || (st && st.live && st.live.path)); live.mirror.reset(); live.mirror.attach();
+    } else if (d.type === 'frugio:key' && typeof d.key === 'string') bc.postMessage(d.key === 'i' || d.key === 'I' ? { type: 'proto' } : { type: 'key', key: d.key });
+  });
+  addEventListener('resize', fitLive);
+  $('#protob').onclick = (e) => { e.currentTarget.blur(); bc.postMessage({ type: 'proto' }); };
+  $('#pfold').onclick = (e) => { e.currentTarget.blur(); setFold(!folded); };
+  $('#mreset').onclick = (e) => {
+    e.currentTarget.blur(); if (!live.frame) return;
+    bc.postMessage({ type: 'mirror-reset' });
+    live.ready = false; $('#mst').textContent = 'App wird neu gestartet …'; live.frame.src = appUrl();
+    const ping = setInterval(() => { if (live.ready) return clearInterval(ping); try { live.frame.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (er) { /* loading */ } }, 700);
+  };
+
   bc.onmessage = (e) => {
     const m = e.data || {};
+    if (m.type === 'mirror' && m.ev && live.mirror) return live.mirror.replay(m.ev);
+    if (m.type === 'live-nav') return liveNav(m.path);
     if (m.type !== 'state') return;
-    st = m; lastSeen = performance.now(); render(); tick();
+    st = m; lastSeen = performance.now(); render(); renderLive(); tick();
   };
   const hello = () => bc.postMessage({ type: 'hello' });
   hello();
@@ -294,6 +377,8 @@ body.away #back{display:inline-block}
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (NAV.includes(e.key)) { e.preventDefault(); bc.postMessage({ type: 'key', key: e.key }); }
     else if (e.key === 'r' || e.key === 'R') reset();
+    else if (e.key === 'i' || e.key === 'I') bc.postMessage({ type: 'proto' });
+    else if ((e.key === 'p' || e.key === 'P') && document.body.classList.contains('live')) setFold(!folded);
     else if (e.key === 'm' || e.key === 'M') menuOpen() ? closeMenu() : openMenu();
     else if (e.key === 'Escape') closeMenu();
     else if ((e.key === 'z' || e.key === 'Z') && away) $('#back').click();

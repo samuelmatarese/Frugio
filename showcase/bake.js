@@ -530,10 +530,10 @@ window.FrugioBakeTracer = function (api) {
         const a = next, b = Math.min(n, a + chunk); next = b;
         const r = await call(w, Object.assign({ type, stride, base: a, pts: pts.slice(a * 6, b * 6) }, extra));
         out.set(r.res, a * stride); done += b - a;
-        if (performance.now() - lastLog > 20000) { lastLog = performance.now(); const el = (performance.now() - t0) / 1000; log(`${label}: ${Math.round(done / n * 100)} % (${el.toFixed(0)} s, noch ~${(el / done * (n - done)).toFixed(0)} s)`); }
+        if (performance.now() - lastLog > 20000) { lastLog = performance.now(); const el = (performance.now() - t0) / 1000; log(`${label}: ${Math.round(done / n * 100)} % (${el.toFixed(0)} s, ~${(el / done * (n - done)).toFixed(0)} s left)`); }
       }
     }));
-    log(`${label}: ${n} Punkte in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+    log(`${label}: ${n} points in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
     return out;
   }
   const concat = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
@@ -577,18 +577,18 @@ window.FrugioBakeTracer = function (api) {
   // ------------------------------------------------------------------ the whole bake
   async function run() {
     const t0 = performance.now();
-    log(`Atlas ${AW}×${AH} (${charts.length} Karten, ${dens.toFixed(0)} px/m), ${lmItems.length} Flächen-Meshes, ${vxItems.length} Meshes pro Ecke (${nVx} Ecken)`);
+    log(`Atlas ${AW}×${AH} (${charts.length} charts, ${dens.toFixed(0)} px/m), ${lmItems.length} surface meshes, ${vxItems.length} per-vertex meshes (${nVx} vertices)`);
     await nextFrame();
     const stat = buildBVH(collect(null)), open = buildBVH(collect(door)), shut = buildBVH(collect(doorShut));
-    log(`Dreiecke: ${stat.tris} (ohne Tür), ${open.tris} (Tür offen), ${NW} Worker`);
+    log(`Triangles: ${stat.tris} (door closed), ${open.tris} (door open), ${NW} workers`);
     await Promise.all(workers.map((w) => call(w, { type: 'init', stat, open, shut, inside: fridgeInside, lights: lightGroups() })));
     const entries = {}, meta = { rays, tris: stat.tris, atlas: [AW, AH], density: dens, meshes: items.map((it) => ({ mode: it.mode, verts: it.verts, tris: it.tris })), probe: { min: PROBE.min.toArray(), max: PROBE.max.toArray(), dim: PROBE.dim } };
 
     // 1) direct light and occlusion: every texel of the atlas, every vertex
-    const D = await runJob('Direktes Licht und Verdeckung', 'direct', concat(fullPts, vxPts), 5, { NK: rays.k, NM: rays.m, NF: rays.f, NAO: rays.ao, R: rays.aoRange }, 512);
+    const D = await runJob('Direct light and occlusion', 'direct', concat(fullPts, vxPts), 5, { NK: rays.k, NM: rays.m, NF: rays.f, NAO: rays.ao, R: rays.aoRange }, 512);
     // 2) indirect light, first bounce: half-resolution texels and vertices
     const giPts = concat(Float32Array.from(halfPts), vxPts), GIS = 14; // per point: K, M, F (rgb), inside, direction sum (xyz, weight)
-    const G1 = await runJob('Indirektes Licht', 'gi', giPts, GIS, { N: rays.gi, Nf: rays.gif, second: false }, 64);
+    const G1 = await runJob('Indirect light', 'gi', giPts, GIS, { N: rays.gi, Nf: rays.gif, second: false }, 64);
     const hmap = new Int32Array(GW * GH).fill(-1); charts.forEach((c, ci) => { for (let y = c.y0 / 2; y < (c.y0 + c.h) / 2; y++) hmap.fill(ci, y * GW + c.x0 / 2, y * GW + (c.x0 + c.w) / 2); });
     const split = (R, smooth) => {
       const A = {}, valid = new Uint8Array(GW * GH);
@@ -604,7 +604,7 @@ window.FrugioBakeTracer = function (api) {
     // 3) second bounce: rays that land on a baked surface pick up its first-bounce light
     const cache = { gw: GW, gh: GH, K: first.K, M: first.M, F: first.F, vK: first.vK, vM: first.vM, vF: first.vF };
     await Promise.all(workers.map((w) => call(w, { type: 'cache', cache })));
-    const G2 = await runJob('Zweiter Lichtweg', 'gi', giPts, GIS, { N: rays.gi2, Nf: rays.gi2 >> 1, second: true }, 128);
+    const G2 = await runJob('Second bounce', 'gi', giPts, GIS, { N: rays.gi2, Nf: rays.gi2 >> 1, second: true }, 128);
     const second = split(G2, 2);
     ['K', 'M', 'F', 'vK', 'vM', 'vF', 'D'].forEach((g) => { for (let i = 0; i < first[g].length; i++) first[g][i] += second[g][i]; });
     // 4) probes for the things that move
@@ -614,7 +614,7 @@ window.FrugioBakeTracer = function (api) {
         const i = (z * gy + y) * gx + x;
         pts[i * 6] = PROBE.min.x + (PROBE.max.x - PROBE.min.x) * x / (gx - 1); pts[i * 6 + 1] = PROBE.min.y + (PROBE.max.y - PROBE.min.y) * y / (gy - 1); pts[i * 6 + 2] = PROBE.min.z + (PROBE.max.z - PROBE.min.z) * z / (gz - 1);
       }
-      const r = await runJob('Lichtsonden', 'probe', pts, 37, { N: rays.probe, Nf: rays.probe >> 1 }, 8);
+      const r = await runJob('Light probes', 'probe', pts, 37, { N: rays.probe, Nf: rays.probe >> 1 }, 8);
       const valid = new Uint8Array(n); for (let i = 0; i < n; i++) valid[i] = r[i * 37 + 36] < 0.1 ? 1 : 0;
       const data = new Float32Array(n * 36); for (let i = 0; i < n; i++) data.set(r.subarray(i * 37, i * 37 + 36), i * 36);
       for (let it = 0; it < 32; it++) {

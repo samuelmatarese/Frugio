@@ -2,24 +2,20 @@
 // build in an iframe with `?embed=1`; then, and only then, this bridge
 // - signs in with the demo account (mock backend only), so the app opens on Home instead of the login,
 // - switches screens when the presentation asks (one screen per step of its prototype chapter),
-// - passes the presentation's navigation keys back up, so arrow keys keep working after a tap in the app.
+// - passes the presentation's keys back up (arrows, «I»), so they keep working after a tap in the app.
 // Messages are only accepted from the same origin (the presentation and the app share the GitHub Pages site).
+// Embedded, the mock data lives in memory only (see data/storage.ts): the presentation and its speaker notes each
+// run a copy of the app and mirror every tap into the other, so both must start from the same fresh demo data.
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
 
 import { BACKEND_KIND } from '@/data';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/data/mock';
+import { EMBEDDED } from '@/embed';
 import { useApp } from '@/state/AppProvider';
 
-// Read once at start-up: the query string disappears as soon as the router changes the URL.
-const EMBEDDED =
-  Platform.OS === 'web' &&
-  typeof window !== 'undefined' &&
-  window.parent !== window &&
-  /[?&]embed=1\b/.test(window.location.search);
-
-const NAV_KEYS = ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'];
+// arrow keys step through the slides, «I» switches the presentation's operating mode on and off
+const NAV_KEYS = ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'i', 'I'];
 
 export function EmbedBridge() {
   const { user, signIn } = useApp();

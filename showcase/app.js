@@ -52,6 +52,7 @@
     ruleCat: 'crit', hover: null, open: null,
     scan: { on: false, t0: 0, dur: 0, state: [], rev: 0, done: false }, buyKeep: null, // the receipt scan and the reviewed purchase (3D)
     screen: 0, pointer: { x: 0, y: 0 },
+    proto: false, // operating the live prototype: the slides stand still (see setProto)
   };
 
   // ---------------------------------------------------------------- chapters
@@ -66,11 +67,15 @@
     // b: { name: 'Ben', color: '#5ab8ff' },
   };
   const CH = [
-    { id: 'start', title: 'Start', views: [fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
-      notes: 'Kurz begrüssen. Frugio ist ein Prototyp für den Alltag in der Küche: Er nimmt einem ab, sich zu merken, was noch da ist und wann es abläuft.' },
+    // the first step looks like a plain slide show; it is the head of a receipt on the fridge door (world.js), and the
+    // next step pulls the camera back from it into the kitchen
+    { id: 'start', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
+      notes: ['Sieht aus wie eine gewöhnliche Titelfolie, und das soll sie auch. Kurz begrüssen, dann weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.', 'Kurz begrüssen. Frugio ist ein Prototyp für den Alltag in der Küche: Er nimmt einem ab, sich zu merken, was noch da ist und wann es abläuft.'] },
     { id: 'problem', title: 'Problem', views: [
-        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0 }),
-        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3 }),
+        // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the
+        // forgotten things at the back, the moment the problem gets a concrete cause
+        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0, sat: 0.4 }),
+        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3, sat: 0.4 }),
         fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1 }),
         // personas: the kitchen blurs behind the cards
         fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
@@ -103,7 +108,7 @@
     { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
       notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. Frugio nimmt einem das Nachdenken ab, was aus den Resten werden soll. Fehlende Zutaten werden ehrlich genannt.' },
     { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, door: 0, phone: 1, dof: 1.4 })),
-      notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App mit Beispieldaten: antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Die Bildunterschriften sind die Fragen, die man sich im Alltag stellt. Sonst sind es Screenshots aus der App.' },
+      notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App mit Beispieldaten: antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Mit I in den Bedienmodus: Scrollen und Pfeiltasten wirken dann nur auf die App, I beendet ihn. Hier in den Notizen läuft dieselbe App daneben; was du hier antippst, passiert auch auf dem Handy, mit sichtbarem Zeiger. Die Bildunterschriften sind die Fragen, die man sich im Alltag stellt. Sonst sind es Screenshots aus der App.' },
     { id: 'daten', title: 'Daten', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: 'Wer seinen Einkauf fotografiert, will wissen, was mit dem Foto passiert. Es wird gelöscht, sobald die Liste steht, auch bei Fehlern. Ausgewertet wird mit Apertus beim CSCS in der Schweiz. Für Fragen: Der Schlüssel zur KI liegt nie in der App, sondern nur auf dem Server.' },
     { id: 'gelernt', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
@@ -112,11 +117,54 @@
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
         fr({ f: [0.77, 1.235, -0.42], d: 1.1, yaw: 0, pitch: 0, shift: 0.22, door: 0, qr: 1, dof: 0, scrim: 0.6 })],
-      notes: 'Danke. Im zweiten Schritt drehen sich die Mosaikkacheln hinter der Arbeitsplatte in einer Welle um: Ihre goldenen Rückseiten ergeben einen QR-Code zum Web-Prototyp (Mock-Daten). Er hing die ganze Zeit an der Wand. Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
+      notes: 'Danke. Im zweiten Schritt drehen sich die Mosaikkacheln hinter der Arbeitsplatte in einer Welle um: Ihre goldenen Rückseiten ergeben einen QR-Code zum Web-Prototyp (Mock-Daten). Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
   const chIndex = (id) => CH.findIndex((c) => c.id === id);
   const view = () => CH[S.ch].views[Math.min(S.step, CH[S.ch].views.length - 1)];
+
+  // ---------------------------------------------------------------- the opening slide
+  // An ordinary, tidy title slide in the style of an office slide show: white, a theme colour, system fonts, a footer
+  // with a slide number. It is drawn twice from this one function: into the page (#ppt, letterboxed like a slide
+  // show), and in thermal print as the head of the receipt on the fridge door (world.js), where the camera starts,
+  // so the two line up: the title is the shop's name, the names line the address, the rule a dashed tear line.
+  const PPT_FONT = "Aptos, Calibri, Carlito, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
+  function pptSlide(c, w, h, logo, thermal = false) {
+    c.save(); c.transform(w / 1920, 0, 0, h / 1080, 0, 0);
+    const col = (a, b) => (thermal ? b : a);
+    if (!thermal) { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 1920, 1080); }
+    c.fillStyle = col('#2f8f5b', '#2a2a2a'); c.fillRect(0, 0, 1920, thermal ? 0 : 12); // a band of the theme colour along the top
+    c.fillRect(150, 356, 10, 320);
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    c.fillStyle = col('#1d2621', '#141414'); c.font = `600 168px ${PPT_FONT}`; c.fillText('Frugio', 196, 512);
+    c.fillStyle = col('#3f4b44', '#262626'); c.font = `400 54px ${PPT_FONT}`; c.fillText('Verbrauchen, bevor es verdirbt.', 202, 604);
+    c.fillStyle = col('#7a847e', '#3a3a3a'); c.font = `400 34px ${PPT_FONT}`; c.fillText('Projektvorstellung · Prototyp', 202, 660);
+    if (logo) {
+      const r = (logo.naturalHeight || 5) / (logo.naturalWidth || 4), lw = 300;
+      if (thermal) c.filter = 'grayscale(1) contrast(1.15) brightness(0.78)';
+      c.drawImage(logo, 1430 - lw / 2, 520 - (lw * r) / 2, lw, lw * r); c.filter = 'none';
+    }
+    c.fillStyle = col('#d8dedb', '#3a3a3a');
+    if (thermal) for (let x = 150; x < 1770; x += 36) c.fillRect(x, 960, 20, 3); else c.fillRect(150, 960, 1620, 2);
+    c.fillStyle = col('#6f7a74', '#2e2e2e'); c.font = `400 30px ${PPT_FONT}`; c.fillText('Samuel Matarese · Olivier Kistler · Jannis Jost · Nicolai Santucci', 150, 1014);
+    c.textAlign = 'right'; c.fillText(thermal ? 'Bon 1' : '1', 1770, 1014);
+    c.restore();
+  }
+  const pptCv = $('#ppt .col'), pptTh = $('#ppt .th');
+  let pptLogo = null;
+  function pptFit() {
+    const sw = Math.min(innerWidth, (innerHeight * 16) / 9), sh = (sw * 9) / 16, dpr = Math.min(devicePixelRatio || 1, 2);
+    [pptCv, pptTh].forEach((cv) => { cv.style.width = `${sw}px`; cv.style.height = `${sh}px`; cv.width = Math.round(sw * dpr); cv.height = Math.round(sh * dpr); });
+    pptSlide(pptCv.getContext('2d'), pptCv.width, pptCv.height, pptLogo);
+    // the same slide as printed on the receipt: the colour drains into this before the camera moves
+    const t = pptTh.getContext('2d'); t.fillStyle = '#f2efe8'; t.fillRect(0, 0, pptTh.width, pptTh.height);
+    pptSlide(t, pptTh.width, pptTh.height, pptLogo, true);
+  }
+  { const im = new Image(); im.onload = () => { pptLogo = im; pptFit(); }; im.src = 'img/mascot.svg'; }
+  addEventListener('resize', pptFit); pptFit();
+  // on the slide the controls stay hidden, as in a slide show, and show while the mouse moves
+  let mouseT = 0;
+  addEventListener('pointermove', () => { document.body.classList.add('mouse'); clearTimeout(mouseT); mouseT = setTimeout(() => document.body.classList.remove('mouse'), 2000); });
 
   // ---------------------------------------------------------------- HUD & navigation
   const prog = $('#prog');
@@ -134,6 +182,7 @@
     if (changed && hooksLeave) { hooksLeave(); hooksLeave = null; }
     const prevStep = changed ? -1 : S.step;
     S.ch = ci; S.step = si; go.did = true;
+    if (S.proto && c.id !== 'prototyp') setProto(false);
     c.el.dataset.step = si;
     if (changed) c.el.scrollTop = 0; // phones: each chapter starts with the scene in view
     CH.forEach((x, i) => x.el.classList.toggle('on', i === ci));
@@ -142,9 +191,14 @@
     $('#lbl').textContent = `${ci + 1} / ${CH.length} · ${c.title}`;
     $('#notest').textContent = Array.isArray(c.notes) ? c.notes[Math.min(si, c.notes.length - 1)] : c.notes; // one text, or one per step
     const v = view();
-    $('#veil').style.opacity = v.veil;
+    // the opening slide: gone at once when the camera starts to move; coming back, it returns once the camera is
+    // home in the screen (index.html delays it). Without the 3D, or on the first call, there is nothing to wait for
+    document.body.classList.toggle('ppt-now', !three || !go.pptSeen); go.pptSeen = true;
+    document.body.classList.toggle('ppt', c.id === 'start' && !!v.intro);
     // the veil blurs the 3D behind it; hidden entirely when clear, so the browser stops re-blurring every frame
     $('#veil').classList.toggle('on', v.veil > 0);
+    // leaving the opening slide, the text's dark gradient waits until the camera has backed away from the receipt
+    $('#scrim').style.transitionDelay = c.id === 'start' && prevStep === 0 && si === 1 ? '1.6s' : '0s';
     $('#scrim').style.opacity = v.scrim;
     try { history.replaceState(null, '', `#${c.id}`); } catch (e) { /* sandboxed */ }
     const h = HOOKS[c.id];
@@ -166,13 +220,15 @@
   let watchStart = null; // epoch ms, null until the first navigation key
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('frugio-notes') : null;
   const notesState = () => ({
-    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart,
+    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart, proto: !!S.proto,
+    live: three && three.live && three.live.ready() ? { w: three.live.size[0], h: three.live.size[1], path: three.live.path() } : null,
     presenters: PRESENTERS,
     chapters: CH.map((c) => ({ id: c.id, title: c.title, notes: c.notes, steps: c.views.length, by: c.by || null })),
   });
   const notesSync = () => { if (bc) try { bc.postMessage(notesState()); } catch (e) { /* closed */ } };
   function navKey(k) {
     const fwd = NAV_FWD.includes(k), back = NAV_BACK.includes(k);
+    if (S.proto && (fwd || back || k === 'Home' || k === 'End')) { protoNudge(); return true; } // the slides stand still while the app is operated
     if ((fwd || back) && watchStart === null) watchStart = Date.now();
     if (fwd) next();
     else if (back) prev();
@@ -188,7 +244,37 @@
     else if (m.type === 'key') navKey(m.key);
     else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
     else if (m.type === 'reset') { watchStart = null; notesSync(); }
+    else if (m.type === 'proto') setProto(!S.proto);
+    else if (m.type === 'mirror' && m.ev && mirror) mirror.replay(m.ev);
+    else if (m.type === 'mirror-reset' && three && three.live) three.live.reload();
   };
+
+  // ---------------------------------------------------------------- operating the live prototype
+  // In the prototype chapter «I» (or the button on the slide, or «I» in the notes) switches to operating the app:
+  // scrolling, swiping and the arrow keys then only act on the app, never on the slides. «I» or Escape ends it, and
+  // so does leaving the chapter from the notes.
+  function setProto(on) {
+    if (on && (CH[S.ch].id !== 'prototyp' || !document.body.classList.contains('live-ok'))) return;
+    S.proto = !!on;
+    document.body.classList.toggle('proto', S.proto);
+    const b = $('#protobtn'); if (b) b.setAttribute('aria-pressed', String(S.proto));
+    if (S.proto) { S.pointer.x = 0; S.pointer.y = 0; } // the camera holds still while the app is operated
+    notesSync();
+  }
+  $('#protobtn').addEventListener('click', (e) => { e.currentTarget.blur(); setProto(!S.proto); });
+  let nudgeT = 0;
+  function protoNudge() { const el = $('#protobadge'); el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); clearTimeout(nudgeT); nudgeT = setTimeout(() => el.classList.remove('nudge'), 700); }
+  // the speaker notes show a second copy of the app; taps there are replayed here (and the other way round), with a
+  // virtual pointer over the phone, see mirror.js
+  let mirror = null;
+  function liveEvent(kind, path) {
+    if (kind === 'ready' && !mirror && bc && window.FrugioMirror && three && three.live) {
+      mirror = window.FrugioMirror({ frame: three.live.frame, overlay: three.live.box, send: (ev) => { try { bc.postMessage({ type: 'mirror', ev }); } catch (e) { /* closed */ } } });
+    }
+    if (kind === 'ready' && mirror) { mirror.reset(); mirror.attach(); }
+    if (kind === 'nav' && bc) try { bc.postMessage({ type: 'live-nav', path }); } catch (e) { /* closed */ }
+    notesSync();
+  }
   function openNotes() {
     let w = null;
     if (bc) try { w = window.open('notes.html', 'frugio-notes'); } catch (e) { /* sandboxed */ }
@@ -200,6 +286,8 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typing(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
     const k = e.key;
+    if (k === 'i' || k === 'I') { setProto(!S.proto); return; }
+    if (k === 'Escape' && S.proto) { setProto(false); return; }
     if (NAV_FWD.includes(k) || NAV_BACK.includes(k)) { e.preventDefault(); navKey(k); }
     else if (k === 'Home' || k === 'End') navKey(k);
     else if (k === 'n') openNotes();
@@ -208,7 +296,7 @@
   });
   let wheelAcc = 0, wheelLock = 0;
   addEventListener('wheel', (e) => {
-    if (innerWidth <= 820) return;
+    if (innerWidth <= 820 || S.proto) return;
     for (let n = e.target; n && n !== document.body; n = n.parentElement) {
       if (n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY)) {
         if ((e.deltaY > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) || (e.deltaY < 0 && n.scrollTop > 0)) return;
@@ -222,7 +310,7 @@
   let tx = 0, ty = 0;
   addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
   addEventListener('touchend', (e) => {
-    if (e.target.closest('input[type=range]')) return;
+    if (S.proto || e.target.closest('input[type=range]')) return;
     const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) dx < 0 ? next() : prev();
   }, { passive: true });
@@ -230,7 +318,7 @@
   // so its app layout stays that of a real screen: up to 74 % of the height (620 px on phones), 86 % of the width
   const fitPhone = () => document.documentElement.style.setProperty('--pz', Math.min(1, (innerWidth <= 820 ? 620 : 0.74 * innerHeight) / 740, 0.86 * innerWidth / 360).toFixed(3));
   addEventListener('resize', fitPhone); fitPhone();
-  addEventListener('pointermove', (e) => { S.pointer.x = (e.clientX / innerWidth) * 2 - 1; S.pointer.y = (e.clientY / innerHeight) * 2 - 1; });
+  addEventListener('pointermove', (e) => { if (S.proto) return; S.pointer.x = (e.clientX / innerWidth) * 2 - 1; S.pointer.y = (e.clientY / innerHeight) * 2 - 1; });
 
   // ---------------------------------------------------------------- chapter hooks
   let runId = 0;
@@ -527,7 +615,7 @@
   HOOKS.zeit = { next() { if (S.playing || S.day >= 10) return false; S.playing = true; playIcon(); return true; }, enter() { resetTime(); timeUI(); setTimeout(notify, 900); }, leave() { resetTime(); clearTimeout(notifIn); $('#notif').classList.remove('show', 'out'); } };
 
   // Prototype screens
-  const SCREENS = [['home', 'Home', 'Was muss heute weg?'], ['fridge', 'Kühlschrank', 'Wo liegt was?'], ['review', 'Prüfen', 'Stimmt das so?'], ['voice', 'Sprechen', 'Einfach erzählen.'], ['recipes', 'Rezepte', 'Was koche ich damit?']];
+  const SCREENS = [['home', 'Home', 'Was muss heute weg?'], ['fridge', 'Kühlschrank', 'Wo liegt was?'], ['review', 'Prüfen', 'Stimmt das so?'], ['voice', 'Sprechen', 'Was habe ich eingekauft?'], ['recipes', 'Rezepte', 'Was koche ich damit?']];
   $('#screens').innerHTML = SCREENS.map(([, t, d], i) => `<div class="sc" data-i="${i}"><i>0${i + 1}</i><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('');
   HOOKS.prototyp = { step(s) { S.screen = s; $$('#screens .sc').forEach((el, i) => el.classList.toggle('cur', i === s)); } };
   $('#screens').addEventListener('click', (e) => { const sc = e.target.closest('.sc'); if (sc) go(chIndex('prototyp'), +sc.dataset.i); });
@@ -590,23 +678,45 @@
   let three = null;
   function init3D(pack) {
     if (!window.THREE || !THREE.RoomEnvironment || !THREE.RoundedBoxGeometry || !THREE.EffectComposer || !window.FrugioWorld) throw new Error('three.js not loaded');
-    three = window.FrugioWorld({ S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack });
+    three = window.FrugioWorld({ onLive: liveEvent, S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack, pptSlide });
   }
 
   // ---------------------------------------------------------------- boot
+  // The loading screen shows only the running step: «Step 3 of 6», its name and a short detail
+  // (e.g. «412 of 530 programs»); the bar below fills with the real progress across all steps.
+  const LOAD_STEPS = [
+    ['files', 'Loading files', 'textures and precomputed light'],
+    ['light', 'Setting up lighting', ''],
+    ['shaders', 'Compiling shaders', 'each material is built once for your GPU'],
+    ['upload', 'Uploading textures to the GPU', ''],
+    ['frame', 'Rendering a test frame', 'shadows, reflections, depth of field, bloom'],
+    ['bench', 'Choosing quality for this device', ''],
+  ];
+  let loadAt = -1;
+  const loadList = $('#loadstep');
+  function loadStep(id, detail, sub = 0) {
+    const i = LOAD_STEPS.findIndex((x) => x[0] === id);
+    if (i < 0 || i < loadAt || !loadList) return; // never step back (a late re-check of the shaders belongs to the last step)
+    loadAt = i;
+    $('small', loadList).textContent = `Step ${i + 1} of ${LOAD_STEPS.length}`;
+    $('strong', loadList).textContent = LOAD_STEPS[i][1];
+    $('span', loadList).textContent = detail || LOAD_STEPS[i][2];
+    $('#loadbar').style.width = `${Math.round(((i + clamp(sub, 0, 1)) / LOAD_STEPS.length) * 100)}%`;
+  }
+  const loadDone = () => { if (!loadList) return; $('small', loadList).textContent = 'Ready'; $('strong', loadList).textContent = 'Here we go'; $('span', loadList).textContent = ''; $('#loadbar').style.width = '100%'; };
   async function boot() {
     let ok = true, pack = null;
     // light, reflections and textures computed offline (img/bake/), if they match this version of the scene
-    if (window.FrugioWorld && window.FrugioWorld.preload) { const m = $('#loadmsg'); if (m) m.textContent = 'Vorberechnetes Licht wird geladen …'; pack = await window.FrugioWorld.preload({ PRODUCTS, PURCHASE, RECEIPT, PH }); }
+    loadStep('files');
+    if (window.FrugioWorld && window.FrugioWorld.preload) pack = await window.FrugioWorld.preload({ PRODUCTS, PURCHASE, RECEIPT, PH });
     try { init3D(pack); } catch (e) { ok = false; console.warn('3D disabled:', e); document.body.classList.add('no3d'); }
     const h = (location.hash || '').slice(1);
     const ci = Math.max(0, CH.findIndex((c) => c.id === h));
     go(ci, 0);
-    const done = () => setTimeout(() => $('#loader').classList.add('done'), 150);
+    const done = () => { loadDone(); setTimeout(() => $('#loader').classList.add('done'), 250); };
     if (!ok) return done();
     // compile shaders and upload textures behind the loading screen, then start: no stutter later on
-    const msg = $('#loadmsg');
-    three.prewarm((t) => { if (msg) msg.textContent = t; })
+    three.prewarm(loadStep)
       .catch((e) => console.warn('prewarm skipped:', e))
       .then(() => { three.start(); done(); });
   }
