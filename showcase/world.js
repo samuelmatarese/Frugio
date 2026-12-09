@@ -396,7 +396,7 @@ window.FrugioWorld = function (ctx) {
     wg.globalCompositeOperation = 'lighter';
     const blob = (x, y, rx, ry, rgb, a) => { const g2 = wg.createRadialGradient(x, y, 0, x, y, rx); g2.addColorStop(0, `rgba(${rgb},${a})`); g2.addColorStop(1, `rgba(${rgb},0)`); wg.save(); wg.translate(x, y); wg.scale(1, ry / rx); wg.translate(-x, -y); wg.fillStyle = g2; wg.beginPath(); wg.arc(x, y, rx, 0, 7); wg.fill(); wg.restore(); };
     // handles: [x, y] of the bar centres (counter doors, tall cabinet)
-    [[1.5975, 0.62], [2.19, 0.72], [2.31, 0.72], [-0.48, 0.95], [-2.02, 0.81], [-2.02, 0.555], [-2.02, 0.3], [-1.175, 0.72]].forEach(([hx, hy]) => {
+    [[0.5025, 0.62], [2.19, 0.72], [2.31, 0.72], [-0.48, 0.95], [-2.02, 0.81], [-2.02, 0.555], [-2.02, 0.3], [-1.175, 0.72]].forEach(([hx, hy]) => {
       blob(px(hx), py(hy), 26, 40, '0,255,0', 0.35); // rubbed paint around the bar
       for (let k = 0; k < 14; k++) { // greasy finger and thumb prints, mostly beside and below the bar
         const x = px(hx + (wr() - 0.5) * 0.12), y = py(hy + (wr() - 0.65) * 0.2), r = 3 + wr() * 4;
@@ -500,19 +500,19 @@ window.FrugioWorld = function (ctx) {
           #endif`);
     };
   })();
-  const tambour = { root: null, max: 0, open: 0, set(o) { if (o === this.open) return; this.open = o; this.root.position.x = -o * this.max; shadowDirty = true; } };
+  const tambour = { root: null, max: 0, open: 0, set(o) { if (o === this.open) return; this.open = o; this.root.position.x = o * this.max; shadowDirty = true; } };
   // carcass; the last cabinet holds the sink, so it is open at the top (a low box, an end panel and a front rail)
   mk(new T.BoxGeometry(0.61, 0.82, 0.6), cab, 1.965, 0.47, -0.12, scene);
   {
     // behind the tambour: an open cabinet (x 0.43 to 1.66) with a pale melamine inside and one shelf; the shelf
-    // leaves room on the left for the tambour's track
+    // leaves room on the right for the tambour's track
     const inside = std('#c9c3b5', 0.65, 0, { envMapIntensity: 0.2 });
     mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 0.44, 0.47, -0.12, scene);                  // left side
     mk(new T.BoxGeometry(1.23, 0.04, 0.6), inside, 1.045, 0.08, -0.12, scene);              // bottom
     mk(new T.BoxGeometry(1.23, 0.02, 0.6), inside, 1.045, 0.87, -0.12, scene);              // top
     mk(new T.BoxGeometry(1.23, 0.78, 0.02), inside, 1.045, 0.47, -0.41, scene);             // back
     mk(new T.BoxGeometry(0.004, 0.78, 0.58), inside, 1.658, 0.47, -0.12, scene);            // lining of the solid bay's side
-    mk(new T.BoxGeometry(1.15, 0.018, 0.5), inside, 1.07, 0.469, -0.15, scene);             // shelf
+    mk(new T.BoxGeometry(1.15, 0.018, 0.5), inside, 1.025, 0.469, -0.15, scene);            // shelf
   }
   mk(new T.BoxGeometry(0.76, 0.64, 0.6), cab, 2.65, 0.38, -0.12, scene);
   mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 3.02, 0.47, -0.12, scene);
@@ -521,7 +521,7 @@ window.FrugioWorld = function (ctx) {
   {
     // tambour in front of the first two bays: one mesh of rounded reeds (2.2 cm pitch) with smooth normals, flat
     // caps top and bottom, and a recessed finger pull near its right end instead of a bar handle
-    const X0 = 0.5075, X1 = 1.6425, H = 0.76, Y0 = 0.47 - H / 2, ZB = 0.181, T0 = 0.006, RIB = 0.01;
+    const X0 = 0.4575, X1 = 1.5925, H = 0.76, Y0 = 0.47 - H / 2, ZB = 0.181, T0 = 0.006, RIB = 0.01;
     const n = Math.round((X1 - X0) / 0.022), pitch = (X1 - X0) / n, SEG = 8, prof = [];
     for (let i = 0; i < n; i++) for (let k = 0; k <= SEG; k++) {
       if (i > 0 && k === 0) continue;
@@ -547,19 +547,19 @@ window.FrugioWorld = function (ctx) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    // it opens to the left: moved as a whole (so motion blur and anti-aliasing see it move), and in the vertex shader
-    // every point left of the bend line XB runs round a 3 cm radius and back along the cabinet's left side, like a
-    // real tambour in its track. The bend sits behind a fixed stile, so it is never seen.
+    // it opens to the right (the half by the fridge, in view when the products are put away): moved as a whole (so
+    // anti-aliasing sees it move), and in the vertex shader every point right of the bend line X1 runs round a 3 cm
+    // radius and back along the cabinet's right side, like a real tambour in its track. A fixed stile hides the bend.
     const tambM = front.clone(), wear = front.onBeforeCompile, R = 0.03;
     tambM.onBeforeCompile = (sh) => {
       wear(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
         vec3 tbBend(vec3 p, inout vec3 n) {
-          float ox = modelMatrix[3][0], s = ${X0.toFixed(4)} - (p.x + ox);
+          float ox = modelMatrix[3][0], s = (p.x + ox) - ${X1.toFixed(4)};
           if (s <= 0.0) return p;
           float dz = p.z - ${ZB.toFixed(4)}, th = min(s / ${R.toFixed(3)}, 1.5707963), r2 = max(0.0, s - ${(R * Math.PI / 2).toFixed(5)});
-          vec2 q = vec2(${X0.toFixed(4)} - sin(th) * (${R.toFixed(3)} + dz), ${(ZB - R).toFixed(4)} + cos(th) * (${R.toFixed(3)} + dz) - r2);
-          float c = cos(th), sn = sin(th); n = vec3(n.x * c - n.z * sn, n.y, n.x * sn + n.z * c);
+          vec2 q = vec2(${X1.toFixed(4)} + sin(th) * (${R.toFixed(3)} + dz), ${(ZB - R).toFixed(4)} + cos(th) * (${R.toFixed(3)} + dz) - r2);
+          float c = cos(th), sn = sin(th); n = vec3(n.x * c + n.z * sn, n.y, -n.x * sn + n.z * c);
           return vec3(q.x - ox, p.y, q.y);
         }`)
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ tbBend(position, objectNormal); }')
@@ -569,11 +569,11 @@ window.FrugioWorld = function (ctx) {
     const tam = new T.Group(); scene.add(tam); tambour.root = tam;
     mk(g, tambM, 0, 0, 0, tam, false).frustumCulled = false;
     // finger pull: a dark slot cut into the reeds, with a thin rim
-    const PX = X1 - 0.045, PY = 0.62, zf = ZB + T0 + RIB;
+    const PX = X0 + 0.045, PY = 0.62, zf = ZB + T0 + RIB;
     mk(RB(0.016, 0.12, 0.006, 0.003), std('#050706', 0.8), PX, PY, zf - 0.002, tam);
     mk(RB(0.022, 0.126, 0.004, 0.002), cab, PX, PY, zf - 0.004, tam);
     // the fixed stile in front of the bend
-    mk(new T.BoxGeometry(X0 - 0.4575, H, 0.09), front, (X0 + 0.4575) / 2, 0.47, 0.155, scene);
+    mk(new T.BoxGeometry(1.6425 - X1, H, 0.09), front, (X1 + 1.6425) / 2, 0.47, 0.155, scene);
     tambour.max = 0.55; // how far it opens: the right half, as far as its track along the side allows
   }
   for (let i = 2; i < 4; i++) {
@@ -2278,7 +2278,7 @@ window.FrugioWorld = function (ctx) {
   const BUY_DEST = {
     hack: [0.01, SHELVES[1] + 0.004, 0.055, Math.PI / 2], yogurt2: [0.005, SHELVES[2] + 0.004, 0.0, Math.PI / 2],
     carrots: [-0.18, 0.105, 0.04, 0],
-    milk: [1.5, 0.478, -0.16, 0.15], spaghetti: [1.27, 0.478, -0.2, 0.05], apples: [1.56, 0.92, -0.3, 0],
+    milk: [0.6, 0.478, -0.14, 0.15], spaghetti: [0.84, 0.478, -0.18, 0.05], apples: [1.56, 0.92, -0.3, 0],
   };
   // Where it is set down after the scan: on the worktop, around the receipt, in reach of the fridge
   const BUY_UNPACK = {
@@ -2647,12 +2647,15 @@ window.FrugioWorld = function (ctx) {
     const nodes = [root, torso, sprout, ...legs, ...arms];
     return { root, nodes, update, glow: cream };
   })();
-  // disco lights while the mascot starts dancing: three coloured beams from above sweep over it, coloured pools of
-  // light wander over the stone around its feet and the mascot itself takes on their colours. They come with the
-  // jump, stay for about four bars, and fade out, so the code behind it scans cleanly and the joke does not drag on.
+  // disco lights while the mascot starts dancing, run like a stage show rather than random party lights: a row of six
+  // moving heads above the worktop plays a short programme on the mascot's beat (half a second, bars of four). They
+  // switch on one after another, fan out and close in mirror image, cross over, circle in pairs and finally all meet
+  // on the mascot. Colours go by pairs mirrored around the middle and step on the beat; each bar opens with a white
+  // strobe hit. Pools of light land where the beams meet the stone. It lasts about two and a half bars and fades out,
+  // so the code behind it scans cleanly and the joke does not drag on.
   // No real lights: a light added later would recompile every material; these are additive meshes and one emissive.
   const disco = (() => {
-    const COLS = ['#ff3d9a', '#33d6ff', '#ffd23d', '#7dff5a'].map((h) => new T.Color(h));
+    const COLS = ['#ff3d9a', '#33d6ff', '#ffd23d', '#7dff5a', '#a05cff'].map((h) => new T.Color(h)), WHITE = new T.Color('#fff4e6');
     const g = new T.Group(); g.visible = false; scene.add(g);
     const beamGeo = new T.CylinderGeometry(0.004, 0.06, 1, 24, 1, true); beamGeo.translate(0, -0.5, 0); // apex at the top
     const beamM = () => new T.ShaderMaterial({
@@ -2666,37 +2669,69 @@ window.FrugioWorld = function (ctx) {
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: 'uniform vec3 color; uniform float opacity; varying vec2 vUv; void main(){ float d=length(vUv-.5)*2.; gl_FragColor=vec4(color*opacity*(1.-smoothstep(.55,1.,d)),1.); }',
     });
-    const beams = [0, 1, 2].map(() => { const m = new T.Mesh(beamGeo, beamM()); m.frustumCulled = false; g.add(m); return m; });
-    const pools = [0, 1, 2, 3].map(() => { const m = new T.Mesh(poolGeo, poolM()); m.scale.setScalar(0.11); g.add(m); return m; });
+    const N = 6, beams = [], pools = [];
+    for (let i = 0; i < N; i++) {
+      const m = new T.Mesh(beamGeo, beamM()); m.frustumCulled = false; g.add(m); beams.push(m);
+      const p = new T.Mesh(poolGeo, poolM()); g.add(p); pools.push(p);
+    }
     const base = mascot.root.position, glow = mascot.glow, glowBase = glow.emissive.clone(), tmpC = new T.Color(), up = new V3(0, 1, 0), dir = new V3();
-    let t = 0, k = 0;
+    const hp = new V3(), tg = new V3(), tA = new V3(), tB = new V3(), cA = new T.Color(), cB = new T.Color(), BEAT = 0.5;
+    // the programme: [start time, cue]; each cue gives a head's aim point (on the stone) and colour; changes blend over a beat
+    const CUES = [[0, 'down'], [1.3, 'fan'], [2.3, 'cross'], [3.3, 'circle'], [4.1, 'focus']];
+    function cue(name, i, u, bt, out, col) {
+      const beat = Math.floor(bt / BEAT), f = bt / BEAT - beat, y = base.y, pair = Math.round(Math.abs(u) * 2.5 - 0.5); // 0 middle, 2 outside
+      const hit = Math.exp(-f * 4); // a beam snaps on the beat and settles
+      switch (name) {
+        case 'down': out.set(hp.x, y, base.z + 0.04); col.copy(i % 2 ? COLS[0] : COLS[1]); break;
+        case 'fan': { // opens and closes in mirror image, on the beat
+          const w = beat % 2 ? 0.5 : 0.16; out.set(base.x + u * w * (1 - 0.25 * hit), y, base.z + 0.05 - 0.04 * Math.abs(u));
+          col.copy(COLS[(pair + beat) % 2 ? 0 : 1]); break;
+        }
+        case 'cross': { // the left heads sweep to the right and back while the right ones mirror them
+          const sw = Math.sin(bt * Math.PI / (2 * BEAT)); out.set(base.x - u * 0.28 * sw + u * 0.05, y, base.z + 0.06);
+          col.copy(COLS[(beat + pair) % COLS.length]); break; // a colour chase from the middle outwards
+        }
+        case 'circle': { // pairs circle the same way, half a turn apart from their mirror partner
+          const a = bt * Math.PI + (u < 0 ? 0 : Math.PI) + pair * 0.6; out.set(base.x + u * 0.18 + Math.cos(a) * 0.08, y, base.z + 0.05 + Math.sin(a) * 0.06);
+          col.copy(COLS[beat % COLS.length]); break; // all one colour, changing on the beat
+        }
+        default: out.set(base.x, base.y + 0.09, base.z + 0.02); col.copy(WHITE).lerp(COLS[0], 0.25); // all on the mascot's chest
+      }
+    }
+    let t = 0, k = 0, cueNow = '';
     function update(dt, on, beatT) {
       t = on ? t + dt : 0;
-      if (SNAP && window.__disco !== undefined) { t = window.__disco; on = true; } // test hook: a given moment of the disco
-      // in 0.4 s, hold for four bars (4 s at the mascot's beat), out over 1.2 s
-      k = on && !reduce ? clamp((t - 0.3) / 0.4, 0, 1) * (1 - clamp((t - 4.6) / 1.2, 0, 1)) : 0;
+      if (SNAP && window.__disco !== undefined) { t = window.__disco; beatT = t; on = true; } // test hook: a given moment of the disco
+      // in over the first beat, a show of about two and a half bars, out over 1.2 s
+      k = on && !reduce ? clamp((t - 0.3) / 0.4, 0, 1) * (1 - clamp((t - 4.8) / 1.2, 0, 1)) : 0;
       if (SNAP && window.__disco === undefined) k = 0; // slide pictures show the scannable code
       g.visible = k > 0.001;
       glow.emissive.copy(glowBase);
       if (!g.visible) return;
-      const beat = Math.floor(beatT / 0.5);
-      beams.forEach((b, i) => {
-        // hung above the worktop, each swinging on its own slow circle, aimed at the mascot's chest
-        const a = beatT * (0.9 + i * 0.35) + i * 2.1;
-        b.position.set(base.x + Math.cos(a) * 0.32 + (i - 1) * 0.25, base.y + 0.85, base.z + 0.3 + Math.sin(a) * 0.12);
-        dir.set(base.x + Math.sin(a * 1.7) * 0.05, base.y + 0.05, base.z + 0.02).sub(b.position);
-        const len = dir.length(); b.quaternion.setFromUnitVectors(up, dir.multiplyScalar(-1 / len)); b.scale.set(1, len * 1.05, 1);
-        b.material.uniforms.color.value.copy(COLS[(beat + i) % COLS.length]); b.material.uniforms.opacity.value = 0.42 * k;
-      });
-      pools.forEach((pl, i) => {
-        const a = beatT * 1.3 + i * Math.PI / 2;
-        pl.position.set(base.x + Math.cos(a) * 0.12, base.y + 0.0015, base.z + 0.06 + Math.sin(a) * 0.07);
-        pl.material.uniforms.color.value.copy(COLS[(beat + i + 1) % COLS.length]); pl.material.uniforms.opacity.value = 0.6 * k;
-      });
-      // the mascot glows in the colour of the moment, pulsing on the beat
-      const f = beatT / 0.5 - beat;
-      glow.emissive.lerp(tmpC.copy(COLS[beat % COLS.length]), 0.35 * k * (0.6 + 0.4 * Math.cos(f * Math.PI * 2)));
+      let c = 0; while (c + 1 < CUES.length && t >= CUES[c + 1][0]) c++;
+      const blend = c ? sstep(CUES[c][0], CUES[c][0] + BEAT, t) : 1, prev = CUES[Math.max(0, c - 1)][1], cur = CUES[c][1]; cueNow = cur;
+      const beat = Math.floor(beatT / BEAT), f = beatT / BEAT - beat;
+      const strobe = beat % 4 === 0 && cur !== 'down' ? Math.exp(-f * 9) : 0; // a white hit on each bar's first beat
+      for (let i = 0; i < N; i++) {
+        const u = (i - (N - 1) / 2) / ((N - 1) / 2), b = beams[i], pl = pools[i];
+        hp.set(base.x + u * 0.42, base.y + 0.82, base.z + 0.3 - 0.04 * Math.abs(u)); b.position.copy(hp);
+        cue(prev, i, u, beatT, tA, cA); cue(cur, i, u, beatT, tB, cB);
+        tg.copy(tA).lerp(tB, blend); cA.lerp(cB, blend).lerp(WHITE, strobe * 0.8);
+        // continue the beam down to the stone so its pool lands where it really hits
+        dir.copy(tg).sub(hp); const sc = (hp.y - base.y - 0.001) / Math.max(0.05, -dir.y); dir.multiplyScalar(sc);
+        const len = dir.length(); b.quaternion.setFromUnitVectors(up, tg.copy(dir).multiplyScalar(-1 / len)); b.scale.set(1, len, 1);
+        const onI = clamp((t - 0.3 - i * 0.09) / 0.06, 0, 1); // the heads come on one after another
+        const lvl = k * onI * (0.75 + 0.25 * Math.exp(-f * 4) + strobe * 0.8);
+        b.material.uniforms.color.value.copy(cA); b.material.uniforms.opacity.value = 0.3 * lvl;
+        pl.position.copy(hp).add(dir); pl.position.y = base.y + 0.0015;
+        const sl = 1 / Math.max(0.35, tg.y); pl.scale.set(0.085, 1, 0.085 * Math.min(2, sl)); pl.rotation.y = Math.atan2(dir.x, dir.z);
+        pl.material.uniforms.color.value.copy(cA); pl.material.uniforms.opacity.value = 0.45 * lvl;
+      }
+      // the mascot glows in the colour of the moment, pulsing on the beat and flashing with the strobe
+      cue(cur, 0, -1, beatT, tA, cA);
+      glow.emissive.lerp(tmpC.copy(cA).lerp(WHITE, strobe), (0.3 + 0.25 * strobe) * k * (0.6 + 0.4 * Math.cos(f * Math.PI * 2)));
     }
+    if (SNAP) window.__discoCue = () => cueNow;
     return { update, nodes: [g, ...beams, ...pools], get k() { return k; } };
   })();
   let danceT = 0;
