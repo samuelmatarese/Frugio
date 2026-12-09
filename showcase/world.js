@@ -2932,7 +2932,7 @@ window.FrugioWorld = function (ctx) {
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
           vec2 uv = vUv + vec2(float(i), float(j)) * texel;
           vec3 y = toY(cmp(max(texture2D(tCur, uv).rgb, 0.0))); m1 += y; m2 += y * y; lo = min(lo, y); hi = max(hi, y);
-          float d = texture2D(tDepth, uv).r; if (d < dn) { dn = d; duv = uv; }
+          if (i * j == 0) { float d = texture2D(tDepth, uv).r; if (d < dn) { dn = d; duv = uv; } } // nearest depth: the cross is enough
         }
         vec3 mean = m1 / 9.0, sd = sqrt(max(m2 / 9.0 - mean * mean, 0.0));
         lo = max(lo, mean - sd); hi = min(hi, mean + sd); // tight: changing content (the phone's screen) leaves no trail
