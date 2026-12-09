@@ -72,12 +72,13 @@
     { id: 'start', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
       notes: ['Sieht aus wie eine gewöhnliche Titelfolie, und das soll sie auch. Kurz begrüssen, dann weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.', 'Kurz begrüssen. Frugio ist ein Prototyp für den Alltag in der Küche: Er nimmt einem ab, sich zu merken, was noch da ist und wann es abläuft.'] },
     { id: 'problem', title: 'Problem', views: [
-        // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the idea
+        // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the
+        // forgotten things at the back, the moment the problem gets a concrete cause
         fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0, sat: 0.4 }),
         fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3, sat: 0.4 }),
-        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1, sat: 0.4 }),
+        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1 }),
         // personas: the kitchen blurs behind the cards
-        fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0, sat: 0.4 })],
+        fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: [
         '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
         '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
