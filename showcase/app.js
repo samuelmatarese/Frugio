@@ -630,8 +630,8 @@
   }
 
   // ---------------------------------------------------------------- boot
-  // The loading screen lists what happens before the kitchen appears, one row per step: done steps get a tick,
-  // the running one a short detail (e.g. «412 of 530 programs»), and the bar below fills with the real progress.
+  // The loading screen shows only the running step: «Step 3 of 6», its name and a short detail
+  // (e.g. «412 of 530 programs»); the bar below fills with the real progress across all steps.
   const LOAD_STEPS = [
     ['files', 'Loading files', 'textures and precomputed light'],
     ['light', 'Setting up lighting', ''],
@@ -641,17 +641,17 @@
     ['bench', 'Choosing quality for this device', ''],
   ];
   let loadAt = -1;
-  const loadList = $('#loadsteps');
-  if (loadList) loadList.innerHTML = LOAD_STEPS.map(([id, t]) => `<li data-id="${id}"><b></b><span>${t}<small></small></span></li>`).join('');
+  const loadList = $('#loadstep');
   function loadStep(id, detail, sub = 0) {
     const i = LOAD_STEPS.findIndex((x) => x[0] === id);
     if (i < 0 || i < loadAt || !loadList) return; // never step back (a late re-check of the shaders belongs to the last step)
     loadAt = i;
-    $$('li', loadList).forEach((li, j) => { li.className = j < i ? 'ok' : j === i ? 'now' : ''; });
-    loadList.children[i].querySelector('small').textContent = detail || LOAD_STEPS[i][2];
+    $('small', loadList).textContent = `Step ${i + 1} of ${LOAD_STEPS.length}`;
+    $('strong', loadList).textContent = LOAD_STEPS[i][1];
+    $('span', loadList).textContent = detail || LOAD_STEPS[i][2];
     $('#loadbar').style.width = `${Math.round(((i + clamp(sub, 0, 1)) / LOAD_STEPS.length) * 100)}%`;
   }
-  const loadDone = () => { if (!loadList) return; $$('li', loadList).forEach((li) => { li.className = 'ok'; }); $('#loadbar').style.width = '100%'; };
+  const loadDone = () => { if (!loadList) return; $('small', loadList).textContent = 'Ready'; $('strong', loadList).textContent = 'Here we go'; $('span', loadList).textContent = ''; $('#loadbar').style.width = '100%'; };
   async function boot() {
     let ok = true, pack = null;
     // light, reflections and textures computed offline (img/bake/), if they match this version of the scene
