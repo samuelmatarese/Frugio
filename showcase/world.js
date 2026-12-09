@@ -2974,7 +2974,9 @@ window.FrugioWorld = function (ctx) {
       vertexShader: `uniform mat4 prevModel, prevVPv, curVPv; varying vec4 vC, vP;
         void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vC = curVPv * w; vP = prevVPv * (prevModel * vec4(position, 1.0)); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec4 vC, vP; void main(){ gl_FragColor = vec4((vC.xy / vC.w - vP.xy / vP.w) * 0.5, vC.w, vP.w); }` });
-    velMat.onBeforeRender = (r, sc, c, g, obj) => { VU.prevModel.value.copy(obj.userData.taaPrev); velMat.uniformsNeedUpdate = true; };
+    // an object can reach this layer without a stored matrix (a clone copies layers but not the Matrix4, a mesh added
+    // between two refreshes of the list): it then counts as not moved instead of stopping the frame loop
+    velMat.onBeforeRender = (r, sc, c, g, obj) => { const p = obj.userData.taaPrev; VU.prevModel.value.copy(p && p.isMatrix4 ? p : obj.matrixWorld); velMat.uniformsNeedUpdate = true; };
     let movers = null, moversAt = 0;
     const usable = (o) => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.morphTargetInfluences &&
       [].concat(o.material).every((m) => m && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false);
@@ -2983,7 +2985,7 @@ window.FrugioWorld = function (ctx) {
       let any = false;
       for (const o of movers) {
         const p2 = o.userData.taaPrev;
-        if (!p2) { o.userData.taaPrev = o.matrixWorld.clone(); o.layers.disable(VEL_L); continue; }
+        if (!p2 || !p2.isMatrix4) { o.userData.taaPrev = o.matrixWorld.clone(); o.layers.disable(VEL_L); continue; }
         const moved = !p2.equals(o.matrixWorld);
         if (moved) { o.layers.enable(VEL_L); any = true; } else o.layers.disable(VEL_L);
       }
