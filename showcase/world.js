@@ -4103,7 +4103,7 @@ window.FrugioWorld = function (ctx) {
     // the pack, applied exactly as a visitor's page applies it
     applyPack(L);
     // reflections of the finished room: day and night for chrome and phone, and for the worktop on low
-    log('Spiegelungen');
+    log('Reflections');
     const hide = dynamicRoots().filter((o) => o !== pivot);
     hide.forEach((o) => { o.userData.bv = o.visible; o.visible = false; });
     // the raw cube capture is stored (6 faces, RGBE) and prefiltered on the visitor's page: three.js' prefiltered
@@ -4131,7 +4131,7 @@ window.FrugioWorld = function (ctx) {
     // hand over: light pack and texture cache
     L.meta.seconds = Math.round((performance.now() - t0) / 1000);
     window.__bakeOut = { hash: SCENE_HASH, light: L, tex: texLog };
-    log(`fertig nach ${L.meta.seconds} s`);
+    log(`done in ${L.meta.seconds} s`);
   }
 
   // ------------------------------------------------------------------ state & loop
@@ -4624,11 +4624,11 @@ window.FrugioWorld = function (ctx) {
     const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
     if (BAKE) await offlineBake(onStep, nextFrame);
     else if (PACK && PACK.light) {
-      onStep('light', 'vorberechnet, aus der Datei'); await nextFrame();
+      onStep('light', 'precomputed, loaded from file'); await nextFrame();
       try { applyPack(PACK.light); } catch (e) { console.warn('baked files not usable, computing on this device', e); packOn = false; }
     }
     if (bakeOk && !packOn) {
-      onStep('light', 'wird auf diesem Gerät berechnet'); await nextFrame();
+      onStep('light', 'computing on this device'); await nextFrame();
       applyDaylight(0); daylight.baking = true; daylight.applied = -1;
       try { bakeInfo = await bakeLighting(nextFrame); if (SNAP) window.__bake = bakeInfo; } catch (e) { console.warn('light bake failed, staying real-time', e); }
       daylight.baking = false;
@@ -4658,7 +4658,7 @@ window.FrugioWorld = function (ctx) {
         while (performance.now() - tc < 20000) {
           const progs = R.info.programs, done = progs.filter((p) => gl.getProgramParameter(p.program, pext.COMPLETION_STATUS_KHR)).length;
           if (done >= progs.length) break;
-          onStep('shaders', `${done} von ${progs.length} Programmen`, done / progs.length); await nextFrame();
+          onStep('shaders', `${done} of ${progs.length} programs`, done / progs.length); await nextFrame();
         }
       }
     };
@@ -4668,10 +4668,10 @@ window.FrugioWorld = function (ctx) {
     const seen = new Set(), texs = [];
     scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); texs.push(v); } } }); });
     let tu = performance.now();
-    for (let i = 0; i < texs.length; i++) { R.initTexture(texs[i]); if (performance.now() - tu > 12) { onStep('upload', `${i + 1} von ${texs.length}`, (i + 1) / texs.length); await nextFrame(); tu = performance.now(); } }
+    for (let i = 0; i < texs.length; i++) { R.initTexture(texs[i]); if (performance.now() - tu > 12) { onStep('upload', `${i + 1} of ${texs.length}`, (i + 1) / texs.length); await nextFrame(); tu = performance.now(); } }
     // the baked files bring both reflection captures; only without them are they rendered here
     onStep('frame'); await nextFrame();
-    if (!envCaptured) { onStep('frame', 'Spiegelungsaufnahmen'); await nextFrame(); captureEnv(); }
+    if (!envCaptured) { onStep('frame', 'capturing reflections'); await nextFrame(); captureEnv(); }
     // one full offscreen frame from a viewpoint that sees fridge contents, dish and phone: exercises shadows,
     // refraction, reflection, occlusion, depth of field, bloom, grading and anti-aliasing passes
     const camSaved = [cam.position.clone(), cam.quaternion.clone()];
@@ -4692,7 +4692,7 @@ window.FrugioWorld = function (ctx) {
       else {
         const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         const bench = () => { R.shadowMap.needsUpdate = false; composer.render(0.016); sync(); const t0 = performance.now(); for (let i = 0; i < 4; i++) { refl.update(); composer.render(0.016); } sync(); return (performance.now() - t0) / 4; };
-        onStep('bench', 'misst ein paar Bilder pro Stufe'); await nextFrame();
+        onStep('bench', 'timing a few frames per level'); await nextFrame();
         for (const name of ['high', 'medium', 'low']) {
           if (name !== Q.name) { applyTier(name, 'auto'); markAllShadows(); composer.render(0.016); } // compiles the programs this level needs
           const ms = bench();

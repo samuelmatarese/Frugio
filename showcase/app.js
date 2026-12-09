@@ -631,14 +631,14 @@
 
   // ---------------------------------------------------------------- boot
   // The loading screen lists what happens before the kitchen appears, one row per step: done steps get a tick,
-  // the running one a short detail (e.g. «412 von 530 Programmen»), and the bar below fills with the real progress.
+  // the running one a short detail (e.g. «412 of 530 programs»), and the bar below fills with the real progress.
   const LOAD_STEPS = [
-    ['files', 'Dateien laden', 'Texturen und vorberechnetes Licht'],
-    ['light', 'Licht übernehmen', ''],
-    ['shaders', 'Shader kompilieren', 'die Grafikkarte übersetzt jedes Material einmal'],
-    ['upload', 'Texturen zur Grafikkarte', ''],
-    ['frame', 'Probebild mit allen Effekten', 'Schatten, Spiegelung, Unschärfe, Bloom'],
-    ['bench', 'Qualität für dieses Gerät wählen', ''],
+    ['files', 'Loading files', 'textures and precomputed light'],
+    ['light', 'Setting up lighting', ''],
+    ['shaders', 'Compiling shaders', 'each material is built once for your GPU'],
+    ['upload', 'Uploading textures to the GPU', ''],
+    ['frame', 'Rendering a test frame', 'shadows, reflections, depth of field, bloom'],
+    ['bench', 'Choosing quality for this device', ''],
   ];
   let loadAt = -1;
   const loadList = $('#loadsteps');
