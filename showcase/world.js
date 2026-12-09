@@ -251,6 +251,9 @@ window.FrugioWorld = function (ctx) {
   // painted wood («PaintedWood009A»): only its brush relief and roughness, the cabinets keep their own colour
   const paintSet = scanSet('paintedwood009a', [2, 2], false);
 
+  // oiled oak for the chopping board («Wood026»): one texture covers about 1 m, the grain runs along the board
+  const boardSet = scanSet('wood026', [0.38, 0.27]);
+
   // contact shadow textures (alpha)
   const blobA = grayTex(128, 128, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.pow(clamp(1 - d, 0, 1), 1.6); });
   const rectA = grayTex(128, 128, (u, v) => { const dx = Math.max(0, Math.abs(u - 0.5) - 0.3), dy = Math.max(0, Math.abs(v - 0.5) - 0.3); return Math.pow(clamp(1 - Math.hypot(dx, dy) / 0.2, 0, 1), 1.8); });
@@ -393,7 +396,7 @@ window.FrugioWorld = function (ctx) {
     wg.globalCompositeOperation = 'lighter';
     const blob = (x, y, rx, ry, rgb, a) => { const g2 = wg.createRadialGradient(x, y, 0, x, y, rx); g2.addColorStop(0, `rgba(${rgb},${a})`); g2.addColorStop(1, `rgba(${rgb},0)`); wg.save(); wg.translate(x, y); wg.scale(1, ry / rx); wg.translate(-x, -y); wg.fillStyle = g2; wg.beginPath(); wg.arc(x, y, rx, 0, 7); wg.fill(); wg.restore(); };
     // handles: [x, y] of the bar centres (counter doors, tall cabinet)
-    [[0.99, 0.72], [1.11, 0.72], [2.19, 0.72], [2.31, 0.72], [-0.48, 0.95], [-2.02, 0.81], [-2.02, 0.555], [-2.02, 0.3], [-1.175, 0.72]].forEach(([hx, hy]) => {
+    [[1.5975, 0.62], [2.19, 0.72], [2.31, 0.72], [-0.48, 0.95], [-2.02, 0.81], [-2.02, 0.555], [-2.02, 0.3], [-1.175, 0.72]].forEach(([hx, hy]) => {
       blob(px(hx), py(hy), 26, 40, '0,255,0', 0.35); // rubbed paint around the bar
       for (let k = 0; k < 14; k++) { // greasy finger and thumb prints, mostly beside and below the bar
         const x = px(hx + (wr() - 0.5) * 0.12), y = py(hy + (wr() - 0.65) * 0.2), r = 3 + wr() * 4;
@@ -503,7 +506,42 @@ window.FrugioWorld = function (ctx) {
   mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 3.02, 0.47, -0.12, scene);
   mk(new T.BoxGeometry(0.74, 0.18, 0.02), cab, 2.64, 0.79, 0.17, scene);
   mk(new T.BoxGeometry(2.6, 0.08, 0.56), std('#090c0b', 0.85), 1.73, 0.04, -0.16, scene);
-  for (let i = 0; i < 4; i++) {
+  {
+    // tambour in front of the first two bays: one mesh of rounded reeds (2.2 cm pitch) with smooth normals, flat
+    // caps top and bottom, and a recessed finger pull near its right end instead of a bar handle
+    const X0 = 0.4575, X1 = 1.6425, H = 0.76, Y0 = 0.47 - H / 2, ZB = 0.181, T0 = 0.006, RIB = 0.01;
+    const n = Math.round((X1 - X0) / 0.022), pitch = (X1 - X0) / n, SEG = 8, prof = [];
+    for (let i = 0; i < n; i++) for (let k = 0; k <= SEG; k++) {
+      if (i > 0 && k === 0) continue;
+      const t = k / SEG, a = (t - 0.5) * 2, h = Math.sqrt(Math.max(0, 1 - a * a)), x = X0 + (i + t) * pitch;
+      const dz = Math.abs(a) < 0.999 ? -a / Math.max(h, 0.05) : 0; // slope of the half-round: dz/da
+      const nx = -dz * RIB / (pitch / 2), len = Math.hypot(nx, 1);
+      prof.push([x, ZB + T0 + RIB * (0.15 + 0.85 * h), k === 0 || k === SEG ? 0 : nx / len, k === 0 || k === SEG ? 1 : 1 / len]);
+    }
+    const pos = [], nor = [], uv = [], idx = [];
+    const vtx = (x, y, z, a, b, c) => { pos.push(x, y, z); nor.push(a, b, c); uv.push((x - X0) / 0.585, (y - Y0) / H); return pos.length / 3 - 1; };
+    for (let i = 0; i < prof.length; i++) { const [x, z, a, c] = prof[i]; vtx(x, Y0, z, a, 0, c); vtx(x, Y0 + H, z, a, 0, c); }
+    for (let i = 0; i < prof.length - 1; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    [[Y0, -1], [Y0 + H, 1]].forEach(([y, ny]) => { // caps between the reeds and the back
+      const base = pos.length / 3;
+      prof.forEach(([x, z]) => { vtx(x, y, z, 0, ny, 0); vtx(x, y, ZB, 0, ny, 0); });
+      for (let i = 0; i < prof.length - 1; i++) { const a = base + i * 2; if (ny > 0) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    });
+    [[0, -1], [prof.length - 1, 1]].forEach(([pi, nx]) => { // the two ends
+      const [x, z] = prof[pi], b = pos.length / 3;
+      vtx(x, Y0, ZB, nx, 0, 0); vtx(x, Y0, z, nx, 0, 0); vtx(x, Y0 + H, ZB, nx, 0, 0); vtx(x, Y0 + H, z, nx, 0, 0);
+      if (nx > 0) idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); else idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    mk(g, front, 0, 0, 0, scene);
+    // finger pull: a dark slot cut into the reeds, with a thin rim
+    const PX = X1 - 0.045, PY = 0.62, zf = ZB + T0 + RIB;
+    mk(RB(0.016, 0.12, 0.006, 0.003), std('#050706', 0.8), PX, PY, zf - 0.002, scene);
+    mk(RB(0.022, 0.126, 0.004, 0.002), cab, PX, PY, zf - 0.004, scene);
+  }
+  for (let i = 2; i < 4; i++) {
     const x = 0.75 + i * 0.6;
     mk(RB(0.585, 0.76, 0.02, 0.005), front, x, 0.47, 0.19, scene);
     mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), chrome, x + (i % 2 ? -0.24 : 0.24), 0.72, 0.218, scene);
@@ -946,7 +984,7 @@ window.FrugioWorld = function (ctx) {
   {
     // on the left worktop: a chopping board leaning on the splashback, a crock of wooden spoons, a kettle
     const cb = new T.Group(); cb.position.set(-2.25, 0.92, -0.375); cb.rotation.set(-0.14, 0.03, 0); scene.add(cb);
-    mk(RB(0.38, 0.27, 0.02, 0.012), oakM, 0, 0.135, 0, cb);
+    mk(RB(0.38, 0.27, 0.02, 0.012), std('#ffffff', 1, 0, Object.assign({}, boardSet, { normalScale: new T.Vector2(0.6, 0.6), envMapIntensity: 0.3 })), 0, 0.135, 0, cb);
     const crock = new T.Group(); crock.position.set(-2.55, 0.92, -0.3); scene.add(crock);
     mk(lathe(smooth([[0, 0], [0.045, 0], [0.05, 0.02], [0.052, 0.13], [0.056, 0.15], [0.05, 0.152], [0.046, 0.14], [0, 0.14]], 20), 40), std('#e8e0cf', 0.3), 0, 0, 0, crock);
     [[0.012, 0.01, 0.12, 0.3], [-0.015, 0.006, -0.15, 0.27], [0.004, -0.016, 0.05, 0.31]].forEach(([x, z, tilt, len]) => {
