@@ -279,9 +279,9 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .quote cite{font-size:13px}
 
 /* HUD */
-/* the opening slide (app.js draws it): a slide show's letterbox, gone at once when the camera leaves the laptop's
-   screen, back only when it has returned (the camera path takes about 3.6 s) */
-#ppt{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#000;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s linear .3s}
+/* the opening slide (app.js draws it): a slide show's letterbox; it dissolves into the printed receipt as the camera
+   starts to move, and comes back only once the camera has returned (the path takes about 3.6 s) */
+#ppt{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#000;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s linear .9s}
 #ppt canvas{display:block}
 body.ppt #ppt{opacity:1;visibility:visible;transition:opacity .4s ease 3.3s,visibility 0s linear 3.3s}
 body.ppt-now #ppt{transition:none}
