@@ -69,7 +69,7 @@
   const CH = [
     // the first step looks like a plain slide show; it is the screen of the laptop on the worktop (world.js), and the
     // next step pulls the camera out of it into the kitchen
-    { id: 'start', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
+    { id: 'start', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.7, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
       notes: ['Sieht aus wie eine gewöhnliche Titelfolie, und das soll sie auch. Kurz begrüssen, dann weiterklicken: Die Kamera fährt aus dem Laptop-Bildschirm zurück in die Küche.', 'Kurz begrüssen. Frugio ist ein Prototyp für den Alltag in der Küche: Er nimmt einem ab, sich zu merken, was noch da ist und wann es abläuft.'] },
     { id: 'problem', title: 'Problem', views: [
         // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the idea
@@ -131,11 +131,11 @@
     c.save(); c.setTransform(w / 1920, 0, 0, h / 1080, 0, 0);
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, 1920, 1080);
     c.fillStyle = '#2f8f5b'; c.fillRect(0, 0, 1920, 12); // a band of the theme colour along the top
-    c.fillRect(150, 356, 10, 270);
+    c.fillRect(150, 356, 10, 320);
     c.textBaseline = 'alphabetic'; c.textAlign = 'left';
     c.fillStyle = '#1d2621'; c.font = `600 168px ${PPT_FONT}`; c.fillText('Frugio', 196, 512);
-    c.fillStyle = '#3f4b44'; c.font = `400 54px ${PPT_FONT}`; c.fillText('Verbrauchen, bevor es verdirbt.', 202, 590);
-    c.fillStyle = '#7a847e'; c.font = `400 34px ${PPT_FONT}`; c.fillText('Projektvorstellung · Prototyp', 202, 640);
+    c.fillStyle = '#3f4b44'; c.font = `400 54px ${PPT_FONT}`; c.fillText('Verbrauchen, bevor es verdirbt.', 202, 604);
+    c.fillStyle = '#7a847e'; c.font = `400 34px ${PPT_FONT}`; c.fillText('Projektvorstellung · Prototyp', 202, 660);
     if (logo) { const r = (logo.naturalHeight || 5) / (logo.naturalWidth || 4), lw = 300; c.drawImage(logo, 1430 - lw / 2, 520 - (lw * r) / 2, lw, lw * r); }
     c.fillStyle = '#d8dedb'; c.fillRect(150, 960, 1620, 2);
     c.fillStyle = '#6f7a74'; c.font = `400 30px ${PPT_FONT}`; c.fillText('Samuel Matarese · Olivier Kistler · Jannis Jost · Nicolai Santucci', 150, 1014);
@@ -187,6 +187,8 @@
     document.body.classList.toggle('ppt', c.id === 'start' && !!v.intro);
     // the veil blurs the 3D behind it; hidden entirely when clear, so the browser stops re-blurring every frame
     $('#veil').classList.toggle('on', v.veil > 0);
+    // leaving the opening slide, the text's dark gradient waits until the camera is out of the laptop's screen
+    $('#scrim').style.transitionDelay = c.id === 'start' && prevStep === 0 && si === 1 ? '1.6s' : '0s';
     $('#scrim').style.opacity = v.scrim;
     try { history.replaceState(null, '', `#${c.id}`); } catch (e) { /* sandboxed */ }
     const h = HOOKS[c.id];

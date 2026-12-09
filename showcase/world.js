@@ -1038,7 +1038,7 @@ window.FrugioWorld = function (ctx) {
   // looking like an ordinary slide; the first click pulls the camera back out of it into the kitchen. Once the talk
   // moves on it goes to sleep. The screen is unlit (it shows exactly the slide's colours) and is kept out of the bake.
   const laptop = (() => {
-    const g = new T.Group(); g.position.set(1.99, 0.92, -0.03); g.rotation.y = -0.1; scene.add(g);
+    const g = new T.Group(); g.position.set(1.95, 0.92, -0.04); g.rotation.y = -0.22; scene.add(g);
     const alu = std('#b9bcbe', 0.36, 1, { envMapIntensity: 0.75 }), black = std('#0a0b0b', 0.3, 0.2);
     const BW = 0.312, BD = 0.216, BT = 0.011, LT = 0.006, LH = 0.196, ANG = 0.27; // the lid leans back about 15°
     mk(RB(BW, BT, BD, 0.0045, 3), alu, 0, 0.0025 + BT / 2, 0, g);

@@ -31,7 +31,7 @@ body.live-ok .protobtn{display:inline-flex}
 body.proto .protobtn .on{display:inline}
 body.proto .protobtn{background:var(--basil);border-color:var(--basil);color:#0b130e}
 body.proto .protobtn kbd{color:#0b130e;border-color:rgba(0,0,0,.25)}
-#protobadge{position:fixed;left:50%;top:18px;z-index:12;transform:translate(-50%,-140%);transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:rgba(18,26,21,.92);border:1px solid var(--basil);color:var(--cream);font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+#protobadge{position:fixed;left:50%;top:18px;z-index:12;transform:translate(-50%,calc(-100% - 40px));transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:rgba(18,26,21,.92);border:1px solid var(--basil);color:var(--cream);font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.4)}
 #protobadge::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--basil);box-shadow:0 0 0 4px rgba(95,174,125,.25)}
 body.proto #protobadge{transform:translate(-50%,0)}
 #protobadge.nudge{animation:nudge .5s ease}
