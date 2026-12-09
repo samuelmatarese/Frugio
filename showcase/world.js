@@ -3071,15 +3071,13 @@ window.FrugioWorld = function (ctx) {
   // colour curve (tone mapping): ?tone=aces|agx|neutral to compare
   const TONES = { aces: 0, agx: 1, neutral: 2 };
   const TONE = TONES[(/[?&]tone=(aces|agx|neutral)/.exec(location.search) || [])[1] || 'neutral'];
-  // ?look=1: the tuned night look (warm lamp against cool moonlight, deeper shadows), for comparison
-  const LOOK = /[?&]look=1/.test(location.search) ? 1 : 0;
   const TONE_EXP = [1, 1, 1.3]; // per-curve exposure, matched so mid-greys land in the same place
   const AGX_OUT = new T.Matrix3().set(0.899796955911611, 0.0871996192028351, 0.013003424885555, 0.11142098895748, 0.875575586156966, 0.0130034248855548, 0.11142098895748, 0.0871996192028349, 0.801379391839686).invert();
   const grade = new T.ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uLook: { value: LOOK }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp, uLook; uniform vec2 uRes; uniform mat3 uAgxOut; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; varying vec2 vUv;
       // AgX (Troy Sobotka; as in three.js r160+): log encoding in a wider gamut, a sigmoid, then back. Highlights
       // drift towards white without the hue shifts of ACES (saturated greens and reds stay the same colour)
       vec3 agxContrast(vec3 x){ vec3 x2=x*x, x4=x2*x2; return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232; }
@@ -3105,15 +3103,6 @@ window.FrugioWorld = function (ctx) {
         float l=dot(c,vec3(.2126,.7152,.0722));
         c=mix(c, c*vec3(.9,1.03,1.06), (1.-smoothstep(0.,.35,l))*.6);
         c=mix(c, c*vec3(1.05,1.,.93), smoothstep(.5,1.5,l)*.5);
-        if (uLook > 0.5) {
-          // more depth at night: the moonlit room cooler and towards blue rather than green, the lamp's light warmer,
-          // the shadows a little darker but richer in colour, and the lamp cone brighter against the room
-          c=mix(c*vec3(.88,.97,1.16), c, smoothstep(.02,.6,l));
-          c=mix(c, c*vec3(1.1,1.,.86), smoothstep(.4,1.6,l)*.6);
-          float sh=1.-smoothstep(0.,.3,l);
-          c=max(mix(vec3(l), c, 1.+.25*sh), 0.)*mix(1.,.8,sh);
-          c*=1.+.3*smoothstep(.25,1.,l);
-        }
         c = uTone < 0.5 ? aces(c) : uTone < 1.5 ? agx(c) : neutral(c);
         c=toSRGB(c);
         float vg=smoothstep(.95,.2,length(d*vec2(1.,.85))*1.15); c*=mix(1.,vg,uVig);
@@ -4299,7 +4288,7 @@ window.FrugioWorld = function (ctx) {
     bokeh.enabled = C.ap > 0.02 && !C.noDof && dbg.dof; // depth comes from the occlusion pass
     bokeh.uniforms.aperture.value = C.ap * 0.0045;
     bokeh.uniforms.focus.value = C.focus;
-    grade.uniforms.uTime.value = elapsed; if (SNAP && window.__look !== undefined) grade.uniforms.uLook.value = window.__look; // test hook
+    grade.uniforms.uTime.value = elapsed;
 
     // door & lights
     C.door = damp(C.door, v.door, 2.4, dt);
