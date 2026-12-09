@@ -113,7 +113,7 @@
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
         fr({ f: [0.77, 1.235, -0.42], d: 1.1, yaw: 0, pitch: 0, shift: 0.22, door: 0, qr: 1, dof: 0, scrim: 0.6 })],
-      notes: 'Danke. Im zweiten Schritt drehen sich die Mosaikkacheln hinter der Arbeitsplatte in einer Welle um: Ihre goldenen Rückseiten ergeben einen QR-Code zum Web-Prototyp (Mock-Daten). Er hing die ganze Zeit an der Wand. Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
+      notes: 'Danke. Im zweiten Schritt drehen sich die Mosaikkacheln hinter der Arbeitsplatte in einer Welle um: Ihre goldenen Rückseiten ergeben einen QR-Code zum Web-Prototyp (Mock-Daten). Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
   const chIndex = (id) => CH.findIndex((c) => c.id === id);

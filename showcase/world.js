@@ -1202,7 +1202,9 @@ window.FrugioWorld = function (ctx) {
   if (area) { area.position.set(0, H - t - 0.03, 0.08); fridge.add(area); area.lookAt(0, 0, 0.12); }
   const inSpot = new T.SpotLight('#fff1dc', 0, 2.2, 1.05, 1, 2);
   inSpot.position.set(0, H - t - 0.05, 0.22); inSpot.target.position.set(0, 0.1, -0.12); inSpot.castShadow = true;
-  inSpot.shadow.mapSize.set(1024, 1024); inSpot.shadow.bias = -0.0005; inSpot.shadow.radius = 5; inSpot.shadow.blurSamples = 12; inSpot.shadow.camera.near = 0.05;
+  inSpot.shadow.mapSize.set(1024, 1024); inSpot.shadow.bias = -0.0005; inSpot.shadow.normalBias = 0.004; inSpot.shadow.radius = 5; inSpot.shadow.blurSamples = 12; inSpot.shadow.camera.near = 0.05;
+  // the normal offset keeps surfaces the spot grazes (the enamel edge of the open door by the hinge) free of the
+  // diagonal bands of self-shadowing that a depth bias alone leaves there
   fridge.add(inSpot, inSpot.target);
   // the fridge's lights at full open (also what the bake uses). Kept modest: a real fridge lamp is weak, and the
   // camera looks straight into it; brighter washes the white liner out into a glowing haze
@@ -4437,7 +4439,9 @@ window.FrugioWorld = function (ctx) {
       }
     }
 
-    const buyMoving = updatePurchase(v, dt, now);
+    let buyMoving = updatePurchase(v, dt, now);
+    const buyVis = buyItems.reduce((m, it, i) => m | (it.g.visible ? 1 << i : 0), 0); // appearing or vanishing moves a shadow too
+    if (buyVis !== C.buyVis) { buyMoving = true; C.buyVis = buyVis; }
 
     // atmosphere
     motes.forEach((m) => { m.material.uniforms.time.value = elapsed; m.material.uniforms.scale.value = innerHeight * PR * 0.5; });
@@ -4473,6 +4477,11 @@ window.FrugioWorld = function (ctx) {
       const slow = frameNo % 3 === 0; // slow movers (turning dish, floating phone) refresh at a third of the rate
       if (shadowDirty) { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); shadowDirty = false; }
       if (doorMoving || flyMoving || outMoving) { moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
+      // products on their way (out of the receipt, into the fridge or the cabinet) also cast the lamp's shadow: it
+      // follows them, and is drawn once more after they stop, so they never land without one
+      const prodMoving = flyMoving || outMoving;
+      if (prodMoving || C.prodWas) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
+      C.prodWas = prodMoving;
       // the phone over the worktop sits right under the lamp: its shadow follows it every frame (also while it comes
       // down), and once more when it appears or goes, so the shadow never lags behind or pops in later
       const phoneNear = phone.visible && C.cam > 0.01, phoneFlip = phone.visible !== C.phoneWas; C.phoneWas = phone.visible;
