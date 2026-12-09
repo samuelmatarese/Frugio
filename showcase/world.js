@@ -2617,6 +2617,7 @@ window.FrugioWorld = function (ctx) {
     return { update, nodes: [g, ...beams, ...pools], get k() { return k; } };
   })();
   let danceT = 0, toastCh = -1;
+  const spotP = new V3(), spotQ = new V3(), spotR = new V3(), spotUp = new V3(0, 0.08, 0);
   const chFoto = ctx.chIndex ? ctx.chIndex('foto') : 3;
   // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
   const beanGeo = displace(new T.SphereGeometry(0.5, 20, 14), (p) => {
@@ -3114,10 +3115,10 @@ window.FrugioWorld = function (ctx) {
   const TONE_EXP = [1, 1, 1.3]; // per-curve exposure, matched so mid-greys land in the same place
   const AGX_OUT = new T.Matrix3().set(0.899796955911611, 0.0871996192028351, 0.013003424885555, 0.11142098895748, 0.875575586156966, 0.0130034248855548, 0.11142098895748, 0.0871996192028349, 0.801379391839686).invert();
   const grade = new T.ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT }, uSpot: { value: new T.Vector4(0.5, 0.5, 0.1, 0) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; uniform vec4 uSpot; varying vec2 vUv;
       // AgX (Troy Sobotka; as in three.js r160+): log encoding in a wider gamut, a sigmoid, then back. Highlights
       // drift towards white without the hue shifts of ACES (saturated greens and reds stay the same colour)
       vec3 agxContrast(vec3 x){ vec3 x2=x*x, x4=x2*x2; return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232; }
@@ -3145,6 +3146,10 @@ window.FrugioWorld = function (ctx) {
         c=mix(c, c*vec3(1.05,1.,.93), smoothstep(.5,1.5,l)*.5);
         c = uTone < 0.5 ? aces(c) : uTone < 1.5 ? agx(c) : neutral(c);
         c=toSRGB(c);
+        // the disco: the room dims around the dancing mascot (xy: its place on screen, z: radius, w: how much); after
+        // the tone curve, or the bright code wall would stay near white in its highlight shoulder
+        if (uSpot.w > 0.001) { vec2 sd = (vUv - uSpot.xy) * vec2(uRes.x / uRes.y, 1.); sd.y *= sd.y > 0. ? .55 : 1.; // taller above: the beams
+          c *= 1. - uSpot.w * smoothstep(uSpot.z, uSpot.z * 2.2, length(sd)); }
         float vg=smoothstep(.95,.2,length(d*vec2(1.,.85))*1.15); c*=mix(1.,vg,uVig);
         float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-l*.5);
         gl_FragColor=vec4(c,1.);
@@ -4488,6 +4493,12 @@ window.FrugioWorld = function (ctx) {
     if (mascot.root.visible && !reduce) danceT += dt; // real time, not the idle clock: it keeps dancing while the camera rests
     mascot.update(C.qr || 0, SNAP ? (window.__danceT ?? 2.05) : danceT); // test hook: pose at a given time
     disco.update(dt, mascot.root.visible, danceT);
+    // while the disco lights are on the rest of the room dims to under half its brightness, so the eye stays on the dancer
+    if (disco.k > 0.001) {
+      const mp = mascot.root.getWorldPosition(spotP).add(spotUp), side = spotQ.copy(mp).addScaledVector(spotR.setFromMatrixColumn(cam.matrixWorld, 0), 0.1);
+      cam.updateMatrixWorld(); mp.project(cam); side.project(cam);
+      grade.uniforms.uSpot.value.set(mp.x * 0.5 + 0.5, mp.y * 0.5 + 0.5, Math.max(0.03, Math.abs(side.x - mp.x) * 0.5 * cam.aspect), 0.6 * disco.k);
+    } else grade.uniforms.uSpot.value.w = 0;
     if (S.ch !== toastCh && S.ch === chFoto) toast.reset(); // arriving at «Foto»: it stands up and tips over again
     toastCh = S.ch; toast.update(dt, S.ch);
     // what counts as movement for the rest refinement (idle motion itself does not)
