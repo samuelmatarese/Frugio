@@ -2716,24 +2716,28 @@ window.FrugioWorld = function (ctx) {
     }
     const base = mascot.root.position, glow = mascot.glow, glowBase = glow.emissive.clone(), tmpC = new T.Color(), up = new V3(0, 1, 0), dir = new V3();
     const hp = new V3(), tg = new V3(), tA = new V3(), tB = new V3(), cA = new T.Color(), cB = new T.Color(), BEAT = 0.5;
-    // the programme: [start time, cue]; each cue gives a head's aim point (on the stone) and colour; changes blend over a beat
+    // every head moves like a real moving head: its aim follows the programme through a damped spring (no jumps, a
+    // little overshoot on fast moves) and its colour crossfades quickly, so cue changes read as motion, not cuts
+    const aim = beams.map(() => new V3()), vel = beams.map(() => new V3()), colNow = beams.map(() => new T.Color()), acc = new V3();
+    let fresh = true;
+    const swing = (x) => 0.5 - 0.5 * Math.cos(x); // 0..1, smooth at both ends
+    // the programme: [start time, cue]; each cue gives a head's aim point (on the stone) and colour, all continuous in time
     const CUES = [[0, 'down'], [1.3, 'fan'], [2.3, 'cross'], [3.3, 'circle'], [4.1, 'focus']];
     function cue(name, i, u, bt, out, col) {
-      const beat = Math.floor(bt / BEAT), f = bt / BEAT - beat, y = base.y, pair = Math.round(Math.abs(u) * 2.5 - 0.5); // 0 middle, 2 outside
-      const hit = Math.exp(-f * 4); // a beam snaps on the beat and settles
+      const beat = Math.floor(bt / BEAT), y = base.y, pair = Math.round(Math.abs(u) * 2.5 - 0.5); // 0 middle, 2 outside
       switch (name) {
         case 'down': out.set(hp.x, y, base.z + 0.04); col.copy(i % 2 ? COLS[0] : COLS[1]); break;
-        case 'fan': { // opens and closes in mirror image, on the beat
-          const w = beat % 2 ? 0.5 : 0.16; out.set(base.x + u * w * (1 - 0.25 * hit), y, base.z + 0.05 - 0.04 * Math.abs(u));
-          col.copy(COLS[(pair + beat) % 2 ? 0 : 1]); break;
+        case 'fan': { // breathes open and closed in mirror image, one cycle per two beats
+          const w = 0.16 + 0.34 * swing((bt * Math.PI) / BEAT); out.set(base.x + u * w, y, base.z + 0.05 - 0.04 * Math.abs(u));
+          col.copy(COLS[(pair + Math.floor(bt / (2 * BEAT))) % 2 ? 0 : 1]); break;
         }
         case 'cross': { // the left heads sweep to the right and back while the right ones mirror them
-          const sw = Math.sin(bt * Math.PI / (2 * BEAT)); out.set(base.x - u * 0.28 * sw + u * 0.05, y, base.z + 0.06);
+          const sw = Math.sin((bt * Math.PI) / (2 * BEAT)); out.set(base.x - u * 0.28 * sw + u * 0.05, y, base.z + 0.06);
           col.copy(COLS[(beat + pair) % COLS.length]); break; // a colour chase from the middle outwards
         }
         case 'circle': { // pairs circle the same way, half a turn apart from their mirror partner
-          const a = bt * Math.PI + (u < 0 ? 0 : Math.PI) + pair * 0.6; out.set(base.x + u * 0.18 + Math.cos(a) * 0.08, y, base.z + 0.05 + Math.sin(a) * 0.06);
-          col.copy(COLS[beat % COLS.length]); break; // all one colour, changing on the beat
+          const ang = (bt * Math.PI) / (2 * BEAT) + (u < 0 ? 0 : Math.PI) + pair * 0.6; out.set(base.x + u * 0.18 + Math.cos(ang) * 0.08, y, base.z + 0.05 + Math.sin(ang) * 0.06);
+          col.copy(COLS[Math.floor(bt / (2 * BEAT)) % COLS.length]); break; // all one colour, changing every two beats
         }
         default: out.set(base.x, base.y + 0.09, base.z + 0.02); col.copy(WHITE).lerp(COLS[0], 0.25); // all on the mascot's chest
       }
@@ -2741,35 +2745,48 @@ window.FrugioWorld = function (ctx) {
     let t = 0, k = 0, cueNow = '';
     function update(dt, on, beatT) {
       t = on ? t + dt : 0;
-      if (SNAP && window.__disco !== undefined) { t = window.__disco; beatT = t; on = true; } // test hook: a given moment of the disco
+      const snap = SNAP && window.__disco !== undefined;
+      if (snap) { t = window.__disco; beatT = t; on = true; } // test hook: a given moment of the disco
       // in over the first beat, a show of about two and a half bars, out over 1.2 s
       k = on && !reduce ? clamp((t - 0.3) / 0.4, 0, 1) * (1 - clamp((t - 4.8) / 1.2, 0, 1)) : 0;
       if (SNAP && window.__disco === undefined) k = 0; // slide pictures show the scannable code
       g.visible = k > 0.001;
       glow.emissive.copy(glowBase);
-      if (!g.visible) return;
+      if (!g.visible) { fresh = true; return; }
       let c = 0; while (c + 1 < CUES.length && t >= CUES[c + 1][0]) c++;
-      const blend = c ? sstep(CUES[c][0], CUES[c][0] + BEAT, t) : 1, prev = CUES[Math.max(0, c - 1)][1], cur = CUES[c][1]; cueNow = cur;
-      const beat = Math.floor(beatT / BEAT), f = beatT / BEAT - beat;
-      const strobe = beat % 4 === 0 && cur !== 'down' ? Math.exp(-f * 9) : 0; // a white hit on each bar's first beat
+      const blend = c ? sstep(CUES[c][0], CUES[c][0] + 2 * BEAT, t) : 1, prev = CUES[Math.max(0, c - 1)][1], cur = CUES[c][1]; cueNow = cur;
+      const f = beatT / BEAT - Math.floor(beatT / BEAT);
+      // a white hit at the start of each bar: a quick rise (no hard cut) and a decay over about a beat
+      const xs = (beatT % (4 * BEAT)), strobe = cur === 'down' ? 0 : xs < 0.06 ? xs / 0.06 : Math.exp(-(xs - 0.06) * 6);
+      const pulse = 0.85 + 0.15 * swing(f * Math.PI * 2 + Math.PI); // a soft swell on each beat
+      const h = Math.min(dt, 0.05), K = 11, cf = 1 - Math.exp(-h * 16);
       for (let i = 0; i < N; i++) {
         const u = (i - (N - 1) / 2) / ((N - 1) / 2), b = beams[i], pl = pools[i];
         hp.set(base.x + u * 0.42, base.y + 0.82, base.z + 0.3 - 0.04 * Math.abs(u)); b.position.copy(hp);
         cue(prev, i, u, beatT, tA, cA); cue(cur, i, u, beatT, tB, cB);
-        tg.copy(tA).lerp(tB, blend); cA.lerp(cB, blend).lerp(WHITE, strobe * 0.8);
+        tg.copy(tA).lerp(tB, blend); cA.lerp(cB, blend);
+        if (fresh || snap) { aim[i].copy(tg); vel[i].set(0, 0, 0); colNow[i].copy(cA); }
+        else {
+          // critically damped spring towards the programme's aim point, and a fast colour crossfade
+          acc.copy(tg).sub(aim[i]).multiplyScalar(K * K).addScaledVector(vel[i], -2 * K * 0.85);
+          vel[i].addScaledVector(acc, h); aim[i].addScaledVector(vel[i], h);
+          colNow[i].lerp(cA, cf);
+        }
+        cB.copy(colNow[i]).lerp(WHITE, strobe * 0.7);
         // continue the beam down to the stone so its pool lands where it really hits
-        dir.copy(tg).sub(hp); const sc = (hp.y - base.y - 0.001) / Math.max(0.05, -dir.y); dir.multiplyScalar(sc);
+        dir.copy(aim[i]).sub(hp); const sc = (hp.y - base.y - 0.001) / Math.max(0.05, -dir.y); dir.multiplyScalar(sc);
         const len = dir.length(); b.quaternion.setFromUnitVectors(up, tg.copy(dir).multiplyScalar(-1 / len)); b.scale.set(1, len, 1);
-        const onI = clamp((t - 0.3 - i * 0.09) / 0.06, 0, 1); // the heads come on one after another
-        const lvl = k * onI * (0.75 + 0.25 * Math.exp(-f * 4) + strobe * 0.8);
-        b.material.uniforms.color.value.copy(cA); b.material.uniforms.opacity.value = 0.3 * lvl;
+        const onI = sstep(0.3 + i * 0.09, 0.42 + i * 0.09, t); // the heads fade up one after another
+        const lvl = k * onI * (pulse + strobe * 0.6);
+        b.material.uniforms.color.value.copy(cB); b.material.uniforms.opacity.value = 0.3 * lvl;
         pl.position.copy(hp).add(dir); pl.position.y = base.y + 0.0015;
         const sl = 1 / Math.max(0.35, tg.y); pl.scale.set(0.085, 1, 0.085 * Math.min(2, sl)); pl.rotation.y = Math.atan2(dir.x, dir.z);
-        pl.material.uniforms.color.value.copy(cA); pl.material.uniforms.opacity.value = 0.45 * lvl;
+        pl.material.uniforms.color.value.copy(cB); pl.material.uniforms.opacity.value = 0.45 * lvl;
       }
-      // the mascot glows in the colour of the moment, pulsing on the beat and flashing with the strobe
-      cue(cur, 0, -1, beatT, tA, cA);
-      glow.emissive.lerp(tmpC.copy(cA).lerp(WHITE, strobe), (0.3 + 0.25 * strobe) * k * (0.6 + 0.4 * Math.cos(f * Math.PI * 2)));
+      fresh = false;
+      // the mascot glows in the colour of the moment (the middle heads'), swelling on the beat and flashing with the strobe
+      tmpC.copy(colNow[2]).lerp(colNow[3], 0.5).lerp(WHITE, strobe * 0.8);
+      glow.emissive.lerp(tmpC, (0.28 + 0.2 * strobe) * k * (0.7 + 0.3 * swing(f * Math.PI * 2 + Math.PI)));
     }
     if (SNAP) window.__discoCue = () => cueNow;
     return { update, nodes: [g, ...beams, ...pools], get k() { return k; } };
