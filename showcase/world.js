@@ -2651,9 +2651,8 @@ window.FrugioWorld = function (ctx) {
     }
     return { update, nodes: [g, ...beams, ...pools], get k() { return k; } };
   })();
-  let danceT = 0, toastCh = -1;
+  let danceT = 0;
   const spotP = new V3(), spotQ = new V3(), spotR = new V3(), spotUp = new V3(0, 0.08, 0);
-  const chFoto = ctx.chIndex ? ctx.chIndex('foto') : 3;
   // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
   const beanGeo = displace(new T.SphereGeometry(0.5, 20, 14), (p) => {
     p.z *= 0.78; p.y *= p.y > 0 ? 0.55 : 0.28;
@@ -3385,10 +3384,8 @@ window.FrugioWorld = function (ctx) {
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
-  // ---- a slice of toast stands upright on the worktop, beside the receipt. A few seconds into the «Foto» chapter
-  // (where the camera is close enough to see it) it starts to lean, slowly tips over and then just lies there. No
-  // caption, no sound. Before that chapter it stands; going back to it (or before it) stands it up again.
-  // Created after the static merge, so it keeps its own matrices; hidden objects are compiled behind the loading screen.
+  // ---- a slice of toast stands upright on the worktop, beside the receipt (it used to tip over in «Foto»; removed).
+  // Created after the static merge, so it keeps its own matrices.
   const toast = (() => {
     const pivot = new T.Group(); pivot.position.set(0.7, 0.921, -0.12); pivot.rotation.y = 0.35; // the edge it tips over
     const g = new T.Group(); pivot.add(g);
@@ -3408,25 +3405,7 @@ window.FrugioWorld = function (ctx) {
     const o = new T.Mesh(slice, [crumb, crust]); o.castShadow = true; o.receiveShadow = true; g.add(o); // faces crumb, sides crust
     g.position.z = -D / 2; // the pivot sits on the front bottom edge: it falls forwards, towards the room
     scene.add(pivot);
-    let t = 0, ang = 0;
-    const FOTO = ctx.chIndex ? ctx.chIndex('foto') : 3;
-    function update(dt, ch) {
-      if (ch < FOTO) t = 0; // still standing
-      else if (ch > FOTO) t = Math.max(t, 6); // fallen (also when the talk starts further on)
-      else t += dt;
-      if (SNAP) t = window.__toastT ?? (ch <= FOTO ? 0 : 6); // slide pictures: standing up to «Foto», lying after it (test hook: a given time)
-      // stand still for 3.5 s, then a slow lean that gathers pace (an inverted pendulum), a small rebound, lying flat
-      const u = t - 3.5;
-      let a = 0;
-      if (u > 0) {
-        const fall = 1.7, k = Math.min(u / fall, 1);
-        a = (Math.PI / 2) * (0.02 + 0.98 * k * k * k);
-        if (u > fall) { const r = u - fall; a = Math.PI / 2 - 0.06 * Math.abs(Math.sin(r * 14)) * Math.exp(-r * 7); }
-      }
-      if (a !== ang) { ang = a; pivot.rotation.x = a; shadowDirty = true; }
-    }
-    function reset() { t = 0; }
-    return { root: pivot, update, reset, get angle() { return ang; }, get moving() { return t > 3.4 && t < 6; } };
+    return { root: pivot };
   })();
   const setInterior = (hide) => { interiorHidden = hide; interior.forEach((o) => { if (hide) { o.userData.ih = o.visible; o.visible = false; } else if (o.userData.ih !== undefined) o.visible = o.userData.ih; }); shadowDirty = true; };
 
@@ -4524,7 +4503,6 @@ window.FrugioWorld = function (ctx) {
       if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
       if (dish.visible) dishKey.shadow.needsUpdate = true;
       if (mascot.root.visible) { key.shadow.needsUpdate = true; if (slow) moon.shadow.needsUpdate = true; } // the dancing mascot under the lamp
-      if (toast.moving) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; } // the toast tipping over
       R.shadowMap.needsUpdate = shadowLights.some((l) => l.shadow.needsUpdate);
       { const pf = packFrame(); if (pf === 2 || (pf && (R.shadowMap.needsUpdate || doorMoving || frameNo < 3))) renderDyn(); } // moving things' shadows on the baked surfaces
       if (accumulating) accumulate(); else { const jit = taa.jitter(halton); composer.renderToScreen = true; composer.render(dt); if (jit) cam.clearViewOffset(); }
@@ -4541,8 +4519,6 @@ window.FrugioWorld = function (ctx) {
       cam.updateMatrixWorld(); mp.project(cam); side.project(cam);
       grade.uniforms.uSpot.value.set(mp.x * 0.5 + 0.5, mp.y * 0.5 + 0.5, Math.max(0.03, Math.abs(side.x - mp.x) * 0.5 * cam.aspect), 0.6 * disco.k);
     } else grade.uniforms.uSpot.value.w = 0;
-    if (S.ch !== toastCh && S.ch === chFoto) toast.reset(); // arriving at «Foto»: it stands up and tips over again
-    toastCh = S.ch; toast.update(dt, S.ch);
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
     [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, toast.angle, disco.k].forEach(restPut);
