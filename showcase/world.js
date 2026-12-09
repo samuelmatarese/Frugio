@@ -1033,6 +1033,43 @@ window.FrugioWorld = function (ctx) {
     mk(new T.CylinderGeometry(0.012, 0.02, 0.07, 16).rotateZ(-1.0), ktSteel, 0.1, 0.13, 0, kt); // spout
   }
 
+  // ------------------------------------------------------------------ laptop
+  // a laptop on the right worktop, open on the deck's title slide. The talk opens on its screen, filling the view and
+  // looking like an ordinary slide; the first click pulls the camera back out of it into the kitchen. Once the talk
+  // moves on it goes to sleep. The screen is unlit (it shows exactly the slide's colours) and is kept out of the bake.
+  const laptop = (() => {
+    const g = new T.Group(); g.position.set(1.99, 0.92, -0.03); g.rotation.y = -0.1; scene.add(g);
+    const alu = std('#b9bcbe', 0.36, 1, { envMapIntensity: 0.75 }), black = std('#0a0b0b', 0.3, 0.2);
+    const BW = 0.312, BD = 0.216, BT = 0.011, LT = 0.006, LH = 0.196, ANG = 0.27; // the lid leans back about 15°
+    mk(RB(BW, BT, BD, 0.0045, 3), alu, 0, 0.0025 + BT / 2, 0, g);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => mk(new T.CylinderGeometry(0.006, 0.006, 0.0025, 12), black, sx * (BW / 2 - 0.025), 0.00125, sz * (BD / 2 - 0.022), g, false));
+    // keyboard and trackpad drawn into one texture on the deck
+    const kb = draw(1024, 712, (c, w, h) => {
+      c.fillStyle = '#b3b6b8'; c.fillRect(0, 0, w, h);
+      const kw = w * 0.86, x0 = (w - kw) / 2, y0 = h * 0.05, row = h * 0.067, u = kw / 15;
+      const rows = [[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2], [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5], [1.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.2], [2.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.7], [1, 1, 1, 1.3, 5.4, 1.3, 1, 3]];
+      c.fillStyle = '#141516';
+      c.fillRect(x0, y0, kw, row * 0.6); // function row
+      rows.forEach((r, ri) => { let x = x0; const tot = r.reduce((a, b) => a + b, 0); r.forEach((wu) => { const ww = (wu / tot) * kw; c.beginPath(); c.roundRect(x + 3, y0 + row * (0.75 + ri) + 3, ww - 6, row - 6, 6); c.fill(); x += ww; }); });
+      c.fillStyle = '#a9acae'; c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 2; c.beginPath(); c.roundRect(w * 0.31, h * 0.5, w * 0.38, h * 0.42, 14); c.fill(); c.stroke();
+    }, { srgb: true });
+    mk(new T.PlaneGeometry(BW - 0.012, BD - 0.012).rotateX(-Math.PI / 2), std('#ffffff', 0.5, 0.4, { map: kb, envMapIntensity: 0.5 }), 0, 0.0025 + BT + 0.0003, 0.002, g, false);
+    const lid = new T.Group(); lid.position.set(0, 0.0025 + BT, -BD / 2 + 0.005); lid.rotation.x = -ANG; g.add(lid);
+    mk(RB(BW, LH, LT, 0.0045, 3), alu, 0, LH / 2, -LT / 2, lid);
+    mk(new T.PlaneGeometry(BW - 0.006, LH - 0.006), black, 0, LH / 2, 0.0003, lid, false); // glass bezel
+    const SW = 0.292, SH = SW * 9 / 16, cv = mkCanvas(2048, 1152), stex = tx(cv, { srgb: true });
+    stex.anisotropy = 8; stex.generateMipmaps = true; stex.minFilter = T.LinearMipmapLinearFilter;
+    const paint = (img) => { if (ctx.pptSlide) ctx.pptSlide(cv.getContext('2d'), cv.width, cv.height, img); stex.needsUpdate = true; };
+    paint(null);
+    { const im = new Image(); im.onload = () => paint(im); im.src = 'img/mascot.svg'; }
+    const screenM = new T.MeshBasicMaterial({ map: stex, toneMapped: false });
+    const screen = mk(new T.PlaneGeometry(SW, SH), screenM, 0, LH / 2 + 0.005, 0.0006, lid, false);
+    const c = new V3(), n = new V3(), q = new T.Quaternion();
+    // where the screen is and which way it faces, in the world
+    const pose = () => { screen.updateWorldMatrix(true, false); screen.getWorldPosition(c); n.set(0, 0, 1).applyQuaternion(screen.getWorldQuaternion(q)); return { c, n }; };
+    return { root: g, screen, screenM, SW, SH, pose };
+  })();
+
   // ------------------------------------------------------------------ fridge
   const W = 0.76, H = 1.84, D = 0.72, t = 0.04;
   const fridge = new T.Group(); scene.add(fridge);
@@ -2735,6 +2772,7 @@ window.FrugioWorld = function (ctx) {
     return { update, nodes: [g, ...beams, ...pools], get k() { return k; } };
   })();
   let danceT = 0;
+  const START_CH = ctx.chIndex('start'), INTRO_S = 3.6, iEye = new V3(), iMid = new V3();
   const spotP = new V3(), spotQ = new V3(), spotR = new V3(), spotUp = new V3(0, 0.08, 0);
   // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
   const beanGeo = displace(new T.SphereGeometry(0.5, 20, 14), (p) => {
@@ -3232,10 +3270,10 @@ window.FrugioWorld = function (ctx) {
   const TONE_EXP = [1, 1, 1.3]; // per-curve exposure, matched so mid-greys land in the same place
   const AGX_OUT = new T.Matrix3().set(0.899796955911611, 0.0871996192028351, 0.013003424885555, 0.11142098895748, 0.875575586156966, 0.0130034248855548, 0.11142098895748, 0.0871996192028349, 0.801379391839686).invert();
   const grade = new T.ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT }, uSpot: { value: new T.Vector4(0.5, 0.5, 0.1, 0) } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT }, uSpot: { value: new T.Vector4(0.5, 0.5, 0.1, 0) }, uSat: { value: 1 }, uFlat: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; uniform vec4 uSpot; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; uniform vec4 uSpot; uniform float uSat, uFlat; varying vec2 vUv;
       // AgX (Troy Sobotka; as in three.js r160+): log encoding in a wider gamut, a sigmoid, then back. Highlights
       // drift towards white without the hue shifts of ACES (saturated greens and reds stay the same colour)
       vec3 agxContrast(vec3 x){ vec3 x2=x*x, x4=x2*x2; return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232; }
@@ -3261,14 +3299,18 @@ window.FrugioWorld = function (ctx) {
         float l=dot(c,vec3(.2126,.7152,.0722));
         c=mix(c, c*vec3(.9,1.03,1.06), (1.-smoothstep(0.,.35,l))*.6);
         c=mix(c, c*vec3(1.05,1.,.93), smoothstep(.5,1.5,l)*.5);
+        // the problem chapter drains the colour from the kitchen (and cools it a little), back with the idea
+        c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))), c, uSat)*mix(vec3(1.), vec3(.97,1.,1.04), 1.-uSat);
         c = uTone < 0.5 ? aces(c) : uTone < 1.5 ? agx(c) : neutral(c);
         c=toSRGB(c);
+        // the intro slide: the laptop's screen in its plain colours, as a slide on a projector, no grading
+        if (uFlat > 0.001) c = mix(c, toSRGB(clamp(texture2D(tDiffuse,vUv).rgb,0.,1.)), uFlat);
         // the disco: the room dims around the dancing mascot (xy: its place on screen, z: radius, w: how much); after
         // the tone curve, or the bright code wall would stay near white in its highlight shoulder
         if (uSpot.w > 0.001) { vec2 sd = (vUv - uSpot.xy) * vec2(uRes.x / uRes.y, 1.); sd.y *= sd.y > 0. ? .55 : 1.; // taller above: the beams
           c *= 1. - uSpot.w * smoothstep(uSpot.z, uSpot.z * 2.2, length(sd)); }
-        float vg=smoothstep(.95,.2,length(d*vec2(1.,.85))*1.15); c*=mix(1.,vg,uVig);
-        float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-l*.5);
+        float vg=smoothstep(.95,.2,length(d*vec2(1.,.85))*1.15); c*=mix(1.,vg,uVig*(1.-uFlat));
+        float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-l*.5)*(1.-uFlat);
         gl_FragColor=vec4(c,1.);
       }`,
   });
@@ -3441,7 +3483,7 @@ window.FrugioWorld = function (ctx) {
     saved += mergeStatic(fridge, new Set([pivot, drawer, ...prodGroups]), insideCavity);
     buyItems.forEach((it) => { saved += mergeStatic(it.g, new Set(), null); });
     // the clock hands and the window shadow caster move
-    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, tambour.root, ...disco.nodes, ...buyItems.map((it) => it.g)]), null);
+    saved += mergeStatic(scene, new Set([laptop.screen, fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, tambour.root, ...disco.nodes, ...buyItems.map((it) => it.g)]), null);
     pickables.length = 0;
     PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
     if (SNAP) window.__merged = saved;
@@ -4372,6 +4414,26 @@ window.FrugioWorld = function (ctx) {
     C.tgt.x = damp(C.tgt.x, goal.tgt.x, k, dt); C.tgt.y = damp(C.tgt.y, goal.tgt.y, k, dt); C.tgt.z = damp(C.tgt.z, goal.tgt.z, k, dt);
     C.px = damp(C.px, S.pointer.x, 2, dt); C.py = damp(C.py, S.pointer.y, 2, dt);
     C.fov = damp(C.fov, g.fov || (g.portrait ? 44 : 34), 3, dt);
+    // the intro: the first step is the laptop's screen filling the view like a slide in a slide show (same place and
+    // size as the slide drawn over it in the page, which fades out as the camera starts to move). Leaving it, the
+    // camera backs straight out of the screen, then swings round to the kitchen; going back runs the same way home
+    C.intro = S.ch !== START_CH ? 0 : SNAP ? (v.intro ? 1 : 0) : clamp((C.intro ?? (v.intro ? 1 : 0)) + (v.intro ? dt : -dt) / INTRO_S, 0, 1);
+    if (SNAP && window.__intro !== undefined) C.intro = window.__intro; // test hook: a moment of the pull-back
+    if (C.intro > 0) {
+      const sp = laptop.pose(), e = 1 - C.intro, ep = e * e * e * (e * (e * 6 - 15) + 10);
+      const th = Math.tan((C.fov * Math.PI) / 360), a = innerWidth / innerHeight;
+      const dFit = a > 16 / 9 ? laptop.SH / 2 / th : laptop.SW / 2 / (th * a);
+      iEye.copy(sp.c).addScaledVector(sp.n, dFit); iMid.copy(sp.c).addScaledVector(sp.n, dFit + 1.2); iMid.y += 0.15;
+      C.pos.copy(iEye).multiplyScalar((1 - ep) * (1 - ep)).addScaledVector(iMid, 2 * ep * (1 - ep)).addScaledVector(goal.pos, ep * ep);
+      C.tgt.lerpVectors(sp.c, goal.tgt, sstep(0.15, 1, ep));
+    }
+    const flat = sstep(0.8, 1, C.intro || 0);
+    grade.uniforms.uFlat.value = flat;
+    C.sat = SNAP ? (v.sat ?? 1) : damp(C.sat ?? 1, v.sat ?? 1, 1.2, dt); grade.uniforms.uSat.value = C.sat;
+    // the laptop sleeps once the talk has moved on; while the camera leaves the screen it glows a little brighter, so
+    // it still reads as white through the tone curve
+    C.lap = SNAP ? (S.ch === START_CH ? 1 : 0) : damp(C.lap ?? 1, S.ch === START_CH ? 1 : 0, 1.2, dt);
+    laptop.screenM.color.setScalar(0.012 + C.lap * (1 + 0.35 * (1 - flat)));
     // camera travelling between steps: render with the tier's smaller motion budget (hysteresis: drop at 5 cm from
     // the goal, return under 1 cm, so the switch happens once per move and the slow end already runs at full size)
     if (!SNAP && !prReduced && TIERS[Q.name].motionPx) {
@@ -4384,7 +4446,7 @@ window.FrugioWorld = function (ctx) {
     // the flip runs evenly over about 3.5 s (not slowing down at the end)
     C.qr = SNAP ? (v.qr || 0) : (C.qr || 0) + clamp((v.qr || 0) - (C.qr || 0), -dt / 1.6, dt / 3.5);
     if (SNAP && window.__qrK !== undefined) C.qr = window.__qrK; // test hook: freeze the flip at a point
-    const still = 1 - clamp(C.qr * 1.5, 0, 1);
+    const still = (1 - clamp(C.qr * 1.5, 0, 1)) * (1 - (C.intro || 0));
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
     cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
@@ -4392,12 +4454,12 @@ window.FrugioWorld = function (ctx) {
     // glow belongs to the night (by day the room is crisp), and the scan close-up sits right in the lamp's pool on the
     // white marble: less bloom and exposure there, or it greys out. Less exposure for the code too: the glow of the lit
     // towel would grey out the beans
-    bloom.strength = 0.5 * (1 - 0.8 * daylight.k) * (1 - 0.8 * C.cam) * (1 - 0.45 * ease(clamp(C.door, 0, 1))); // the lit liner would bloom into a haze
+    bloom.strength = 0.5 * (1 - flat) * (1 - 0.8 * daylight.k) * (1 - 0.8 * C.cam) * (1 - 0.45 * ease(clamp(C.door, 0, 1))); // the lit liner would bloom into a haze
     grade.uniforms.uExp.value = (1 - 0.22 * C.qr) * (1 - 0.15 * daylight.k) - 0.3 * C.cam;
     // haze shows in a dark room, hardly by day; none over the code, and none over receipt and phone in the scan close-up
     lampCone.material.uniforms.opacity.value = 0.07 * (1 - C.qr) * daylight.lamp * (1 - 0.85 * C.cam);
     winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr) * (1 - 0.6 * daylight.k);
-    aogi.enabled = aoTier && (!packOn || TIERS[Q.name].aoPack) && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
+    aogi.enabled = aoTier && (!packOn || TIERS[Q.name].aoPack) && C.qr < 0.3 && flat < 0.5 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
     grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
     cam.lookAt(C.tgt);
@@ -4581,7 +4643,7 @@ window.FrugioWorld = function (ctx) {
     } else grade.uniforms.uSpot.value.w = 0;
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
-    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, tambour.open, disco.k].forEach(restPut);
+    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, tambour.open, disco.k, C.intro, C.sat, C.lap].forEach(restPut);
     if (rest.moved) rest.stable = now;
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);

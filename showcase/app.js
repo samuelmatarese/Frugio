@@ -67,14 +67,17 @@
     // b: { name: 'Ben', color: '#5ab8ff' },
   };
   const CH = [
-    { id: 'start', title: 'Start', views: [fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
-      notes: 'Kurz begrüssen. Frugio ist ein Prototyp für den Alltag in der Küche: Er nimmt einem ab, sich zu merken, was noch da ist und wann es abläuft.' },
+    // the first step looks like a plain slide show; it is the screen of the laptop on the worktop (world.js), and the
+    // next step pulls the camera out of it into the kitchen
+    { id: 'start', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
+      notes: ['Sieht aus wie eine gewöhnliche Titelfolie, und das soll sie auch. Kurz begrüssen, dann weiterklicken: Die Kamera fährt aus dem Laptop-Bildschirm zurück in die Küche.', 'Kurz begrüssen. Frugio ist ein Prototyp für den Alltag in der Küche: Er nimmt einem ab, sich zu merken, was noch da ist und wann es abläuft.'] },
     { id: 'problem', title: 'Problem', views: [
-        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0 }),
-        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3 }),
-        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1 }),
+        // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the idea
+        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0, sat: 0.4 }),
+        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3, sat: 0.4 }),
+        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1, sat: 0.4 }),
         // personas: the kitchen blurs behind the cards
-        fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+        fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0, sat: 0.4 })],
       notes: [
         '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
         '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
@@ -119,6 +122,40 @@
   const chIndex = (id) => CH.findIndex((c) => c.id === id);
   const view = () => CH[S.ch].views[Math.min(S.step, CH[S.ch].views.length - 1)];
 
+  // ---------------------------------------------------------------- the opening slide
+  // An ordinary, tidy title slide in the style of an office slide show: white, a theme colour, system fonts, a footer
+  // with a slide number. It is drawn twice from this one function: into the page (#ppt, letterboxed like a slide
+  // show) and onto the laptop's screen in the kitchen (world.js), where the camera starts, so the two line up.
+  const PPT_FONT = "Aptos, Calibri, Carlito, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
+  function pptSlide(c, w, h, logo) {
+    c.save(); c.setTransform(w / 1920, 0, 0, h / 1080, 0, 0);
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, 1920, 1080);
+    c.fillStyle = '#2f8f5b'; c.fillRect(0, 0, 1920, 12); // a band of the theme colour along the top
+    c.fillRect(150, 356, 10, 270);
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    c.fillStyle = '#1d2621'; c.font = `600 168px ${PPT_FONT}`; c.fillText('Frugio', 196, 512);
+    c.fillStyle = '#3f4b44'; c.font = `400 54px ${PPT_FONT}`; c.fillText('Verbrauchen, bevor es verdirbt.', 202, 590);
+    c.fillStyle = '#7a847e'; c.font = `400 34px ${PPT_FONT}`; c.fillText('Projektvorstellung · Prototyp', 202, 640);
+    if (logo) { const r = (logo.naturalHeight || 5) / (logo.naturalWidth || 4), lw = 300; c.drawImage(logo, 1430 - lw / 2, 520 - (lw * r) / 2, lw, lw * r); }
+    c.fillStyle = '#d8dedb'; c.fillRect(150, 960, 1620, 2);
+    c.fillStyle = '#6f7a74'; c.font = `400 30px ${PPT_FONT}`; c.fillText('Samuel Matarese · Olivier Kistler · Jannis Jost · Nicolai Santucci', 150, 1014);
+    c.textAlign = 'right'; c.fillText('1', 1770, 1014);
+    c.restore();
+  }
+  const pptCv = $('#ppt canvas');
+  let pptLogo = null;
+  function pptFit() {
+    const sw = Math.min(innerWidth, (innerHeight * 16) / 9), sh = (sw * 9) / 16, dpr = Math.min(devicePixelRatio || 1, 2);
+    pptCv.style.width = `${sw}px`; pptCv.style.height = `${sh}px`;
+    pptCv.width = Math.round(sw * dpr); pptCv.height = Math.round(sh * dpr);
+    pptSlide(pptCv.getContext('2d'), pptCv.width, pptCv.height, pptLogo);
+  }
+  { const im = new Image(); im.onload = () => { pptLogo = im; pptFit(); }; im.src = 'img/mascot.svg'; }
+  addEventListener('resize', pptFit); pptFit();
+  // on the slide the controls stay hidden, as in a slide show, and show while the mouse moves
+  let mouseT = 0;
+  addEventListener('pointermove', () => { document.body.classList.add('mouse'); clearTimeout(mouseT); mouseT = setTimeout(() => document.body.classList.remove('mouse'), 2000); });
+
   // ---------------------------------------------------------------- HUD & navigation
   const prog = $('#prog');
   prog.innerHTML = CH.map((c, i) => `<button data-i="${i}" aria-label="${esc(c.title)}"><i></i><span>${esc(c.title)}</span></button>`).join('');
@@ -144,7 +181,10 @@
     $('#lbl').textContent = `${ci + 1} / ${CH.length} · ${c.title}`;
     $('#notest').textContent = Array.isArray(c.notes) ? c.notes[Math.min(si, c.notes.length - 1)] : c.notes; // one text, or one per step
     const v = view();
-    $('#veil').style.opacity = v.veil;
+    // the opening slide: gone at once when the camera starts to move; coming back, it returns once the camera is
+    // home in the screen (index.html delays it). Without the 3D, or on the first call, there is nothing to wait for
+    document.body.classList.toggle('ppt-now', !three || !go.pptSeen); go.pptSeen = true;
+    document.body.classList.toggle('ppt', c.id === 'start' && !!v.intro);
     // the veil blurs the 3D behind it; hidden entirely when clear, so the browser stops re-blurring every frame
     $('#veil').classList.toggle('on', v.veil > 0);
     $('#scrim').style.opacity = v.scrim;
@@ -626,7 +666,7 @@
   let three = null;
   function init3D(pack) {
     if (!window.THREE || !THREE.RoomEnvironment || !THREE.RoundedBoxGeometry || !THREE.EffectComposer || !window.FrugioWorld) throw new Error('three.js not loaded');
-    three = window.FrugioWorld({ onLive: liveEvent, S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack });
+    three = window.FrugioWorld({ onLive: liveEvent, S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack, pptSlide });
   }
 
   // ---------------------------------------------------------------- boot
