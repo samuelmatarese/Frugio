@@ -2936,10 +2936,15 @@ window.FrugioWorld = function (ctx) {
     fragmentShader: 'uniform sampler2D t; void main(){ gl_FragColor=texelFetch(t,ivec2(gl_FragCoord.xy),0); }' }));
   restore.frustumCulled = false; restore.renderOrder = -1e6; restore.layers.set(GLASS_L); scene.add(restore);
   restore.material.userData.karis = true; // it writes back colour that is compressed already (see karisPatch)
-  let drawables = null, shadowCams = null;
+  let drawables = null, shadowCams = null; const shadowMasks = [];
   const glassFr = new T.Frustum(), glassPM = new T.Matrix4();
-  const hasGlass = (o) => [].concat(o.material).some((m) => m && m.transmission > 0);
-  const isLate = (o) => [].concat(o.material).some((m) => m && (m.transmission > 0 || m.transparent));
+  // per frame without allocating: these ran over every drawable each frame and made a small array per object
+  const anyMat = (o, f) => { const m = o.material; if (!Array.isArray(m)) return !!m && f(m); for (let i = 0; i < m.length; i++) if (m[i] && f(m[i])) return true; return false; };
+  const isGlassM = (m) => m.transmission > 0, isLateM = (m) => m.transmission > 0 || m.transparent;
+  const isLate = (o) => anyMat(o, isLateM);
+  // the meshes with refracting glass: transmission only changes with the quality level, which clears this list
+  let glassObjs = null; const glassChanged = () => { glassObjs = null; };
+  const lateList = [], earlyList = [];
   const shown = (o) => { if (!o.visible) return false; for (let q = o.parent; q; q = q.parent) if (!q.visible) return false; return true; };
   // what (3) draws: glass that three would draw this frame (refracting, shown, in view) decides whether the split
   // is needed at all; then every shown glass and transparent thing the camera sees goes into (3)
@@ -2952,8 +2957,12 @@ window.FrugioWorld = function (ctx) {
       });
     }
     glassFr.setFromProjectionMatrix(glassPM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    if (!drawables.some((o) => o.isMesh && hasGlass(o) && shown(o) && (!o.frustumCulled || glassFr.intersectsObject(o)))) return null;
-    return drawables.filter((o) => o.visible && isLate(o));
+    if (!glassObjs) glassObjs = drawables.filter((o) => o.isMesh && anyMat(o, isGlassM));
+    let any = false; for (let i = 0; i < glassObjs.length && !any; i++) { const o = glassObjs[i]; any = shown(o) && (!o.frustumCulled || glassFr.intersectsObject(o)); }
+    if (!any) return null;
+    lateList.length = 0; earlyList.length = 0;
+    for (let i = 0; i < drawables.length; i++) { const o = drawables[i]; if (o.visible) (isLate(o) ? lateList : earlyList).push(o); }
+    return lateList;
   }
   const scenePass = (() => {
     const p = new T.Pass(); p.needsSwap = true;
@@ -2966,20 +2975,23 @@ window.FrugioWorld = function (ctx) {
       if (!late) r.render(scene, cam);
       else {
         // (3) sees only its layer: everything else is kept out of it for that render
-        const early = drawables.filter((o) => o.visible && !isLate(o));
+        const early = earlyList;
         // the late things leave the camera's layer, not the scene: a shadow map redrawn in this render must still see
         // them (without the glass shelves, cups on them throw shadows through the glass). Shadows test their own
         // camera's layers when those name more than layer 0
-        const sm = shadowCams.map((c) => c.layers.mask);
-        shadowCams.forEach((c) => { c.layers.mask = 1 | (1 << GLASS_L); }); late.forEach((o) => { o.layers.disable(0); });
+        for (let i = 0; i < shadowCams.length; i++) { shadowMasks[i] = shadowCams[i].layers.mask; shadowCams[i].layers.mask = 1 | (1 << GLASS_L); }
+        for (let i = 0; i < late.length; i++) late[i].layers.disable(0);
         r.render(scene, cam);
-        late.forEach((o) => { o.layers.enable(0); }); shadowCams.forEach((c, i) => { c.layers.mask = sm[i]; });
+        for (let i = 0; i < late.length; i++) late[i].layers.enable(0);
+        for (let i = 0; i < shadowCams.length; i++) shadowCams[i].layers.mask = shadowMasks[i];
         if (opaque.width !== sceneRT.width || opaque.height !== sceneRT.height) { opaque.setSize(sceneRT.width, sceneRT.height); GLASS_SRC.pkOpaqueSize.value.set(sceneRT.width, sceneRT.height); }
         r.setRenderTarget(opaque); copyQ.render(r); // its mips are made when the render ends
         const bg = scene.background, ac = r.autoClear, lm = cam.layers.mask, ts = r.transmissionResolutionScale;
         scene.background = null; r.autoClear = false; cam.layers.set(GLASS_L); r.transmissionResolutionScale = 1 / 32; GLASS_SRC.pkOpaqueOn.value = 1;
         restore.visible = sceneRT.samples > 0; // without multisampling nothing was discarded
-        early.forEach((o) => { o.visible = false; }); r.setRenderTarget(sceneRT); r.render(scene, cam); early.forEach((o) => { o.visible = true; });
+        for (let i = 0; i < early.length; i++) early[i].visible = false;
+        r.setRenderTarget(sceneRT); r.render(scene, cam);
+        for (let i = 0; i < early.length; i++) early[i].visible = true;
         scene.background = bg; r.autoClear = ac; cam.layers.mask = lm; r.transmissionResolutionScale = ts; GLASS_SRC.pkOpaqueOn.value = 0;
       }
       r.setRenderTarget(p.renderToScreen ? null : writeBuffer); q.render(r);
@@ -4776,6 +4788,7 @@ window.FrugioWorld = function (ctx) {
     if (!runtime) bounceLights.forEach((l) => { l.visible = t.bounce; });
     if (area && !runtime) area.visible = t.bounce; // the fridge's soft area light; on low the spot and fill inside it remain
     if (!glassMats) { glassMats = new Map(); scene.traverse((o) => [].concat(o.material || []).forEach((m) => { if (m.transmission > 0 && !glassMats.has(m)) glassMats.set(m, { transmission: m.transmission, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite }); })); }
+    if (!runtime) glassChanged();
     if (!runtime) glassMats.forEach((o, m) => { if (t.glass) Object.assign(m, o); else Object.assign(m, { transmission: 0, transparent: true, opacity: 1 - o.transmission * 0.75, depthWrite: false }); m.needsUpdate = true; });
     if (!runtime) shadowLights.forEach((l) => { l.shadow.blurSamples = Math.max(4, Math.round(blurDefaults.get(l) * t.shadowBlur)); });
     acc.max = { high: 48, medium: 32, low: 16 }[name]; acc.n = 0;
@@ -4854,7 +4867,13 @@ window.FrugioWorld = function (ctx) {
   // render one full frame with everything visible, so nothing compiles or uploads mid-presentation.
   // WebGL only compiles a material's program the first time it is drawn; hidden things (fridge contents, the
   // dish, the phone, refraction and post passes) would otherwise stall the first time they appear.
+  // Every light on the layers of the extra passes too (glass 6, motion vectors and moving shadows 7, dust motes 8;
+  // not 5, the bake's own). three.js only takes the lights a camera's layers see; a pass that saw none changed the
+  // renderer's light state, and the next main render then rebuilt the program key of every lit material (about 200
+  // per frame, most of the CPU time three.js spent per frame). Lights draw nothing, so this changes no image.
+  const lightsOnPassLayers = () => scene.traverse((o) => { if (o.isLight) { o.layers.enable(GLASS_L); o.layers.enable(DYN); o.layers.enable(MOTE_L); } });
   async function prewarm(onStep = () => {}) {
+    lightsOnPassLayers();
     onStep('files');
     await Promise.race([Promise.all(pending), new Promise((r) => setTimeout(r, 8000))]);
     const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
