@@ -500,8 +500,20 @@ window.FrugioWorld = function (ctx) {
           #endif`);
     };
   })();
+  const tambour = { root: null, max: 0, open: 0, set(o) { if (o === this.open) return; this.open = o; this.root.position.x = -o * this.max; shadowDirty = true; } };
   // carcass; the last cabinet holds the sink, so it is open at the top (a low box, an end panel and a front rail)
-  mk(new T.BoxGeometry(1.84, 0.82, 0.6), cab, 1.35, 0.47, -0.12, scene);
+  mk(new T.BoxGeometry(0.61, 0.82, 0.6), cab, 1.965, 0.47, -0.12, scene);
+  {
+    // behind the tambour: an open cabinet (x 0.43 to 1.66) with a pale melamine inside and one shelf; the shelf
+    // leaves room on the left for the tambour's track
+    const inside = std('#c9c3b5', 0.65, 0, { envMapIntensity: 0.2 });
+    mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 0.44, 0.47, -0.12, scene);                  // left side
+    mk(new T.BoxGeometry(1.23, 0.04, 0.6), inside, 1.045, 0.08, -0.12, scene);              // bottom
+    mk(new T.BoxGeometry(1.23, 0.02, 0.6), inside, 1.045, 0.87, -0.12, scene);              // top
+    mk(new T.BoxGeometry(1.23, 0.78, 0.02), inside, 1.045, 0.47, -0.41, scene);             // back
+    mk(new T.BoxGeometry(0.004, 0.78, 0.58), inside, 1.658, 0.47, -0.12, scene);            // lining of the solid bay's side
+    mk(new T.BoxGeometry(1.15, 0.018, 0.5), inside, 1.07, 0.469, -0.15, scene);             // shelf
+  }
   mk(new T.BoxGeometry(0.76, 0.64, 0.6), cab, 2.65, 0.38, -0.12, scene);
   mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 3.02, 0.47, -0.12, scene);
   mk(new T.BoxGeometry(0.74, 0.18, 0.02), cab, 2.64, 0.79, 0.17, scene);
@@ -509,7 +521,7 @@ window.FrugioWorld = function (ctx) {
   {
     // tambour in front of the first two bays: one mesh of rounded reeds (2.2 cm pitch) with smooth normals, flat
     // caps top and bottom, and a recessed finger pull near its right end instead of a bar handle
-    const X0 = 0.4575, X1 = 1.6425, H = 0.76, Y0 = 0.47 - H / 2, ZB = 0.181, T0 = 0.006, RIB = 0.01;
+    const X0 = 0.5075, X1 = 1.6425, H = 0.76, Y0 = 0.47 - H / 2, ZB = 0.181, T0 = 0.006, RIB = 0.01;
     const n = Math.round((X1 - X0) / 0.022), pitch = (X1 - X0) / n, SEG = 8, prof = [];
     for (let i = 0; i < n; i++) for (let k = 0; k <= SEG; k++) {
       if (i > 0 && k === 0) continue;
@@ -535,11 +547,34 @@ window.FrugioWorld = function (ctx) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    mk(g, front, 0, 0, 0, scene);
+    // it opens to the left: moved as a whole (so motion blur and anti-aliasing see it move), and in the vertex shader
+    // every point left of the bend line XB runs round a 3 cm radius and back along the cabinet's left side, like a
+    // real tambour in its track. The bend sits behind a fixed stile, so it is never seen.
+    const tambM = front.clone(), wear = front.onBeforeCompile, R = 0.03;
+    tambM.onBeforeCompile = (sh) => {
+      wear(sh);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+        vec3 tbBend(vec3 p, inout vec3 n) {
+          float ox = modelMatrix[3][0], s = ${X0.toFixed(4)} - (p.x + ox);
+          if (s <= 0.0) return p;
+          float dz = p.z - ${ZB.toFixed(4)}, th = min(s / ${R.toFixed(3)}, 1.5707963), r2 = max(0.0, s - ${(R * Math.PI / 2).toFixed(5)});
+          vec2 q = vec2(${X0.toFixed(4)} - sin(th) * (${R.toFixed(3)} + dz), ${(ZB - R).toFixed(4)} + cos(th) * (${R.toFixed(3)} + dz) - r2);
+          float c = cos(th), sn = sin(th); n = vec3(n.x * c - n.z * sn, n.y, n.x * sn + n.z * c);
+          return vec3(q.x - ox, p.y, q.y);
+        }`)
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ tbBend(position, objectNormal); }')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 nn = vec3(0.0, 0.0, 1.0); transformed = tbBend(position, nn); }');
+    };
+    tambM.customProgramCacheKey = () => 'cab-wear-tambour';
+    const tam = new T.Group(); scene.add(tam); tambour.root = tam;
+    mk(g, tambM, 0, 0, 0, tam, false).frustumCulled = false;
     // finger pull: a dark slot cut into the reeds, with a thin rim
     const PX = X1 - 0.045, PY = 0.62, zf = ZB + T0 + RIB;
-    mk(RB(0.016, 0.12, 0.006, 0.003), std('#050706', 0.8), PX, PY, zf - 0.002, scene);
-    mk(RB(0.022, 0.126, 0.004, 0.002), cab, PX, PY, zf - 0.004, scene);
+    mk(RB(0.016, 0.12, 0.006, 0.003), std('#050706', 0.8), PX, PY, zf - 0.002, tam);
+    mk(RB(0.022, 0.126, 0.004, 0.002), cab, PX, PY, zf - 0.004, tam);
+    // the fixed stile in front of the bend
+    mk(new T.BoxGeometry(X0 - 0.4575, H, 0.09), front, (X0 + 0.4575) / 2, 0.47, 0.155, scene);
+    tambour.max = 0.55; // how far it opens: the right half, as far as its track along the side allows
   }
   for (let i = 2; i < 4; i++) {
     const x = 0.75 + i * 0.6;
@@ -2243,7 +2278,7 @@ window.FrugioWorld = function (ctx) {
   const BUY_DEST = {
     hack: [0.01, SHELVES[1] + 0.004, 0.055, Math.PI / 2], yogurt2: [0.005, SHELVES[2] + 0.004, 0.0, Math.PI / 2],
     carrots: [-0.18, 0.105, 0.04, 0],
-    milk: [1.07, 0.92, -0.33, 0.2], spaghetti: [1.31, 0.92, -0.34, 0.04], apples: [1.56, 0.92, -0.3, 0],
+    milk: [1.5, 0.478, -0.16, 0.15], spaghetti: [1.27, 0.478, -0.2, 0.05], apples: [1.56, 0.92, -0.3, 0],
   };
   // Where it is set down after the scan: on the worktop, around the receipt, in reach of the fridge
   const BUY_UNPACK = {
@@ -2258,7 +2293,7 @@ window.FrugioWorld = function (ctx) {
     const blob = contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, 0, 0.001, 0, 0.45);
     const d = BUY_DEST[p.model] || [1.07, 0.92, -0.33, 0], u = BUY_UNPACK[p.model] || [0.6, 0, 0];
     g.visible = false; scene.add(g);
-    return Object.assign(p, { g, blob, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', keep: 1, anchor: new V3(0, top + 0.02, 0) });
+    return Object.assign(p, { g, blob, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', cab: p.model === 'milk' || p.model === 'spaghetti', keep: 1, anchor: new V3(0, top + 0.02, 0) });
   });
   // A path through waypoints: each leg eases in and out over its share of the way (by length), neighbouring legs
   // overlap a little so the corners are rounded but stay on the safe side (out in front of the fridge).
@@ -2274,6 +2309,12 @@ window.FrugioWorld = function (ctx) {
     return out;
   }
   buyItems.forEach((it) => {
+    if (it.cab) {
+      // up off the worktop and out in front of the cabinet, down past the worktop's edge, straight in onto the shelf
+      const a = it.spot, d = it.dest;
+      it.path = makePath([a.clone(), new V3(a.x, 1.08, 0.5), new V3(d.x, d.y + 0.03, 0.5), new V3(d.x, d.y + 0.03, d.z), d.clone()]);
+      return;
+    }
     if (!it.fridge) return;
     const a = it.spot, d = it.dest, hy = Math.max(a.y, d.y + 0.03) + 0.08;
     if (it.model === 'carrots') {
@@ -2302,6 +2343,11 @@ window.FrugioWorld = function (ctx) {
     C.store = SNAP ? sT : sT > C.store ? Math.min(sT, C.store + dt / (reduce ? 1.2 : 4.6)) : Math.max(sT, C.store - dt / 2.0);
     let moving = false;
     drawer.position.z = 0; // only the carrots pull it out (below)
+    {
+      const first = buyItems.findIndex((it) => it.cab && (!S.buyKeep || S.buyKeep.has(it.key)));
+      const T0s = first < 0 ? 99 : 0.9 + first * 0.45, Ts = C.store * 4.6, o = sstep(T0s - 0.7, T0s - 0.05, Ts);
+      if (Math.abs(o - tambour.open) > 1e-4 || (o !== tambour.open && (o === 0 || o === 1))) { tambour.set(o); moving = true; }
+    }
     const bez = (u) => { const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return bzP.set(a * bzA.x + b * bzB.x + c * bzC.x, a * bzA.y + b * bzB.y + c * bzC.y, a * bzA.z + b * bzB.z + c * bzC.z); };
     buyItems.forEach((it, i) => {
       const keep = !S.buyKeep || S.buyKeep.has(it.key);
@@ -2319,7 +2365,9 @@ window.FrugioWorld = function (ctx) {
         bzA.copy(RCPT); bzC.copy(it.spot); bzB.lerpVectors(bzA, bzC, 0.5); bzB.y += 0.14;
         bez(re); ry = it.spotRot + (1 - re) * 1.2;
       } else {
-        if (it.fridge) {
+        if (it.cab) {
+          pathAt(it.path, s, bzP); ry = lerp(it.spotRot, it.destRot, segE(it.path, 1, s));
+        } else if (it.fridge) {
           // into the fridge: lifted and carried out in front of it first (clear of its side wall), across, then straight
           // in through the open front just above the shelf (clear of the front trim), and set down. The carrots go into
           // the crisper: the drawer slides out, they go down into it from above, and it closes with them.
@@ -3358,7 +3406,7 @@ window.FrugioWorld = function (ctx) {
     saved += mergeStatic(fridge, new Set([pivot, drawer, ...prodGroups]), insideCavity);
     buyItems.forEach((it) => { saved += mergeStatic(it.g, new Set(), null); });
     // the clock hands and the window shadow caster move
-    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, ...disco.nodes, ...buyItems.map((it) => it.g)]), null);
+    saved += mergeStatic(scene, new Set([fridge, phone, dish, plant, gobo, clockHands.h, clockHands.m, rcG, mascot.root, tambour.root, ...disco.nodes, ...buyItems.map((it) => it.g)]), null);
     pickables.length = 0;
     PRODUCTS.forEach((p) => p.g.traverse((o) => { if (o.isMesh && o.userData.pid) pickables.push(o); }));
     if (SNAP) window.__merged = saved;
@@ -3380,33 +3428,10 @@ window.FrugioWorld = function (ctx) {
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes]);
+    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
-  // ---- a slice of toast stands upright on the worktop, beside the receipt (it used to tip over in «Foto»; removed).
-  // Created after the static merge, so it keeps its own matrices.
-  const toast = (() => {
-    const pivot = new T.Group(); pivot.position.set(0.7, 0.921, -0.12); pivot.rotation.y = 0.35; // the edge it tips over
-    const g = new T.Group(); pivot.add(g);
-    const crumb = new T.MeshStandardMaterial({ color: '#efd4a0', roughness: 0.95 });
-    const crust = new T.MeshStandardMaterial({ color: '#b8742e', roughness: 0.85 });
-    // the classic slice: a square base and a domed top that bulges out a little on both sides
-    const D = 0.013, outline = (inset) => {
-      const w = 0.05 - inset, sh = new T.Shape();
-      sh.moveTo(-w, inset); sh.lineTo(w, inset); sh.lineTo(w, 0.068);
-      sh.bezierCurveTo(w + 0.012, 0.074, w + 0.012, 0.098, w - 0.008, 0.103 - inset);
-      sh.bezierCurveTo(0.025, 0.118 - inset, -0.025, 0.118 - inset, -w + 0.008, 0.103 - inset);
-      sh.bezierCurveTo(-w - 0.012, 0.098, -w - 0.012, 0.074, -w, 0.068);
-      sh.closePath(); return sh;
-    };
-    const slice = new T.ExtrudeGeometry(outline(0), { depth: D - 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 2, curveSegments: 16 });
-    slice.translate(0, 0.0015, -(D - 0.003) / 2);
-    const o = new T.Mesh(slice, [crumb, crust]); o.castShadow = true; o.receiveShadow = true; g.add(o); // faces crumb, sides crust
-    g.position.z = -D / 2; // the pivot sits on the front bottom edge: it falls forwards, towards the room
-    scene.add(pivot);
-    return { root: pivot };
-  })();
   const setInterior = (hide) => { interiorHidden = hide; interior.forEach((o) => { if (hide) { o.userData.ih = o.visible; o.visible = false; } else if (o.userData.ih !== undefined) o.visible = o.userData.ih; }); shadowDirty = true; };
 
   // shadows: each light's map is only re-rendered when something that can change *its* shadows moved
@@ -3726,7 +3751,7 @@ window.FrugioWorld = function (ctx) {
     pbTex: { value: null }, pbMin: { value: PROBE.min.clone() }, pbInv: { value: new V3(1, 1, 1).divide(PROBE.max.clone().sub(PROBE.min)) }, pbDim: { value: new V3(...PROBE.dim) },
   };
   let packOn = false;
-  const dynamicRoots = () => [pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, toast.root, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
+  const dynamicRoots = () => [tambour.root, pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
   // what counts as static: lit, opaque, never moved. Decided the same way when baking and when loading (the bake
   // records count and size of each, and the page refuses files that do not match).
   const litOpaque = (o) => o.isMesh && [].concat(o.material).every((m) => m && m.isMeshStandardMaterial && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false && m.visible !== false);
@@ -4521,7 +4546,7 @@ window.FrugioWorld = function (ctx) {
     } else grade.uniforms.uSpot.value.w = 0;
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
-    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, toast.angle, disco.k].forEach(restPut);
+    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, tambour.open, disco.k].forEach(restPut);
     if (rest.moved) rest.stable = now;
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
