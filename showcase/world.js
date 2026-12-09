@@ -2335,14 +2335,22 @@ window.FrugioWorld = function (ctx) {
     g.visible = false; scene.add(g);
     return Object.assign(p, { g, blob, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', cab: p.model === 'milk' || p.model === 'spaghetti', keep: 1, anchor: new V3(0, top + 0.02, 0) });
   });
-  // A path through waypoints: each leg eases in and out over its share of the way (by length), neighbouring legs
-  // overlap a little so the corners are rounded but stay on the safe side (out in front of the fridge).
-  const DRAWER_OUT = 0.26, OVL = 0.05;
+  // A path through waypoints, walked at one steady speed: each leg's weight is a straight ramp over its share of the
+  // way (by length), with its ends rounded over a few centimetres, so a corner is a short curve instead of a stop
+  // (legs that each eased in and out made the product halt at every corner, which looked robotic). The rounding
+  // stays below half the shorter neighbouring leg, so a corner is never cut by more than a couple of centimetres.
+  // The ease in and out is applied once, to the whole way (glide).
+  const DRAWER_OUT = 0.26, ROUND = 0.07;
   function makePath(pts) {
-    const L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + pts[k].distanceTo(pts[k - 1]));
-    return { pts, ab: pts.slice(1).map((_, k) => [L[k] / L[L.length - 1], L[k + 1] / L[L.length - 1]]) };
+    const len = [], L = [0]; for (let k = 1; k < pts.length; k++) { len.push(pts[k].distanceTo(pts[k - 1])); L.push(L[k - 1] + len[k - 1]); }
+    const tot = L[L.length - 1], o = L.map((_, k) => (k === 0 || k === L.length - 1 ? 0 : Math.min(ROUND, len[k - 1] * 0.45, len[k] * 0.45) / tot));
+    return { pts, ab: len.map((_, k) => [L[k] / tot, L[k + 1] / tot, o[k], o[k + 1]]) };
   }
-  const segE = (P, k, u) => { const [a, b] = P.ab[k]; return sstep(Math.max(0, a - OVL), Math.min(1, b + OVL), u); };
+  // the integral of a smoothstep from -o to o: x below -o is 0, above o it is x itself, rounded in between
+  const rampF = (x, o) => { if (o <= 0) return Math.max(0, x); if (x <= -o) return 0; if (x >= o) return x; const q = (x + o) / (2 * o); return 2 * o * q * q * q * (1 - q / 2); };
+  const segE = (P, k, u) => { const [a, b, oa, ob] = P.ab[k]; return clamp((rampF(u - a, oa) - rampF(u - b, ob)) / (b - a), 0, 1); };
+  // the whole carry: lifts off gently, keeps its pace and sets down softly (smootherstep: no jolt at either end)
+  const glide = (t) => t * t * t * (t * (t * 6 - 15) + 10);
   function pathAt(P, u, out) {
     out.copy(P.pts[0]);
     for (let k = 1; k < P.pts.length; k++) { const e = segE(P, k - 1, u); out.x += (P.pts[k].x - P.pts[k - 1].x) * e; out.y += (P.pts[k].y - P.pts[k - 1].y) * e; out.z += (P.pts[k].z - P.pts[k - 1].z) * e; }
@@ -2406,13 +2414,13 @@ window.FrugioWorld = function (ctx) {
         bez(re); ry = it.spotRot + (1 - re) * 1.2;
       } else {
         if (it.cab) {
-          pathAt(it.path, s, bzP); ry = lerp(it.spotRot, it.destRot, segE(it.path, 1, s));
+          const u = glide(s); pathAt(it.path, u, bzP); ry = lerp(it.spotRot, it.destRot, segE(it.path, 1, u));
         } else if (it.fridge) {
           // into the fridge: lifted and carried out in front of it first (clear of its side wall), across, then straight
           // in through the open front just above the shelf (clear of the front trim), and set down. The carrots go into
           // the crisper: the drawer slides out, they go down into it from above, and it closes with them.
           const P = it.path, k = it.model === 'carrots';
-          const u = k ? clamp((s - 0.15) / 0.65, 0, 1) : s;
+          const u = glide(k ? clamp((s - 0.15) / 0.65, 0, 1) : s);
           pathAt(P, u, bzP); ry = lerp(it.spotRot, it.destRot, segE(P, 1, u));
           if (k) { const o = sstep(0, 0.22, s) * (1 - sstep(0.82, 1, s)); drawer.position.z = o * DRAWER_OUT; bzP.z -= (1 - o) * (u >= 1 ? DRAWER_OUT : 0); }
         } else {
@@ -2422,8 +2430,14 @@ window.FrugioWorld = function (ctx) {
           bez(se); ry = lerp(it.spotRot, it.destRot, se);
         }
       }
+      // a slight lean that trails the motion, as if carried by hand: it tips back while it travels and settles
+      // upright as it slows down (damped, so it eases in and out; none in still frames)
+      if (!it.prevP) { it.prevP = bzP.clone(); it.lean = new V3(); }
+      if (!SNAP && dt > 0) { const vx = (bzP.x - it.prevP.x) / dt, vz = (bzP.z - it.prevP.z) / dt, lim = 0.09;
+        it.lean.x = damp(it.lean.x, clamp(-vz * 0.07, -lim, lim), 7, dt); it.lean.z = damp(it.lean.z, clamp(vx * 0.07, -lim, lim), 7, dt); } else it.lean.set(0, 0, 0);
+      it.prevP.copy(bzP);
       it.g.position.copy(bzP);
-      it.g.rotation.set(0, ry, 0);
+      it.g.rotation.set(it.lean.x, ry, it.lean.z, 'XZY');
       it.g.scale.setScalar(sc2);
       const grounded = (r >= 0.999 && s <= 0) || s >= 0.999; // a contact shadow only while it stands on something
       if (it.blob.visible !== grounded) it.blob.visible = grounded;
@@ -3084,7 +3098,7 @@ window.FrugioWorld = function (ctx) {
           gl_FragColor=vec4((l2>1e-24&&l2<1e24?n*inversesqrt(l2):vec3(0.,0.,1.))*.5+.5,P.z); }` });
     // finer occlusion buffers on low-density screens, where stair-steps show most
     let lastW = 2, lastH = 2, scaleOverride = null;
-    pass.setQuality = (samples, scale) => { aoMat.defines.SAMPLES = samples; aoMat.needsUpdate = true; scaleOverride = scale; pass.setSize(lastW, lastH); };
+    pass.setQuality = (samples, scale) => { if (aoMat.defines.SAMPLES !== samples) { aoMat.defines.SAMPLES = samples; aoMat.needsUpdate = true; } scaleOverride = scale; pass.setSize(lastW, lastH); };
     pass.setSize = (w2, h2) => { lastW = w2; lastH = h2; const sc = scaleOverride || (PR >= 1.5 ? 0.5 : 0.75); const W2 = Math.max(1, Math.floor(w2 * sc)), H2 = Math.max(1, Math.floor(h2 * sc)); [nrt, art, brt].forEach((t3) => t3.setSize(W2, H2)); common.res.value.set(W2, H2); };
     pass.render = (r, writeBuffer, readBuffer) => {
       // 1) view-space normals, reconstructed from the depth the scene pass already wrote (no second scene render)
@@ -3214,6 +3228,9 @@ window.FrugioWorld = function (ctx) {
     }
     let fresh = true;
     pass.reset = () => { fresh = true; };
+    // the history resample (below) runs only when the size changes with a history in hand, the first time on the
+    // first camera move at the high level: compiled while loading instead
+    pass.warm = () => { const tmp = new T.WebGLRenderTarget(2, 2, o), prev = R.getRenderTarget(); copyHist.uniforms.t.value = ha.texture; quad.material = copyHist; R.setRenderTarget(tmp); quad.render(R); R.setRenderTarget(prev); tmp.dispose(); };
     pass.setSize = (w2, h2) => {
       if (ha.width === w2 && ha.height === h2) return;
       velRT.setSize(w2, h2); U.tVel.value = velRT.texture;
@@ -3600,7 +3617,9 @@ window.FrugioWorld = function (ctx) {
   const KEY_BASE = { c: key.color.clone(), i: key.intensity }, MOON_I = moon.intensity;
   const daylight = { k: 0, applied: -1, baking: false, win: new T.Color(), winI: MOON_I, lamp: 1 };
   // ASSUMPTION: a Swiss late-November day: sunrise about 7:30, sunset about 16:50
-  const dayAt = (hour) => sstep(7.0, 9.0, hour) * (1 - sstep(15.6, 17.4, hour));
+  // dawn and dusk each take about five hours of the clock (0.7 s of the 3.3 s day): a real twilight is shorter, but a
+  // quick one read as a switch (bright, then dark at once); a long one reads as morning and evening
+  const dayAt = (hour) => sstep(4.8, 10.2, hour) * (1 - sstep(14.4, 19.8, hour));
   // By day the window light turns with the sun, so the window's frame and mullions sweep through the open fridge
   // over the day: low from the left in the morning, higher around noon, low from the front in the afternoon. At
   // night it is the moon from the fixed direction. Only the real-time light turns: the floor and the wall keep
@@ -3608,7 +3627,7 @@ window.FrugioWorld = function (ctx) {
   const SUN_AM = new V3(-0.86, 0.3, 0.42).normalize(), SUN_NOON = new V3(-0.42, 0.58, 0.7).normalize(), SUN_PM = new V3(0.02, 0.3, 0.95).normalize();
   const sunTmp = new V3(), sunDir = moonDir.clone(), WIN_DAY = +((/[?&]win=([\d.]+)/.exec(location.search) || [])[1] || 6); // ?win= to tune
   function aimWindow(k, hour) {
-    const t = clamp((hour - 7.4) / (16.9 - 7.4), 0, 1);
+    const t = clamp((hour - 5.2) / (19.4 - 5.2), 0, 1);
     if (t < 0.5) sunTmp.copy(SUN_AM).lerp(SUN_NOON, ease(t * 2)); else sunTmp.copy(SUN_NOON).lerp(SUN_PM, ease((t - 0.5) * 2));
     sunTmp.normalize().lerp(moonDir, 1 - k).normalize();
     if (sunTmp.distanceToSquared(sunDir) < 1e-9) return false;
@@ -4423,7 +4442,12 @@ window.FrugioWorld = function (ctx) {
     if (SNAP) window.__acc = acc.n;
     if (!accumulating) acc.n = 0;
     // adaptive resolution: keep the frame rate smooth on weaker GPUs
-    if (!SNAP && Q.auto && !document.hidden) { ftAcc += raw; ftN++; if (ftN >= 90) { const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; C.slowWin = avg > 0.028 ? (C.slowWin || 0) + 1 : 0; if (C.slowWin >= 2) { C.slowWin = 0; if (Q.name !== 'low') applyTier(Q.name === 'high' ? 'medium' : 'low', 'auto'); else if (PR > 0.75) { PR = Math.max(0.75, PR - 0.25); prReduced = true; resize(); } } } }
+    // A window counts as slow when most of its frames are (a mean let a single hitch, say a long garbage collection,
+    // tip it over). The step down waits for the camera to rest, so its own cost (new buffers) never lands in a move,
+    // and it only lowers what needs no new shaders (see applyTier): recompiling every material mid-talk was itself
+    // the worst hitch.
+    if (!SNAP && Q.auto && !document.hidden) { ftAcc += raw > 0.028 ? 1 : 0; ftN++; if (ftN >= 90) { const slow = ftAcc > ftN * 0.5; ftAcc = 0; ftN = 0; C.slowWin = slow ? (C.slowWin || 0) + 1 : 0; if (C.slowWin >= 2) { C.slowWin = 0; C.qDown = true; } } }
+    if (C.qDown && restWant) { C.qDown = false; ftAcc = 0; ftN = 0; if (Q.name !== 'low') applyTier(Q.name === 'high' ? 'medium' : 'low', 'auto', true); else if (PR > 0.75) { PR = Math.max(0.75, PR - 0.25); prReduced = true; resize(); } }
     const v = view();
     const g = computeGoal(v);
     if (SNAP && window.__camOverride) { goal.pos.fromArray(window.__camOverride[0]); goal.tgt.fromArray(window.__camOverride[1]); }
@@ -4736,20 +4760,24 @@ window.FrugioWorld = function (ctx) {
   addEventListener('resize', () => { if (!prReduced && TIERS[Q.name].px) { const p2 = tierPR(); if (Math.abs(p2 - PR) > 0.01) { PR = p2; resize(); } } });
   // with temporal anti-aliasing 2x MSAA is enough for clean edges within each frame, and SMAA is not needed
   const msaaFor = (t) => (dbg.msaa ? (taa.enabled ? Math.min(t.msaa, 2) : t.msaa) : 0);
-  function applyTier(name, source) {
+  // runtime: a step down while the show runs. It keeps everything that would need new shader programs (the light
+  // setup with its bounce fills, the glass, the occlusion's sample count, the shadow blur) and lowers only the
+  // resolution, MSAA, bloom, depth of field and reflections, which reuse the programs that are already compiled.
+  let aoSamplesNow = 0;
+  function applyTier(name, source, runtime = false) {
     const t = TIERS[name]; Q.name = name; if (source) Q.source = source;
     motionLow = false; PR = tierPR(); prReduced = false;
     { const s = R.capabilities.isWebGL2 ? msaaFor(t) : 0; if (sceneRT.samples !== s) { sceneRT.samples = s; sceneRT.dispose(); } }
-    aoTier = t.ao > 0; aogi.enabled = aoTier; if (t.ao) aogi.setQuality(t.ao, t.aoScale);
+    aoTier = t.ao > 0; aogi.enabled = aoTier; if (t.ao) { if (!runtime || !aoSamplesNow) aoSamplesNow = t.ao; aogi.setQuality(aoSamplesNow, t.aoScale); }
     if (smaa) smaa.enabled = t.smaa && dbg.smaa && !taa.enabled;
     bloomScale = t.bloom;
     C.noDof = !t.dof;
     refl.setQuality(t.refl);
-    bounceLights.forEach((l) => { l.visible = t.bounce; });
-    if (area) area.visible = t.bounce; // the fridge's soft area light; on low the spot and fill inside it remain
+    if (!runtime) bounceLights.forEach((l) => { l.visible = t.bounce; });
+    if (area && !runtime) area.visible = t.bounce; // the fridge's soft area light; on low the spot and fill inside it remain
     if (!glassMats) { glassMats = new Map(); scene.traverse((o) => [].concat(o.material || []).forEach((m) => { if (m.transmission > 0 && !glassMats.has(m)) glassMats.set(m, { transmission: m.transmission, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite }); })); }
-    glassMats.forEach((o, m) => { if (t.glass) Object.assign(m, o); else Object.assign(m, { transmission: 0, transparent: true, opacity: 1 - o.transmission * 0.75, depthWrite: false }); m.needsUpdate = true; });
-    shadowLights.forEach((l) => { l.shadow.blurSamples = Math.max(4, Math.round(blurDefaults.get(l) * t.shadowBlur)); });
+    if (!runtime) glassMats.forEach((o, m) => { if (t.glass) Object.assign(m, o); else Object.assign(m, { transmission: 0, transparent: true, opacity: 1 - o.transmission * 0.75, depthWrite: false }); m.needsUpdate = true; });
+    if (!runtime) shadowLights.forEach((l) => { l.shadow.blurSamples = Math.max(4, Math.round(blurDefaults.get(l) * t.shadowBlur)); });
     acc.max = { high: 48, medium: 32, low: 16 }[name]; acc.n = 0;
     resize(); markAllShadows(); shadowDirty = true;
   }
@@ -4875,6 +4903,9 @@ window.FrugioWorld = function (ctx) {
     // a few textures per frame (about 12 ms of uploads), so the loading animation keeps moving
     const seen = new Set(), texs = [];
     scene.traverse((o) => { [].concat(o.material || []).forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); texs.push(v); } } }); });
+    // textures that only get onto a material later (the app screens of the prototype chapter, the scan viewfinder):
+    // uploaded now as well, or each one stalls the frame it first appears in
+    [...screenTex, vfTex].forEach((t2) => { if (t2 && !seen.has(t2)) { seen.add(t2); texs.push(t2); } });
     let tu = performance.now();
     for (let i = 0; i < texs.length; i++) { R.initTexture(texs[i]); if (performance.now() - tu > 12) { onStep('upload', `${i + 1} of ${texs.length}`, (i + 1) / texs.length); await nextFrame(); tu = performance.now(); } }
     // the baked files bring both reflection captures; only without them are they rendered here
@@ -4892,7 +4923,7 @@ window.FrugioWorld = function (ctx) {
     // needs depth programs (plain meshes, one- and two-sided) that the night setup never draws
     if (packOn) { const pd = PK.day.value; PK.day.value = 1; renderDyn(); PK.day.value = pd; renderDyn(); }
     // the rest refinement's own shaders (averaging and copy), otherwise compiled the first time the image stands still
-    acc.n = 0; accumulate(); acc.n = 0; cam.clearViewOffset();
+    acc.n = 0; accumulate(); acc.n = 0; cam.clearViewOffset(); taa.warm();
     // choose the quality level: time full frames of this heavy view (everything visible) and step down until it fits
     if (Q.auto && !SNAP) {
       let stored = null; try { stored = localStorage.getItem('frugio-quality:' + gpuName); } catch (e) { /* storage blocked */ }
@@ -4908,9 +4939,18 @@ window.FrugioWorld = function (ctx) {
         }
       }
     }
+    // the runtime steps down from the chosen level (see the adaptive resolution in frame): one frame on each, so the
+    // passes they switch (bloom size, reflections, occlusion off) are compiled now and not in the middle of the talk
+    if (Q.auto && !SNAP) { const keep = Q.name, src = Q.source, order = ['high', 'medium', 'low'];
+      for (const n of order.slice(order.indexOf(keep) + 1)) { applyTier(n, null, true); composer.render(0.016); }
+      if (Q.name !== keep) applyTier(keep, src); }
     // the quality level may have changed the light setup (bounce fills): compile for the one it runs with, both door
     // states, and the post passes that go with it (programs that already exist cost nothing here)
     await compileAll(); if (area) { const av = area.visible; area.visible = !av; markAllShadows(); composer.render(0.016); area.visible = av; markAllShadows(); composer.render(0.016); }
+    // the time chapter's daylight at the level it runs with: the window light's soft shadow is blurred with the
+    // level's sample count, a shader of its own, which was otherwise first compiled when the first morning came in
+    { const dk = daylight.k, pd = PK.day.value; applyDaylight(1); PK.day.value = 1; if (packOn) renderDyn(); markAllShadows(); composer.render(0.016);
+      applyDaylight(dk); PK.day.value = pd; if (packOn) renderDyn(); markAllShadows(); composer.render(0.016); }
     cam.position.copy(camSaved[0]); cam.quaternion.copy(camSaved[1]);
     shown.forEach((o) => { o.visible = false; });
     pivot.rotation.y = saved.door; prodDis.value = saved.dis[0]; dishDis.value = saved.dis[1];
