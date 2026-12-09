@@ -2756,15 +2756,16 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     mk(band, seam, 0, 17.82, 0, torso); // the lid seam
     // face, centred on the front (the SVG draws it in three-quarter view)
     const ball = new T.SphereGeometry(1, 16, 12), dot = (mat, x, y, sx, sy, sz, dz = 0) => { const m = mk(ball, mat, x, y, frontZ(x) + dz, torso, false); m.scale.set(sx, sy, sz); return m; };
+    const eyes = [], glints = [];
     for (const sx of [-1, 1]) {
-      dot(ink, sx * 2.97, 11.34, 1.35, 1.755, 0.6);
-      dot(std('#ffffff', 0.3), sx * 2.97 + 0.486, 12.04, 0.513, 0.513, 0.3, 0.5);
+      eyes.push(dot(ink, sx * 2.97, 11.34, 1.35, 1.755, 0.6));
+      glints.push(dot(std('#ffffff', 0.3), sx * 2.97 + 0.486, 12.04, 0.513, 0.513, 0.3, 0.5));
       dot(std(sc('#F4A98C').lerp(sc('#FFFDF8'), 0.25), 0.6), sx * 4.6, 8.37, 1.35, 0.81, 0.15);
       mk(new T.CapsuleGeometry(0.675, sx < 0 ? 3.1 : 5.1, 4, 8), std(sc('#2E6B46'), 0.5), -6.6, sx < 0 ? 22.4 : 12.7, frontZ(-6.6) - 0.35, torso, false); // the two green streaks on the left
     }
     const flat = (pts, mat, y, depth, dz) => { const s = new T.Shape(); s.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 6) s.bezierCurveTo(...pts.slice(i, i + 6)); const g = new T.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }); return mk(g, mat, 0, y, frontZ(0) + dz, torso, false); };
     flat([-1.755, 0, -1.35, -2.025, 1.35, -2.025, 1.755, 0], ink, 9.045, 0.15, -0.05); // mouth
-    flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
+    const tongue = flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
@@ -2786,19 +2787,41 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     root.position.copy(P); root.rotation.y = Math.atan2(QR_EYE.x - P.x, QR_EYE.z - P.z); root.visible = false; root.scale.setScalar(0.001);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(root);
+    // after a minute of dancing it falls asleep, so it does not distract during the questions that follow: it sinks
+    // down, arms hanging, head tilted, eyes shut, the sprout wilting, and breathes slowly while little Zs rise from it.
+    // The Zs are in the body's cream material (no new shader to compile in the middle of the talk)
+    const SLEEP_AT = 60, SLEEP_IN = 2.5, ZZ = 3.2;
+    const zShape = new T.Shape(); [[0, 5], [5, 5], [5, 4], [1.5, 1], [5, 1], [5, 0], [0, 0], [0, 1], [3.5, 4], [0, 4]].forEach(([x, y], n) => (n ? zShape.lineTo(x - 2.5, y - 2.5) : zShape.moveTo(x - 2.5, y - 2.5)));
+    const zGeo = new T.ExtrudeGeometry(zShape, { depth: 0.9, bevelEnabled: false }); zGeo.translate(0, 0, -0.45);
+    const zs = [0, 1, 2].map(() => { const m = mk(zGeo, cream, 0, 0, 0, root, false); m.visible = false; return m; });
+    const SLEEP = { aL: [0.12, -1, 0.2], aR: [-0.12, -1, 0.2], kL: 0, kR: 0, tw: 0.05, tl: 0.13, dy: 1.6, hop: 0 };
     function update(k, t) {
       const a = clamp((k - 0.55) / 0.3, 0, 1); // pops up once the wave has nearly turned every tile
       root.visible = a > 0; if (!root.visible) return;
       const b = a - 1, pop = 1 + 2.70158 * b * b * b + 1.70158 * b * b; // ease out with a little overshoot
       const h = t / (BEAT / 2), i = Math.floor(h), f = h - i, e = f * f * (3 - 2 * f), A = K[i % K.length], B = K[(i + 1) % K.length];
-      const L = (key) => lerp(A[key], B[key], e);
+      const sl = sstep(SLEEP_AT, SLEEP_AT + SLEEP_IN, t), br = Math.sin(((t - SLEEP_AT) * Math.PI * 2) / 3.6) * sl; // asleep 0..1, breathing
+      const L = (key) => lerp(lerp(A[key], B[key], e), SLEEP[key], sl);
       root.scale.setScalar(SC * Math.max(0.001, pop)); root.position.y = P.y + L('hop') * SC;
-      torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0, L('tw'), L('tl'));
-      sprout.rotation.z = -L('tl') * 1.6 + 0.08 * Math.sin(t * Math.PI * 2 / BEAT);
+      torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0.14 * sl, L('tw'), L('tl'));
+      torso.scale.set(1 - 0.012 * br, 1 + 0.022 * br, 1 - 0.012 * br);
+      sprout.rotation.z = lerp(-L('tl') * 1.6 + 0.08 * Math.sin(t * Math.PI * 2 / BEAT), -0.55 + 0.04 * br, sl);
       legs[0].rotation.z = -L('kL'); legs[1].rotation.z = L('kR');
-      arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
+      arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).lerp(dB.fromArray(SLEEP[key]), sl).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
+      const shut = sstep(0.3, 0.8, sl); // eyes close once it has settled
+      eyes.forEach((m) => { m.scale.y = 1.755 * (1 - 0.88 * shut); });
+      glints.forEach((m) => { m.visible = shut < 0.5; });
+      tongue.visible = shut < 0.5;
+      zs.forEach((m, n) => {
+        const ph = (t - SLEEP_AT - SLEEP_IN + n * (ZZ / 3)) / ZZ, u = ph - Math.floor(ph);
+        m.visible = sl > 0.99 && ph > 0;
+        if (!m.visible) return;
+        m.position.set(7 + u * 7 + Math.sin(u * 5 + n) * 1.2, H + 4 + u * 16, 1);
+        m.scale.setScalar(Math.max(0.001, Math.sin(u * Math.PI) * (0.8 + 0.6 * u)));
+        m.rotation.set(0, -0.3, -0.25 + 0.3 * Math.sin(u * 4 + n));
+      });
     }
-    const nodes = [root, torso, sprout, ...legs, ...arms];
+    const nodes = [root, torso, sprout, ...legs, ...arms, ...eyes, ...zs];
     return { root, nodes, update, glow: cream };
   })();
   // disco lights while the mascot starts dancing, run like a stage show rather than random party lights: a row of six
@@ -4785,7 +4808,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     updateTags(v, tDay);
     updateLive(dt);
     updateTiles(C.qr || 0);
-    if (mascot.root.visible && !reduce) danceT += dt; // real time, not the idle clock: it keeps dancing while the camera rests
+    if (mascot.root.visible) { if (!reduce) danceT += dt; } else danceT = 0; // real time, not the idle clock: it keeps dancing while the camera rests; back on the slide it dances again
     mascot.update(C.qr || 0, SNAP ? (window.__danceT ?? 2.05) : danceT); // test hook: pose at a given time
     disco.update(dt, mascot.root.visible, danceT);
     // while the disco lights are on the rest of the room dims to under half its brightness, so the eye stays on the dancer

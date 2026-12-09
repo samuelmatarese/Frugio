@@ -74,8 +74,8 @@
     { id: 'problem', title: 'Problem', views: [
         // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the
         // forgotten things at the back, the moment the problem gets a concrete cause
-        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0, sat: 0.4 }),
-        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3, sat: 0.4 }),
+        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0, sat: 0.72 }),
+        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3, sat: 0.72 }),
         fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1 }),
         // personas: the kitchen blurs behind the cards
         fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
