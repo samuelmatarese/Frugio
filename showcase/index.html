@@ -319,6 +319,7 @@ body.ppt:not(.mouse) #hud{opacity:0}
 #notes{position:fixed;right:var(--gutr);bottom:88px;width:min(400px,calc(100vw - 40px));padding:16px 18px;border-radius:16px;background:rgba(12,18,14,.94);border:1px solid var(--line);font-size:15px;line-height:1.5;color:#d6dbd5;z-index:7;transform:translateY(12px);opacity:0;pointer-events:none;transition:.3s}
 #notes.show{opacity:1;transform:none;pointer-events:auto}
 #notes b{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+#notes .dir{display:block;margin:4px 0;font-size:.85em;font-style:italic;color:var(--amber,#eaa53f);opacity:.85}
 #loader{position:fixed;inset:0;display:grid;place-items:center;background:var(--night);z-index:20;transition:opacity 1.2s ease .2s}
 #loader.done{opacity:0;pointer-events:none}
 #loader section{width:min(340px,calc(100vw - 32px))}
@@ -395,7 +396,7 @@ body.ppt:not(.mouse) #hud{opacity:0}
   <section class="ch" data-id="start">
     <div class="copy">
       <h1 data-s="1">Frugio</h1>
-      <p class="lead" data-s="1">Verbrauchen, bevor es verdirbt. Eine App, die festhält, welche Lebensmittel zu Hause sind und wann sie ablaufen.</p>
+      <p class="lead" data-s="1">Verbrauchen, bevor es verdirbt. Eine App, die weiss, was zu Hause ist und wann es abläuft.</p>
       <p class="team" data-s="1">Samuel Matarese · Olivier Kistler · Jannis Jost · Nicolai Santucci</p>
       <div class="hint" data-s="1"><kbd>→</kbd><kbd>Leertaste</kbd> oder wischen <span class="small">· <kbd>N</kbd> Notizen</span></div>
     </div>
@@ -408,20 +409,20 @@ body.ppt:not(.mouse) #hud{opacity:0}
         <p class="lead">Lebensmittel gehen in der Schweiz jährlich verloren, vom Feld bis zum Teller.</p>
       </div>
       <div data-s="1">
-        <p class="lead">Davon entfallen rund <b class="amber">90 kg pro Person</b> auf die Haushalte.</p>
+        <p class="lead">Davon rund <b class="amber">90 kg pro Person</b> in den Haushalten.</p>
       </div>
       <div data-s="2">
-        <p class="lead">Meist steckt keine Absicht dahinter. Es fehlt der Überblick, und was <b class="tomato">hinten im Kühlschrank</b> steht, geht vergessen.</p>
+        <p class="lead">Selten Absicht, meist fehlt der Überblick. Was <b class="tomato">hinten im Kühlschrank</b> steht, geht vergessen.</p>
       </div>
       <p class="src" data-s="0">Quellen: BAFU, Lebensmittelverluste in der Schweiz; ETH Zürich 2019 im Auftrag des BAFU. Der Bund will die Verluste bis 2030 halbieren.</p>
     </div>
     <div class="who" data-s="3">
       <h2>Für wen ist Frugio gedacht?</h2>
-      <p class="lead">Aus unseren Interviews haben sich drei Nutzergruppen ergeben.</p>
+      <p class="lead">Drei Nutzergruppen, drei Bedürfnisse.</p>
       <div class="personas">
-        <div class="persona"><img src="img/persona-luca.jpg" alt="Luca"><b>Luca, wohnt in einer WG</b><span>Teilt den Kühlschrank mit Mitbewohnenden. Niemand fühlt sich für den Überblick zuständig.</span><em>Passend dazu:<br><u>Foto vom Kassenbon</u></em></div>
-        <div class="persona"><i>B</i><b>Berufstätig, wenig Zeit</b><span>Kauft spontan nach der Arbeit ein. Das Erfassen darf nur wenige Sekunden dauern, sonst unterbleibt es.</span><em>Passend dazu:<br><u>Sprache</u> <u>Erinnerung</u></em></div>
-        <div class="persona"><img src="img/persona-monika.jpg" alt="Monika"><b>Monika, Familie</b><span>Kauft für die ganze Familie ein. Oft bleiben Reste übrig.</span><em>Passend dazu:<br><u>Rezepte</u> <u>Heikles markiert</u></em></div>
+        <div class="persona"><img src="img/persona-luca.jpg" alt="Luca"><b>Luca, wohnt in einer WG</b><span>Geteilter Kühlschrank. Niemand fühlt sich für den Überblick zuständig.</span><em>Passend dazu:<br><u>Foto vom Kassenbon</u></em></div>
+        <div class="persona"><i>B</i><b>Berufstätig, wenig Zeit</b><span>Kauft spontan nach der Arbeit ein. Erfassen darf nur Sekunden dauern.</span><em>Passend dazu:<br><u>Sprache</u> <u>Erinnerung</u></em></div>
+        <div class="persona"><img src="img/persona-monika.jpg" alt="Monika"><b>Monika, Familie</b><span>Grosse Einkäufe für die Familie. Oft bleiben Reste übrig.</span><em>Passend dazu:<br><u>Rezepte</u> <u>Heikles markiert</u></em></div>
       </div>
       <p class="src">Nutzergruppen aus unseren Interviews</p>
     </div>
@@ -430,13 +431,13 @@ body.ppt:not(.mouse) #hud{opacity:0}
   <section class="ch" data-id="idee">
     <div class="copy">
       <h2 data-s="0">Drei Wege, einen Einkauf zu erfassen</h2>
-      <p class="lead" data-s="0">Frugio speichert jedes Produkt mit seinem Ablaufdatum. Was bald abläuft, wird farbig hervorgehoben, heikle Lebensmittel sind markiert.</p>
+      <p class="lead" data-s="0">Jedes Produkt mit seinem Ablaufdatum. Was bald abläuft, ist farbig hervorgehoben.</p>
       <div class="modes" data-s="1">
         <div class="mode"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><b>Foto</b><span>Kassenbon oder Einkauf fotografieren</span></div>
         <div class="mode"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><b>Sprache</b><span>Einkauf aufzählen, auch auf Schweizerdeutsch</span></div>
         <div class="mode"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><b>Manuell</b><span>Funktioniert auch ohne Netz oder KI</span></div>
       </div>
-      <p class="lead" data-s="2">Jeden Abend um <b class="hl">18:00</b> erinnert die App an Produkte, die bald ablaufen.</p>
+      <p class="lead" data-s="2">Jeden Abend um <b class="hl">18:00</b> eine Erinnerung an das, was bald abläuft.</p>
     </div>
   </section>
 
@@ -444,14 +445,14 @@ body.ppt:not(.mouse) #hud{opacity:0}
     <div class="split">
       <div class="copy">
         <h2 data-s="0">Erfassen per Foto</h2>
-        <p class="lead" data-s="0">Die KI liest die Zeilen des Kassenbons, schreibt Abkürzungen aus und lässt alles weg, was kein Lebensmittel ist. Unser Ziel: weniger als 30 Sekunden pro Einkauf.</p>
-        <p class="small" data-s="2">Die erkannten Produkte sind Vorschläge. Gespeichert wird erst nach der Prüfübersicht.</p>
+        <p class="lead" data-s="0">Die KI liest den Kassenbon, schreibt Abkürzungen aus und lässt weg, was kein Lebensmittel ist. Ziel: unter 30 Sekunden pro Einkauf.</p>
+        <p class="small" data-s="2">Erkannte Produkte sind Vorschläge. Gespeichert wird erst nach der Prüfung.</p>
         <div class="stat-row" data-s="2">
           <div><b id="st-found">6</b>Lebensmittel erkannt</div>
           <div><b>2</b>weggelassen</div>
           <div><b id="st-time">0.0 s</b>Ziel: unter 30 s</div>
         </div>
-        <p class="src" data-s="1">Ausgelegt auf Bons von Coop, Migros und Denner. Hier mit einem erfundenen Beispielbon nachgestellt.</p>
+        <p class="src" data-s="1">Ausgelegt auf Bons von Coop, Migros und Denner. Hier mit einem erfundenen Beispielbon.</p>
       </div>
       <div class="rcpt-wrap" data-s="0">
         <div class="rcpt" id="rcpt">
@@ -478,11 +479,11 @@ body.ppt:not(.mouse) #hud{opacity:0}
     <div class="review">
       <div class="copy">
         <h2 data-s="0">Prüfen vor dem Speichern</h2>
-        <p class="lead" data-s="0">Die KI kann sich irren. Darum erscheinen alle erkannten Produkte zuerst in einer Prüfübersicht: Namen lassen sich ändern, Artikel löschen und fehlende ergänzen.</p>
+        <p class="lead" data-s="0">Die KI kann sich irren. Darum erscheint alles Erkannte zuerst in der Prüfübersicht: ändern, löschen, ergänzen.</p>
         <div class="principles" data-s="1">
-          <div class="pr"><i>!</i><div><b>Heikle Lebensmittel stehen zuoberst</b><span>Fleisch, Fisch, Milchprodukte und Fertiggerichte, jeweils mit dem Hinweis, das Datum auf der Packung zu prüfen.</span></div></div>
-          <div class="pr"><i>≈</i><div><b>Schätzungen sind gekennzeichnet</b><span>Von der KI geschätzte Daten sind als «Schätzung» markiert und lassen sich mit einem Tipp korrigieren.</span></div></div>
-          <div class="pr"><i>✓</i><div><b>Das Foto wird gelöscht</b><span>Direkt nach der Auswertung, auch wenn dabei ein Fehler auftritt.</span></div></div>
+          <div class="pr"><i>!</i><div><b>Heikle Lebensmittel stehen zuoberst</b><span>Fleisch, Fisch, Milchprodukte, Fertiggerichte: Datum auf der Packung prüfen.</span></div></div>
+          <div class="pr"><i>≈</i><div><b>Schätzungen sind gekennzeichnet</b><span>Von der KI geschätzte Daten sind markiert und mit einem Tipp korrigierbar.</span></div></div>
+          <div class="pr"><i>✓</i><div><b>Das Foto wird gelöscht</b><span>Direkt nach der Auswertung, auch bei einem Fehler.</span></div></div>
         </div>
       </div>
       <div data-s="0">
@@ -500,8 +501,8 @@ body.ppt:not(.mouse) #hud{opacity:0}
     <div class="saved">
       <div class="copy">
         <h2 data-s="2">Nach dem Speichern</h2>
-        <p class="lead" data-s="2"><b class="hl"><span id="saved-n">6</span> Produkte</b> sind im Inventar, nach Lagerort geordnet: Gekühltes im Kühlschrank, der Rest im Vorrat. Von nun an behält Frugio die Ablaufdaten im Blick.</p>
-        <p class="small" data-s="2">Artikel, die in der Prüfübersicht gelöscht wurden, werden nicht gespeichert.</p>
+        <p class="lead" data-s="2"><b class="hl"><span id="saved-n">6</span> Produkte</b> im Inventar, nach Lagerort geordnet: Gekühltes im Kühlschrank, der Rest im Vorrat.</p>
+        <p class="small" data-s="2">Gelöschte Artikel werden nicht gespeichert.</p>
       </div>
     </div>
   </section>
@@ -510,8 +511,8 @@ body.ppt:not(.mouse) #hud{opacity:0}
     <div class="voice">
       <div>
         <h2 data-s="0">Erfassen per Sprache</h2>
-        <p class="lead" data-s="0">Der Einkauf wird einfach aufgezählt, auch auf Schweizerdeutsch. Wer im Alltag Mundart spricht, muss dafür nicht ins Hochdeutsche wechseln.</p>
-        <p class="swiss" data-s="0"><svg viewBox="0 0 32 32" aria-label="Schweizer Flagge" role="img"><rect width="32" height="32" rx="4" fill="#d52b1e"/><path fill="#fff" d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z"/></svg><span>Auf die Schweiz ausgerichtet: Mundart, hiesige Produktnamen und die Kassenbons von Coop, Migros und Denner.</span></p>
+        <p class="lead" data-s="0">Den Einkauf einfach aufzählen, auch auf Schweizerdeutsch.</p>
+        <p class="swiss" data-s="0"><svg viewBox="0 0 32 32" aria-label="Schweizer Flagge" role="img"><rect width="32" height="32" rx="4" fill="#d52b1e"/><path fill="#fff" d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z"/></svg><span>Auf die Schweiz ausgerichtet: Mundart, hiesige Produktnamen, Bons von Coop, Migros und Denner.</span></p>
         <div class="transcript live" id="trans" data-s="0"></div>
         <div class="row" data-s="0"><button class="ghost" id="replay">Nochmals abspielen</button></div>
       </div>
@@ -519,7 +520,7 @@ body.ppt:not(.mouse) #hud{opacity:0}
         <div class="wave-box" data-s="0"><canvas id="wave"></canvas><img class="mascot" src="img/mascot-listening.svg" alt=""></div>
         <div class="map" data-s="1" id="vmap" style="margin-top:34px"></div>
         <div class="variants" data-s="2">
-          <div class="variant"><b>Wenn die Hände voll sind</b><span>Das Handy liegt auf dem Tisch, der Einkauf wird aufgezählt statt eingetippt.</span></div>
+          <div class="variant"><b>Wenn die Hände voll sind</b><span>Aufzählen statt eintippen, das Handy liegt auf dem Tisch.</span></div>
           <div class="variant"><b>Freie Sprache statt Formular</b><span>Die KI macht aus dem Gesagten eine Produktliste.</span></div>
         </div>
       </div>
@@ -529,11 +530,11 @@ body.ppt:not(.mouse) #hud{opacity:0}
   <section class="ch" data-id="regel">
     <div class="copy">
       <h2 data-s="0">Heikle Lebensmittel</h2>
-      <p class="lead" data-s="0">Ob ein Produkt heikel ist, bestimmt eine feste Regel anhand der Kategorie, nicht die KI. Bei Fleisch, Fisch, Milchprodukten und Fertiggerichten fordert die App dazu auf, das Datum auf der Packung zu prüfen.</p>
+      <p class="lead" data-s="0">Ob ein Produkt heikel ist, entscheidet eine feste Regel nach Kategorie, nicht die KI. Dann heisst es: Datum auf der Packung prüfen.</p>
       <div class="cats" id="cats" data-s="0"></div>
       <div class="verdict" id="verdict" data-s="0"></div>
       <div class="liv" data-s="1">
-        <div class="u"><b>zu verbrauchen bis</b><span>Danach nicht mehr essen. Typisch bei Fleisch, Fisch und Fertiggerichten.</span></div>
+        <div class="u"><b>zu verbrauchen bis</b><span>Danach nicht mehr essen. Typisch für Fleisch, Fisch, Fertiggerichte.</span></div>
         <div class="bb"><b>mindestens haltbar bis</b><span>Danach oft noch geniessbar: schauen, riechen, probieren.</span></div>
       </div>
       <p class="src" data-s="1">Dieselben Begriffe wie auf der Packung (Lebensmittelinformationsverordnung LIV, Art. 13)</p>
@@ -543,7 +544,7 @@ body.ppt:not(.mouse) #hud{opacity:0}
   <section class="ch timech" data-id="zeit">
     <div class="copy">
       <h2 data-s="0">Eine Woche im Zeitraffer</h2>
-      <p class="lead" data-s="0">Jeden Abend um 18:00 erinnert Frugio an Produkte, die bald ablaufen. Mit einem Tipp auf das Schild wird ein Produkt als gegessen oder weggeworfen ausgetragen, der Zähler zeigt die Bilanz.</p>
+      <p class="lead" data-s="0">Jeden Abend um 18:00 eine Erinnerung. Ein Tipp aufs Schild trägt ein Produkt als gegessen oder weggeworfen aus.</p>
     </div>
     <div class="tm" data-s="0">
       <button class="play" id="tplay" aria-label="Zeit abspielen"><svg viewBox="0 0 24 24" id="tplayi"><path d="M7 4l13 8-13 8z"/></svg></button>
@@ -558,7 +559,7 @@ body.ppt:not(.mouse) #hud{opacity:0}
   <section class="ch" data-id="rezept">
     <div class="copy">
       <h2 data-s="0">Rezeptvorschläge</h2>
-      <p class="lead" data-s="0">Für Produkte, die bald ablaufen, schlägt die KI ein passendes Rezept vor. Zutaten, die noch fehlen, werden separat aufgeführt.</p>
+      <p class="lead" data-s="0">Für Produkte, die bald ablaufen, schlägt die KI ein Rezept vor. Fehlende Zutaten stehen separat.</p>
       <div class="recipe" data-s="1">
         <img src="img/recipe-chicken-spinach.jpg" alt="Pouletbrust-Pfanne mit Spinat">
         <div class="bd">
@@ -574,8 +575,8 @@ body.ppt:not(.mouse) #hud{opacity:0}
   <section class="ch" data-id="prototyp">
     <div class="copy">
       <h2 data-s="0">Der Prototyp</h2>
-      <p class="lead" data-s="0">Die App läuft auf iOS und Android. Die Screens stammen direkt aus dem Prototyp.</p>
-      <p class="small live-hint" data-s="0">Live: Auf dem Handy läuft die Web-Version des Prototyps mit Beispieldaten. Sie lässt sich direkt bedienen.</p>
+      <p class="lead" data-s="0">Läuft auf iOS und Android. Die Screens stammen direkt aus dem Prototyp.</p>
+      <p class="small live-hint" data-s="0">Live: Auf dem Handy läuft die Web-Version mit Beispieldaten.</p>
       <button class="protobtn" id="protobtn" data-s="0" aria-pressed="false"><span class="off">App bedienen</span><span class="on">Bedienen beenden</span><kbd>I</kbd></button>
       <div class="screens" id="screens" data-s="0"></div>
     </div>
@@ -585,9 +586,9 @@ body.ppt:not(.mouse) #hud{opacity:0}
     <div class="trust">
       <div>
         <h2 data-s="0">Umgang mit Daten</h2>
-        <p class="lead" data-s="0">Fotos und Sprachaufnahmen werden nur für die Auswertung gebraucht.</p>
+        <p class="lead" data-s="0">Fotos und Sprachaufnahmen dienen nur der Auswertung.</p>
         <div class="principles" data-s="0">
-          <div class="pr"><i>✓</i><div><b>Gelöscht nach der Auswertung</b><span>Auf dem Handy und auf dem Server, auch wenn ein Fehler auftritt. Nichts wird gespeichert oder protokolliert.</span></div></div>
+          <div class="pr"><i>✓</i><div><b>Gelöscht nach der Auswertung</b><span>Auf dem Handy und auf dem Server, auch bei einem Fehler. Nichts wird protokolliert.</span></div></div>
           <div class="pr"><i>CH</i><div><b>Ausgewertet in der Schweiz</b><span>Mit dem Sprachmodell Apertus über die Inference API des CSCS in Lugano.</span></div></div>
         </div>
       </div>
@@ -616,7 +617,7 @@ body.ppt:not(.mouse) #hud{opacity:0}
       <p class="lead" data-s="0">Frugio. Verbrauchen, bevor es verdirbt.</p>
       <p class="small" data-s="0">Wir freuen uns auf Fragen und Rückmeldungen.</p>
       <div class="try" data-s="1">
-        <p class="lead">Zum Ausprobieren: den QR-Code auf den Kacheln mit der Handykamera scannen.</p>
+        <p class="lead">Zum Ausprobieren: QR-Code auf den Kacheln scannen.</p>
         <a class="cta" href="https://samuelmatarese.github.io/Frugio/app/" target="_blank" rel="noopener">Prototyp im Browser öffnen <span aria-hidden="true">↗</span></a>
         <p class="small">Mit Beispieldaten, ohne Anmeldung.</p>
       </div>
