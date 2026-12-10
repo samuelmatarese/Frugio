@@ -771,7 +771,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]], 30), 64), potM, 0, 0, 0, plant);
   mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]], 16), 64), potM, 0, 0, 0, plant);
   const soil = surface(256, 256, (u, v) => { const cl = cells(u, v, 40), n = fbm(u, v, 12, 12, 3); const perl = cl.h > 0.9 && cl.d < 0.25; const grain = 1 - sstep(0.1, 0.45, cl.d); const k = 0.08 + 0.06 * n + 0.04 * grain; return { c: perl ? [0.82, 0.8, 0.74] : [k * 1.25, k * 0.95, k * 0.7], h: grain * 0.7 + n * 0.3 + (perl ? 0.6 : 0), r: perl ? 0.6 : 0.92 }; });
-  mk(new T.CircleGeometry(0.0655, 48), std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) })), 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
+  const soilM = std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) }));
+  mk(new T.CircleGeometry(0.0655, 48), soilM, 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
   staticDecals.push(contact(scene, 0.22, 0.22, 1.78, 0.922, -0.26, 0.6));
 
   // ---- basil leaves: ovate, strongly domed blades with wavy margins, midrib and arching veins.
@@ -3684,7 +3685,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   }
 
   // ---- the waste heap (problem chapter) and the plant that grows in its place (from the idea on)
-  // On the floor right of the fridge, under the lamp: five full, plain white rubbish bags and food thrown out with
+  // On the floor right of the fridge, under the lamp: five full black rubbish bags (plain, no print) and food thrown out with
   // them (spoiled produce, unopened packs). It drops in while the counter runs (C.heap). Leaving the problem for the
   // idea (C.morph), it dissolves from the top, the dissolving heap sends up a swirl of leaves, and a big basil in a
   // clay pot grows where it stood; it stays for the rest of the talk. Built with its own random source (the global
@@ -3694,14 +3695,15 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const HP = new V3(1.0, 0, 0.42); // middle of the heap's footprint on the floor
     const root = new T.Group(); root.visible = false; scene.add(root);
     const parts = [];
-    const bagM = phys({ color: '#e4e4de', roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.4, sheen: 0.25, sheenColor: new T.Color('#ffffff'), sheenRoughness: 0.5, normalMap: crinkleN, normalScale: new T.Vector2(0.9, 0.9) });
+    const bagM = phys({ color: '#151617', roughness: 0.48, clearcoat: 0.3, clearcoatRoughness: 0.32, normalMap: crinkleN, normalScale: new T.Vector2(1.3, 1.3), clearcoatNormalMap: crinkleN, clearcoatNormalScale: new T.Vector2(0.9, 0.9) }); // black plastic, as rubbish bags in Switzerland usually are
     // a filled bag: a soft, boxy body that bulges with what is inside, gathered into a neck and a knot with two ears
     const bagGeo = (seed, H = 0.44, RX = 0.2, RZ = 0.155) => displace(new T.SphereGeometry(1, 56, 40), (p) => {
       const t = clamp((p.y + 1) / 2, 0, 1), a = Math.atan2(p.z, p.x), ca = Math.cos(a), sa = Math.sin(a);
-      const sq = (c) => Math.sign(c) * Math.pow(Math.abs(c), 0.62); // boxy cross-section (what is packed inside)
+      const sq = (c) => Math.sign(c) * Math.pow(Math.abs(c), 0.75); // boxy cross-section (what is packed inside)
       const bottom = Math.sqrt(1 - Math.pow(1 - Math.min(1, t / 0.14), 2));
       const neck = lerp(1, 0.08, sstep(0.6, 0.9, t)) + 0.07 * Math.sin(Math.PI * clamp((t - 0.9) / 0.1, 0, 1));
-      const lump = 1 + 0.09 * (vn((a / (Math.PI * 2) + 0.5) * 5 + seed * 3, t * 3.2 + seed, 5, 64) - 0.5) * 2 * Math.sin(Math.PI * Math.min(1, t / 0.75))
+      const pleat = 1 - 0.14 * sstep(0.45, 0.86, t) * (0.5 + 0.5 * Math.sin(a * 9 + seed * 4 + t * 3)); // gathered into the neck
+      const lump = pleat + 0.16 * (vn((a / (Math.PI * 2) + 0.5) * 5 + seed * 3, t * 3.2 + seed, 5, 64) - 0.5) * 2 * Math.sin(Math.PI * Math.min(1, t / 0.75))
         + 0.025 * Math.sin(a * 3 + seed * 5) * (1 - t) + 0.05 * (1 - t); // contents and a sag towards the bottom
       const r = bottom * neck * lump;
       p.x = sq(ca) * RX * r; p.z = sq(sa) * RZ * r; p.y = t * H;
@@ -3735,15 +3737,15 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       parts.push({ g, pos: new V3(x, y, z), rot: new T.Euler(0, ry, 0), s: 1, sy: o.sy || 1, t0: 0.5 + (parts.length - 5) * 0.045 });
       root.add(g); return g;
     };
-    item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.62, sy: 0.92 });
-    item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.5, sy: 0.94 });
+    item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.88, sy: 0.86 });
+    item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.8, sy: 0.88 });
     item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.037 });
-    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.5, sy: 0.85 });
+    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.72, sy: 0.82 });
     item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.034 });
     item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3);
-    item((g) => B.spinach(g), 1.62, 0, 0.66, 1.1, { spoil: 0.45 });
+    item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.7, sy: 0.85 });
     item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2);
-    item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.7, sy: 0.9 });
+    item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.9, sy: 0.85 });
     food.length = food0; // not part of the products' spoiling (time chapter)
     const heapDis = { value: 0 }, heapY = { value: 0 }, heapH = { value: 0.62 };
     // the dissolve changes a material's shader: materials the builders share with the rest of the scene get a copy
@@ -3754,10 +3756,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     applyDissolve(root, heapDis, heapY, heapH);
 
     // the plant: a big basil bush in a clay pot (the small one's pot profile, 2.3 times the size)
-    const PP = new V3(1.0, 0, 0.5);
+    const PP = new V3(0.92, 0, 0.52);
     const plant = new T.Group(); plant.position.copy(PP); plant.visible = false; scene.add(plant);
     const PS = 2.3;
-    const potM2 = potM.clone(), soilM2 = std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) }));
+    const potM2 = potM.clone(), soilM2 = soilM.clone();
     const potG = new T.Group(); plant.add(potG);
     mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]].map(([x, y]) => [x * PS, y * PS]), 30), 64), potM2, 0, 0, 0, potG);
     mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]].map(([x, y]) => [x * PS, y * PS]), 16), 64), potM2, 0, 0, 0, potG);

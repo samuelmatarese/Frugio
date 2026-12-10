@@ -77,7 +77,7 @@
         // the waste heap beside the fridge (world.js) drops in while the number counts up; the second step holds
         // on it with one person's year as a label
         fr({ f: [1.0, 0.7, 0.4], d: 3.7, yaw: 0.05, pitch: 0.14, shift: 0.26, ax: 0.724, door: 0, sat: 0.72 }),
-        fr({ f: [1.0, 0.4, 0.45], d: 2.1, yaw: 0.12, pitch: 0.2, shift: 0.3, ax: 0.66, door: 0, sat: 0.72, tags: 'heap' }),
+        fr({ f: [1.0, 0.4, 0.45], d: 2.45, yaw: 0.12, pitch: 0.2, shift: 0.3, ax: 0.62, door: 0, sat: 0.72, tags: 'heap' }),
         fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, ax: 0.724, tags: 'forgot', dof: 1 }),
         // personas: the kitchen blurs behind the cards
         fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
@@ -87,7 +87,8 @@
         '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
         'Drei Nutzergruppen aus unseren Interviews. Luca in der WG: Niemand fühlt sich für den geteilten Kühlschrank zuständig. Berufstätige: Was mehr als ein paar Sekunden kostet, bleibt liegen. Monika mit Familie: grosse Einkäufe, Reste, Kinder essen mit. Jede Gruppe braucht etwas anderes von Frugio.'] },
     { id: 'idee', title: 'Idee', views: [
-        fr({ tags: 'urgent', ax: 0.66 }), fr({ tags: 'urgent', yaw: 0.34, ax: 0.66 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6, ax: 0.66 })],
+        // the first view is wider: the waste heap turns into the plant beside the fridge (world.js)
+        fr({ f: [0.3, 0.85, 0.2], d: 3.3, yaw: 0.16, pitch: 0.08, tags: 'urgent', ax: 0.6 }), fr({ tags: 'urgent', yaw: 0.34, ax: 0.66 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6, ax: 0.66 })],
       notes: 'Drei Wege zu erfassen, je nach Situation: Foto, wenn der Bon noch in der Hand ist; Sprache, wenn die Hände voll sind; manuell geht immer, auch ohne Netz. Danach derselbe Ablauf: erfassen, prüfen, im Kühlschrank sehen. Die Farbe zeigt, wie bald etwas abläuft.' },
     // the core flow in the kitchen: the phone photographs the receipt on the worktop (cam), the products rise out of
     // it (rise), and after the review they are put away into the fridge and the pantry corner (store)
