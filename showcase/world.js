@@ -60,6 +60,14 @@ window.FrugioWorld = function (ctx) {
   const ENV_FILL = ENV_STUDIO ? 0.76 : +((/[?&]envk=([\d.]+)/.exec(location.search) || [])[1] || 1.9);
   const ibl = T.ShaderChunk.envmap_physical_pars_fragment, iblFrom = 'return PI * envMapColor.rgb * envMapIntensity;';
   if (ibl.includes(iblFrom)) T.ShaderChunk.envmap_physical_pars_fragment = ibl.replace(iblFrom, `return PI * envMapColor.rgb * envMapIntensity * ${ENV_FILL.toFixed(3)};`);
+  // Specular anti-aliasing (Kaplanyan / Tokuyoshi): where the normal map's normals vary faster than a pixel can
+  // show (tile cushions and grout seen from afar, brushed metal, stone pores), the highlight is widened by that
+  // variance instead of flickering as single bright pixels. three.js only does this for the geometry's normal.
+  { const lp = T.ShaderChunk.lights_physical_fragment, at = 'material.roughness += geometryRoughness;';
+    if (lp.includes(at)) T.ShaderChunk.lights_physical_fragment = lp.replace(at, at + `
+vec3 saDx = dFdx( normal ), saDy = dFdy( normal );
+float saA2 = pow2( pow2( max( material.roughness, 0.045 ) ) ) + min( 0.5 * ( dot( saDx, saDx ) + dot( saDy, saDy ) ), 0.18 );
+material.roughness = sqrt( sqrt( saA2 ) );`); }
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
   const ENV = 0.26;
@@ -214,6 +222,9 @@ window.FrugioWorld = function (ctx) {
     return tx(sf.rough);
   })();
   const chromeGrip = std('#f4f3ef', 1, 1, { roughnessMap: gripR, envMapIntensity: 1.0 });
+  // brushed brass for the cabinet handles (linear values, ColorManagement is off): warm, a little duller than chrome
+  const brassR = (() => { const sf = surface(256, 256, (u, v) => ({ r: 0.2 + 0.12 * fbm(u * 0.2, v * 6, 24, 48, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 256, 256, 6, 0.25); for (let k = 0; k < 3; k++) fingerprint(g, rand() * 256, rand() * 256, 30, rand() * 3, 0.3); return tx(sf.rough); })();
+  const brass = std('#e0b860', 1, 1, { roughnessMap: brassR, envMapIntensity: 1.0 });
 
   const smudgeR = (() => { const sf = surface(512, 512, (u, v) => ({ r: 0.03 + 0.03 * fbm(u, v, 6, 6, 3) })); const g = sf.rough.getContext('2d'); smudges(g, 512, 512, 12, 0.18); for (let k = 0; k < 6; k++) fingerprint(g, rand() * 512, rand() * 512, 30, rand() * 3, 0.35); scratches(g, 512, 512, 30, 0.2); return tx(sf.rough); })();
   const glassMat = (o = {}) => phys(Object.assign({ color: '#ffffff', metalness: 0, roughness: 1, roughnessMap: smudgeR, transmission: 1, thickness: 0.006, ior: 1.5, envMapIntensity: 0.7, specularIntensity: 1 }, o));
@@ -311,6 +322,29 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ geometry helpers
   const RB = (w, h, d, r = 0.01, seg = 3) => new T.RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
   const mk = (geo, mat, x = 0, y = 0, z = 0, parent, cast = true) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; if (parent) parent.add(m); return m; };
+  // shaker front: a frame of two stiles and two rails with softly rounded edges around a panel set back 8 mm.
+  // One mesh, kept in the bake's lightmap atlas (its narrow parts alone would be baked per vertex), so the frame's
+  // shadow and occlusion in the recess show on the panel
+  const shakerGeo = (w, h, d = 0.02) => {
+    const fw = Math.min(0.065, Math.min(w, h) * 0.2), r = 0.004, iw = w - 2 * fw, ih = h - 2 * fw;
+    // wearInner: 1 on the edges facing the panel and on the panel itself, which no hand rubs through (see the wear shader)
+    const part = (g, x, y, z, inner) => {
+      g.deleteAttribute('uv'); const N = g.attributes.normal, a = new Float32Array(N.count);
+      for (let i = 0; i < N.count; i++) a[i] = inner(N.getX(i), N.getY(i)) ? 1 : 0;
+      g.setAttribute('wearInner', new T.BufferAttribute(a, 1)); return g.translate(x, y, z);
+    };
+    const parts = [
+      part(RB(fw, h, d, r), -(w - fw) / 2, 0, 0, (nx) => nx > 0.05), part(RB(fw, h, d, r), (w - fw) / 2, 0, 0, (nx) => nx < -0.05),
+      part(RB(iw + 0.004, fw, d, r), 0, (h - fw) / 2, 0, (nx, ny) => ny < -0.05), part(RB(iw + 0.004, fw, d, r), 0, -(h - fw) / 2, 0, (nx, ny) => ny > 0.05),
+      part(RB(iw + 0.006, ih + 0.006, d - 0.008, 0.003), 0, 0, -0.004, () => true),
+    ];
+    // planar uv in the front's plane (metres), so the paint's grain runs on uninterrupted across frame and panel
+    const g = T.BufferGeometryUtils.mergeGeometries(parts), P = g.attributes.position, uv = new Float32Array(P.count * 2);
+    for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 0.6 + 0.5; uv[i * 2 + 1] = P.getY(i) / 0.6 + 0.5; }
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    return g;
+  };
+  const shaker = (w, h, x, y, z, parent) => { const m = mk(shakerGeo(w, h), frontSh, x, y, z, parent); m.userData.bakeLm = true; return m; };
   const lathe = (pts, seg = 40) => new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), seg);
   const smooth = (pts, n = 28) => new T.SplineCurve(pts.map(([x, y]) => new T.Vector2(x, y))).getPoints(n).map((p) => [Math.max(0, p.x), p.y]);
   const displace = (geo, fn) => { const p = geo.attributes.position, v = new V3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); fn(v); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); return geo; };
@@ -319,7 +353,7 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ room
   // the floor's glossy reflection (set once the kitchen capture exists, see setEnv); the projection box is the room's
   const FLOOR_REFL = { floorEnv: { value: null }, floorGloss: { value: 0 }, fbMin: { value: new V3(-5.4, 0, -0.42) }, fbMax: { value: new V3(5.4, 4.2, 4.2) }, fbCap: { value: new V3(0.3, 1.25, 0.95) } };
-  const floor = mk(new T.PlaneGeometry(16, 16), std(new T.Color(0.2, 0.12, 0.075), 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
+  const floor = mk(new T.PlaneGeometry(16, 16), std(new T.Color(0.25, 0.135, 0.068), 1, 0, Object.assign({}, woodSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.35 })), 0, 0, 0, scene, false);
   // lived-in floor: one non-repeating grime map over the kitchen area (R dust, G scuffs, B worn varnish),
   // applied in world space so nothing tiles. Dust gathers along the wall, toe kicks and around the fridge.
   {
@@ -382,9 +416,40 @@ window.FrugioWorld = function (ctx) {
   }
   floor.rotation.x = -Math.PI / 2;
   const wall = mk(new T.PlaneGeometry(10.8, 4.2), std(new T.Color(0.72, 0.48, 0.54), 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
+  // hand-made tiles: the texture repeats every 90 cm, so each tile (found from the map's uv: 4 per row, every
+  // other row shifted by half a tile) gets its own shade, gloss and a slight tilt and bulge, so reflections run
+  // wavy across the wall instead of in one flat sheet; the grout lines sit a little deeper in shadow
+  wall.material.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        vec4 tileHash(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(0.1031, 0.1030, 0.0973, 0.1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
+        vec4 tileId; vec2 tileL;`)
+      .replace('#include <map_fragment>', `
+        {
+          float rowF = (1.0 - vMapUv.y) * 12.0, row = floor(rowF), odd = mod(row, 2.0);
+          float colF = vMapUv.x * 4.0 + 0.5 * odd;
+          tileId = tileHash(vec2(floor(colF), row) + 17.0); tileL = vec2(fract(colF), 1.0 - fract(rowF));
+        }
+        #include <map_fragment>
+        {
+          diffuseColor.rgb *= (0.9 + 0.2 * tileId.x) * vec3(1.0, 1.0 + 0.05 * (tileId.y - 0.5), 1.0 + 0.06 * (tileId.z - 0.5));
+          // deeper grout: occlusion within a few millimetres of each tile's edge, filtered by its screen size
+          vec2 ed = min(tileL, 1.0 - tileL) * vec2(0.225, 0.075); float e = min(ed.x, ed.y), fw = fwidth(e);
+          diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0008, 0.0045 + fw, e + 0.5 * fw));
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * (0.8 + 0.45 * tileId.w), 0.03, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          // world x and y on this wall (a plane facing +z) in view space: a random tilt per tile plus a soft bulge
+          vec2 tilt = (tileId.yz - 0.5) * 0.035 + (tileL - 0.5) * vec2(0.03, 0.05);
+          normal = normalize(normal + mat3(viewMatrix) * vec3(tilt, 0.0));
+        }`);
+  };
+  wall.material.customProgramCacheKey = () => 'wall-tiles';
 
   const cab = std('#0f1512', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.14 }));
   const front = std('#152019', 1, 0, Object.assign({}, paintSet, { normalScale: new T.Vector2(0.35, 0.35), envMapIntensity: 0.16 }));
+  const frontSh = front.clone(); // the shaker fronts: the same paint, their geometry marks the edges that do not wear
   // wear on the painted cabinets, in world space so nothing repeats: the paint varies in broad cloudy patches, the
   // rounded edges are rubbed through to a lighter undercoat, the fronts carry greasy prints and rubbed paint around
   // the handles and scuffs along the bottom from feet and the mop. Own random sequence (wr), so the shared one stays.
@@ -413,13 +478,14 @@ window.FrugioWorld = function (ctx) {
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const v = fbm(x / 128, y / 128, 4, 4, 4) * 255, k = (y * 128 + x) * 4; ci2.data[k] = v; ci2.data[k + 1] = vn(x / 128 * 48, y / 128 * 48, 48, 48) * 255; ci2.data[k + 2] = 0; ci2.data[k + 3] = 255; }
     cc2.putImageData(ci2, 0, 0); const cloud = tx(cloudC);
     const WU = { wearMap: { value: wearMap }, wearBox: { value: WB }, wearCloud: { value: cloud } };
-    [cab, front].forEach((m) => {
+    [cab, front, frontSh].forEach((m) => {
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, WU);
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearW; varying vec3 vWearN;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWearW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWearN = normalize(mat3(modelMatrix) * objectNormal);');
+        const inner = m === frontSh;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearW; varying vec3 vWearN; varying float vWearIn;' + (inner ? '\nattribute float wearInner;' : ''))
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvWearW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWearN = normalize(mat3(modelMatrix) * objectNormal); vWearIn = ' + (inner ? 'wearInner' : '0.0') + ';');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform sampler2D wearMap, wearCloud; uniform vec4 wearBox; varying vec3 vWearW; varying vec3 vWearN;')
+          .replace('#include <common>', '#include <common>\nuniform sampler2D wearMap, wearCloud; uniform vec4 wearBox; varying vec3 vWearW; varying vec3 vWearN; varying float vWearIn;')
           .replace('#include <map_fragment>', `#include <map_fragment>
             vec3 wN = normalize(vWearN), wA = abs(wN);
             vec2 wuv = (vWearW.xy - wearBox.xy) / wearBox.zw;
@@ -428,14 +494,14 @@ window.FrugioWorld = function (ctx) {
             vec2 cuv = wA.z > 0.5 ? vWearW.xy : (wA.x > 0.5 ? vWearW.zy : vWearW.xz);
             vec2 cl = texture2D(wearCloud, cuv * 0.45).rg;
             float edge = 1.0 - smoothstep(0.9, 0.995, max(max(wA.x, wA.y), wA.z));          // the rounded edges of each board
-            float chip = edge * smoothstep(0.45, 0.7, texture2D(wearCloud, cuv * 3.1).g);    // only rubbed through in places
+            float chip = edge * smoothstep(0.45, 0.7, texture2D(wearCloud, cuv * 3.1).g) * (1.0 - vWearIn); // only rubbed through in places, never inside a shaker frame
             diffuseColor.rgb *= 0.9 + 0.2 * cl.r;                                            // uneven paint
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.21, 0.18), chip * 0.7);     // lighter undercoat on worn edges
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.45 + 0.01, wm.g);  // rubbed paint around the handles
             diffuseColor.rgb *= 1.0 - wm.b * 0.55;                                           // scuffs at the bottom`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - wm.r * 0.4 + chip * 0.15 + (cl.r - 0.5) * 0.12, 0.05, 1.0);');
       };
-      m.customProgramCacheKey = () => 'cab-wear';
+      m.customProgramCacheKey = () => (m === frontSh ? 'cab-wear-shaker' : 'cab-wear');
     });
   }
   // polished, sealed stone: a thin clear coat gives the crisp lamp highlight, the planar reflection below gives the mirror image
@@ -578,15 +644,46 @@ window.FrugioWorld = function (ctx) {
   }
   for (let i = 2; i < 4; i++) {
     const x = 0.75 + i * 0.6;
-    mk(RB(0.585, 0.76, 0.02, 0.005), front, x, 0.47, 0.19, scene);
-    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), chrome, x + (i % 2 ? -0.24 : 0.24), 0.72, 0.218, scene);
-    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10), chrome, x + (i % 2 ? -0.24 : 0.24), y, 0.207, scene).rotation.x = Math.PI / 2);
+    shaker(0.585, 0.76, x, 0.47, 0.19, scene);
+    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), brass, x + (i % 2 ? -0.24 : 0.24), 0.72, 0.218, scene);
+    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10), brass, x + (i % 2 ? -0.24 : 0.24), y, 0.207, scene).rotation.x = Math.PI / 2);
   }
   // flat-topped slab (a low-segment rounded box bends its top normals, which would smear the reflection)
   // the sink opening (world x, z) in the last cabinet; the basin sits under the stone (undermount)
   const SINK = { x0: 2.34, x1: 2.76, z0: -0.27, z1: 0.11 };
+  // the worktop's front edge: a 6 cm thick nosing (the slab behind it stays 4 cm) with a pencil-rounded top edge
+  // and a softer bottom one, so the lamp draws a highlight along it instead of a hard line. Smooth normals around
+  // the profile, end caps at both ends; x0..x1 along the front, zf = world z of the front face, top at y 0.92
+  const NOSE = { D: 0.02, H: 0.06, rt: 0.007, rb: 0.003 };
+  const nosing = (x0, x1, zf) => {
+    const { D, H, rt, rb } = NOSE, prof = [], pos = [], nrm = [], uv = [], idx = [];
+    prof.push([-D, 0, 0, 1]);
+    for (let k = 0; k <= 6; k++) { const a = Math.PI / 2 * (1 - k / 6); prof.push([-rt + rt * Math.cos(a), -rt + rt * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+    for (let k = 0; k <= 4; k++) { const a = -Math.PI / 2 * k / 4; prof.push([-rb + rb * Math.cos(a), -H + rb + rb * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+    prof.push([-D, -H, 0, -1]);
+    const len = [0]; for (let i = 1; i < prof.length; i++) len.push(len[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]));
+    const nx = Math.max(2, Math.ceil((x1 - x0) / 0.1));
+    const strip = (pts, ls) => {
+      const b = pos.length / 3;
+      for (let i = 0; i <= nx; i++) { const x = x0 + (x1 - x0) * i / nx; pts.forEach(([z, y, nz, ny], j) => { pos.push(x, 0.92 + y, zf + z); nrm.push(0, ny, nz); uv.push(x / 2.64, ls[j] / 2.64); }); }
+      const m = pts.length;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < m - 1; j++) { const a = b + i * m + j, c = a + m; idx.push(a, a + 1, c, c, a + 1, c + 1); }
+    };
+    strip(prof, len);
+    strip([[-D, -H], [-D, -0.04]].map(([z, y]) => [z, y, -1, 0]), [0, 0.02]); // the back face, under the slab
+    // end caps: the closed profile is convex, a fan from its middle
+    [[x0, -1], [x1, 1]].forEach(([x, sx]) => {
+      const b = pos.length / 3; pos.push(x, 0.92 - H / 2, zf - D / 2); nrm.push(sx, 0, 0); uv.push(0.5, 0.5);
+      prof.forEach(([z, y]) => { pos.push(x, 0.92 + y, zf + z); nrm.push(sx, 0, 0); uv.push(z / 2.64 + 0.5, y / 2.64 + 0.5); });
+      const m = prof.length;
+      for (let j = 0; j < m; j++) { const a = b + 1 + j, c = b + 1 + ((j + 1) % m); if (sx > 0) idx.push(b, a, c); else idx.push(b, c, a); }
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = mk(g, stoneM, 0, 0, 0, scene); m.userData.bakeLm = true; return m;
+  };
   const counterTop = mk((() => {
-    const sh = new T.Shape(); sh.moveTo(-1.32, -0.33); sh.lineTo(1.32, -0.33); sh.lineTo(1.32, 0.33); sh.lineTo(-1.32, 0.33); sh.lineTo(-1.32, -0.33);
+    const f = -0.33 + NOSE.D, sh = new T.Shape(); sh.moveTo(-1.32, f); sh.lineTo(1.32, f); sh.lineTo(1.32, 0.33); sh.lineTo(-1.32, 0.33); sh.lineTo(-1.32, f);
     // shape y is -z after the rotation below; the slab's centre is (1.73, -0.1)
     const hx0 = SINK.x0 - 1.73, hx1 = SINK.x1 - 1.73, hy0 = -(SINK.z1 + 0.1), hy1 = -(SINK.z0 + 0.1), hole = new T.Path();
     hole.moveTo(hx0, hy0); hole.lineTo(hx0, hy1); hole.lineTo(hx1, hy1); hole.lineTo(hx1, hy0); hole.lineTo(hx0, hy0); sh.holes.push(hole);
@@ -601,6 +698,7 @@ window.FrugioWorld = function (ctx) {
     }
     return g;
   })(), stoneM, 1.73, 0.9, -0.1, scene);
+  nosing(1.73 - 1.32, 1.73 + 1.32, 0.23);
   {
     // brushed steel basin (inner faces only), drain, and a chrome mixer tap behind it
     const steelS = std('#a9aaa7', 1, 1, { roughnessMap: brushed, envMapIntensity: 0.6 });
@@ -642,9 +740,10 @@ window.FrugioWorld = function (ctx) {
     caulk.rotation.y = -Math.PI / 2; // shape x -> away from the wall (+z), extrusion -> along the worktop (-x)
   }
   mk(RB(0.6, 2.1, 0.62, 0.006), cab, -0.73, 1.05, -0.11, scene);
-  mk(RB(0.58, 1.3, 0.02, 0.005), front, -0.73, 1.4, 0.2, scene);
-  mk(RB(0.58, 0.68, 0.02, 0.005), front, -0.73, 0.38, 0.2, scene);
-  mk(new T.CylinderGeometry(0.006, 0.006, 0.2, 16), chrome, -0.48, 0.95, 0.228, scene);
+  shaker(0.58, 1.3, -0.73, 1.4, 0.2, scene);
+  shaker(0.58, 0.68, -0.73, 0.38, 0.2, scene);
+  mk(new T.CylinderGeometry(0.006, 0.006, 0.2, 16), brass, -0.48, 0.95, 0.228, scene);
+  [0.87, 1.03].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.018, 10).rotateX(Math.PI / 2), brass, -0.48, y, 0.219, scene));
   // grounding: contact shadows and wall occlusion (painted stand-ins; with the bake, its occlusion replaces them)
   const staticDecals = [
     contact(scene, 1.15, 1.1, 0, 0.002, 0.0, 0.85, true),
@@ -672,7 +771,8 @@ window.FrugioWorld = function (ctx) {
   mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]], 30), 64), potM, 0, 0, 0, plant);
   mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]], 16), 64), potM, 0, 0, 0, plant);
   const soil = surface(256, 256, (u, v) => { const cl = cells(u, v, 40), n = fbm(u, v, 12, 12, 3); const perl = cl.h > 0.9 && cl.d < 0.25; const grain = 1 - sstep(0.1, 0.45, cl.d); const k = 0.08 + 0.06 * n + 0.04 * grain; return { c: perl ? [0.82, 0.8, 0.74] : [k * 1.25, k * 0.95, k * 0.7], h: grain * 0.7 + n * 0.3 + (perl ? 0.6 : 0), r: perl ? 0.6 : 0.92 }; });
-  mk(new T.CircleGeometry(0.0655, 48), std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) })), 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
+  const soilM = std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) }));
+  mk(new T.CircleGeometry(0.0655, 48), soilM, 0, 0.118, 0, plant).rotation.x = -Math.PI / 2;
   staticDecals.push(contact(scene, 0.22, 0.22, 1.78, 0.922, -0.26, 0.6));
 
   // ---- basil leaves: ovate, strongly domed blades with wavy margins, midrib and arching veins.
@@ -765,45 +865,51 @@ window.FrugioWorld = function (ctx) {
   const stemM = phys({ color: '#4a7a2e', roughness: 0.5, sheen: 0.15, sheenColor: new T.Color('#9fd07a') });
   const petGeo = new T.CylinderGeometry(0.0011, 0.0016, 1, 6).translate(0, 0.5, 0);
   const qUp = new V3(0, 1, 0);
-  const tmpRoot = new T.Group();
-  const leafParts = [[], []], stemParts = [];
+  // a basil bush: stems from the soil with leaf pairs, side shoots and young tips. o scales it (the defaults are the
+  // small pot under the lamp); rnd is the random source, so a second bush does not change anything made after it
+  const growBasil = (rnd, o = {}) => {
+  const { n = 8, r0 = 0.018, y0 = 0.116, hS = 1, lS = 1, sS = 1, tR = 1 } = o;
+  const leafParts = [[], []], stemParts = [], tmpRoot = new T.Group();
   const addLeaf = (holder, tilt, sz, age, pl, damaged) => {
     const pet = new T.Mesh(petGeo); pet.scale.set(1, Math.max(pl, 0.0015), 1); pet.rotation.x = -tilt * 0.8; holder.add(pet); stemParts.push(pet);
-    const leaf = new T.Mesh(leafGeos[Math.floor(rand() * leafGeos.length)]);
+    const leaf = new T.Mesh(leafGeos[Math.floor(rnd() * leafGeos.length)]);
     leaf.position.copy(new V3(0, Math.cos(tilt * 0.8), -Math.sin(tilt * 0.8)).multiplyScalar(pl));
-    leaf.rotation.set(-tilt, 0, (rand() - 0.5) * 0.5); leaf.scale.setScalar(sz);
+    leaf.rotation.set(-tilt, 0, (rnd() - 0.5) * 0.5); leaf.scale.setScalar(sz * sS);
     holder.add(leaf);
     // age tint: old leaves deeper and greyer, young ones brighter and more yellow-green
-    const j = (rand() - 0.5) * 0.1;
+    const j = (rnd() - 0.5) * 0.1;
     leaf.userData.tint = age < 0.33 ? [0.72 + j, 0.78 + j, 0.7 + j] : age < 0.75 ? [0.92 + j, 0.96 + j, 0.88 + j] : [1.12 + j, 1.18 + j, 0.82 + j];
     (damaged ? leafParts[1] : leafParts[0]).push(leaf);
   };
-  for (let s = 0; s < 8; s++) {
-    const a = (s / 8) * Math.PI * 2 + rand() * 0.6, lean = 0.08 + rand() * 0.12, hgt = 0.09 + rand() * 0.08;
-    const base = new V3(Math.cos(a) * 0.018, 0.116, Math.sin(a) * 0.018);
+  for (let s = 0; s < n; s++) {
+    const a = (s / n) * Math.PI * 2 + rnd() * 0.6, lean = (0.08 + rnd() * 0.12) * lS, hgt = (0.09 + rnd() * 0.08) * hS;
+    const base = new V3(Math.cos(a) * r0, y0, Math.sin(a) * r0);
     const out = new V3(Math.cos(a), 0, Math.sin(a));
     const curve = new T.CatmullRomCurve3([base, base.clone().add(new V3(0, hgt * 0.35, 0)).addScaledVector(out, lean * 0.15), base.clone().add(new V3(0, hgt * 0.7, 0)).addScaledVector(out, lean * 0.45), base.clone().add(new V3(0, hgt, 0)).addScaledVector(out, lean * 0.6)]);
-    const tube = new T.Mesh(new T.TubeGeometry(curve, 24, 0.0024 - s * 0.0001, 6, false)); tmpRoot.add(tube); stemParts.push(tube);
-    const nodes = 3 + (hgt > 0.14 ? 1 : 0);
+    const tube = new T.Mesh(new T.TubeGeometry(curve, 24, (0.0024 - (s % 8) * 0.0001) * tR, 6, false)); tmpRoot.add(tube); stemParts.push(tube);
+    const nodes = 3 + (hgt > 0.14 * hS ? 1 : 0);
     for (let n = 0; n <= nodes; n++) {
       const tN = n === nodes ? 1 : 0.22 + (n / nodes) * 0.72, top = n === nodes;
       const P = curve.getPointAt(tN), Tg = curve.getTangentAt(tN);
       const node = new T.Group(); node.position.copy(P); node.quaternion.setFromUnitVectors(qUp, Tg); node.rotateY(n * Math.PI / 2 + s); tmpRoot.add(node);
       if (top) {
         // growing tip: a tight cluster of young, upward-cupped leaves
-        for (let k = 0; k < 6; k++) { const h2 = new T.Group(); h2.rotation.y = (k / 6) * Math.PI * 2 + rand() * 0.4; node.add(h2); addLeaf(h2, k < 4 ? 0.3 + rand() * 0.2 : 0.08 + rand() * 0.1, k < 4 ? 0.38 + rand() * 0.12 : 0.22 + rand() * 0.06, 1, 0.002, false); }
+        for (let k = 0; k < 6; k++) { const h2 = new T.Group(); h2.rotation.y = (k / 6) * Math.PI * 2 + rnd() * 0.4; node.add(h2); addLeaf(h2, k < 4 ? 0.3 + rnd() * 0.2 : 0.08 + rnd() * 0.1, k < 4 ? 0.38 + rnd() * 0.12 : 0.22 + rnd() * 0.06, 1, 0.002, false); }
         continue;
       }
       for (let k = 0; k < 2; k++) {
-        const holder = new T.Group(); holder.rotation.y = k * Math.PI + (rand() - 0.5) * 0.3; node.add(holder);
+        const holder = new T.Group(); holder.rotation.y = k * Math.PI + (rnd() - 0.5) * 0.3; node.add(holder);
         const age = n / nodes;
-        addLeaf(holder, 0.95 - n * 0.08 + rand() * 0.3, (1.38 - age * 0.5) * (0.86 + rand() * 0.26), age, 0.012 * (1.3 - age * 0.5), n === 0 && rand() < 0.4);
+        addLeaf(holder, 0.95 - n * 0.08 + rnd() * 0.3, (1.38 - age * 0.5) * (0.86 + rnd() * 0.26), age, 0.012 * (1.3 - age * 0.5), n === 0 && rnd() < 0.4);
       }
       // side shoots in the leaf axils
-      if (n < nodes - 1) for (let k = 0; k < 2; k++) { const h2 = new T.Group(); h2.rotation.y = k * Math.PI + Math.PI / 2 + (rand() - 0.5) * 0.4; node.add(h2); addLeaf(h2, 0.55 + rand() * 0.2, 0.34 + rand() * 0.1, 1, 0.003, false); }
+      if (n < nodes - 1) for (let k = 0; k < 2; k++) { const h2 = new T.Group(); h2.rotation.y = k * Math.PI + Math.PI / 2 + (rnd() - 0.5) * 0.4; node.add(h2); addLeaf(h2, 0.55 + rnd() * 0.2, 0.34 + rnd() * 0.1, 1, 0.003, false); }
     }
   }
   tmpRoot.updateMatrixWorld(true);
+  return { leafParts, stemParts };
+  };
+  const { leafParts, stemParts } = growBasil(rand);
   const bake = (meshes, withTint) => T.BufferGeometryUtils.mergeGeometries(meshes.map((m) => {
     const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
     if (withTint) { const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set(m.userData.tint, i * 3); g.setAttribute('color', new T.BufferAttribute(col, 3)); }
@@ -953,11 +1059,11 @@ window.FrugioWorld = function (ctx) {
   const LSX = -1.85, LSY = 1.5, LSD = 0.24, LSZ = -0.42 + LSD / 2; // shelf centre, height, depth
   const shelfLed = new T.PointLight('#ffc78f', 2.2, 2.4, 2); shelfLed.position.set(LSX, LSY - 0.05, -0.3); scene.add(shelfLed);
   {
-    mk(RB(1.4, 0.035, LSD, 0.004), oakM, LSX, LSY, LSZ, scene);
+    mk(RB(1.4, 0.05, LSD, 0.005), oakM, LSX, LSY - 0.0075, LSZ, scene); // 5 cm solid oak, top at LSY + 0.0175
     dust(scene, 1.38, LSD - 0.01, LSX, LSY + 0.0185, LSZ);
     const steelBlack = std('#1c1d1c', 0.55, 0.6);
-    [-0.5, 0.5].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.098, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0205, LSZ - 0.01, scene); });
-    mk(new T.BoxGeometry(1.3, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.021, LSZ + 0.07, scene, false); // the LED strip itself
+    [-0.5, 0.5].forEach((dx) => { mk(new T.BoxGeometry(0.022, 0.16, 0.006), steelBlack, LSX + dx, LSY - 0.113, -0.417, scene); mk(new T.BoxGeometry(0.022, 0.006, LSD - 0.02), steelBlack, LSX + dx, LSY - 0.0355, LSZ - 0.01, scene); });
+    mk(new T.BoxGeometry(1.3, 0.006, 0.012), new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.15, 0.7) }), LSX, LSY - 0.036, LSZ + 0.07, scene, false); // the LED strip itself
     // storage jars: glass with a cork lid, filled with pasta, rice, red lentils and coffee
     const grainSf = surface(128, 128, (u, v) => { const c = cells(u, v, 16); const k = 0.75 + 0.25 * (1 - sstep(0.15, 0.5, c.d)) * c.h; return { c: [k, k, k], h: 1 - sstep(0.1, 0.5, c.d), r: 0.8 }; });
     const grainSet = pbr(grainSf, 3, [2, 3]), corkM = std('#9c7650', 0.85);
@@ -983,17 +1089,18 @@ window.FrugioWorld = function (ctx) {
     [R0 + 0.009, U1 - 0.009].forEach((x) => mk(new T.BoxGeometry(0.018, 0.82, 0.6), cab, x, 0.47, -0.12, scene));
     mk(new T.BoxGeometry(0.282, 0.82, 0.012), cab, (R0 + U1) / 2, 0.47, -0.414, scene);
     [0.09, 0.36, 0.62].forEach((y) => mk(new T.BoxGeometry(0.264, 0.018, 0.58), oakM, (R0 + U1) / 2, y, -0.12, scene));
-    mk(new T.BoxGeometry(R1 - R0 + 0.045, 0.04, 0.66), stoneM, (R0 + R1) / 2 - 0.0075, 0.9, -0.1, scene);
+    mk(new T.BoxGeometry(R1 - R0 + 0.045, 0.04, 0.66 - NOSE.D), stoneM, (R0 + R1) / 2 - 0.0075, 0.9, -0.1 - NOSE.D / 2, scene);
+    nosing(R0 - 0.03, R1 + 0.015, 0.23);
     // drawer stack: three drawers with bar handles
     [0.215, 0.47, 0.725].forEach((y) => {
-      mk(RB(0.585, 0.24, 0.02, 0.005), front, -2.02, y, 0.19, scene);
-      mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16).rotateZ(Math.PI / 2), chrome, -2.02, y + 0.085, 0.218, scene);
-      [-0.07, 0.07].forEach((dx) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), chrome, -2.02 + dx, y + 0.085, 0.207, scene));
+      shaker(0.585, 0.24, -2.02, y, 0.19, scene);
+      mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16).rotateZ(Math.PI / 2), brass, -2.02, y + 0.085, 0.218, scene);
+      [-0.07, 0.07].forEach((dx) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), brass, -2.02 + dx, y + 0.085, 0.207, scene));
     });
     // door next to the tall cabinet
-    mk(RB(0.585, 0.76, 0.02, 0.005), front, -1.415, 0.47, 0.19, scene);
-    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), chrome, -1.175, 0.72, 0.218, scene);
-    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), chrome, -1.175, y, 0.207, scene));
+    shaker(0.585, 0.76, -1.415, 0.47, 0.19, scene);
+    mk(new T.CylinderGeometry(0.006, 0.006, 0.16, 16), brass, -1.175, 0.72, 0.218, scene);
+    [0.66, 0.78].forEach((y) => mk(new T.CylinderGeometry(0.004, 0.004, 0.02, 10).rotateX(Math.PI / 2), brass, -1.175, y, 0.207, scene));
     staticDecals.push(contact(scene, 1.65, 0.8, (R0 + R1) / 2, 0.002, -0.12, 0.75, true), wallShadow(1.6, 0.22, (R0 + R1) / 2, 0.95, -0.417, 0.4));
   }
   {
@@ -1832,7 +1939,6 @@ window.FrugioWorld = function (ctx) {
     butter: ['door', [0.38, BINS[1] + 0.004, -0.08], B.butter],
     eier: ['door', [0.38, BINS[2] + 0.004, -0.08], B.eggs],
   };
-  const ringTex = draw(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,0.3)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.15)'); gr.addColorStop(0.72, 'rgba(255,255,255,1)'); gr.addColorStop(0.8, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }, { srgb: true });
   const glowTex = draw(128, 128, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }, { srgb: true });
   const pickables = [];
   PRODUCTS.forEach((p) => {
@@ -1842,16 +1948,11 @@ window.FrugioWorld = function (ctx) {
     const top = build(g) || 0.08;
     p.food = food.slice(f0);
     const box = new T.Box3().setFromObject(g), size = box.getSize(new V3()), ctr = box.getCenter(new V3());
-    const r = Math.max(size.x, size.z) * 0.85 + 0.03;
     contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, ctr.x, 0.001, ctr.z, 0.45);
-    const aura = new T.Mesh(new T.PlaneGeometry(r * 2, r * 2), new T.MeshBasicMaterial({ map: ringTex, color: '#5fae7d', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
-    aura.rotation.x = -Math.PI / 2; aura.position.set(ctr.x, 0.006, ctr.z); g.add(aura); fx.push(aura);
-    const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
-    glow.scale.setScalar(r * 2.6); glow.position.set(ctr.x, size.y * 0.5, ctr.z); g.add(glow); fx.push(glow);
     g.position.set(pos[0], pos[1], pos[2]);
     (par === 'door' ? pivot : fridge).add(g);
-    g.traverse((o) => { if (o.isMesh && o !== aura && o.material.color && o.material.color.r !== 0) { o.userData.pid = p.id; pickables.push(o); } });
-    Object.assign(p, { g, aura, glow, home: g.position.clone(), anchor: new V3(ctr.x, top + 0.02, ctr.z), auraV: 0, outT: 0, rotV: 0 });
+    g.traverse((o) => { if (o.isMesh && o.material.color && o.material.color.r !== 0) { o.userData.pid = p.id; pickables.push(o); } });
+    Object.assign(p, { g, home: g.position.clone(), anchor: new V3(ctr.x, top + 0.02, ctr.z), outT: 0, rotV: 0 });
     // spoiling (time chapter): fruit and vegetables left past their date wilt and grow mould; the spots sit on the
     // upward-facing surfaces of the food itself and appear one after another as it spoils
     p.produce = p.cat === 'vegetables' || p.cat === 'fruit';
@@ -2335,32 +2436,21 @@ window.FrugioWorld = function (ctx) {
     g.visible = false; scene.add(g);
     return Object.assign(p, { g, blob, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', cab: p.model === 'milk' || p.model === 'spaghetti', keep: 1, anchor: new V3(0, top + 0.02, 0) });
   });
-  // A path through waypoints, walked at one steady speed: each leg's weight is a straight ramp over its share of the
-  // way (by length), with its ends rounded over a few centimetres, so a corner is a short curve instead of a stop
-  // (legs that each eased in and out made the product halt at every corner, which looked robotic). The rounding
-  // stays below half the shorter neighbouring leg, so a corner is never cut by more than a couple of centimetres.
-  // The ease in and out is applied once, to the whole way (glide).
-  const DRAWER_OUT = 0.26, ROUND = 0.07;
-  function makePath(pts) {
-    const len = [], L = [0]; for (let k = 1; k < pts.length; k++) { len.push(pts[k].distanceTo(pts[k - 1])); L.push(L[k - 1] + len[k - 1]); }
-    const tot = L[L.length - 1], o = L.map((_, k) => (k === 0 || k === L.length - 1 ? 0 : Math.min(ROUND, len[k - 1] * 0.45, len[k] * 0.45) / tot));
-    return { pts, ab: len.map((_, k) => [L[k] / tot, L[k + 1] / tot, o[k], o[k + 1]]) };
-  }
-  // the integral of a smoothstep from -o to o: x below -o is 0, above o it is x itself, rounded in between
-  const rampF = (x, o) => { if (o <= 0) return Math.max(0, x); if (x <= -o) return 0; if (x >= o) return x; const q = (x + o) / (2 * o); return 2 * o * q * q * q * (1 - q / 2); };
-  const segE = (P, k, u) => { const [a, b, oa, ob] = P.ab[k]; return clamp((rampF(u - a, oa) - rampF(u - b, ob)) / (b - a), 0, 1); };
-  // the whole carry: lifts off gently, keeps its pace and sets down softly (smootherstep: no jolt at either end)
-  const glide = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-  function pathAt(P, u, out) {
-    out.copy(P.pts[0]);
-    for (let k = 1; k < P.pts.length; k++) { const e = segE(P, k - 1, u); out.x += (P.pts[k].x - P.pts[k - 1].x) * e; out.y += (P.pts[k].y - P.pts[k - 1].y) * e; out.z += (P.pts[k].z - P.pts[k - 1].z) * e; }
-    return out;
-  }
+  // A path through the waypoints as one smooth curve (centripetal Catmull-Rom: no loops or overshoot at the
+  // corners; collinear waypoints, like the last straight leg in onto a shelf, stay straight), walked by arc length.
+  const DRAWER_OUT = 0.26;
+  function makePath(pts) { return { pts, curve: new T.CatmullRomCurve3(pts, false, 'centripetal', 0.5) }; }
+  function pathAt(P, u, out) { return P.curve.getPointAt(clamp(u, 0, 1), out); }
+  // How a hand moves something across: quick to get going, then a long, soft slowing down into the place where it is
+  // set (speed shaped like s^0.9 (1 - s)^1.9, peaking at about a third of the way), with no jolt at either end
+  const TOSS = (() => { const n = 128, t = new Float32Array(n + 1); let acc = 0; for (let k = 1; k <= n; k++) { const x = (k - 0.5) / n; acc += Math.pow(x, 0.9) * Math.pow(1 - x, 1.9); t[k] = acc; } for (let k = 1; k <= n; k++) t[k] /= acc; return t; })();
+  const toss = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const f = x * 128, k = Math.floor(f); return lerp(TOSS[k], TOSS[k + 1], f - k); };
+  const glide = toss;
   buyItems.forEach((it) => {
     if (it.cab) {
       // up off the worktop and out in front of the cabinet, down past the worktop's edge, straight in onto the shelf
       const a = it.spot, d = it.dest;
-      it.path = makePath([a.clone(), new V3(a.x, 1.08, 0.5), new V3(d.x, d.y + 0.03, 0.5), new V3(d.x, d.y + 0.03, d.z), d.clone()]);
+      it.path = makePath([a.clone(), new V3(a.x, a.y + 0.05, a.z + 0.04), new V3(lerp(a.x, d.x, 0.3), 1.1, 0.5), new V3(d.x, d.y + 0.03, 0.56), new V3(d.x, d.y + 0.03, 0.44), new V3(d.x, d.y + 0.03, d.z + 0.08), d.clone()]);
       return;
     }
     if (!it.fridge) return;
@@ -2368,12 +2458,39 @@ window.FrugioWorld = function (ctx) {
     if (it.model === 'carrots') {
       // above the gap between the pulled-out drawer front and the bottom shelf, then down into the drawer
       const zIn = d.z + DRAWER_OUT;
-      it.path = makePath([a.clone(), new V3(a.x, hy, 0.62), new V3(d.x, 0.55, zIn), new V3(d.x, d.y, zIn)]);
+      it.path = makePath([a.clone(), new V3(a.x, a.y + 0.06, a.z + 0.05), new V3(lerp(a.x, d.x, 0.45), hy + 0.06, 0.6), new V3(d.x, 0.62, zIn + 0.03), new V3(d.x, 0.4, zIn), new V3(d.x, d.y, zIn)]);
     } else {
-      it.path = makePath([a.clone(), new V3(a.x, hy, 0.62), new V3(d.x, d.y + 0.03, 0.62), new V3(d.x, d.y + 0.03, d.z), d.clone()]);
+      it.path = makePath([a.clone(), new V3(a.x, a.y + 0.06, a.z + 0.05), new V3(lerp(a.x, d.x, 0.5), hy + 0.1, 0.66), new V3(d.x, d.y + 0.03, 0.64), new V3(d.x, d.y + 0.03, 0.5), new V3(d.x, d.y + 0.03, d.z + 0.06), d.clone()]);
     }
   });
   const bzA = new V3(), bzB = new V3(), bzC = new V3(), bzP = new V3();
+  const lnA = new V3(), lnB = new V3(), lnC = new V3();
+  // where a product of the purchase is for a rise r (out of the receipt) and a store s (put away); returns its turn
+  function placeAt(it, r, s, out) {
+    const bez = (u) => { const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return out.set(a * bzA.x + b * bzB.x + c * bzC.x, a * bzA.y + b * bzB.y + c * bzC.y, a * bzA.z + b * bzB.z + c * bzC.z); };
+    // each product turns a little past its new heading and back (a hand setting it down), its own amount
+    const wob = (u) => (it.wob || (it.wob = 0.12 + 0.1 * ((it.key || it.model || '').length % 3))) * Math.sin(Math.PI * sstep(0.35, 1, u)) * (1 - u) * 1.6;
+    if (s <= 0) {
+      // out of the receipt in a short hop (quick up, softly down) onto its spot on the worktop
+      const u = toss(r);
+      bzA.copy(RCPT); bzC.copy(it.spot); bzB.lerpVectors(bzA, bzC, 0.45); bzB.y += 0.16;
+      bez(u); return it.spotRot + (1 - u) * 1.2 + wob(u) * 0.5;
+    }
+    if (it.cab || it.fridge) {
+      // into the fridge or the cabinet: lifted, carried out in front of it (clear of its side wall), across and
+      // straight in through the open front above the shelf, and set down. The carrots go into the crisper: the drawer
+      // slides out, they go down into it from above, and it closes with them.
+      const k = it.model === 'carrots', u = toss(k ? clamp((s - 0.15) / 0.65, 0, 1) : s);
+      pathAt(it.path, u, out);
+      if (k) { const o = sstep(0, 0.22, s) * (1 - sstep(0.82, 1, s)); out.z -= (1 - o) * (u >= 1 ? DRAWER_OUT : 0); }
+      return lerp(it.spotRot, it.destRot, sstep(0.1, 0.65, u)) + wob(u);
+    }
+    // carried on an arc back to the pantry corner
+    const u = toss(s);
+    bzA.copy(it.spot); bzC.copy(it.dest);
+    bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.2, (bzA.z + bzC.z) / 2 + 0.08);
+    bez(u); return lerp(it.spotRot, it.destRot, sstep(0.05, 0.8, u)) + wob(u);
+  }
   // one frame of the purchase: called from the main loop
   function updatePurchase(v, dt, now) {
     const inCh = (S.ch === ctx.chIndex('foto') || S.ch === ctx.chIndex('pruefen'));
@@ -2388,7 +2505,7 @@ window.FrugioWorld = function (ctx) {
     // staggered, after the door has opened)
     const rT = inCh ? (v.rise || 0) : 0, sT = inCh ? (v.store || 0) : 0;
     C.rise = SNAP ? rT : rT > C.rise ? Math.min(rT, C.rise + dt / (reduce ? 0.8 : 2.4)) : Math.max(rT, C.rise - dt / 1.2);
-    C.store = SNAP ? sT : sT > C.store ? Math.min(sT, C.store + dt / (reduce ? 1.2 : 4.6)) : Math.max(sT, C.store - dt / 2.0);
+    C.store = SNAP ? (window.__store !== undefined ? window.__store : sT) : sT > C.store ? Math.min(sT, C.store + dt / (reduce ? 1.2 : 4.6)) : Math.max(sT, C.store - dt / 2.0);
     let moving = false;
     drawer.position.z = 0; // only the carrots pull it out (below)
     {
@@ -2396,48 +2513,28 @@ window.FrugioWorld = function (ctx) {
       const T0s = first < 0 ? 99 : 0.9 + first * 0.45, Ts = C.store * 4.6, o = sstep(T0s - 0.7, T0s - 0.05, Ts);
       if (Math.abs(o - tambour.open) > 1e-4 || (o !== tambour.open && (o === 0 || o === 1))) { tambour.set(o); moving = true; }
     }
-    const bez = (u) => { const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return bzP.set(a * bzA.x + b * bzB.x + c * bzC.x, a * bzA.y + b * bzB.y + c * bzC.y, a * bzA.z + b * bzB.z + c * bzC.z); };
     buyItems.forEach((it, i) => {
       const keep = !S.buyKeep || S.buyKeep.has(it.key);
       it.keep = damp(it.keep, keep ? 1 : 0, 5, dt);
       const r = clamp((C.rise * 2.4 - i * 0.22) / 1.2, 0, 1), re = ease(r);
-      const s = clamp((C.store * 4.6 - 0.9 - i * 0.45) / (it.model === 'carrots' ? 2.2 : 1.4), 0, 1), se = ease(s);
+      const s = clamp((C.store * 4.6 - 0.9 - i * 0.45) / (it.model === 'carrots' ? 2.2 : 1.4), 0, 1);
       it.r = r; it.s = s;
       const vis = inCh && re > 0.001 && it.keep > 0.01;
       it.g.visible = vis;
       if (!vis) return;
       if ((r > 0 && r < 1) || (s > 0 && s < 1) || (it.keep > 0.01 && it.keep < 0.99)) moving = true;
-      let ry, sc2 = Math.max(0.0001, (0.3 + 0.7 * re) * it.keep);
-      if (s <= 0) {
-        // out of the receipt in a short hop and down onto its spot on the worktop
-        bzA.copy(RCPT); bzC.copy(it.spot); bzB.lerpVectors(bzA, bzC, 0.5); bzB.y += 0.14;
-        bez(re); ry = it.spotRot + (1 - re) * 1.2;
-      } else {
-        if (it.cab) {
-          const u = glide(s); pathAt(it.path, u, bzP); ry = lerp(it.spotRot, it.destRot, segE(it.path, 1, u));
-        } else if (it.fridge) {
-          // into the fridge: lifted and carried out in front of it first (clear of its side wall), across, then straight
-          // in through the open front just above the shelf (clear of the front trim), and set down. The carrots go into
-          // the crisper: the drawer slides out, they go down into it from above, and it closes with them.
-          const P = it.path, k = it.model === 'carrots';
-          const u = glide(k ? clamp((s - 0.15) / 0.65, 0, 1) : s);
-          pathAt(P, u, bzP); ry = lerp(it.spotRot, it.destRot, segE(P, 1, u));
-          if (k) { const o = sstep(0, 0.22, s) * (1 - sstep(0.82, 1, s)); drawer.position.z = o * DRAWER_OUT; bzP.z -= (1 - o) * (u >= 1 ? DRAWER_OUT : 0); }
-        } else {
-          // carried on an arc back to the pantry corner
-          bzA.copy(it.spot); bzC.copy(it.dest);
-          bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.16, (bzA.z + bzC.z) / 2 + 0.06);
-          bez(se); ry = lerp(it.spotRot, it.destRot, se);
-        }
-      }
-      // a slight lean that trails the motion, as if carried by hand: it tips back while it travels and settles
-      // upright as it slows down (damped, so it eases in and out; none in still frames)
-      if (!it.prevP) { it.prevP = bzP.clone(); it.lean = new V3(); }
-      if (!SNAP && dt > 0) { const vx = (bzP.x - it.prevP.x) / dt, vz = (bzP.z - it.prevP.z) / dt, lim = 0.09;
-        it.lean.x = damp(it.lean.x, clamp(-vz * 0.07, -lim, lim), 7, dt); it.lean.z = damp(it.lean.z, clamp(vx * 0.07, -lim, lim), 7, dt); } else it.lean.set(0, 0, 0);
-      it.prevP.copy(bzP);
+      const sc2 = Math.max(0.0001, (0.3 + 0.7 * re) * it.keep);
+      const ry = placeAt(it, r, s, bzP);
+      if (it.model === 'carrots' && s > 0) { const o = sstep(0, 0.22, s) * (1 - sstep(0.82, 1, s)); drawer.position.z = o * DRAWER_OUT; }
+      // a lean that follows the motion as if carried by hand, from the actual acceleration along the way: it tips back
+      // as it speeds up and forward as it brakes, and stands upright where it stops (same in still frames and live)
+      const sk = s > 0 ? s : r, dur = s > 0 ? (it.model === 'carrots' ? 2.2 : 1.4) : 1.2, e2 = 0.012;
+      placeAt(it, s > 0 ? r : Math.max(0, r - e2), s > 0 ? Math.max(0, s - e2) : s, lnA); placeAt(it, s > 0 ? r : Math.min(1, r + e2), s > 0 ? Math.min(1, s + e2) : s, lnB);
+      lnC.addVectors(lnA, lnB).addScaledVector(bzP, -2).divideScalar((e2 * dur) ** 2); // acceleration, m/s^2
+      const lim = 0.12, fade = sstep(0, 0.04, sk) * (1 - sstep(0.97, 1, sk));
+      const lx = clamp(-lnC.z * 0.028, -lim, lim) * fade, lz = clamp(lnC.x * 0.028, -lim, lim) * fade; // the top lags behind
       it.g.position.copy(bzP);
-      it.g.rotation.set(it.lean.x, ry, it.lean.z, 'XZY');
+      it.g.rotation.set(lx, ry, lz, 'XZY');
       it.g.scale.setScalar(sc2);
       const grounded = (r >= 0.999 && s <= 0) || s >= 0.999; // a contact shadow only while it stands on something
       if (it.blob.visible !== grounded) it.blob.visible = grounded;
@@ -2656,15 +2753,16 @@ window.FrugioWorld = function (ctx) {
     mk(band, seam, 0, 17.82, 0, torso); // the lid seam
     // face, centred on the front (the SVG draws it in three-quarter view)
     const ball = new T.SphereGeometry(1, 16, 12), dot = (mat, x, y, sx, sy, sz, dz = 0) => { const m = mk(ball, mat, x, y, frontZ(x) + dz, torso, false); m.scale.set(sx, sy, sz); return m; };
+    const eyes = [], glints = [];
     for (const sx of [-1, 1]) {
-      dot(ink, sx * 2.97, 11.34, 1.35, 1.755, 0.6);
-      dot(std('#ffffff', 0.3), sx * 2.97 + 0.486, 12.04, 0.513, 0.513, 0.3, 0.5);
+      eyes.push(dot(ink, sx * 2.97, 11.34, 1.35, 1.755, 0.6));
+      glints.push(dot(std('#ffffff', 0.3), sx * 2.97 + 0.486, 12.04, 0.513, 0.513, 0.3, 0.5));
       dot(std(sc('#F4A98C').lerp(sc('#FFFDF8'), 0.25), 0.6), sx * 4.6, 8.37, 1.35, 0.81, 0.15);
       mk(new T.CapsuleGeometry(0.675, sx < 0 ? 3.1 : 5.1, 4, 8), std(sc('#2E6B46'), 0.5), -6.6, sx < 0 ? 22.4 : 12.7, frontZ(-6.6) - 0.35, torso, false); // the two green streaks on the left
     }
     const flat = (pts, mat, y, depth, dz) => { const s = new T.Shape(); s.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 6) s.bezierCurveTo(...pts.slice(i, i + 6)); const g = new T.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }); return mk(g, mat, 0, y, frontZ(0) + dz, torso, false); };
     flat([-1.755, 0, -1.35, -2.025, 1.35, -2.025, 1.755, 0], ink, 9.045, 0.15, -0.05); // mouth
-    flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
+    const tongue = flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
@@ -2686,19 +2784,58 @@ window.FrugioWorld = function (ctx) {
     root.position.copy(P); root.rotation.y = Math.atan2(QR_EYE.x - P.x, QR_EYE.z - P.z); root.visible = false; root.scale.setScalar(0.001);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(root);
+    // after a minute of dancing it falls asleep, so it does not distract during the questions that follow: it sinks
+    // down, arms hanging, head tilted, eyes shut, the sprout wilting, and breathes slowly while little Zs rise from it.
+    // The Zs are in the body's cream material (no new shader to compile in the middle of the talk)
+    const SLEEP_AT = 60, SLEEP_IN = 2.5, ZZ = 3.2;
+    const zShape = new T.Shape(); [[0, 5], [5, 5], [5, 4], [1.5, 1], [5, 1], [5, 0], [0, 0], [0, 1], [3.5, 4], [0, 4]].forEach(([x, y], n) => (n ? zShape.lineTo(x - 2.5, y - 2.5) : zShape.moveTo(x - 2.5, y - 2.5)));
+    const zGeo = new T.ExtrudeGeometry(zShape, { depth: 0.9, bevelEnabled: false }); zGeo.translate(0, 0, -0.45);
+    const zs = [0, 1, 2].map(() => { const m = mk(zGeo, cream, 0, 0, 0, root, false); m.visible = false; return m; });
+    // and the anime sleep bubble at the side of its mouth: it swells and shrinks with each breath, every fourth breath
+    // it blows up big and pops, then starts again small. A clear film: see-through in the middle, brighter at the rim,
+    // a faint rainbow sheen. Compiled with everything else (the warm-up shows hidden objects)
+    const bubM = phys({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessRange: [180, 420], envMapIntensity: 1.6 });
+    bubM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
+        float glint = smoothstep(0.93, 0.975, dot(normal, normalize(vec3(-0.45, 0.55, 0.7)))); // the cartoon highlight, fixed to the view
+        outgoingLight += vec3(0.75, 0.9, 1.0) * rim * 0.35 + glint * 1.6; diffuseColor.a = max(mix(0.14, 0.95, rim), glint); }
+      #include <opaque_fragment>`); };
+    bubM.customProgramCacheKey = () => 'sleep-bubble';
+    const BX = 2.3, BY0 = 9.3, bubble = mk(new T.SphereGeometry(1, 32, 20), bubM, BX, BY0, frontZ(BX), torso, false); bubble.receiveShadow = false; bubble.visible = false;
+    const SLEEP = { aL: [0.12, -1, 0.2], aR: [-0.12, -1, 0.2], kL: 0, kR: 0, tw: 0.05, tl: 0.13, dy: 1.6, hop: 0 };
     function update(k, t) {
       const a = clamp((k - 0.55) / 0.3, 0, 1); // pops up once the wave has nearly turned every tile
       root.visible = a > 0; if (!root.visible) return;
       const b = a - 1, pop = 1 + 2.70158 * b * b * b + 1.70158 * b * b; // ease out with a little overshoot
       const h = t / (BEAT / 2), i = Math.floor(h), f = h - i, e = f * f * (3 - 2 * f), A = K[i % K.length], B = K[(i + 1) % K.length];
-      const L = (key) => lerp(A[key], B[key], e);
+      const sl = sstep(SLEEP_AT, SLEEP_AT + SLEEP_IN, t), br = Math.sin(((t - SLEEP_AT) * Math.PI * 2) / 3.6) * sl; // asleep 0..1, breathing
+      const L = (key) => lerp(lerp(A[key], B[key], e), SLEEP[key], sl);
       root.scale.setScalar(SC * Math.max(0.001, pop)); root.position.y = P.y + L('hop') * SC;
-      torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0, L('tw'), L('tl'));
-      sprout.rotation.z = -L('tl') * 1.6 + 0.08 * Math.sin(t * Math.PI * 2 / BEAT);
+      torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0.14 * sl, L('tw'), L('tl'));
+      torso.scale.set(1 - 0.012 * br, 1 + 0.022 * br, 1 - 0.012 * br);
+      sprout.rotation.z = lerp(-L('tl') * 1.6 + 0.08 * Math.sin(t * Math.PI * 2 / BEAT), -0.55 + 0.04 * br, sl);
       legs[0].rotation.z = -L('kL'); legs[1].rotation.z = L('kR');
-      arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
+      arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).lerp(dB.fromArray(SLEEP[key]), sl).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
+      const shut = sstep(0.3, 0.8, sl); // eyes close once it has settled
+      eyes.forEach((m) => { m.scale.y = 1.755 * (1 - 0.88 * shut); });
+      glints.forEach((m) => { m.visible = shut < 0.5; });
+      tongue.visible = shut < 0.5;
+      {
+        const c = (t - SLEEP_AT - SLEEP_IN) / 3.6, n = Math.floor(c), ph = c - n, ex = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2), q = ((n % 4) + 4) % 4;
+        let r = q === 3 ? (ph < 0.82 ? 1.6 + 3.6 * sstep(0, 0.82, ph) : 0) : 1.1 + 1.6 * ex; // the big one, then pop
+        if (q === 0) r *= sstep(0, 0.35, ph); // a new one after the pop
+        bubble.visible = sl > 0.99 && c > 0 && r > 0.05;
+        if (bubble.visible) { bubble.scale.set(r, r * 0.94, r); bubble.position.set(BX + 0.35 * r, BY0 + 0.1 * r, frontZ(BX) + 0.85 * r); }
+      }
+      zs.forEach((m, n) => {
+        const ph = (t - SLEEP_AT - SLEEP_IN + n * (ZZ / 3)) / ZZ, u = ph - Math.floor(ph);
+        m.visible = sl > 0.99 && ph > 0;
+        if (!m.visible) return;
+        m.position.set(7 + u * 7 + Math.sin(u * 5 + n) * 1.2, H + 4 + u * 16, 1);
+        m.scale.setScalar(Math.max(0.001, Math.sin(u * Math.PI) * (0.8 + 0.6 * u)));
+        m.rotation.set(0, -0.3, -0.25 + 0.3 * Math.sin(u * 4 + n));
+      });
     }
-    const nodes = [root, torso, sprout, ...legs, ...arms];
+    const nodes = [root, torso, sprout, ...legs, ...arms, ...eyes, ...zs, bubble];
     return { root, nodes, update, glow: cream };
   })();
   // disco lights while the mascot starts dancing, run like a stage show rather than random party lights: a row of six
@@ -3537,6 +3674,206 @@ window.FrugioWorld = function (ctx) {
     if (SNAP) { window.__scene = scene; window.__R = R; }
   }
 
+  // ---- the waste heap (problem chapter) and the plant that grows in its place (from the idea on)
+  // On the floor right of the fridge, under the lamp: five full black rubbish bags (plain, no print) and food thrown out with
+  // them (spoiled produce, unopened packs). It drops in while the counter runs (C.heap). Leaving the problem for the
+  // idea (C.morph), it dissolves from the top, the dissolving heap sends up a swirl of leaves, and a big basil in a
+  // clay pot grows where it stood; it stays for the rest of the talk. Built with its own random source (the global
+  // seed is restored afterwards), so nothing else in the scene changes.
+  const heapFx = (() => {
+    const sdSave = sd; sd = 90210;
+    const HP = new V3(1.0, 0, 0.42); // middle of the heap's footprint on the floor
+    const root = new T.Group(); root.visible = false; scene.add(root);
+    const parts = [];
+    const bagM = phys({ color: '#0c0d0e', roughness: 0.62, clearcoat: 0.14, clearcoatRoughness: 0.4, envMapIntensity: 0.55, normalMap: crinkleN, normalScale: new T.Vector2(1.3, 1.3), clearcoatNormalMap: crinkleN, clearcoatNormalScale: new T.Vector2(0.9, 0.9) }); // black plastic, as rubbish bags in Switzerland usually are
+    // a filled bag: a soft, boxy body that bulges with what is inside, gathered into a neck and a knot with two ears
+    const bagGeo = (seed, H = 0.44, RX = 0.2, RZ = 0.155) => displace(new T.SphereGeometry(1, 56, 40), (p) => {
+      const t = clamp((p.y + 1) / 2, 0, 1), a = Math.atan2(p.z, p.x), ca = Math.cos(a), sa = Math.sin(a);
+      const sq = (c) => Math.sign(c) * Math.pow(Math.abs(c), 0.75); // boxy cross-section (what is packed inside)
+      const bottom = Math.sqrt(1 - Math.pow(1 - Math.min(1, t / 0.14), 2));
+      const neck = lerp(1, 0.08, sstep(0.6, 0.9, t)) + 0.07 * Math.sin(Math.PI * clamp((t - 0.9) / 0.1, 0, 1));
+      const pleat = 1 - 0.14 * sstep(0.45, 0.86, t) * (0.5 + 0.5 * Math.sin(a * 9 + seed * 4 + t * 3)); // gathered into the neck
+      const lump = pleat + 0.16 * (vn((a / (Math.PI * 2) + 0.5) * 5 + seed * 3, t * 3.2 + seed, 5, 64) - 0.5) * 2 * Math.sin(Math.PI * Math.min(1, t / 0.75))
+        + 0.025 * Math.sin(a * 3 + seed * 5) * (1 - t) + 0.05 * (1 - t); // contents and a sag towards the bottom
+      const r = bottom * neck * lump;
+      p.x = sq(ca) * RX * r; p.z = sq(sa) * RZ * r; p.y = t * H;
+    });
+    const earGeo = new T.ConeGeometry(0.022, 0.075, 10, 1).translate(0, 0.037, 0); earGeo.scale(1, 1, 0.3);
+    const bag = (seed, x, y, z, ry, s, rx = 0, rz = 0) => {
+      const g = new T.Group(); const H = 0.44;
+      mk(bagGeo(seed, H), bagM, 0, 0, 0, g);
+      [-1, 1].forEach((k) => { const e = mk(earGeo, bagM, 0.004 * k, H * 0.985, 0, g); e.rotation.z = -k * (0.5 + seed * 0.1); e.rotation.y = seed; });
+      g.add(Object.assign(contact(g, 0.5, 0.42, 0, 0.002, 0, 0.55), {}));
+      parts.push({ g, pos: new V3(x, y, z), rot: new T.Euler(rx, ry, rz), s, t0: parts.length * 0.09 });
+      root.add(g); return g;
+    };
+    bag(0.2, 0.64, 0, 0.38, 0.35, 1.0);
+    bag(0.7, 1.02, 0, 0.36, -0.5, 1.08);
+    bag(1.3, 1.39, 0, 0.4, 1.2, 0.93);
+    bag(1.9, 0.83, 0.27, 0.33, 2.2, 0.86, 0.05, 0.5);
+    bag(2.6, 1.2, 0.14, 0.66, 0.3, 0.86, -1.32, 0.1);
+    // food thrown out with them: produce past its best (browned, a little shrunk), packs never opened
+    const ROTC = new T.Color('#6b5d45');
+    const food0 = food.length;
+    const item = (build, x, y, z, ry, o = {}) => {
+      const g = new T.Group(), f0 = food.length; build(g);
+      if (o.spoil) food.slice(f0).forEach((f) => f.m.color.lerp(ROTC, o.spoil));
+      if (o.rx || o.rz) { g.rotation.set(o.rx || 0, 0, o.rz || 0); const w = new T.Group(); w.add(g); g.position.y = o.lift || 0; const b2 = new T.Group(); b2.add(w); return place(b2, x, y, z, ry, o); }
+      return place(g, x, y, z, ry, o);
+    };
+    const place = (g, x, y, z, ry, o) => {
+      const box = new T.Box3().setFromObject(g), sz = box.getSize(new V3());
+      contact(g, sz.x * 1.3 + 0.02, sz.z * 1.3 + 0.02, (box.min.x + box.max.x) / 2, 0.002, (box.min.z + box.max.z) / 2, 0.5);
+      parts.push({ g, pos: new V3(x, y, z), rot: new T.Euler(0, ry, 0), s: 1, sy: o.sy || 1, t0: 0.5 + (parts.length - 5) * 0.045 });
+      root.add(g); return g;
+    };
+    item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.88, sy: 0.86 });
+    item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.8, sy: 0.88 });
+    item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.037 });
+    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.72, sy: 0.82 });
+    item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.034 });
+    item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3);
+    item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.7, sy: 0.85 });
+    item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2);
+    item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.9, sy: 0.85 });
+    food.length = food0; // not part of the products' spoiling (time chapter)
+    const heapDis = { value: 0 }, heapY = { value: 0 }, heapH = { value: 0.62 };
+    // the dissolve changes a material's shader: materials the builders share with the rest of the scene get a copy
+    { const inRoot = (o) => { for (let q = o; q; q = q.parent) if (q === root) return true; return false; }, others = new Set();
+      scene.traverse((o) => { if (o.isMesh && !inRoot(o)) [].concat(o.material).forEach((m) => others.add(m)); });
+      const own = (m) => { if (!others.has(m)) return m; const c = m.clone(); if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) c.onBeforeCompile = m.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey; return c; };
+      root.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material); }); }
+    applyDissolve(root, heapDis, heapY, heapH);
+
+    // the plant: a big basil bush in a clay pot (the small one's pot profile, 2.3 times the size)
+    const PP = new V3(-3.0, 0, -0.17); // on the floor below the calendar, past the end of the left cabinet run
+    const plant = new T.Group(); plant.position.copy(PP); plant.visible = false; scene.add(plant);
+    const PS = 2.3;
+    const potM2 = potM.clone(), soilM2 = soilM.clone();
+    const potG = new T.Group(); plant.add(potG);
+    mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]].map(([x, y]) => [x * PS, y * PS]), 30), 64), potM2, 0, 0, 0, potG);
+    mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]].map(([x, y]) => [x * PS, y * PS]), 16), 64), potM2, 0, 0, 0, potG);
+    mk(new T.CircleGeometry(0.0655 * PS, 48), soilM2, 0, 0.118 * PS, 0, potG).rotation.x = -Math.PI / 2;
+    contact(potG, 0.5, 0.5, 0, 0.002, 0, 0.6);
+    const potDis = { value: 1 }, potY = { value: 0 }, potH = { value: 0.3 };
+    applyDissolve(potG, potDis, potY, potH);
+    const Y0 = 0.116 * PS;
+    const grown = growBasil(rand, { n: 24, r0: 0.07, y0: Y0, hS: 2.2, lS: 1.9, sS: 1.3, tR: 2.0 });
+    const fol = new T.Group(); fol.position.y = Y0; plant.add(fol);
+    const lift = new T.Matrix4().makeTranslation(0, -Y0, 0);
+    LEAF.forEach((t2, i) => { if (!grown.leafParts[i].length) return; const m = mk(bake(grown.leafParts[i], true).applyMatrix4(lift), leafMat(t2), 0, 0, 0, fol); m.userData.leafAlpha = t2.alpha; });
+    mk(bake(grown.stemParts, false).applyMatrix4(lift), stemM, 0, 0, 0, fol);
+
+    // leaves rising from the dissolving heap and carried across the kitchen to the plant, like a gust of wind: each
+    // leaf is a small simulated body. It bursts up out of the heap with its own speed, is pulled along a loose route
+    // in front of the open fridge by a soft spring (so it overshoots, lags and swings like something light in moving
+    // air), gets turbulence and a little gravity, tumbles faster the faster it flies, and spirals down into the bush.
+    // The flight is simulated once here and sampled over the morph, so it plays forwards and backwards alike.
+    const MT = 4.4, NS = 264, NL = 64; // the morph's length in seconds, samples over it, leaves
+    const lg = leafGeos[1].clone(), nv = lg.attributes.position.count, lc = new Float32Array(nv * 3);
+    for (let i = 0; i < nv; i++) lc.set([1.0, 1.06, 0.86], i * 3);
+    lg.setAttribute('color', new T.BufferAttribute(lc, 3));
+    const flyM = leafMat(LEAF[0]);
+    const flock = new T.InstancedMesh(lg, flyM, NL); flock.frustumCulled = false; flock.castShadow = false; flock.visible = false; scene.add(flock); fx.push(flock);
+    const route = new T.CatmullRomCurve3([new V3(1.0, 1.05, 0.7), new V3(0.15, 1.7, 1.45), new V3(-1.7, 1.55, 1.35), new V3(PP.x + 0.35, 1.05, PP.z + 0.55), new V3(PP.x, Y0 + 0.5, PP.z)]);
+    const tracks = [];
+    { const p = new V3(), v = new V3(), a2 = new V3(), want = new V3(), off = new V3(), q = new T.Quaternion(), dq = new T.Quaternion(), w = new V3(), vh = new V3(), side = new V3(), up = new V3(0, 1, 0);
+      for (let i = 0; i < NL; i++) {
+        const pc = parts[i % 5].pos, hgt = 0.08 + rand() * 0.46;
+        p.set(pc.x + (rand() - 0.5) * 0.34, hgt, pc.z + (rand() - 0.5) * 0.24);
+        // leaves the heap where the dissolve passes (top first), with a burst up and out, a little towards the left
+        const ts = MT * (0.1 + 0.26 * (1 - hgt / 0.56)) + rand() * 0.12, fl = 2.2 + rand() * 0.5;
+        v.set((p.x - 1.0) * 2.2 - 0.3 + (rand() - 0.5) * 0.6, 1.5 + rand() * 1.1, 0.4 + rand() * 0.6);
+        off.set(rand() - 0.5, (rand() - 0.5) * 0.7, rand() - 0.5).multiplyScalar(0.55);
+        const ca = rand() * Math.PI * 2, cr = 0.05 + rand() * 0.22, pe = new V3(PP.x + Math.cos(ca) * cr, Y0 + 0.1 + rand() * 0.3, PP.z + Math.sin(ca) * cr * 0.8);
+        const ax = new V3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(), ph = rand() * 6.28, sc = 0.8 + rand() * 0.5, swirl = (rand() < 0.5 ? -1 : 1) * (2 + rand());
+        q.setFromAxisAngle(ax, ph);
+        const tr = new Float32Array((NS + 1) * 8); // per sample: position, rotation (quaternion), scale (0: not flying)
+        const H = 1 / 240; let t = 0;
+        for (let k = 0; k <= NS; k++) {
+          const tk = (k / NS) * MT;
+          while (t < tk) {
+            const age = t - ts;
+            if (age > 0) {
+              const tau = Math.min(1.15, age / fl), g = Math.min(1, tau);
+              // the route, with the leaf's own place in the swarm that narrows towards the plant, and a spiral at the end
+              route.getPointAt(g, want); want.addScaledVector(off, (1 - sstep(0.6, 1, tau)) * (0.5 + 0.5 * Math.sin(tau * 3 + ph)));
+              const sw = sstep(0.7, 1, tau); if (sw > 0) { const ang = ph + swirl * tau * 4, rr = 0.32 * sw * (1 - sstep(0.95, 1.12, tau)); want.x += Math.cos(ang) * rr; want.z += Math.sin(ang) * rr * 0.8; }
+              if (tau >= 1) want.lerp(pe, sstep(1, 1.12, tau));
+              const kk = lerp(1.2, 26, sstep(0.05, 1.0, tau) ** 1.6), cc = 2 * Math.sqrt(kk) * 0.55;
+              a2.subVectors(want, p).multiplyScalar(kk).addScaledVector(v, -cc);
+              const turb = 1.8 * (1 - sstep(0.75, 1.05, tau));
+              a2.x += turb * (Math.sin(t * 2.3 + ph) + 0.6 * Math.sin(t * 5.1 + ph * 2)); a2.y += turb * 0.8 * Math.sin(t * 3.7 + ph * 3) - 1.2; a2.z += turb * Math.cos(t * 2.9 + ph * 1.7);
+              v.addScaledVector(a2, H); p.addScaledVector(v, H);
+              // tumbling: a spin that grows with speed, and a rocking about the flight direction (a falling leaf)
+              const spd = v.length(); vh.copy(v).divideScalar(spd || 1); side.crossVectors(vh, up).normalize();
+              w.copy(ax).multiplyScalar(1.5 + spd * 2.4).addScaledVector(vh, Math.sin(t * 7 + ph) * 5).addScaledVector(side, Math.cos(t * 4.3 + ph) * 2);
+              const wl = w.length(); if (wl > 1e-6) { dq.setFromAxisAngle(w.divideScalar(wl), wl * H); q.multiply(dq); }
+            }
+            t += H;
+          }
+          const age = tk - ts, tau = age / fl;
+          const scl = age <= 0 ? 0 : sc * sstep(0, 0.25, age) * (1 - sstep(0.92, 1.15, tau));
+          tr.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w, scl], k * 8);
+        }
+        tracks.push(tr);
+      }
+    }
+    sd = sdSave;
+
+    // the label of the second step: one person's year
+    const tagEl = document.createElement('div'); tagEl.className = 'tag';
+    tagEl.innerHTML = '<div class="pill"><i></i><span class="n"></span><em></em></div><div class="stem"></div>';
+    ($('#tags') || document.body).appendChild(tagEl);
+    const tag = { id: 'heap', name: '≈ 90 kg', tag: tagEl, anchor: new V3(1.0, 0.62, 0.38) };
+
+    const PROB = ctx.chIndex('problem');
+    const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), QB = new T.Quaternion(), S4 = new V3(), P4 = new V3();
+    let wasMoving = false;
+    function update(dt) {
+      const want = S.ch === PROB ? 1 : S.ch > PROB ? -1 : 0; // -1: keep the heap as it is, the plant takes over
+      const h0 = C.heap || 0, m0 = C.morph || 0;
+      if (SNAP) { C.heap = S.ch >= PROB ? 1 : 0; C.morph = window.__morph !== undefined ? window.__morph : S.ch > PROB ? 1 : 0; }
+      else {
+        if (want === 1) C.heap = Math.min(1, h0 + dt / (reduce ? 0.4 : 1.8)); else if (want === 0) C.heap = Math.max(0, h0 - dt / 0.6);
+        C.morph = S.ch > PROB ? Math.min(1, m0 + dt / (reduce ? 0.8 : MT)) : Math.max(0, m0 - dt / 2.2);
+      }
+      const hk = C.heap, mk2 = C.morph;
+      heapDis.value = sstep(0.08, 0.4, mk2);
+      root.visible = hk > 0.001 && heapDis.value < 0.999;
+      if (root.visible) parts.forEach((pt) => {
+        const e = clamp((hk - pt.t0) / 0.28, 0, 1), fall = 1 - e * e;
+        pt.g.visible = e > 0;
+        pt.g.position.copy(pt.pos); pt.g.position.y += fall * 0.5;
+        pt.g.rotation.set(pt.rot.x, pt.rot.y + fall * 0.4, pt.rot.z);
+        const land = Math.sin(Math.PI * clamp((e - 0.82) / 0.18, 0, 1)) * 0.05;
+        pt.g.scale.set(pt.s * (1 + land * 0.5), pt.s * (1 - land) * (pt.sy || 1), pt.s * (1 + land * 0.5));
+      });
+      // pot builds up from the floor, the bush grows out of it with a slight unwinding turn
+      potDis.value = 1 - sstep(0.48, 0.66, mk2);
+      const gk = sstep(0.56, 1, mk2), gs = (1 - Math.pow(1 - gk, 3)) * (1 + 0.035 * Math.sin(Math.PI * gk));
+      plant.visible = mk2 > 0.48;
+      fol.visible = gk > 0.001; fol.scale.setScalar(Math.max(0.001, gs)); fol.rotation.y = -0.8 * (1 - gk);
+      // the leaves in flight (only if there was a heap to dissolve)
+      let alive = 0;
+      if (hk > 0.5 && mk2 > 0 && mk2 < 1) {
+        const f = mk2 * NS, k0 = Math.min(NS - 1, Math.floor(f)), fr2 = f - k0;
+        tracks.forEach((tr, i) => {
+          const o0 = k0 * 8, o1 = o0 + 8, sc0 = lerp(tr[o0 + 7], tr[o1 + 7], fr2);
+          if (sc0 < 1e-3) { M4.makeScale(0, 0, 0); flock.setMatrixAt(i, M4); return; }
+          alive++;
+          P4.set(lerp(tr[o0], tr[o1], fr2), lerp(tr[o0 + 1], tr[o1 + 1], fr2), lerp(tr[o0 + 2], tr[o1 + 2], fr2));
+          Q4.set(tr[o0 + 3], tr[o0 + 4], tr[o0 + 5], tr[o0 + 6]); QB.set(tr[o1 + 3], tr[o1 + 4], tr[o1 + 5], tr[o1 + 6]); Q4.slerp(QB, fr2);
+          S4.setScalar(sc0); M4.compose(P4, Q4, S4); flock.setMatrixAt(i, M4);
+        });
+      }
+      flock.visible = alive > 0; if (alive) flock.instanceMatrix.needsUpdate = true;
+      const moving = Math.abs(hk - h0) > 1e-5 || Math.abs(mk2 - m0) > 1e-5;
+      const out = moving || wasMoving; wasMoving = moving; return out;
+    }
+    return { root, plant, fol, flock, parts, tag, update, heapDis, potDis };
+  })();
+
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
   fx.forEach((o) => aoHide.push(o));
   aoHide.push(gobo);
@@ -3552,7 +3889,7 @@ window.FrugioWorld = function (ctx) {
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes]);
+    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), heapFx.fol]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
@@ -3564,7 +3901,7 @@ window.FrugioWorld = function (ctx) {
   const markAllShadows = () => { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); R.shadowMap.needsUpdate = true; };
 
   // local reflection environment for chrome: one HDR cube capture of the kitchen from in front of the door, roughness-prefiltered
-  const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && (o.material === chrome || o.material === chromeGrip)) chromeMeshes.push(o); });
+  const chromeMeshes = []; scene.traverse((o) => { if (o.isMesh && (o.material === chrome || o.material === chromeGrip || o.material === brass)) chromeMeshes.push(o); });
   let envCaptured = false;
   const envTex = { night: null, day: null, cur: null };
   // box projection: the capture shows the room from one point; a reflection seen from elsewhere follows its ray to
@@ -3594,7 +3931,7 @@ window.FrugioWorld = function (ctx) {
     m.customProgramCacheKey = () => prevKey + '|box';
     m.needsUpdate = true;
   }
-  [chrome, chromeGrip, phoneBody.material].forEach(boxProject);
+  [chrome, chromeGrip, brass, phoneBody.material].forEach(boxProject);
   function captureEnv() {
     envCaptured = true;
     // two captures for the time chapter's day and night; the reflections switch over at twilight
@@ -3606,7 +3943,7 @@ window.FrugioWorld = function (ctx) {
   function setEnv(t) {
     if (!t || envTex.cur === t) return; envTex.cur = t;
     if (!ENV_STUDIO) { scene.environment = t; scene.environmentIntensity = 1; }
-    chrome.envMap = t; chrome.needsUpdate = true; chromeGrip.envMap = t; chromeGrip.needsUpdate = true;
+    chrome.envMap = t; chrome.needsUpdate = true; chromeGrip.envMap = t; chromeGrip.needsUpdate = true; brass.envMap = t; brass.needsUpdate = true;
     FLOOR_REFL.floorEnv.value = t.userData.cube || null; FLOOR_REFL.floorGloss.value = t.userData.cube ? 1 : 0;
     // the phone frame reflects the same kitchen instead of the bright studio environment
     phoneBody.material.envMap = t; phoneBody.material.envMapIntensity = 1; phoneBody.material.needsUpdate = true;
@@ -3877,7 +4214,7 @@ window.FrugioWorld = function (ctx) {
     pbTex: { value: null }, pbMin: { value: PROBE.min.clone() }, pbInv: { value: new V3(1, 1, 1).divide(PROBE.max.clone().sub(PROBE.min)) }, pbDim: { value: new V3(...PROBE.dim) },
   };
   let packOn = false;
-  const dynamicRoots = () => [tambour.root, pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
+  const dynamicRoots = () => [tambour.root, pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, ...foliage, heapFx.root, heapFx.plant, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
   // what counts as static: lit, opaque, never moved. Decided the same way when baking and when loading (the bake
   // records count and size of each, and the page refuses files that do not match).
   const litOpaque = (o) => o.isMesh && [].concat(o.material).every((m) => m && m.isMeshStandardMaterial && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false && m.visible !== false);
@@ -3939,7 +4276,7 @@ window.FrugioWorld = function (ctx) {
     if (Array.isArray(o.material)) g.groups.forEach((gr) => { for (let t = gr.start / 3; t < (gr.start + gr.count) / 3 && t < triMat.length; t++) triMat[t] = gr.materialIndex || 0; });
     const col = g.attributes.color ? Float32Array.from({ length: n * 3 }, (_, i) => comp(g.attributes.color, (i / 3) | 0, i % 3)) : null;
     const uv = g.attributes.uv ? Float32Array.from({ length: n * 2 }, (_, i) => comp(g.attributes.uv, (i / 2) | 0, i % 2)) : null;
-    return { pos, nrm, uv, col, index, triMat, mats, layered: twoSided(o) };
+    return { pos, nrm, uv, col, index, triMat, mats, layered: twoSided(o), lm: !!o.userData.bakeLm };
   }
   const PK_FRAG = `
     uniform sampler2D pkVT, pkGT; uniform vec2 pkSz; uniform vec4 pkS; uniform float pkFridge, pkDay, pkGiDir;
@@ -4354,8 +4691,13 @@ window.FrugioWorld = function (ctx) {
 
   const isPortrait = () => innerWidth < 820 || innerWidth / innerHeight < 0.9;
   const gF = new V3(), gDir = new V3(), gRight = new V3(), qrClose = new V3(), qrCloseT = new V3(), qrCloseOff = new V3(0.02, -0.12, 0.46), qrCloseTOff = new V3(-0.08, -0.14, 0); // the starting corner sits right of the chapter text
+  // Framing (landscape): the camera keeps the horizontal field of a 34° lens at 16:9 on any screen, so a 16:10
+  // projector gains height instead of losing the sides. Shots place their point of interest on screen (v.ax: share
+  // of the width, on the golden lines 0.618 or the golden spiral's eye 0.724); v.slide moves the camera sideways
+  // instead of turning it, where turning would look past the end of the room.
+  const T17 = Math.tan((17 * Math.PI) / 180);
   function computeGoal(v) {
-    const portrait = isPortrait();
+    const portrait = isPortrait(), asp = innerWidth / innerHeight, vT = !portrait && asp < 16 / 9 ? (T17 * 16) / 9 / asp : T17, lfov = (2 * Math.atan(vT) * 180) / Math.PI;
     const d = v.d * (portrait ? 1.55 : 1);
     const f = gF.set(v.f[0], v.f[1], v.f[2]);
     const dir = gDir.set(Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), Math.cos(v.yaw) * Math.cos(v.pitch));
@@ -4374,13 +4716,17 @@ window.FrugioWorld = function (ctx) {
       if (e < 1) {
         qrClose.copy(QR_TL).add(qrCloseOff); qrCloseT.copy(QR_TL).add(qrCloseTOff);
         goal.pos.lerpVectors(qrClose, goal.pos, e); goal.tgt.lerpVectors(qrCloseT, goal.tgt, e);
-        return { portrait, focus: goal.pos.distanceTo(goal.tgt), fov: portrait ? 64 : 34 };
+        return { portrait, focus: goal.pos.distanceTo(goal.tgt), fov: portrait ? 64 : lfov };
       }
-      return { portrait, focus: dq, fov: portrait ? 64 : 34 };
+      return { portrait, focus: dq, fov: portrait ? 64 : lfov };
     }
     // portrait: the subject sits in the upper part; on phones the content starts below the top half (index.html)
-    if (portrait) goal.tgt.y -= (innerWidth <= 820 ? 0.2 : 0.26) * d; else goal.tgt.addScaledVector(right, -v.shift * d);
-    return { portrait, focus: d };
+    if (portrait) { goal.tgt.y -= (innerWidth <= 820 ? 0.2 : 0.26) * d; return { portrait, focus: d }; }
+    if (v.ax != null) {
+      const k = -(2 * v.ax - 1) * vT * asp * d;
+      goal.tgt.addScaledVector(right, k); if (v.slide) goal.pos.addScaledVector(right, k);
+    } else goal.tgt.addScaledVector(right, -v.shift * d);
+    return { portrait, focus: d, fov: lfov };
   }
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -4560,17 +4906,6 @@ window.FrugioWorld = function (ctx) {
       p.rotV = damp(p.rotV, clamp(-L / 4, 0, 1), 3, dt);
       for (const f of p.food) f.m.color.copy(f.base).lerp(ROT, p.rotV * (p.produce ? 0.8 : 0.6));
       if (p.produce) setMould(p, S.ch === TIME_CH ? p.rotV : 0);
-      let a = 0, col = freshColor(n);
-      if (v.tags === 'urgent' || v.tags === 'time') a = n <= 3 ? 1 : 0.35;
-      if (v.tags === 'forgot') a = p.id === 'alt' ? 1 : 0;
-      if (v.tags === 'rule') { const hit = S.ruleCat === 'crit' ? isCritical(p.cat) : p.cat === S.ruleCat; a = hit ? 1 : 0; col = isCritical(p.cat) ? '#eaa53f' : '#5fae7d'; }
-      if (v.fly && (p.id === 'poulet' || p.id === 'spinat')) a = 0; // no halos in the recipe sequence: the products speak for themselves
-      if (p.out) a = 0;
-      p.auraV = damp(p.auraV, a, 4, dt);
-      const pulse = n <= 1 && !reduce ? 0.75 + 0.25 * Math.sin(elapsed * 4 + i) : 1;
-      if (p.lastCol !== col) { p.lastCol = col; p.aura.material.color.set(col).multiplyScalar(1.8); p.glow.material.color.set(col).multiplyScalar(1.5); }
-      p.aura.material.opacity = p.auraV * 0.85 * pulse; p.aura.visible = p.glow.visible = p.auraV > 0.003; // don't draw invisible halos
-      p.glow.material.opacity = p.auraV * 0.25 * pulse;
       p.outT = damp(p.outT, p.out ? 1 : 0, 3, dt);
       const flying = p.id === 'poulet' || p.id === 'spinat';
       const fk = flying ? ease(clamp(C.fly, 0, 1)) : 0;
@@ -4651,7 +4986,8 @@ window.FrugioWorld = function (ctx) {
 
     R.shadowMap.autoUpdate = false;
     const doorMoving = Math.abs(dOpen - (C.lastDoor === undefined ? -1 : C.lastDoor)) > 1e-4;
-    const flyMoving = C.fly > 0.001 || buyMoving, outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
+    const heapMoving = heapFx.update(dt); // the waste heap drops in, or dissolves into the plant
+    const flyMoving = C.fly > 0.001 || buyMoving || heapMoving, outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
     C.lastDoor = dOpen;
     // under a fully opaque, blurred veil (HTML chapters) the 3D only needs a third of the frames
     C.veilV = damp(C.veilV || 0, v.veil, 2.5, dt);
@@ -4685,7 +5021,7 @@ window.FrugioWorld = function (ctx) {
     updateTags(v, tDay);
     updateLive(dt);
     updateTiles(C.qr || 0);
-    if (mascot.root.visible && !reduce) danceT += dt; // real time, not the idle clock: it keeps dancing while the camera rests
+    if (mascot.root.visible) { if (!reduce) danceT += dt; } else danceT = 0; // real time, not the idle clock: it keeps dancing while the camera rests; back on the slide it dances again
     mascot.update(C.qr || 0, SNAP ? (window.__danceT ?? 2.05) : danceT); // test hook: pose at a given time
     disco.update(dt, mascot.root.visible, danceT);
     // while the disco lights are on the rest of the room dims to under half its brightness, so the eye stays on the dancer
@@ -4696,7 +5032,7 @@ window.FrugioWorld = function (ctx) {
     } else grade.uniforms.uSpot.value.w = 0;
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
-    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, tambour.open, disco.k, C.intro, C.sat].forEach(restPut);
+    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, tambour.open, disco.k, C.intro, C.sat, C.heap || 0, C.morph || 0].forEach(restPut);
     if (rest.moved) rest.stable = now;
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
@@ -4707,7 +5043,7 @@ window.FrugioWorld = function (ctx) {
     tagRects.length = 0;
     if ((!v.tags || v.tags === 'none') && C.fly <= 0.5) {
       // no labels in this view: skip the layout reads (getBoundingClientRect) and style writes every frame
-      if (tagsShown) { tagsShown = false; [...PRODUCTS, ...buyItems].forEach((p) => { if (!p.tag) return; p.tag.classList.remove('show', 'open'); p.tag.style.pointerEvents = 'none'; }); }
+      if (tagsShown) { tagsShown = false; [...PRODUCTS, ...buyItems, heapFx.tag].forEach((p) => { if (!p.tag) return; p.tag.classList.remove('show', 'open'); p.tag.style.pointerEvents = 'none'; }); }
       return;
     }
     tagsShown = true;
@@ -4729,6 +5065,11 @@ window.FrugioWorld = function (ctx) {
       return { p, show, txt, col, x, y };
     });
     if (v.tags === 'buy') purchaseTags(v, list, W2, H2, lim); else buyItems.forEach((it) => list.push({ p: it, show: false, y: -1 }));
+    // one person's year, on the waste heap
+    { const ht = heapFx.tag; let show = v.tags === 'heap' && heapFx.root.visible && (C.heap || 0) > 0.95 && (C.morph || 0) < 0.05;
+      tmp2.copy(ht.anchor).project(cam); const x = (tmp2.x * 0.5 + 0.5) * W2, y = (-tmp2.y * 0.5 + 0.5) * H2;
+      if (tmp2.z > 1 || x < 0 || x > W2 || y < 0 || y > H2 || y > lim - 8) show = false;
+      list.push({ p: ht, show, txt: 'pro Person und Jahr', col: '#eaa53f', x, y }); }
     list.sort((a, b) => b.y - a.y);
     for (const it of list) {
       const el = it.p.tag;

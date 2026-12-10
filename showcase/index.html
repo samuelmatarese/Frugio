@@ -3,9 +3,7 @@
 <meta name="claude:search" content="Interaktive Präsentation des Prototyps Frugio, einer App gegen Food Waste im Schweizer Haushalt. Man blättert durch Kapitel mit einer nächtlichen 3D-Küche: Problem, Nutzergruppen, Kassenbon-Foto, Prüfen, Sprache, Zeitmaschine, Rezepte und Datenschutz. Pitch-Deck mit Sprechernotizen.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Frugio: eine interaktive Präsentation des Prototyps gegen Food Waste im Schweizer Haushalt.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<link href="vendor/fonts/fonts.css" rel="stylesheet"> <!-- bundled: the page loads nothing from other servers -->
 <style>
 /* VOICE occasion: a quiet, cinematic product premiere for a student team and test users
    IDEA a kitchen at night: the fridge is the stage, the app is the light inside it
@@ -45,10 +43,16 @@ body.proto #protobadge{transform:translate(-50%,0)}
 #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);pointer-events:auto;opacity:0;transition:opacity .35s;white-space:nowrap}
 .tag.show{opacity:1}
-.tag .pill{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 8px;border-radius:999px;background:rgba(12,18,14,.92);border:1px solid var(--line);font-size:13px;font-weight:600;line-height:1.2;box-shadow:0 6px 18px rgba(0,0,0,.35)}
-.tag .pill i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--basil));box-shadow:0 0 10px var(--c,var(--basil))}
-.tag .pill em{font-style:normal;color:var(--c,var(--muted));font-weight:700}
-.tag .stem{width:1px;height:16px;margin:0 auto;background:linear-gradient(var(--line),transparent)}
+.tag .pill{display:flex;align-items:baseline;gap:7px;padding:2px 13px 3px;color:#24231f;font:700 18px/1.1 Caveat,cursive;cursor:default;
+  /* a strip of masking tape, written on with a marker: cream, a little translucent, torn short ends, slightly askew */
+  background:rgba(232,219,184,.95) linear-gradient(90deg,rgba(255,255,255,.12),rgba(0,0,0,.04) 40%,rgba(255,255,255,.1));
+  clip-path:polygon(0 8%,3% 0,6% 10%,9% 2%,91% 0,94% 9%,97% 1%,100% 7%,99% 50%,100% 93%,97% 100%,94% 91%,91% 99%,9% 100%,6% 91%,3% 99%,0 92%,1% 50%);
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));transform:rotate(var(--tilt,-1.2deg))}
+.tag:nth-child(3n+1) .pill{--tilt:1.1deg}.tag:nth-child(3n+2) .pill{--tilt:-.6deg}.tag:nth-child(5n) .pill{--tilt:1.6deg}
+.tag .pill i{display:none}
+/* the status in marker ink: the status colour, darkened enough to read on the tape */
+.tag .pill em{font-style:normal;color:color-mix(in srgb,var(--c,#5fae7d) 74%,#2a1408)}
+.tag .stem{width:1px;height:16px;margin:0 auto;background:linear-gradient(rgba(232,219,184,.6),transparent)}
 .tag .acts{display:none;gap:6px;justify-content:center;margin-top:6px}
 .tag.open .acts{display:flex}
 .tag .acts button{border:0;border-radius:999px;padding:6px 11px;font-size:13px;font-weight:700}
@@ -61,9 +65,11 @@ body.proto #protobadge{transform:translate(-50%,0)}
 [data-s]{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 [data-s].vis{opacity:1;transform:none}
 .copy{max-width:min(540px,92vw)}
+/* landscape: the text stays in the left golden field (up to 38.2 % of the width); the subject sits right of 61.8 % */
+@media (min-width:1101px) and (min-aspect-ratio:1/1){.copy{max-width:min(540px,calc(38.2vw - var(--gut)))}}
 h1,h2{font-weight:800;letter-spacing:-.025em;line-height:1.04;margin:0 0 .35em}
 h1{font-size:clamp(64px,11vw,168px);letter-spacing:-.045em;line-height:.92}
-h2{font-size:clamp(34px,4.4vw,62px)}
+h2{font-size:clamp(34px,4.19vw,57.6px)} /* headline = lead × φ² (1.6vw × 2.618, 22px × 2.618) */
 p{margin:0 0 1em;color:#d6dbd5}
 .lead{font-size:clamp(18px,1.6vw,22px);color:#e3e6df;line-height:1.45}
 .small{font-size:14px;color:var(--muted)}
@@ -635,7 +641,7 @@ body.ppt:not(.mouse) #hud{opacity:0}
 <div id="loader"><section><div><img src="img/mascot.svg" alt="">Frugio</div><p>Preparing the kitchen for this device so nothing stutters later.</p><div id="loadstep" aria-live="polite"><small></small><strong></strong><span></span></div><span><i id="loadbar"></i></span></section></div>
 
 <script src="mirror.js"></script>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }</script>
 <script type="module">
 // three.js r187 comes as ES modules; world.js and app.js are plain scripts that use one THREE global (as with r147's
 // UMD build), so the modules are gathered here into that global and the two scripts are loaded afterwards
@@ -672,6 +678,6 @@ T.ColorManagement.enabled = false; // colours as written are linear values, as i
 window.THREE = T;
 const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
 // the bloom as tuned in r147 (8-bit buffers, its blur widths): r187's version blooms much stronger
-await load('https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js');
+await load('vendor/three147/UnrealBloomPass.js');
 await load('world.js'); await load('app.js');
 </script>
