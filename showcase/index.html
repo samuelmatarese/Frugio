@@ -302,19 +302,17 @@ body.ppt:not(.mouse) #hud{opacity:0}
 /* the title comes in as the camera arrives in the kitchen */
 .ch[data-id="start"] [data-s="1"].vis{transition-delay:2s}
 #hud{position:fixed;left:0;right:0;bottom:0;padding:0 var(--gutr) calc(18px + env(safe-area-inset-bottom,0px)) var(--gut);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:22px;align-items:center;z-index:6}
-.brand{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:-.01em}
-.brand img{width:26px;height:26px}
-#prog{display:flex;gap:5px;align-items:center}
-#prog button{flex:1;height:22px;border:0;background:none;padding:0;position:relative}
-#prog button::before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;border-radius:3px;background:rgba(243,239,230,.16)}
-#prog button i{position:absolute;left:0;top:50%;height:3px;margin-top:-1.5px;border-radius:3px;background:var(--cream);width:0;transition:width .5s}
-#prog button:hover::before{background:rgba(243,239,230,.35)}
-#prog button span{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap;color:var(--muted);opacity:0;transition:.2s;pointer-events:none}
-#prog button:hover span{opacity:1}
-.nav{display:flex;align-items:center;gap:8px}
-.nav .lbl{font-size:13px;color:var(--muted);white-space:nowrap;margin-right:6px;font-variant-numeric:tabular-nums}
-.nav button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(10,15,12,.6);display:grid;place-items:center}
-.nav button:hover{background:rgba(255,255,255,.08)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.01em;color:var(--muted)}
+.brand img{width:20px;height:20px;opacity:.85}
+#prog{display:flex;gap:4px;align-items:center;pointer-events:none;opacity:.7}
+#prog>i{flex:1;height:2px;border-radius:2px;background:rgba(243,239,230,.12);position:relative;overflow:hidden}
+#prog>i>b{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(243,239,230,.6);transition:width .5s}
+.nav{display:flex;align-items:center;gap:6px}
+.nav .lbl{font-size:13px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* arrows only while the mouse moves (as in a slide show); keys, a clicker or swiping work at any time */
+.nav button{width:32px;height:32px;border-radius:50%;border:0;background:none;display:grid;place-items:center;color:var(--muted);opacity:0;pointer-events:none;transition:opacity .3s}
+body.mouse .nav button{opacity:1;pointer-events:auto}
+.nav button:hover{color:var(--cream)}
 .nav svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
 #notes{position:fixed;right:var(--gutr);bottom:88px;width:min(400px,calc(100vw - 40px));padding:16px 18px;border-radius:16px;background:rgba(12,18,14,.94);border:1px solid var(--line);font-size:15px;line-height:1.5;color:#d6dbd5;z-index:7;transform:translateY(12px);opacity:0;pointer-events:none;transition:.3s}
 #notes.show{opacity:1;transform:none;pointer-events:auto}
@@ -372,7 +370,6 @@ body.ppt:not(.mouse) #hud{opacity:0}
   .tm .day{min-width:0}
   .tm>div{flex-wrap:wrap;gap:4px 14px!important}
   .ch.timech{justify-content:flex-start}
-  #prog button span{display:none}
   .brand span{display:none}
   .variants,.liv{grid-template-columns:minmax(0,1fr)}
   body:not(.no3d) .ch[data-id=foto] .rcpt-wrap,body:not(.no3d) .ch[data-id=foto] #aip{display:none}

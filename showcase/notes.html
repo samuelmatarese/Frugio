@@ -39,6 +39,7 @@ main{overflow:auto;position:relative;padding:0 clamp(20px,4vw,48px)}
 .nt.cur{opacity:1;cursor:default}
 .nt h2{margin:0 0 6px;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);transition:color .45s}
 .nt.cur h2{color:var(--basil)}
+.nt h2 .tb{margin-left:14px;font-weight:500;letter-spacing:.04em;color:var(--muted)}
 .nt p{margin:0;font-size:clamp(26px,2.9vw,40px);line-height:1.42;font-weight:500;color:var(--ink);text-wrap:pretty}
 .nt p .dir{display:block;margin:.3em 0;font-size:.52em;line-height:1.4;font-weight:600;font-style:italic;color:var(--amber)}
 footer{display:flex;align-items:center;gap:18px;padding:18px clamp(20px,4vw,48px);border-top:1px solid var(--line);color:var(--muted);font-size:16px}
@@ -267,6 +268,10 @@ body.away #back{display:inline-block}
     const key = JSON.stringify([st.presenters, st.chapters.map((c) => [c.title, c.notes, c.steps, c.by])]);
     if (key !== listKey) {
       listKey = key; entries = []; curIdx = -1;
+      // time budget: each chapter's share (c.time, m:ss) and the running total by its end, to read against the stopwatch
+      const sec = (t) => { const [m, s2] = String(t || '0:0').split(':').map(Number); return m * 60 + (s2 || 0); };
+      const mmss = (v) => `${Math.floor(v / 60)}:${pad(v % 60)}`;
+      let run = 0; const until = st.chapters.map((c) => (run += sec(c.time)));
       st.chapters.forEach((c, ch) => {
         // one entry per run of steps with the same text and the same speaker
         const parts = Array.isArray(c.notes) ? c.notes : [c.notes], runs = [];
@@ -275,12 +280,14 @@ body.away #back{display:inline-block}
           if (last && last.ni === ni && last.by === by) last.to = i; else runs.push({ ni, by, from: i, to: i });
         }
         runs.forEach((r) => entries.push({ ch, from: r.from, to: r.to, by: r.by, text: parts[r.ni],
-          label: `${ch + 1} · ${c.title}` + (runs.length > 1 ? ` · Schritt ${r.from + 1}` + (r.to > r.from ? `–${r.to + 1}` : '') : '') }));
+          label: `${ch + 1} · ${c.title}` + (runs.length > 1 ? ` · Schritt ${r.from + 1}` + (r.to > r.from ? `–${r.to + 1}` : '') : ''),
+          time: r.from === 0 && c.time ? `ca. ${c.time} · bis ${mmss(until[ch])}` : '' }));
       });
       const list = $('#list'); document.body.append($('#handover')); list.textContent = '';
       entries.forEach((en) => {
         const el = document.createElement('section'); el.className = 'nt';
         const h = document.createElement('h2'); h.textContent = en.label;
+        if (en.time) { const tm = document.createElement('span'); tm.className = 'tb'; tm.textContent = en.time; h.append(tm); }
         const t = document.createElement('p'); fillNote(t, en.text);
         const p = who(en.by);
         if (p) { el.classList.add('has'); el.style.setProperty('--pc', p.color); h.append(whoEl(p)); }
