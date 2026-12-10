@@ -1939,7 +1939,6 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     butter: ['door', [0.38, BINS[1] + 0.004, -0.08], B.butter],
     eier: ['door', [0.38, BINS[2] + 0.004, -0.08], B.eggs],
   };
-  const ringTex = draw(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,0.3)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.15)'); gr.addColorStop(0.72, 'rgba(255,255,255,1)'); gr.addColorStop(0.8, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }, { srgb: true });
   const glowTex = draw(128, 128, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }, { srgb: true });
   const pickables = [];
   PRODUCTS.forEach((p) => {
@@ -1949,16 +1948,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const top = build(g) || 0.08;
     p.food = food.slice(f0);
     const box = new T.Box3().setFromObject(g), size = box.getSize(new V3()), ctr = box.getCenter(new V3());
-    const r = Math.max(size.x, size.z) * 0.85 + 0.03;
     contact(g, size.x * 1.25 + 0.02, size.z * 1.25 + 0.02, ctr.x, 0.001, ctr.z, 0.45);
-    const aura = new T.Mesh(new T.PlaneGeometry(r * 2, r * 2), new T.MeshBasicMaterial({ map: ringTex, color: '#5fae7d', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
-    aura.rotation.x = -Math.PI / 2; aura.position.set(ctr.x, 0.006, ctr.z); g.add(aura); fx.push(aura);
-    const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#5fae7d', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
-    glow.scale.setScalar(r * 2.6); glow.position.set(ctr.x, size.y * 0.5, ctr.z); g.add(glow); fx.push(glow);
     g.position.set(pos[0], pos[1], pos[2]);
     (par === 'door' ? pivot : fridge).add(g);
-    g.traverse((o) => { if (o.isMesh && o !== aura && o.material.color && o.material.color.r !== 0) { o.userData.pid = p.id; pickables.push(o); } });
-    Object.assign(p, { g, aura, glow, home: g.position.clone(), anchor: new V3(ctr.x, top + 0.02, ctr.z), auraV: 0, outT: 0, rotV: 0 });
+    g.traverse((o) => { if (o.isMesh && o.material.color && o.material.color.r !== 0) { o.userData.pid = p.id; pickables.push(o); } });
+    Object.assign(p, { g, home: g.position.clone(), anchor: new V3(ctr.x, top + 0.02, ctr.z), outT: 0, rotV: 0 });
     // spoiling (time chapter): fruit and vegetables left past their date wilt and grow mould; the spots sit on the
     // upward-facing surfaces of the food itself and appear one after another as it spoils
     p.produce = p.cat === 'vegetables' || p.cat === 'fruit';
@@ -2442,32 +2436,21 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     g.visible = false; scene.add(g);
     return Object.assign(p, { g, blob, size, top, spot: new V3(u[0], 0.92, u[1]), spotRot: u[2], dest: new V3(d[0], d[1], d[2]), destRot: d[3], fridge: p.loc !== 'pantry', cab: p.model === 'milk' || p.model === 'spaghetti', keep: 1, anchor: new V3(0, top + 0.02, 0) });
   });
-  // A path through waypoints, walked at one steady speed: each leg's weight is a straight ramp over its share of the
-  // way (by length), with its ends rounded over a few centimetres, so a corner is a short curve instead of a stop
-  // (legs that each eased in and out made the product halt at every corner, which looked robotic). The rounding
-  // stays below half the shorter neighbouring leg, so a corner is never cut by more than a couple of centimetres.
-  // The ease in and out is applied once, to the whole way (glide).
-  const DRAWER_OUT = 0.26, ROUND = 0.07;
-  function makePath(pts) {
-    const len = [], L = [0]; for (let k = 1; k < pts.length; k++) { len.push(pts[k].distanceTo(pts[k - 1])); L.push(L[k - 1] + len[k - 1]); }
-    const tot = L[L.length - 1], o = L.map((_, k) => (k === 0 || k === L.length - 1 ? 0 : Math.min(ROUND, len[k - 1] * 0.45, len[k] * 0.45) / tot));
-    return { pts, ab: len.map((_, k) => [L[k] / tot, L[k + 1] / tot, o[k], o[k + 1]]) };
-  }
-  // the integral of a smoothstep from -o to o: x below -o is 0, above o it is x itself, rounded in between
-  const rampF = (x, o) => { if (o <= 0) return Math.max(0, x); if (x <= -o) return 0; if (x >= o) return x; const q = (x + o) / (2 * o); return 2 * o * q * q * q * (1 - q / 2); };
-  const segE = (P, k, u) => { const [a, b, oa, ob] = P.ab[k]; return clamp((rampF(u - a, oa) - rampF(u - b, ob)) / (b - a), 0, 1); };
-  // the whole carry: lifts off gently, keeps its pace and sets down softly (smootherstep: no jolt at either end)
-  const glide = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-  function pathAt(P, u, out) {
-    out.copy(P.pts[0]);
-    for (let k = 1; k < P.pts.length; k++) { const e = segE(P, k - 1, u); out.x += (P.pts[k].x - P.pts[k - 1].x) * e; out.y += (P.pts[k].y - P.pts[k - 1].y) * e; out.z += (P.pts[k].z - P.pts[k - 1].z) * e; }
-    return out;
-  }
+  // A path through the waypoints as one smooth curve (centripetal Catmull-Rom: no loops or overshoot at the
+  // corners; collinear waypoints, like the last straight leg in onto a shelf, stay straight), walked by arc length.
+  const DRAWER_OUT = 0.26;
+  function makePath(pts) { return { pts, curve: new T.CatmullRomCurve3(pts, false, 'centripetal', 0.5) }; }
+  function pathAt(P, u, out) { return P.curve.getPointAt(clamp(u, 0, 1), out); }
+  // How a hand moves something across: quick to get going, then a long, soft slowing down into the place where it is
+  // set (speed shaped like s^0.9 (1 - s)^1.9, peaking at about a third of the way), with no jolt at either end
+  const TOSS = (() => { const n = 128, t = new Float32Array(n + 1); let acc = 0; for (let k = 1; k <= n; k++) { const x = (k - 0.5) / n; acc += Math.pow(x, 0.9) * Math.pow(1 - x, 1.9); t[k] = acc; } for (let k = 1; k <= n; k++) t[k] /= acc; return t; })();
+  const toss = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const f = x * 128, k = Math.floor(f); return lerp(TOSS[k], TOSS[k + 1], f - k); };
+  const glide = toss;
   buyItems.forEach((it) => {
     if (it.cab) {
       // up off the worktop and out in front of the cabinet, down past the worktop's edge, straight in onto the shelf
       const a = it.spot, d = it.dest;
-      it.path = makePath([a.clone(), new V3(a.x, 1.08, 0.5), new V3(d.x, d.y + 0.03, 0.5), new V3(d.x, d.y + 0.03, d.z), d.clone()]);
+      it.path = makePath([a.clone(), new V3(a.x, a.y + 0.05, a.z + 0.04), new V3(lerp(a.x, d.x, 0.3), 1.1, 0.5), new V3(d.x, d.y + 0.03, 0.56), new V3(d.x, d.y + 0.03, 0.44), new V3(d.x, d.y + 0.03, d.z + 0.08), d.clone()]);
       return;
     }
     if (!it.fridge) return;
@@ -2475,12 +2458,39 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (it.model === 'carrots') {
       // above the gap between the pulled-out drawer front and the bottom shelf, then down into the drawer
       const zIn = d.z + DRAWER_OUT;
-      it.path = makePath([a.clone(), new V3(a.x, hy, 0.62), new V3(d.x, 0.55, zIn), new V3(d.x, d.y, zIn)]);
+      it.path = makePath([a.clone(), new V3(a.x, a.y + 0.06, a.z + 0.05), new V3(lerp(a.x, d.x, 0.45), hy + 0.06, 0.6), new V3(d.x, 0.62, zIn + 0.03), new V3(d.x, 0.4, zIn), new V3(d.x, d.y, zIn)]);
     } else {
-      it.path = makePath([a.clone(), new V3(a.x, hy, 0.62), new V3(d.x, d.y + 0.03, 0.62), new V3(d.x, d.y + 0.03, d.z), d.clone()]);
+      it.path = makePath([a.clone(), new V3(a.x, a.y + 0.06, a.z + 0.05), new V3(lerp(a.x, d.x, 0.5), hy + 0.1, 0.66), new V3(d.x, d.y + 0.03, 0.64), new V3(d.x, d.y + 0.03, 0.5), new V3(d.x, d.y + 0.03, d.z + 0.06), d.clone()]);
     }
   });
   const bzA = new V3(), bzB = new V3(), bzC = new V3(), bzP = new V3();
+  const lnA = new V3(), lnB = new V3(), lnC = new V3();
+  // where a product of the purchase is for a rise r (out of the receipt) and a store s (put away); returns its turn
+  function placeAt(it, r, s, out) {
+    const bez = (u) => { const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return out.set(a * bzA.x + b * bzB.x + c * bzC.x, a * bzA.y + b * bzB.y + c * bzC.y, a * bzA.z + b * bzB.z + c * bzC.z); };
+    // each product turns a little past its new heading and back (a hand setting it down), its own amount
+    const wob = (u) => (it.wob || (it.wob = 0.12 + 0.1 * ((it.key || it.model || '').length % 3))) * Math.sin(Math.PI * sstep(0.35, 1, u)) * (1 - u) * 1.6;
+    if (s <= 0) {
+      // out of the receipt in a short hop (quick up, softly down) onto its spot on the worktop
+      const u = toss(r);
+      bzA.copy(RCPT); bzC.copy(it.spot); bzB.lerpVectors(bzA, bzC, 0.45); bzB.y += 0.16;
+      bez(u); return it.spotRot + (1 - u) * 1.2 + wob(u) * 0.5;
+    }
+    if (it.cab || it.fridge) {
+      // into the fridge or the cabinet: lifted, carried out in front of it (clear of its side wall), across and
+      // straight in through the open front above the shelf, and set down. The carrots go into the crisper: the drawer
+      // slides out, they go down into it from above, and it closes with them.
+      const k = it.model === 'carrots', u = toss(k ? clamp((s - 0.15) / 0.65, 0, 1) : s);
+      pathAt(it.path, u, out);
+      if (k) { const o = sstep(0, 0.22, s) * (1 - sstep(0.82, 1, s)); out.z -= (1 - o) * (u >= 1 ? DRAWER_OUT : 0); }
+      return lerp(it.spotRot, it.destRot, sstep(0.1, 0.65, u)) + wob(u);
+    }
+    // carried on an arc back to the pantry corner
+    const u = toss(s);
+    bzA.copy(it.spot); bzC.copy(it.dest);
+    bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.2, (bzA.z + bzC.z) / 2 + 0.08);
+    bez(u); return lerp(it.spotRot, it.destRot, sstep(0.05, 0.8, u)) + wob(u);
+  }
   // one frame of the purchase: called from the main loop
   function updatePurchase(v, dt, now) {
     const inCh = (S.ch === ctx.chIndex('foto') || S.ch === ctx.chIndex('pruefen'));
@@ -2495,7 +2505,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // staggered, after the door has opened)
     const rT = inCh ? (v.rise || 0) : 0, sT = inCh ? (v.store || 0) : 0;
     C.rise = SNAP ? rT : rT > C.rise ? Math.min(rT, C.rise + dt / (reduce ? 0.8 : 2.4)) : Math.max(rT, C.rise - dt / 1.2);
-    C.store = SNAP ? sT : sT > C.store ? Math.min(sT, C.store + dt / (reduce ? 1.2 : 4.6)) : Math.max(sT, C.store - dt / 2.0);
+    C.store = SNAP ? (window.__store !== undefined ? window.__store : sT) : sT > C.store ? Math.min(sT, C.store + dt / (reduce ? 1.2 : 4.6)) : Math.max(sT, C.store - dt / 2.0);
     let moving = false;
     drawer.position.z = 0; // only the carrots pull it out (below)
     {
@@ -2503,48 +2513,28 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const T0s = first < 0 ? 99 : 0.9 + first * 0.45, Ts = C.store * 4.6, o = sstep(T0s - 0.7, T0s - 0.05, Ts);
       if (Math.abs(o - tambour.open) > 1e-4 || (o !== tambour.open && (o === 0 || o === 1))) { tambour.set(o); moving = true; }
     }
-    const bez = (u) => { const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return bzP.set(a * bzA.x + b * bzB.x + c * bzC.x, a * bzA.y + b * bzB.y + c * bzC.y, a * bzA.z + b * bzB.z + c * bzC.z); };
     buyItems.forEach((it, i) => {
       const keep = !S.buyKeep || S.buyKeep.has(it.key);
       it.keep = damp(it.keep, keep ? 1 : 0, 5, dt);
       const r = clamp((C.rise * 2.4 - i * 0.22) / 1.2, 0, 1), re = ease(r);
-      const s = clamp((C.store * 4.6 - 0.9 - i * 0.45) / (it.model === 'carrots' ? 2.2 : 1.4), 0, 1), se = ease(s);
+      const s = clamp((C.store * 4.6 - 0.9 - i * 0.45) / (it.model === 'carrots' ? 2.2 : 1.4), 0, 1);
       it.r = r; it.s = s;
       const vis = inCh && re > 0.001 && it.keep > 0.01;
       it.g.visible = vis;
       if (!vis) return;
       if ((r > 0 && r < 1) || (s > 0 && s < 1) || (it.keep > 0.01 && it.keep < 0.99)) moving = true;
-      let ry, sc2 = Math.max(0.0001, (0.3 + 0.7 * re) * it.keep);
-      if (s <= 0) {
-        // out of the receipt in a short hop and down onto its spot on the worktop
-        bzA.copy(RCPT); bzC.copy(it.spot); bzB.lerpVectors(bzA, bzC, 0.5); bzB.y += 0.14;
-        bez(re); ry = it.spotRot + (1 - re) * 1.2;
-      } else {
-        if (it.cab) {
-          const u = glide(s); pathAt(it.path, u, bzP); ry = lerp(it.spotRot, it.destRot, segE(it.path, 1, u));
-        } else if (it.fridge) {
-          // into the fridge: lifted and carried out in front of it first (clear of its side wall), across, then straight
-          // in through the open front just above the shelf (clear of the front trim), and set down. The carrots go into
-          // the crisper: the drawer slides out, they go down into it from above, and it closes with them.
-          const P = it.path, k = it.model === 'carrots';
-          const u = glide(k ? clamp((s - 0.15) / 0.65, 0, 1) : s);
-          pathAt(P, u, bzP); ry = lerp(it.spotRot, it.destRot, segE(P, 1, u));
-          if (k) { const o = sstep(0, 0.22, s) * (1 - sstep(0.82, 1, s)); drawer.position.z = o * DRAWER_OUT; bzP.z -= (1 - o) * (u >= 1 ? DRAWER_OUT : 0); }
-        } else {
-          // carried on an arc back to the pantry corner
-          bzA.copy(it.spot); bzC.copy(it.dest);
-          bzB.set((bzA.x + bzC.x) / 2, Math.max(bzA.y, bzC.y) + 0.16, (bzA.z + bzC.z) / 2 + 0.06);
-          bez(se); ry = lerp(it.spotRot, it.destRot, se);
-        }
-      }
-      // a slight lean that trails the motion, as if carried by hand: it tips back while it travels and settles
-      // upright as it slows down (damped, so it eases in and out; none in still frames)
-      if (!it.prevP) { it.prevP = bzP.clone(); it.lean = new V3(); }
-      if (!SNAP && dt > 0) { const vx = (bzP.x - it.prevP.x) / dt, vz = (bzP.z - it.prevP.z) / dt, lim = 0.09;
-        it.lean.x = damp(it.lean.x, clamp(-vz * 0.07, -lim, lim), 7, dt); it.lean.z = damp(it.lean.z, clamp(vx * 0.07, -lim, lim), 7, dt); } else it.lean.set(0, 0, 0);
-      it.prevP.copy(bzP);
+      const sc2 = Math.max(0.0001, (0.3 + 0.7 * re) * it.keep);
+      const ry = placeAt(it, r, s, bzP);
+      if (it.model === 'carrots' && s > 0) { const o = sstep(0, 0.22, s) * (1 - sstep(0.82, 1, s)); drawer.position.z = o * DRAWER_OUT; }
+      // a lean that follows the motion as if carried by hand, from the actual acceleration along the way: it tips back
+      // as it speeds up and forward as it brakes, and stands upright where it stops (same in still frames and live)
+      const sk = s > 0 ? s : r, dur = s > 0 ? (it.model === 'carrots' ? 2.2 : 1.4) : 1.2, e2 = 0.012;
+      placeAt(it, s > 0 ? r : Math.max(0, r - e2), s > 0 ? Math.max(0, s - e2) : s, lnA); placeAt(it, s > 0 ? r : Math.min(1, r + e2), s > 0 ? Math.min(1, s + e2) : s, lnB);
+      lnC.addVectors(lnA, lnB).addScaledVector(bzP, -2).divideScalar((e2 * dur) ** 2); // acceleration, m/s^2
+      const lim = 0.12, fade = sstep(0, 0.04, sk) * (1 - sstep(0.97, 1, sk));
+      const lx = clamp(-lnC.z * 0.028, -lim, lim) * fade, lz = clamp(lnC.x * 0.028, -lim, lim) * fade; // the top lags behind
       it.g.position.copy(bzP);
-      it.g.rotation.set(it.lean.x, ry, it.lean.z, 'XZY');
+      it.g.rotation.set(lx, ry, lz, 'XZY');
       it.g.scale.setScalar(sc2);
       const grounded = (r >= 0.999 && s <= 0) || s >= 0.999; // a contact shadow only while it stands on something
       if (it.blob.visible !== grounded) it.blob.visible = grounded;
@@ -3695,7 +3685,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const HP = new V3(1.0, 0, 0.42); // middle of the heap's footprint on the floor
     const root = new T.Group(); root.visible = false; scene.add(root);
     const parts = [];
-    const bagM = phys({ color: '#151617', roughness: 0.48, clearcoat: 0.3, clearcoatRoughness: 0.32, normalMap: crinkleN, normalScale: new T.Vector2(1.3, 1.3), clearcoatNormalMap: crinkleN, clearcoatNormalScale: new T.Vector2(0.9, 0.9) }); // black plastic, as rubbish bags in Switzerland usually are
+    const bagM = phys({ color: '#0c0d0e', roughness: 0.62, clearcoat: 0.14, clearcoatRoughness: 0.4, envMapIntensity: 0.55, normalMap: crinkleN, normalScale: new T.Vector2(1.3, 1.3), clearcoatNormalMap: crinkleN, clearcoatNormalScale: new T.Vector2(0.9, 0.9) }); // black plastic, as rubbish bags in Switzerland usually are
     // a filled bag: a soft, boxy body that bulges with what is inside, gathered into a neck and a knot with two ears
     const bagGeo = (seed, H = 0.44, RX = 0.2, RZ = 0.155) => displace(new T.SphereGeometry(1, 56, 40), (p) => {
       const t = clamp((p.y + 1) / 2, 0, 1), a = Math.atan2(p.z, p.x), ca = Math.cos(a), sa = Math.sin(a);
@@ -3756,7 +3746,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     applyDissolve(root, heapDis, heapY, heapH);
 
     // the plant: a big basil bush in a clay pot (the small one's pot profile, 2.3 times the size)
-    const PP = new V3(0.92, 0, 0.52);
+    const PP = new V3(-3.0, 0, -0.17); // on the floor below the calendar, past the end of the left cabinet run
     const plant = new T.Group(); plant.position.copy(PP); plant.visible = false; scene.add(plant);
     const PS = 2.3;
     const potM2 = potM.clone(), soilM2 = soilM.clone();
@@ -3774,21 +3764,60 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     LEAF.forEach((t2, i) => { if (!grown.leafParts[i].length) return; const m = mk(bake(grown.leafParts[i], true).applyMatrix4(lift), leafMat(t2), 0, 0, 0, fol); m.userData.leafAlpha = t2.alpha; });
     mk(bake(grown.stemParts, false).applyMatrix4(lift), stemM, 0, 0, 0, fol);
 
-    // leaves rising from the dissolving heap: each leaves the heap where the dissolve passes, spirals up around the
-    // pot and settles into the growing bush, shrinking into it
-    const NL = 56, lg = leafGeos[1].clone(), nv = lg.attributes.position.count, lc = new Float32Array(nv * 3);
+    // leaves rising from the dissolving heap and carried across the kitchen to the plant, like a gust of wind: each
+    // leaf is a small simulated body. It bursts up out of the heap with its own speed, is pulled along a loose route
+    // in front of the open fridge by a soft spring (so it overshoots, lags and swings like something light in moving
+    // air), gets turbulence and a little gravity, tumbles faster the faster it flies, and spirals down into the bush.
+    // The flight is simulated once here and sampled over the morph, so it plays forwards and backwards alike.
+    const MT = 4.4, NS = 264, NL = 64; // the morph's length in seconds, samples over it, leaves
+    const lg = leafGeos[1].clone(), nv = lg.attributes.position.count, lc = new Float32Array(nv * 3);
     for (let i = 0; i < nv; i++) lc.set([1.0, 1.06, 0.86], i * 3);
     lg.setAttribute('color', new T.BufferAttribute(lc, 3));
     const flyM = leafMat(LEAF[0]);
     const flock = new T.InstancedMesh(lg, flyM, NL); flock.frustumCulled = false; flock.castShadow = false; flock.visible = false; scene.add(flock); fx.push(flock);
-    const birds = [];
-    for (let i = 0; i < NL; i++) {
-      const pc = parts[i % 5].pos, hgt = 0.06 + rand() * 0.48;
-      const p0 = new V3(pc.x + (rand() - 0.5) * 0.36, hgt, pc.z + (rand() - 0.5) * 0.26);
-      const a = rand() * Math.PI * 2, rr = 0.05 + rand() * 0.2;
-      const pe = new V3(PP.x + Math.cos(a) * rr, Y0 + 0.08 + rand() * 0.3, PP.z + Math.sin(a) * rr * 0.8);
-      const ts = 0.55 * (0.2 + 0.62 * (1 - hgt / 0.62)) + rand() * 0.04;
-      birds.push({ p0, pe, ts, dur: 0.4 + rand() * 0.14, a0: Math.atan2(p0.z - PP.z, p0.x - PP.x), r0: Math.hypot(p0.x - PP.x, p0.z - PP.z), ae: Math.atan2(pe.z - PP.z, pe.x - PP.x), re: Math.hypot(pe.x - PP.x, pe.z - PP.z), sp: (rand() - 0.5) * 2, ph: rand() * 6.28, sc: 0.75 + rand() * 0.5, ax: new V3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize() });
+    const route = new T.CatmullRomCurve3([new V3(1.0, 1.05, 0.7), new V3(0.15, 1.7, 1.45), new V3(-1.7, 1.55, 1.35), new V3(PP.x + 0.35, 1.05, PP.z + 0.55), new V3(PP.x, Y0 + 0.5, PP.z)]);
+    const tracks = [];
+    { const p = new V3(), v = new V3(), a2 = new V3(), want = new V3(), off = new V3(), q = new T.Quaternion(), dq = new T.Quaternion(), w = new V3(), vh = new V3(), side = new V3(), up = new V3(0, 1, 0);
+      for (let i = 0; i < NL; i++) {
+        const pc = parts[i % 5].pos, hgt = 0.08 + rand() * 0.46;
+        p.set(pc.x + (rand() - 0.5) * 0.34, hgt, pc.z + (rand() - 0.5) * 0.24);
+        // leaves the heap where the dissolve passes (top first), with a burst up and out, a little towards the left
+        const ts = MT * (0.1 + 0.26 * (1 - hgt / 0.56)) + rand() * 0.12, fl = 2.2 + rand() * 0.5;
+        v.set((p.x - 1.0) * 2.2 - 0.3 + (rand() - 0.5) * 0.6, 1.5 + rand() * 1.1, 0.4 + rand() * 0.6);
+        off.set(rand() - 0.5, (rand() - 0.5) * 0.7, rand() - 0.5).multiplyScalar(0.55);
+        const ca = rand() * Math.PI * 2, cr = 0.05 + rand() * 0.22, pe = new V3(PP.x + Math.cos(ca) * cr, Y0 + 0.1 + rand() * 0.3, PP.z + Math.sin(ca) * cr * 0.8);
+        const ax = new V3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(), ph = rand() * 6.28, sc = 0.8 + rand() * 0.5, swirl = (rand() < 0.5 ? -1 : 1) * (2 + rand());
+        q.setFromAxisAngle(ax, ph);
+        const tr = new Float32Array((NS + 1) * 8); // per sample: position, rotation (quaternion), scale (0: not flying)
+        const H = 1 / 240; let t = 0;
+        for (let k = 0; k <= NS; k++) {
+          const tk = (k / NS) * MT;
+          while (t < tk) {
+            const age = t - ts;
+            if (age > 0) {
+              const tau = Math.min(1.15, age / fl), g = Math.min(1, tau);
+              // the route, with the leaf's own place in the swarm that narrows towards the plant, and a spiral at the end
+              route.getPointAt(g, want); want.addScaledVector(off, (1 - sstep(0.6, 1, tau)) * (0.5 + 0.5 * Math.sin(tau * 3 + ph)));
+              const sw = sstep(0.7, 1, tau); if (sw > 0) { const ang = ph + swirl * tau * 4, rr = 0.32 * sw * (1 - sstep(0.95, 1.12, tau)); want.x += Math.cos(ang) * rr; want.z += Math.sin(ang) * rr * 0.8; }
+              if (tau >= 1) want.lerp(pe, sstep(1, 1.12, tau));
+              const kk = lerp(1.2, 26, sstep(0.05, 1.0, tau) ** 1.6), cc = 2 * Math.sqrt(kk) * 0.55;
+              a2.subVectors(want, p).multiplyScalar(kk).addScaledVector(v, -cc);
+              const turb = 1.8 * (1 - sstep(0.75, 1.05, tau));
+              a2.x += turb * (Math.sin(t * 2.3 + ph) + 0.6 * Math.sin(t * 5.1 + ph * 2)); a2.y += turb * 0.8 * Math.sin(t * 3.7 + ph * 3) - 1.2; a2.z += turb * Math.cos(t * 2.9 + ph * 1.7);
+              v.addScaledVector(a2, H); p.addScaledVector(v, H);
+              // tumbling: a spin that grows with speed, and a rocking about the flight direction (a falling leaf)
+              const spd = v.length(); vh.copy(v).divideScalar(spd || 1); side.crossVectors(vh, up).normalize();
+              w.copy(ax).multiplyScalar(1.5 + spd * 2.4).addScaledVector(vh, Math.sin(t * 7 + ph) * 5).addScaledVector(side, Math.cos(t * 4.3 + ph) * 2);
+              const wl = w.length(); if (wl > 1e-6) { dq.setFromAxisAngle(w.divideScalar(wl), wl * H); q.multiply(dq); }
+            }
+            t += H;
+          }
+          const age = tk - ts, tau = age / fl;
+          const scl = age <= 0 ? 0 : sc * sstep(0, 0.25, age) * (1 - sstep(0.92, 1.15, tau));
+          tr.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w, scl], k * 8);
+        }
+        tracks.push(tr);
+      }
     }
     sd = sdSave;
 
@@ -3799,7 +3828,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const tag = { id: 'heap', name: '≈ 90 kg', tag: tagEl, anchor: new V3(1.0, 0.62, 0.38) };
 
     const PROB = ctx.chIndex('problem');
-    const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), S4 = new V3(), P4 = new V3(), E4 = new T.Euler();
+    const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), QB = new T.Quaternion(), S4 = new V3(), P4 = new V3();
     let wasMoving = false;
     function update(dt) {
       const want = S.ch === PROB ? 1 : S.ch > PROB ? -1 : 0; // -1: keep the heap as it is, the plant takes over
@@ -3807,10 +3836,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       if (SNAP) { C.heap = S.ch >= PROB ? 1 : 0; C.morph = window.__morph !== undefined ? window.__morph : S.ch > PROB ? 1 : 0; }
       else {
         if (want === 1) C.heap = Math.min(1, h0 + dt / (reduce ? 0.4 : 1.8)); else if (want === 0) C.heap = Math.max(0, h0 - dt / 0.6);
-        C.morph = S.ch > PROB ? Math.min(1, m0 + dt / (reduce ? 0.8 : 3.2)) : Math.max(0, m0 - dt / 1.6);
+        C.morph = S.ch > PROB ? Math.min(1, m0 + dt / (reduce ? 0.8 : MT)) : Math.max(0, m0 - dt / 2.2);
       }
       const hk = C.heap, mk2 = C.morph;
-      heapDis.value = sstep(0, 0.55, mk2);
+      heapDis.value = sstep(0.08, 0.4, mk2);
       root.visible = hk > 0.001 && heapDis.value < 0.999;
       if (root.visible) parts.forEach((pt) => {
         const e = clamp((hk - pt.t0) / 0.28, 0, 1), fall = 1 - e * e;
@@ -3821,22 +3850,23 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         pt.g.scale.set(pt.s * (1 + land * 0.5), pt.s * (1 - land) * (pt.sy || 1), pt.s * (1 + land * 0.5));
       });
       // pot builds up from the floor, the bush grows out of it with a slight unwinding turn
-      potDis.value = 1 - sstep(0.3, 0.55, mk2);
-      const gk = sstep(0.42, 1, mk2), gs = (1 - Math.pow(1 - gk, 3)) * (1 + 0.035 * Math.sin(Math.PI * gk));
-      plant.visible = mk2 > 0.3;
+      potDis.value = 1 - sstep(0.48, 0.66, mk2);
+      const gk = sstep(0.56, 1, mk2), gs = (1 - Math.pow(1 - gk, 3)) * (1 + 0.035 * Math.sin(Math.PI * gk));
+      plant.visible = mk2 > 0.48;
       fol.visible = gk > 0.001; fol.scale.setScalar(Math.max(0.001, gs)); fol.rotation.y = -0.8 * (1 - gk);
-      // the swirl of leaves (only if there was a heap to dissolve)
+      // the leaves in flight (only if there was a heap to dissolve)
       let alive = 0;
-      if (hk > 0.5 && mk2 > 0 && mk2 < 1) birds.forEach((b, i) => {
-        const u0 = (mk2 - b.ts) / b.dur;
-        if (u0 <= 0 || u0 >= 1) { M4.makeScale(0, 0, 0); flock.setMatrixAt(i, M4); return; }
-        const u = u0 * u0 * (3 - 2 * u0); alive++;
-        const ang = lerp(b.a0, b.ae + Math.PI * 2 * Math.sign(b.sp || 1), u), rad = lerp(b.r0, b.re, u) + 0.1 * Math.sin(Math.PI * u);
-        P4.set(PP.x + Math.cos(ang) * rad, lerp(b.p0.y, b.pe.y, u) + 0.32 * Math.sin(Math.PI * u), PP.z + Math.sin(ang) * rad);
-        Q4.setFromAxisAngle(b.ax, b.ph + u * 5 * b.sp); E4.setFromQuaternion(Q4);
-        const s = b.sc * sstep(0, 0.12, u0) * (1 - sstep(0.7, 1, u0));
-        S4.setScalar(Math.max(1e-4, s)); M4.compose(P4, Q4, S4); flock.setMatrixAt(i, M4);
-      });
+      if (hk > 0.5 && mk2 > 0 && mk2 < 1) {
+        const f = mk2 * NS, k0 = Math.min(NS - 1, Math.floor(f)), fr2 = f - k0;
+        tracks.forEach((tr, i) => {
+          const o0 = k0 * 8, o1 = o0 + 8, sc0 = lerp(tr[o0 + 7], tr[o1 + 7], fr2);
+          if (sc0 < 1e-3) { M4.makeScale(0, 0, 0); flock.setMatrixAt(i, M4); return; }
+          alive++;
+          P4.set(lerp(tr[o0], tr[o1], fr2), lerp(tr[o0 + 1], tr[o1 + 1], fr2), lerp(tr[o0 + 2], tr[o1 + 2], fr2));
+          Q4.set(tr[o0 + 3], tr[o0 + 4], tr[o0 + 5], tr[o0 + 6]); QB.set(tr[o1 + 3], tr[o1 + 4], tr[o1 + 5], tr[o1 + 6]); Q4.slerp(QB, fr2);
+          S4.setScalar(sc0); M4.compose(P4, Q4, S4); flock.setMatrixAt(i, M4);
+        });
+      }
       flock.visible = alive > 0; if (alive) flock.instanceMatrix.needsUpdate = true;
       const moving = Math.abs(hk - h0) > 1e-5 || Math.abs(mk2 - m0) > 1e-5;
       const out = moving || wasMoving; wasMoving = moving; return out;
@@ -4876,17 +4906,6 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       p.rotV = damp(p.rotV, clamp(-L / 4, 0, 1), 3, dt);
       for (const f of p.food) f.m.color.copy(f.base).lerp(ROT, p.rotV * (p.produce ? 0.8 : 0.6));
       if (p.produce) setMould(p, S.ch === TIME_CH ? p.rotV : 0);
-      let a = 0, col = freshColor(n);
-      if (v.tags === 'urgent' || v.tags === 'time') a = n <= 3 ? 1 : 0.35;
-      if (v.tags === 'forgot') a = p.id === 'alt' ? 1 : 0;
-      if (v.tags === 'rule') { const hit = S.ruleCat === 'crit' ? isCritical(p.cat) : p.cat === S.ruleCat; a = hit ? 1 : 0; col = isCritical(p.cat) ? '#eaa53f' : '#5fae7d'; }
-      if (v.fly && (p.id === 'poulet' || p.id === 'spinat')) a = 0; // no halos in the recipe sequence: the products speak for themselves
-      if (p.out) a = 0;
-      p.auraV = damp(p.auraV, a, 4, dt);
-      const pulse = n <= 1 && !reduce ? 0.75 + 0.25 * Math.sin(elapsed * 4 + i) : 1;
-      if (p.lastCol !== col) { p.lastCol = col; p.aura.material.color.set(col).multiplyScalar(1.8); p.glow.material.color.set(col).multiplyScalar(1.5); }
-      p.aura.material.opacity = p.auraV * 0.85 * pulse; p.aura.visible = p.glow.visible = p.auraV > 0.003; // don't draw invisible halos
-      p.glow.material.opacity = p.auraV * 0.25 * pulse;
       p.outT = damp(p.outT, p.out ? 1 : 0, 3, dt);
       const flying = p.id === 'poulet' || p.id === 'spinat';
       const fk = flying ? ease(clamp(C.fly, 0, 1)) : 0;
