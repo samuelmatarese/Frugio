@@ -69,14 +69,14 @@
   const CH = [
     // the first step looks like a plain slide show; it is the head of a receipt on the fridge door (world.js), and the
     // next step pulls the camera back from it into the kitchen
-    { id: 'start', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, door: 0, dof: 0 })],
+    { id: 'start', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, ax: 0.6, door: 0, dof: 0 })],
       notes: ['Sieht aus wie eine gewöhnliche Titelfolie, und das soll sie auch. Kurz begrüssen, dann weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.', 'Kurz begrüssen. Frugio ist ein Prototyp für den Alltag in der Küche: Er nimmt einem ab, sich zu merken, was noch da ist und wann es abläuft.'] },
     { id: 'problem', title: 'Problem', views: [
         // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the
         // forgotten things at the back, the moment the problem gets a concrete cause
-        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, door: 0, sat: 0.72 }),
-        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3, sat: 0.72 }),
-        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, tags: 'forgot', dof: 1 }),
+        fr({ f: [0, 1, 0], d: 3.8, yaw: -0.32, pitch: 0.1, shift: 0.26, ax: 0.724, door: 0, sat: 0.72 }),
+        fr({ f: [0, 1.0, 0.1], d: 2.45, yaw: 0.08, pitch: 0.04, shift: 0.3, ax: 0.724, sat: 0.72 }),
+        fr({ f: [-0.15, 1.28, 0], d: 1.35, yaw: 0.12, pitch: 0.1, shift: 0.32, ax: 0.724, tags: 'forgot', dof: 1 }),
         // personas: the kitchen blurs behind the cards
         fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: [
@@ -85,36 +85,36 @@
         '2,8 Mio. Tonnen über die ganze Kette (BAFU). Im Haushalt rund 90 kg pro Person (ETH 2019). Das Problem ist selten Absicht, sondern fehlender Überblick: Niemand wirft gern Essen weg.',
         'Drei Nutzergruppen aus unseren Interviews. Luca in der WG: Niemand fühlt sich für den geteilten Kühlschrank zuständig. Berufstätige: Was mehr als ein paar Sekunden kostet, bleibt liegen. Monika mit Familie: grosse Einkäufe, Reste, Kinder essen mit. Jede Gruppe braucht etwas anderes von Frugio.'] },
     { id: 'idee', title: 'Idee', views: [
-        fr({ tags: 'urgent' }), fr({ tags: 'urgent', yaw: 0.34 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6 })],
+        fr({ tags: 'urgent', ax: 0.66 }), fr({ tags: 'urgent', yaw: 0.34, ax: 0.66 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6, ax: 0.66 })],
       notes: 'Drei Wege zu erfassen, je nach Situation: Foto, wenn der Bon noch in der Hand ist; Sprache, wenn die Hände voll sind; manuell geht immer, auch ohne Netz. Danach derselbe Ablauf: erfassen, prüfen, im Kühlschrank sehen. Die Farbe zeigt, wie bald etwas abläuft.' },
     // the core flow in the kitchen: the phone photographs the receipt on the worktop (cam), the products rise out of
     // it (rise), and after the review they are put away into the fridge and the pantry corner (store)
     { id: 'foto', title: 'Foto', views: [
         fr({ f: [0.95, 1.0, 0.05], d: 0.85, yaw: 0.15, pitch: 0.85, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
         fr({ f: [0.95, 1.0, 0.05], d: 0.8, yaw: 0.18, pitch: 0.88, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
-        fr({ f: [0.88, 0.95, -0.03], d: 1.5, yaw: 0.1, pitch: 0.42, shift: 0.15, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
+        fr({ f: [0.88, 0.95, -0.03], d: 1.5, yaw: 0.1, pitch: 0.42, shift: 0.15, ax: 0.68, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
       notes: 'Ein Foto statt jedes Produkt einzeln eintippen: Das ist der schnellste Weg, und er muss schneller sein als das Einräumen, sonst macht es niemand. Frugio schreibt Abkürzungen aus und lässt Tragtasche oder Abwaschmittel weg. Im dritten Schritt steigen die erkannten Produkte aus dem Bon. Hintergrund für Fragen: Ausgelesen wird mit Apertus, dem Schweizer Sprachmodell; hier ist der Ablauf mit Beispieldaten nachgestellt.' },
     { id: 'pruefen', title: 'Prüfen', html: true, views: [
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
-        fr({ f: [0.62, 0.86, -0.02], d: 3.0, yaw: 0.36, pitch: 0.16, shift: 0.24, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.12 })],
+        fr({ f: [0.62, 0.86, -0.02], d: 3.0, yaw: 0.36, pitch: 0.16, shift: 0.24, ax: 0.68, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.12 })],
       notes: 'Die KI kann sich irren, darum behält die Person die Kontrolle. Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen». Heikles steht immer zuoberst. «Artikel hinzufügen» speichert: Der Kühlschrank geht auf, Gekühltes fliegt hinein, der Rest in den Vorrat. Gelöschte Artikel kommen nicht mit.' },
-    { id: 'sprache', title: 'Sprache', html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, door: 0, veil: 1, scrim: 0 })),
+    { id: 'sprache', title: 'Sprache', html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, ax: 0.7, slide: 1, door: 0, veil: 1, scrim: 0 })),
       notes: 'Wer im Alltag Mundart spricht, soll nicht erst ins Hochdeutsch übersetzen müssen. Das senkt die Hürde, Frugio überhaupt zu benutzen, gerade wenn die Hände voll sind. «poschtet» heisst «eingekauft»: Das versteht Frugio ohne dass jemand es ihm beigebracht hat. Bestehende Apps erkennen Schweizer Produkte und Mundart oft nicht, oder nur im kostenpflichtigen Abo; in unserem Test erkannte «NoWaste» Migros-Eigenmarken nicht.' },
-    { id: 'regel', title: 'Regel', views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, tags: 'rule' })],
+    { id: 'regel', title: 'Regel', views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' })],
       notes: 'Bei Fleisch, Fisch, Milchprodukten und Fertiggerichten geht es um Gesundheit, gerade wenn Kinder mitessen. Darum verlässt sich Frugio hier nie auf die KI, sondern auf eine feste Regel, und bittet um einen Blick auf die Packung. Die Begriffe sind dieselben wie auf der Packung, damit niemand umdenken muss.' },
-    { id: 'zeit', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, tags: 'time' })], // wide enough to see the room change from night to day
+    { id: 'zeit', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, ax: 0.724, tags: 'time' })], // wide enough to see the room change from night to day
       notes: 'Regler ziehen oder abspielen. Eine einzige Erinnerung am Tag statt ständiger Benachrichtigungen, um 18:00, wenn man ans Znacht denkt. Ein Schild antippen und als gegessen oder weggeworfen austragen: Der Zähler zeigt, was gerettet wurde.' },
-    { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, fly: 1, cook: 1, dof: 1.2 })],
+    { id: 'rezept', title: 'Rezepte', views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, ax: 0.618, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, ax: 0.618, fly: 1, cook: 1, dof: 1.2 })],
       notes: 'Erst schweben Pouletbrust und Spinat nebeneinander, mit dem nächsten Schritt wird daraus das Gericht. Frugio nimmt einem das Nachdenken ab, was aus den Resten werden soll. Fehlende Zutaten werden ehrlich genannt.' },
-    { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, door: 0, phone: 1, dof: 1.4 })),
+    { id: 'prototyp', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
       notes: 'Auf GitHub Pages zeigt das Handy die echte Web-App mit Beispieldaten: antippen und live zeigen, jeder Schritt öffnet den passenden Screen. Mit I in den Bedienmodus: Scrollen und Pfeiltasten wirken dann nur auf die App, I beendet ihn. Hier in den Notizen läuft dieselbe App daneben; was du hier antippst, passiert auch auf dem Handy, mit sichtbarem Zeiger. Die Bildunterschriften sind die Fragen, die man sich im Alltag stellt. Sonst sind es Screenshots aus der App.' },
     { id: 'daten', title: 'Daten', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: 'Wer seinen Einkauf fotografiert, will wissen, was mit dem Foto passiert. Es wird gelöscht, sobald die Liste steht, auch bei Fehlern. Ausgewertet wird mit Apertus beim CSCS in der Schweiz. Für Fragen: Der Schlüssel zur KI liegt nie in der App, sondern nur auf dem Server.' },
     { id: 'gelernt', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: 'Ergebnisse der Nutzertests einsetzen (gelb markierte Felder). Pro Frage: was wir beobachtet haben und was wir deshalb ändern. Mit dem stärksten Zitat einer Testperson schliessen.' },
     { id: 'ende', title: 'Ende', views: [
-        fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, door: 0 }),
+        fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, ax: 0.68, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
         fr({ f: [0.77, 1.235, -0.42], d: 1.1, yaw: 0, pitch: 0, shift: 0.22, door: 0, qr: 1, dof: 0, scrim: 0.6 })],
       notes: 'Danke. Im zweiten Schritt drehen sich die Mosaikkacheln hinter der Arbeitsplatte in einer Welle um: Ihre goldenen Rückseiten ergeben einen QR-Code zum Web-Prototyp (Mock-Daten). Wer am eigenen Gerät schaut, nimmt den Link daneben. Fragen sammeln, offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.' },
@@ -129,11 +129,14 @@
   // show), and in thermal print as the head of the receipt on the fridge door (world.js), where the camera starts,
   // so the two line up: the title is the shop's name, the names line the address, the rule a dashed tear line.
   const PPT_FONT = "Aptos, Calibri, Carlito, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
-  function pptSlide(c, w, h, logo, thermal = false) {
-    c.save(); c.transform(w / 1920, 0, 0, h / 1080, 0, 0);
+  // H: the slide's height in its own units, 1080 for 16:9; 1200 fills a 16:10 screen (projectors in lecture halls).
+  // The 16:9 layout then sits in the middle of a taller page, so it still lines up with the receipt's print
+  function pptSlide(c, w, h, logo, thermal = false, H = 1080) {
+    c.save(); c.transform(w / 1920, 0, 0, h / H, 0, 0);
     const col = (a, b) => (thermal ? b : a);
-    if (!thermal) { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 1920, 1080); }
+    if (!thermal) { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 1920, H); }
     c.fillStyle = col('#2f8f5b', '#2a2a2a'); c.fillRect(0, 0, 1920, thermal ? 0 : 12); // a band of the theme colour along the top
+    c.translate(0, (H - 1080) / 2);
     c.fillRect(150, 356, 10, 320);
     c.textBaseline = 'alphabetic'; c.textAlign = 'left';
     c.fillStyle = col('#1d2621', '#141414'); c.font = `600 168px ${PPT_FONT}`; c.fillText('Frugio', 196, 512);
@@ -153,12 +156,14 @@
   const pptCv = $('#ppt .col'), pptTh = $('#ppt .th');
   let pptLogo = null;
   function pptFit() {
-    const sw = Math.min(innerWidth, (innerHeight * 16) / 9), sh = (sw * 9) / 16, dpr = Math.min(devicePixelRatio || 1, 2);
+    // a 16:10 screen gets a 16:10 slide (as a slide show set up for the projector would be); anything else 16:9
+    const a = innerWidth / innerHeight, H = a > 1.5 && a < 1.7 ? 1200 : 1080, r = 1920 / H;
+    const sw = Math.min(innerWidth, innerHeight * r), sh = sw / r, dpr = Math.min(devicePixelRatio || 1, 2);
     [pptCv, pptTh].forEach((cv) => { cv.style.width = `${sw}px`; cv.style.height = `${sh}px`; cv.width = Math.round(sw * dpr); cv.height = Math.round(sh * dpr); });
-    pptSlide(pptCv.getContext('2d'), pptCv.width, pptCv.height, pptLogo);
+    pptSlide(pptCv.getContext('2d'), pptCv.width, pptCv.height, pptLogo, false, H);
     // the same slide as printed on the receipt: the colour drains into this before the camera moves
     const t = pptTh.getContext('2d'); t.fillStyle = '#f2efe8'; t.fillRect(0, 0, pptTh.width, pptTh.height);
-    pptSlide(t, pptTh.width, pptTh.height, pptLogo, true);
+    pptSlide(t, pptTh.width, pptTh.height, pptLogo, true, H);
   }
   { const im = new Image(); im.onload = () => { pptLogo = im; pptFit(); }; im.src = 'img/mascot.svg'; }
   addEventListener('resize', pptFit); pptFit();

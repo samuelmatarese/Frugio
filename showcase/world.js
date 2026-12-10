@@ -4494,8 +4494,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
 
   const isPortrait = () => innerWidth < 820 || innerWidth / innerHeight < 0.9;
   const gF = new V3(), gDir = new V3(), gRight = new V3(), qrClose = new V3(), qrCloseT = new V3(), qrCloseOff = new V3(0.02, -0.12, 0.46), qrCloseTOff = new V3(-0.08, -0.14, 0); // the starting corner sits right of the chapter text
+  // Framing (landscape): the camera keeps the horizontal field of a 34° lens at 16:9 on any screen, so a 16:10
+  // projector gains height instead of losing the sides. Shots place their point of interest on screen (v.ax: share
+  // of the width, on the golden lines 0.618 or the golden spiral's eye 0.724); v.slide moves the camera sideways
+  // instead of turning it, where turning would look past the end of the room.
+  const T17 = Math.tan((17 * Math.PI) / 180);
   function computeGoal(v) {
-    const portrait = isPortrait();
+    const portrait = isPortrait(), asp = innerWidth / innerHeight, vT = !portrait && asp < 16 / 9 ? (T17 * 16) / 9 / asp : T17, lfov = (2 * Math.atan(vT) * 180) / Math.PI;
     const d = v.d * (portrait ? 1.55 : 1);
     const f = gF.set(v.f[0], v.f[1], v.f[2]);
     const dir = gDir.set(Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), Math.cos(v.yaw) * Math.cos(v.pitch));
@@ -4514,13 +4519,17 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       if (e < 1) {
         qrClose.copy(QR_TL).add(qrCloseOff); qrCloseT.copy(QR_TL).add(qrCloseTOff);
         goal.pos.lerpVectors(qrClose, goal.pos, e); goal.tgt.lerpVectors(qrCloseT, goal.tgt, e);
-        return { portrait, focus: goal.pos.distanceTo(goal.tgt), fov: portrait ? 64 : 34 };
+        return { portrait, focus: goal.pos.distanceTo(goal.tgt), fov: portrait ? 64 : lfov };
       }
-      return { portrait, focus: dq, fov: portrait ? 64 : 34 };
+      return { portrait, focus: dq, fov: portrait ? 64 : lfov };
     }
     // portrait: the subject sits in the upper part; on phones the content starts below the top half (index.html)
-    if (portrait) goal.tgt.y -= (innerWidth <= 820 ? 0.2 : 0.26) * d; else goal.tgt.addScaledVector(right, -v.shift * d);
-    return { portrait, focus: d };
+    if (portrait) { goal.tgt.y -= (innerWidth <= 820 ? 0.2 : 0.26) * d; return { portrait, focus: d }; }
+    if (v.ax != null) {
+      const k = -(2 * v.ax - 1) * vT * asp * d;
+      goal.tgt.addScaledVector(right, k); if (v.slide) goal.pos.addScaledVector(right, k);
+    } else goal.tgt.addScaledVector(right, -v.shift * d);
+    return { portrait, focus: d, fov: lfov };
   }
   function resize() {
     const w = innerWidth, h = innerHeight;
