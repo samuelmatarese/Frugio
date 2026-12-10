@@ -3737,6 +3737,29 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2);
     item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.9, sy: 0.85 });
     food.length = food0; // not part of the products' spoiling (time chapter)
+    // a drop with weight: everything is let go above the frame and falls freely (real gravity). The bags fall taller
+    // and narrower, their contents hanging; on the floor they slump with a thud: squash with the volume kept, a heavy,
+    // quickly damped spring back, a short rock on the base. A bag landing on top squashes the ones below once more,
+    // each thud kicks up a little dust and gives the camera a tiny jolt. Food bounces once or twice and tips to rest.
+    // Timings are in seconds; C.heap runs over HT. Per-part variation comes from a fixed hash, so rand() (and with
+    // it the leaves' flight below) stays as it was.
+    const G = 9.81, HT = 3.0;
+    const hsh = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+    const bagT = [0, 0.2, 0.34, 0.62, 0.78];
+    parts.forEach((pt, i) => {
+      pt.bag = i < 5; pt.lying = Math.abs(pt.rot.x) > 1;
+      pt.t0 = pt.bag ? bagT[i] : 1.05 + (i - 5) * 0.085;
+      pt.h = pt.bag ? 1.35 - pt.pos.y : 0.95 + hsh(i, 1) * 0.3;
+      pt.tf = Math.sqrt(2 * pt.h / G);
+      pt.e = pt.bag ? 0 : 0.2 + 0.15 * hsh(i, 5);
+      pt.tx = (hsh(i, 2) - 0.5) * (pt.bag ? 0.5 : 0.9); pt.tz = (hsh(i, 3) - 0.5) * (pt.bag ? 0.5 : 0.9);
+      pt.spin = (hsh(i, 4) - 0.5) * (pt.bag ? 1.0 : 2.4);
+      pt.hits = [[pt.t0 + pt.tf, 1]];
+      pt.sh = pt.lying ? null : pt.g.children.filter((c) => c.renderOrder === 1).pop() || null;
+      if (pt.sh) pt.shOp = pt.sh.material.opacity;
+    });
+    // the bag on top lands on the two below it
+    [0, 1].forEach((j) => parts[j].hits.push([parts[3].t0 + parts[3].tf, 0.55]));
     const heapDis = { value: 0 }, heapY = { value: 0 }, heapH = { value: 0.62 };
     // the dissolve changes a material's shader: materials the builders share with the rest of the scene get a copy
     { const inRoot = (o) => { for (let q = o; q; q = q.parent) if (q === root) return true; return false; }, others = new Set();
@@ -3744,6 +3767,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const own = (m) => { if (!others.has(m)) return m; const c = m.clone(); if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) c.onBeforeCompile = m.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey; return c; };
       root.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material); }); }
     applyDissolve(root, heapDis, heapY, heapH);
+    // dust kicked up by the bags hitting the floor (after the dissolve: never part of it, gone long before)
+    const dust = parts.slice(0, 5).filter((pt) => pt.pos.y < 0.2).map((pt) => {
+      const m = new T.Mesh(new T.PlaneGeometry(0.95, 0.7), new T.MeshBasicMaterial({ color: '#b3a58e', alphaMap: blobA, transparent: true, opacity: 0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(pt.pos.x, 0.012, pt.pos.z); m.renderOrder = 2; m.visible = false; root.add(m); fx.push(m);
+      m.userData.pt = pt; return m;
+    });
+    let shake = 0;
 
     // the plant: a big basil bush in a clay pot (the small one's pot profile, 2.3 times the size)
     const PP = new V3(-3.0, 0, -0.17); // on the floor below the calendar, past the end of the left cabinet run
@@ -3833,22 +3863,58 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     function update(dt) {
       const want = S.ch === PROB ? 1 : S.ch > PROB ? -1 : 0; // -1: keep the heap as it is, the plant takes over
       const h0 = C.heap || 0, m0 = C.morph || 0;
-      if (SNAP) { C.heap = S.ch >= PROB ? 1 : 0; C.morph = window.__morph !== undefined ? window.__morph : S.ch > PROB ? 1 : 0; }
+      if (SNAP) { C.heap = window.__heap !== undefined ? window.__heap : S.ch >= PROB ? 1 : 0; // test hook: hold a frame of the drop
+        C.morph = window.__morph !== undefined ? window.__morph : S.ch > PROB ? 1 : 0; }
       else {
-        if (want === 1) C.heap = Math.min(1, h0 + dt / (reduce ? 0.4 : 1.8)); else if (want === 0) C.heap = Math.max(0, h0 - dt / 0.6);
+        if (want === 1) C.heap = reduce ? 1 : Math.min(1, h0 + dt / HT); else if (want === 0) C.heap = Math.max(0, h0 - dt / 0.6);
         C.morph = S.ch > PROB ? Math.min(1, m0 + dt / (reduce ? 0.8 : MT)) : Math.max(0, m0 - dt / 2.2);
       }
       const hk = C.heap, mk2 = C.morph;
       heapDis.value = sstep(0.08, 0.4, mk2);
       root.visible = hk > 0.001 && heapDis.value < 0.999;
-      if (root.visible) parts.forEach((pt) => {
-        const e = clamp((hk - pt.t0) / 0.28, 0, 1), fall = 1 - e * e;
-        pt.g.visible = e > 0;
-        pt.g.position.copy(pt.pos); pt.g.position.y += fall * 0.5;
-        pt.g.rotation.set(pt.rot.x, pt.rot.y + fall * 0.4, pt.rot.z);
-        const land = Math.sin(Math.PI * clamp((e - 0.82) / 0.18, 0, 1)) * 0.05;
-        pt.g.scale.set(pt.s * (1 + land * 0.5), pt.s * (1 - land) * (pt.sy || 1), pt.s * (1 + land * 0.5));
-      });
+      shake = 0;
+      if (root.visible) {
+        const tS = hk * HT, done = hk >= 1;
+        parts.forEach((pt) => {
+          const t = tS - pt.t0, tl = t - pt.tf; // since let go, since the first impact
+          pt.g.visible = t > 0;
+          if (t <= 0) return;
+          let y = 0, sq = 1, sxz = 1, tx = 0, tz = 0, sp = 0;
+          if (tl < 0) { // in the air
+            y = pt.h - 0.5 * G * t * t; tx = pt.tx; tz = pt.tz; sp = pt.spin * (1 - t / pt.tf);
+            if (pt.bag) { sq = 1.07; sxz = 0.965; }
+          } else if (!done) {
+            if (pt.bag) {
+              let q = 0;
+              for (const [th, k] of pt.hits) { const u = tS - th; if (u > 0) q += k * Math.exp(-7 * u) * Math.sin(13 * u); }
+              sq = lerp(1.07, 1, Math.min(1, tl / 0.05)) - 0.4 * q; sxz = 1 / Math.sqrt(sq);
+              const r = Math.exp(-8 * tl) * Math.cos(11 * tl); tx = pt.tx * 0.6 * r; tz = pt.tz * 0.6 * r;
+              const u = tl; shake += 0.009 * (pt.h / 1.35) * Math.exp(-13 * u) * Math.sin(52 * u);
+            } else {
+              let v = G * pt.tf * pt.e, u = tl; // bounces: each a little lower
+              for (let n = 0; n < 3 && v > 0.05; n++) { const d = 2 * v / G; if (u < d) { y = v * u - 0.5 * G * u * u; break; } u -= d; v *= pt.e; }
+              const r = Math.exp(-6 * tl) * Math.cos(14 * tl); tx = pt.tx * 0.5 * r; tz = pt.tz * 0.5 * r;
+              sq = 1 - 0.1 * Math.exp(-14 * tl) * Math.sin(30 * tl); sxz = 1 / Math.sqrt(sq);
+            }
+          }
+          const s0 = pt.s, sy0 = pt.sy || 1;
+          pt.g.position.copy(pt.pos); pt.g.position.y += y;
+          if (pt.lying) pt.g.position.y -= (1 - sq) * pt.pos.y; // squashed across its body: stays on the floor
+          pt.g.rotation.set(pt.rot.x + tx, pt.rot.y + sp, pt.rot.z + tz);
+          if (pt.lying) pt.g.scale.set(s0 * sxz, s0 * sxz * sy0, s0 * sq); else pt.g.scale.set(s0 * sxz, s0 * sq * sy0, s0 * sxz);
+          if (pt.sh) { // the contact shadow stays on the floor: wide and faint while high, dark once down
+            const k = clamp(1 - y / pt.h, 0, 1);
+            pt.sh.position.y = (0.002 - y) / (s0 * sq * sy0); pt.sh.scale.setScalar(1 + 0.7 * (1 - k));
+            pt.sh.material.opacity = pt.shOp * (0.15 + 0.85 * k * k);
+          }
+        });
+        dust.forEach((m) => {
+          const u = tS - (m.userData.pt.t0 + m.userData.pt.tf);
+          m.visible = u > 0 && u < 1.6 && !done;
+          if (!m.visible) return;
+          m.scale.setScalar(0.55 + 0.8 * (1 - Math.exp(-4 * u))); m.material.opacity = 0.2 * Math.min(1, u / 0.04) * Math.exp(-2.6 * u);
+        });
+      }
       // pot builds up from the floor, the bush grows out of it with a slight unwinding turn
       potDis.value = 1 - sstep(0.48, 0.66, mk2);
       const gk = sstep(0.56, 1, mk2), gs = (1 - Math.pow(1 - gk, 3)) * (1 + 0.035 * Math.sin(Math.PI * gk));
@@ -3871,7 +3937,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const moving = Math.abs(hk - h0) > 1e-5 || Math.abs(mk2 - m0) > 1e-5;
       const out = moving || wasMoving; wasMoving = moving; return out;
     }
-    return { root, plant, fol, flock, parts, tag, update, heapDis, potDis };
+    return { root, plant, fol, flock, parts, dust, tag, update, heapDis, potDis, get shake() { return reduce ? 0 : shake; } };
   })();
 
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
@@ -3889,7 +3955,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), heapFx.fol]);
+    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), ...heapFx.dust, heapFx.fol]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
@@ -4848,7 +4914,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const still = (1 - clamp(C.qr * 1.5, 0, 1)) * (1 - (C.intro || 0));
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
-    cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
+    cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still + heapFx.shake; // the bags' thud
     bloom.enabled = C.qr < 0.3 && dbg.bloom;
     // glow belongs to the night (by day the room is crisp), and the scan close-up sits right in the lamp's pool on the
     // white marble: less bloom and exposure there, or it greys out. Less exposure for the code too: the glow of the lit
@@ -5066,7 +5132,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     });
     if (v.tags === 'buy') purchaseTags(v, list, W2, H2, lim); else buyItems.forEach((it) => list.push({ p: it, show: false, y: -1 }));
     // one person's year, on the waste heap
-    { const ht = heapFx.tag; let show = v.tags === 'heap' && heapFx.root.visible && (C.heap || 0) > 0.95 && (C.morph || 0) < 0.05;
+    { const ht = heapFx.tag; let show = v.tags === 'heap' && heapFx.root.visible && (C.heap || 0) > 0.8 && (C.morph || 0) < 0.05;
       tmp2.copy(ht.anchor).project(cam); const x = (tmp2.x * 0.5 + 0.5) * W2, y = (-tmp2.y * 0.5 + 0.5) * H2;
       if (tmp2.z > 1 || x < 0 || x > W2 || y < 0 || y > H2 || y > lim - 8) show = false;
       list.push({ p: ht, show, txt: 'pro Person und Jahr', col: '#eaa53f', x, y }); }
