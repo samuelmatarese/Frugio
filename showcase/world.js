@@ -864,45 +864,51 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const stemM = phys({ color: '#4a7a2e', roughness: 0.5, sheen: 0.15, sheenColor: new T.Color('#9fd07a') });
   const petGeo = new T.CylinderGeometry(0.0011, 0.0016, 1, 6).translate(0, 0.5, 0);
   const qUp = new V3(0, 1, 0);
-  const tmpRoot = new T.Group();
-  const leafParts = [[], []], stemParts = [];
+  // a basil bush: stems from the soil with leaf pairs, side shoots and young tips. o scales it (the defaults are the
+  // small pot under the lamp); rnd is the random source, so a second bush does not change anything made after it
+  const growBasil = (rnd, o = {}) => {
+  const { n = 8, r0 = 0.018, y0 = 0.116, hS = 1, lS = 1, sS = 1, tR = 1 } = o;
+  const leafParts = [[], []], stemParts = [], tmpRoot = new T.Group();
   const addLeaf = (holder, tilt, sz, age, pl, damaged) => {
     const pet = new T.Mesh(petGeo); pet.scale.set(1, Math.max(pl, 0.0015), 1); pet.rotation.x = -tilt * 0.8; holder.add(pet); stemParts.push(pet);
-    const leaf = new T.Mesh(leafGeos[Math.floor(rand() * leafGeos.length)]);
+    const leaf = new T.Mesh(leafGeos[Math.floor(rnd() * leafGeos.length)]);
     leaf.position.copy(new V3(0, Math.cos(tilt * 0.8), -Math.sin(tilt * 0.8)).multiplyScalar(pl));
-    leaf.rotation.set(-tilt, 0, (rand() - 0.5) * 0.5); leaf.scale.setScalar(sz);
+    leaf.rotation.set(-tilt, 0, (rnd() - 0.5) * 0.5); leaf.scale.setScalar(sz * sS);
     holder.add(leaf);
     // age tint: old leaves deeper and greyer, young ones brighter and more yellow-green
-    const j = (rand() - 0.5) * 0.1;
+    const j = (rnd() - 0.5) * 0.1;
     leaf.userData.tint = age < 0.33 ? [0.72 + j, 0.78 + j, 0.7 + j] : age < 0.75 ? [0.92 + j, 0.96 + j, 0.88 + j] : [1.12 + j, 1.18 + j, 0.82 + j];
     (damaged ? leafParts[1] : leafParts[0]).push(leaf);
   };
-  for (let s = 0; s < 8; s++) {
-    const a = (s / 8) * Math.PI * 2 + rand() * 0.6, lean = 0.08 + rand() * 0.12, hgt = 0.09 + rand() * 0.08;
-    const base = new V3(Math.cos(a) * 0.018, 0.116, Math.sin(a) * 0.018);
+  for (let s = 0; s < n; s++) {
+    const a = (s / n) * Math.PI * 2 + rnd() * 0.6, lean = (0.08 + rnd() * 0.12) * lS, hgt = (0.09 + rnd() * 0.08) * hS;
+    const base = new V3(Math.cos(a) * r0, y0, Math.sin(a) * r0);
     const out = new V3(Math.cos(a), 0, Math.sin(a));
     const curve = new T.CatmullRomCurve3([base, base.clone().add(new V3(0, hgt * 0.35, 0)).addScaledVector(out, lean * 0.15), base.clone().add(new V3(0, hgt * 0.7, 0)).addScaledVector(out, lean * 0.45), base.clone().add(new V3(0, hgt, 0)).addScaledVector(out, lean * 0.6)]);
-    const tube = new T.Mesh(new T.TubeGeometry(curve, 24, 0.0024 - s * 0.0001, 6, false)); tmpRoot.add(tube); stemParts.push(tube);
-    const nodes = 3 + (hgt > 0.14 ? 1 : 0);
+    const tube = new T.Mesh(new T.TubeGeometry(curve, 24, (0.0024 - (s % 8) * 0.0001) * tR, 6, false)); tmpRoot.add(tube); stemParts.push(tube);
+    const nodes = 3 + (hgt > 0.14 * hS ? 1 : 0);
     for (let n = 0; n <= nodes; n++) {
       const tN = n === nodes ? 1 : 0.22 + (n / nodes) * 0.72, top = n === nodes;
       const P = curve.getPointAt(tN), Tg = curve.getTangentAt(tN);
       const node = new T.Group(); node.position.copy(P); node.quaternion.setFromUnitVectors(qUp, Tg); node.rotateY(n * Math.PI / 2 + s); tmpRoot.add(node);
       if (top) {
         // growing tip: a tight cluster of young, upward-cupped leaves
-        for (let k = 0; k < 6; k++) { const h2 = new T.Group(); h2.rotation.y = (k / 6) * Math.PI * 2 + rand() * 0.4; node.add(h2); addLeaf(h2, k < 4 ? 0.3 + rand() * 0.2 : 0.08 + rand() * 0.1, k < 4 ? 0.38 + rand() * 0.12 : 0.22 + rand() * 0.06, 1, 0.002, false); }
+        for (let k = 0; k < 6; k++) { const h2 = new T.Group(); h2.rotation.y = (k / 6) * Math.PI * 2 + rnd() * 0.4; node.add(h2); addLeaf(h2, k < 4 ? 0.3 + rnd() * 0.2 : 0.08 + rnd() * 0.1, k < 4 ? 0.38 + rnd() * 0.12 : 0.22 + rnd() * 0.06, 1, 0.002, false); }
         continue;
       }
       for (let k = 0; k < 2; k++) {
-        const holder = new T.Group(); holder.rotation.y = k * Math.PI + (rand() - 0.5) * 0.3; node.add(holder);
+        const holder = new T.Group(); holder.rotation.y = k * Math.PI + (rnd() - 0.5) * 0.3; node.add(holder);
         const age = n / nodes;
-        addLeaf(holder, 0.95 - n * 0.08 + rand() * 0.3, (1.38 - age * 0.5) * (0.86 + rand() * 0.26), age, 0.012 * (1.3 - age * 0.5), n === 0 && rand() < 0.4);
+        addLeaf(holder, 0.95 - n * 0.08 + rnd() * 0.3, (1.38 - age * 0.5) * (0.86 + rnd() * 0.26), age, 0.012 * (1.3 - age * 0.5), n === 0 && rnd() < 0.4);
       }
       // side shoots in the leaf axils
-      if (n < nodes - 1) for (let k = 0; k < 2; k++) { const h2 = new T.Group(); h2.rotation.y = k * Math.PI + Math.PI / 2 + (rand() - 0.5) * 0.4; node.add(h2); addLeaf(h2, 0.55 + rand() * 0.2, 0.34 + rand() * 0.1, 1, 0.003, false); }
+      if (n < nodes - 1) for (let k = 0; k < 2; k++) { const h2 = new T.Group(); h2.rotation.y = k * Math.PI + Math.PI / 2 + (rnd() - 0.5) * 0.4; node.add(h2); addLeaf(h2, 0.55 + rnd() * 0.2, 0.34 + rnd() * 0.1, 1, 0.003, false); }
     }
   }
   tmpRoot.updateMatrixWorld(true);
+  return { leafParts, stemParts };
+  };
+  const { leafParts, stemParts } = growBasil(rand);
   const bake = (meshes, withTint) => T.BufferGeometryUtils.mergeGeometries(meshes.map((m) => {
     const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
     if (withTint) { const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set(m.userData.tint, i * 3); g.setAttribute('color', new T.BufferAttribute(col, 3)); }
@@ -3677,6 +3683,165 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (SNAP) { window.__scene = scene; window.__R = R; }
   }
 
+  // ---- the waste heap (problem chapter) and the plant that grows in its place (from the idea on)
+  // On the floor right of the fridge, under the lamp: five full, plain white rubbish bags and food thrown out with
+  // them (spoiled produce, unopened packs). It drops in while the counter runs (C.heap). Leaving the problem for the
+  // idea (C.morph), it dissolves from the top, the dissolving heap sends up a swirl of leaves, and a big basil in a
+  // clay pot grows where it stood; it stays for the rest of the talk. Built with its own random source (the global
+  // seed is restored afterwards), so nothing else in the scene changes.
+  const heapFx = (() => {
+    const sdSave = sd; sd = 90210;
+    const HP = new V3(1.0, 0, 0.42); // middle of the heap's footprint on the floor
+    const root = new T.Group(); root.visible = false; scene.add(root);
+    const parts = [];
+    const bagM = phys({ color: '#e4e4de', roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.4, sheen: 0.25, sheenColor: new T.Color('#ffffff'), sheenRoughness: 0.5, normalMap: crinkleN, normalScale: new T.Vector2(0.9, 0.9) });
+    // a filled bag: a soft, boxy body that bulges with what is inside, gathered into a neck and a knot with two ears
+    const bagGeo = (seed, H = 0.44, RX = 0.2, RZ = 0.155) => displace(new T.SphereGeometry(1, 56, 40), (p) => {
+      const t = clamp((p.y + 1) / 2, 0, 1), a = Math.atan2(p.z, p.x), ca = Math.cos(a), sa = Math.sin(a);
+      const sq = (c) => Math.sign(c) * Math.pow(Math.abs(c), 0.62); // boxy cross-section (what is packed inside)
+      const bottom = Math.sqrt(1 - Math.pow(1 - Math.min(1, t / 0.14), 2));
+      const neck = lerp(1, 0.08, sstep(0.6, 0.9, t)) + 0.07 * Math.sin(Math.PI * clamp((t - 0.9) / 0.1, 0, 1));
+      const lump = 1 + 0.09 * (vn((a / (Math.PI * 2) + 0.5) * 5 + seed * 3, t * 3.2 + seed, 5, 64) - 0.5) * 2 * Math.sin(Math.PI * Math.min(1, t / 0.75))
+        + 0.025 * Math.sin(a * 3 + seed * 5) * (1 - t) + 0.05 * (1 - t); // contents and a sag towards the bottom
+      const r = bottom * neck * lump;
+      p.x = sq(ca) * RX * r; p.z = sq(sa) * RZ * r; p.y = t * H;
+    });
+    const earGeo = new T.ConeGeometry(0.022, 0.075, 10, 1).translate(0, 0.037, 0); earGeo.scale(1, 1, 0.3);
+    const bag = (seed, x, y, z, ry, s, rx = 0, rz = 0) => {
+      const g = new T.Group(); const H = 0.44;
+      mk(bagGeo(seed, H), bagM, 0, 0, 0, g);
+      [-1, 1].forEach((k) => { const e = mk(earGeo, bagM, 0.004 * k, H * 0.985, 0, g); e.rotation.z = -k * (0.5 + seed * 0.1); e.rotation.y = seed; });
+      g.add(Object.assign(contact(g, 0.5, 0.42, 0, 0.002, 0, 0.55), {}));
+      parts.push({ g, pos: new V3(x, y, z), rot: new T.Euler(rx, ry, rz), s, t0: parts.length * 0.09 });
+      root.add(g); return g;
+    };
+    bag(0.2, 0.64, 0, 0.38, 0.35, 1.0);
+    bag(0.7, 1.02, 0, 0.36, -0.5, 1.08);
+    bag(1.3, 1.39, 0, 0.4, 1.2, 0.93);
+    bag(1.9, 0.83, 0.27, 0.33, 2.2, 0.86, 0.05, 0.5);
+    bag(2.6, 1.2, 0.14, 0.66, 0.3, 0.86, -1.32, 0.1);
+    // food thrown out with them: produce past its best (browned, a little shrunk), packs never opened
+    const ROTC = new T.Color('#6b5d45');
+    const food0 = food.length;
+    const item = (build, x, y, z, ry, o = {}) => {
+      const g = new T.Group(), f0 = food.length; build(g);
+      if (o.spoil) food.slice(f0).forEach((f) => f.m.color.lerp(ROTC, o.spoil));
+      if (o.rx || o.rz) { g.rotation.set(o.rx || 0, 0, o.rz || 0); const w = new T.Group(); w.add(g); g.position.y = o.lift || 0; const b2 = new T.Group(); b2.add(w); return place(b2, x, y, z, ry, o); }
+      return place(g, x, y, z, ry, o);
+    };
+    const place = (g, x, y, z, ry, o) => {
+      const box = new T.Box3().setFromObject(g), sz = box.getSize(new V3());
+      contact(g, sz.x * 1.3 + 0.02, sz.z * 1.3 + 0.02, (box.min.x + box.max.x) / 2, 0.002, (box.min.z + box.max.z) / 2, 0.5);
+      parts.push({ g, pos: new V3(x, y, z), rot: new T.Euler(0, ry, 0), s: 1, sy: o.sy || 1, t0: 0.5 + (parts.length - 5) * 0.045 });
+      root.add(g); return g;
+    };
+    item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.62, sy: 0.92 });
+    item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.5, sy: 0.94 });
+    item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.037 });
+    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.5, sy: 0.85 });
+    item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.034 });
+    item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3);
+    item((g) => B.spinach(g), 1.62, 0, 0.66, 1.1, { spoil: 0.45 });
+    item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2);
+    item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.7, sy: 0.9 });
+    food.length = food0; // not part of the products' spoiling (time chapter)
+    const heapDis = { value: 0 }, heapY = { value: 0 }, heapH = { value: 0.62 };
+    // the dissolve changes a material's shader: materials the builders share with the rest of the scene get a copy
+    { const inRoot = (o) => { for (let q = o; q; q = q.parent) if (q === root) return true; return false; }, others = new Set();
+      scene.traverse((o) => { if (o.isMesh && !inRoot(o)) [].concat(o.material).forEach((m) => others.add(m)); });
+      const own = (m) => { if (!others.has(m)) return m; const c = m.clone(); if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) c.onBeforeCompile = m.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey; return c; };
+      root.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material); }); }
+    applyDissolve(root, heapDis, heapY, heapH);
+
+    // the plant: a big basil bush in a clay pot (the small one's pot profile, 2.3 times the size)
+    const PP = new V3(1.0, 0, 0.5);
+    const plant = new T.Group(); plant.position.copy(PP); plant.visible = false; scene.add(plant);
+    const PS = 2.3;
+    const potM2 = potM.clone(), soilM2 = std('#ffffff', 1, 0, Object.assign(pbr(soil, 4, [2, 2]), { normalScale: new T.Vector2(1, 1) }));
+    const potG = new T.Group(); plant.add(potG);
+    mk(lathe(smooth([[0, 0.012], [0.05, 0.012], [0.054, 0.016], [0.066, 0.11], [0.074, 0.114], [0.075, 0.13], [0.069, 0.132], [0.064, 0.12], [0, 0.114]].map(([x, y]) => [x * PS, y * PS]), 30), 64), potM2, 0, 0, 0, potG);
+    mk(lathe(smooth([[0, 0], [0.062, 0], [0.068, 0.004], [0.072, 0.014], [0.069, 0.015], [0.064, 0.006], [0, 0.005]].map(([x, y]) => [x * PS, y * PS]), 16), 64), potM2, 0, 0, 0, potG);
+    mk(new T.CircleGeometry(0.0655 * PS, 48), soilM2, 0, 0.118 * PS, 0, potG).rotation.x = -Math.PI / 2;
+    contact(potG, 0.5, 0.5, 0, 0.002, 0, 0.6);
+    const potDis = { value: 1 }, potY = { value: 0 }, potH = { value: 0.3 };
+    applyDissolve(potG, potDis, potY, potH);
+    const Y0 = 0.116 * PS;
+    const grown = growBasil(rand, { n: 24, r0: 0.07, y0: Y0, hS: 2.2, lS: 1.9, sS: 1.3, tR: 2.0 });
+    const fol = new T.Group(); fol.position.y = Y0; plant.add(fol);
+    const lift = new T.Matrix4().makeTranslation(0, -Y0, 0);
+    LEAF.forEach((t2, i) => { if (!grown.leafParts[i].length) return; const m = mk(bake(grown.leafParts[i], true).applyMatrix4(lift), leafMat(t2), 0, 0, 0, fol); m.userData.leafAlpha = t2.alpha; });
+    mk(bake(grown.stemParts, false).applyMatrix4(lift), stemM, 0, 0, 0, fol);
+
+    // leaves rising from the dissolving heap: each leaves the heap where the dissolve passes, spirals up around the
+    // pot and settles into the growing bush, shrinking into it
+    const NL = 56, lg = leafGeos[1].clone(), nv = lg.attributes.position.count, lc = new Float32Array(nv * 3);
+    for (let i = 0; i < nv; i++) lc.set([1.0, 1.06, 0.86], i * 3);
+    lg.setAttribute('color', new T.BufferAttribute(lc, 3));
+    const flyM = leafMat(LEAF[0]);
+    const flock = new T.InstancedMesh(lg, flyM, NL); flock.frustumCulled = false; flock.castShadow = false; flock.visible = false; scene.add(flock); fx.push(flock);
+    const birds = [];
+    for (let i = 0; i < NL; i++) {
+      const pc = parts[i % 5].pos, hgt = 0.06 + rand() * 0.48;
+      const p0 = new V3(pc.x + (rand() - 0.5) * 0.36, hgt, pc.z + (rand() - 0.5) * 0.26);
+      const a = rand() * Math.PI * 2, rr = 0.05 + rand() * 0.2;
+      const pe = new V3(PP.x + Math.cos(a) * rr, Y0 + 0.08 + rand() * 0.3, PP.z + Math.sin(a) * rr * 0.8);
+      const ts = 0.55 * (0.2 + 0.62 * (1 - hgt / 0.62)) + rand() * 0.04;
+      birds.push({ p0, pe, ts, dur: 0.4 + rand() * 0.14, a0: Math.atan2(p0.z - PP.z, p0.x - PP.x), r0: Math.hypot(p0.x - PP.x, p0.z - PP.z), ae: Math.atan2(pe.z - PP.z, pe.x - PP.x), re: Math.hypot(pe.x - PP.x, pe.z - PP.z), sp: (rand() - 0.5) * 2, ph: rand() * 6.28, sc: 0.75 + rand() * 0.5, ax: new V3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize() });
+    }
+    sd = sdSave;
+
+    // the label of the second step: one person's year
+    const tagEl = document.createElement('div'); tagEl.className = 'tag';
+    tagEl.innerHTML = '<div class="pill"><i></i><span class="n"></span><em></em></div><div class="stem"></div>';
+    ($('#tags') || document.body).appendChild(tagEl);
+    const tag = { id: 'heap', name: '≈ 90 kg', tag: tagEl, anchor: new V3(1.0, 0.62, 0.38) };
+
+    const PROB = ctx.chIndex('problem');
+    const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), S4 = new V3(), P4 = new V3(), E4 = new T.Euler();
+    let wasMoving = false;
+    function update(dt) {
+      const want = S.ch === PROB ? 1 : S.ch > PROB ? -1 : 0; // -1: keep the heap as it is, the plant takes over
+      const h0 = C.heap || 0, m0 = C.morph || 0;
+      if (SNAP) { C.heap = S.ch >= PROB ? 1 : 0; C.morph = window.__morph !== undefined ? window.__morph : S.ch > PROB ? 1 : 0; }
+      else {
+        if (want === 1) C.heap = Math.min(1, h0 + dt / (reduce ? 0.4 : 1.8)); else if (want === 0) C.heap = Math.max(0, h0 - dt / 0.6);
+        C.morph = S.ch > PROB ? Math.min(1, m0 + dt / (reduce ? 0.8 : 3.2)) : Math.max(0, m0 - dt / 1.6);
+      }
+      const hk = C.heap, mk2 = C.morph;
+      heapDis.value = sstep(0, 0.55, mk2);
+      root.visible = hk > 0.001 && heapDis.value < 0.999;
+      if (root.visible) parts.forEach((pt) => {
+        const e = clamp((hk - pt.t0) / 0.28, 0, 1), fall = 1 - e * e;
+        pt.g.visible = e > 0;
+        pt.g.position.copy(pt.pos); pt.g.position.y += fall * 0.5;
+        pt.g.rotation.set(pt.rot.x, pt.rot.y + fall * 0.4, pt.rot.z);
+        const land = Math.sin(Math.PI * clamp((e - 0.82) / 0.18, 0, 1)) * 0.05;
+        pt.g.scale.set(pt.s * (1 + land * 0.5), pt.s * (1 - land) * (pt.sy || 1), pt.s * (1 + land * 0.5));
+      });
+      // pot builds up from the floor, the bush grows out of it with a slight unwinding turn
+      potDis.value = 1 - sstep(0.3, 0.55, mk2);
+      const gk = sstep(0.42, 1, mk2), gs = (1 - Math.pow(1 - gk, 3)) * (1 + 0.035 * Math.sin(Math.PI * gk));
+      plant.visible = mk2 > 0.3;
+      fol.visible = gk > 0.001; fol.scale.setScalar(Math.max(0.001, gs)); fol.rotation.y = -0.8 * (1 - gk);
+      // the swirl of leaves (only if there was a heap to dissolve)
+      let alive = 0;
+      if (hk > 0.5 && mk2 > 0 && mk2 < 1) birds.forEach((b, i) => {
+        const u0 = (mk2 - b.ts) / b.dur;
+        if (u0 <= 0 || u0 >= 1) { M4.makeScale(0, 0, 0); flock.setMatrixAt(i, M4); return; }
+        const u = u0 * u0 * (3 - 2 * u0); alive++;
+        const ang = lerp(b.a0, b.ae + Math.PI * 2 * Math.sign(b.sp || 1), u), rad = lerp(b.r0, b.re, u) + 0.1 * Math.sin(Math.PI * u);
+        P4.set(PP.x + Math.cos(ang) * rad, lerp(b.p0.y, b.pe.y, u) + 0.32 * Math.sin(Math.PI * u), PP.z + Math.sin(ang) * rad);
+        Q4.setFromAxisAngle(b.ax, b.ph + u * 5 * b.sp); E4.setFromQuaternion(Q4);
+        const s = b.sc * sstep(0, 0.12, u0) * (1 - sstep(0.7, 1, u0));
+        S4.setScalar(Math.max(1e-4, s)); M4.compose(P4, Q4, S4); flock.setMatrixAt(i, M4);
+      });
+      flock.visible = alive > 0; if (alive) flock.instanceMatrix.needsUpdate = true;
+      const moving = Math.abs(hk - h0) > 1e-5 || Math.abs(mk2 - m0) > 1e-5;
+      const out = moving || wasMoving; wasMoving = moving; return out;
+    }
+    return { root, plant, fol, flock, parts, tag, update, heapDis, potDis };
+  })();
+
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
   fx.forEach((o) => aoHide.push(o));
   aoHide.push(gobo);
@@ -3692,7 +3857,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes]);
+    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), heapFx.fol]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
@@ -4017,7 +4182,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     pbTex: { value: null }, pbMin: { value: PROBE.min.clone() }, pbInv: { value: new V3(1, 1, 1).divide(PROBE.max.clone().sub(PROBE.min)) }, pbDim: { value: new V3(...PROBE.dim) },
   };
   let packOn = false;
-  const dynamicRoots = () => [tambour.root, pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, ...foliage, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
+  const dynamicRoots = () => [tambour.root, pivot, drawer, phone, dish, rcG, flipTiles, mascot.root, ...foliage, heapFx.root, heapFx.plant, clockHands.h, clockHands.m, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g)].filter(Boolean);
   // what counts as static: lit, opaque, never moved. Decided the same way when baking and when loading (the bake
   // records count and size of each, and the page refuses files that do not match).
   const litOpaque = (o) => o.isMesh && [].concat(o.material).every((m) => m && m.isMeshStandardMaterial && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false && m.visible !== false);
@@ -4800,7 +4965,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
 
     R.shadowMap.autoUpdate = false;
     const doorMoving = Math.abs(dOpen - (C.lastDoor === undefined ? -1 : C.lastDoor)) > 1e-4;
-    const flyMoving = C.fly > 0.001 || buyMoving, outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
+    const heapMoving = heapFx.update(dt); // the waste heap drops in, or dissolves into the plant
+    const flyMoving = C.fly > 0.001 || buyMoving || heapMoving, outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
     C.lastDoor = dOpen;
     // under a fully opaque, blurred veil (HTML chapters) the 3D only needs a third of the frames
     C.veilV = damp(C.veilV || 0, v.veil, 2.5, dt);
@@ -4845,7 +5011,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     } else grade.uniforms.uSpot.value.w = 0;
     // what counts as movement for the rest refinement (idle motion itself does not)
     rest.i = 0; rest.moved = false;
-    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, tambour.open, disco.k, C.intro, C.sat].forEach(restPut);
+    [C.pos.x, C.pos.y, C.pos.z, C.tgt.x, C.tgt.y, C.tgt.z, C.door, C.fly, C.cook, C.phone, C.cam, C.rise, C.store, S.scan && S.scan.on ? now : 0, S.scan ? S.scan.rev : 0, S.buyKeep ? S.buyKeep.size : 0, C.qr, C.ap, C.focus, C.fov, C.veilV, mascot.root.visible && !reduce ? danceT : 0, S.day, S.ch, S.step, S.screen, live.k, C.px, C.py, tambour.open, disco.k, C.intro, C.sat, C.heap || 0, C.morph || 0].forEach(restPut);
     if (rest.moved) rest.stable = now;
     if (prof.on) { prof.cpu = prof.cpu * 0.9 + (performance.now() - cpuStart) * 0.1; profDraw(); }
     requestAnimationFrame(frame);
@@ -4856,7 +5022,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     tagRects.length = 0;
     if ((!v.tags || v.tags === 'none') && C.fly <= 0.5) {
       // no labels in this view: skip the layout reads (getBoundingClientRect) and style writes every frame
-      if (tagsShown) { tagsShown = false; [...PRODUCTS, ...buyItems].forEach((p) => { if (!p.tag) return; p.tag.classList.remove('show', 'open'); p.tag.style.pointerEvents = 'none'; }); }
+      if (tagsShown) { tagsShown = false; [...PRODUCTS, ...buyItems, heapFx.tag].forEach((p) => { if (!p.tag) return; p.tag.classList.remove('show', 'open'); p.tag.style.pointerEvents = 'none'; }); }
       return;
     }
     tagsShown = true;
@@ -4878,6 +5044,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       return { p, show, txt, col, x, y };
     });
     if (v.tags === 'buy') purchaseTags(v, list, W2, H2, lim); else buyItems.forEach((it) => list.push({ p: it, show: false, y: -1 }));
+    // one person's year, on the waste heap
+    { const ht = heapFx.tag; let show = v.tags === 'heap' && heapFx.root.visible && (C.heap || 0) > 0.95 && (C.morph || 0) < 0.05;
+      tmp2.copy(ht.anchor).project(cam); const x = (tmp2.x * 0.5 + 0.5) * W2, y = (-tmp2.y * 0.5 + 0.5) * H2;
+      if (tmp2.z > 1 || x < 0 || x > W2 || y < 0 || y > H2 || y > lim - 8) show = false;
+      list.push({ p: ht, show, txt: 'pro Person und Jahr', col: '#eaa53f', x, y }); }
     list.sort((a, b) => b.y - a.y);
     for (const it of list) {
       const el = it.p.tag;
