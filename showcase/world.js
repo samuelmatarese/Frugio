@@ -3738,8 +3738,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.9, sy: 0.85 });
     food.length = food0; // not part of the products' spoiling (time chapter)
     // a drop with weight: everything is let go above the frame and falls freely (real gravity). The bags fall taller
-    // and narrower, their contents hanging; on the floor they slump with a thud: squash with the volume kept, a heavy,
-    // quickly damped spring back, a short rock on the base. A bag landing on top squashes the ones below once more,
+    // and narrower, their contents hanging; on the floor they slump with a thud: squash with the volume kept that eases
+    // back slowly without overshoot, a short rock on the base. A bag landing on top squashes the ones below once more,
     // each thud kicks up a little dust and gives the camera a tiny jolt. Food bounces once or twice and tips to rest.
     // Timings are in seconds; C.heap runs over HT. Per-part variation comes from a fixed hash, so rand() (and with
     // it the leaves' flight below) stays as it was.
@@ -3882,13 +3882,14 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           let y = 0, sq = 1, sxz = 1, tx = 0, tz = 0, sp = 0;
           if (tl < 0) { // in the air
             y = pt.h - 0.5 * G * t * t; tx = pt.tx; tz = pt.tz; sp = pt.spin * (1 - t / pt.tf);
-            if (pt.bag) { sq = 1.07; sxz = 0.965; }
+            if (pt.bag) { sq = 1.05; sxz = 0.975; }
           } else if (!done) {
             if (pt.bag) {
               let q = 0;
-              for (const [th, k] of pt.hits) { const u = tS - th; if (u > 0) q += k * Math.exp(-7 * u) * Math.sin(13 * u); }
-              sq = lerp(1.07, 1, Math.min(1, tl / 0.05)) - 0.4 * q; sxz = 1 / Math.sqrt(sq);
-              const r = Math.exp(-8 * tl) * Math.cos(11 * tl); tx = pt.tx * 0.6 * r; tz = pt.tz * 0.6 * r;
+              // a slump, not a spring: flattened within ~60 ms, then easing back slowly without overshoot
+              for (const [th, k] of pt.hits) { const u = tS - th; if (u > 0) q += k * (1 - Math.exp(-u / 0.025)) * Math.exp(-u / 0.38); }
+              sq = lerp(1.05, 1, Math.min(1, tl / 0.05)) - 0.26 * q; sxz = 1 / Math.sqrt(sq);
+              const r = Math.exp(-9 * tl) * Math.cos(7 * tl); tx = pt.tx * 0.6 * r; tz = pt.tz * 0.6 * r;
               const u = tl; shake += 0.009 * (pt.h / 1.35) * Math.exp(-13 * u) * Math.sin(52 * u);
             } else {
               let v = G * pt.tf * pt.e, u = tl; // bounces: each a little lower
