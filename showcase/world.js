@@ -312,8 +312,16 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const film = surface(512, 512, (u, v) => { const wr = Math.abs(fbm(u, v, 3, 3, 3) - 0.5); const cl = cells(u, v, 26); const r0 = 0.12 + 0.28 * cl.r; const drop = cl.h > 0.45 && cl.d < r0 ? Math.sqrt(1 - (cl.d / r0) ** 2) : 0; return { h: wr * 0.8 + drop * 1.2, r: drop > 0 ? 0.02 : 0.1 + wr * 0.2 }; });
   const filmN = tx(normalCanvas(film.H, 512, 512, 10));
   const filmR = tx(film.rough);
-  const cheese = surface(256, 256, (u, v) => { const cl = cells(u, v, 6); const r0 = 0.18 + 0.2 * cl.r; const hole = cl.h > 0.4 && cl.d < r0 ? 1 - cl.d / r0 : 0; const n = fbm(u, v, 8, 8, 3); const c = hole > 0 ? mix3([0.9, 0.72, 0.28], [0.62, 0.45, 0.12], hole) : [0.96 + 0.03 * n, 0.8 + 0.04 * n, 0.36]; return { c, h: -hole * 1.2 + n * 0.1, r: 0.48 + 0.15 * hole }; });
-  const cheeseSet = pbr(cheese, 5, [9, 9]);
+  // Emmentaler paste: pale butter yellow, matte and a little waxy, fine grain; the holes are deep bowls, a touch
+  // darker and smoother inside (the glossy walls real eyes have), with a soft rim
+  const cheese = surface(256, 256, (u, v) => {
+    const cl = cells(u, v, 5); const r0 = 0.14 + 0.3 * cl.r; const t = cl.h > 0.5 && cl.d < r0 ? 1 - cl.d / r0 : 0; const hole = Math.sqrt(t);
+    const n = fbm(u, v, 8, 8, 3), g = fbm(u * 5, v * 5, 4, 4, 2);
+    const paste = [0.95 + 0.02 * n, 0.86 + 0.03 * n - 0.02 * g, 0.55 + 0.04 * n];
+    const c = hole > 0 ? mix3(mix3(paste, [0.88, 0.76, 0.46], 0.4), [0.72, 0.56, 0.3], hole) : paste;
+    return { c, h: -hole * 1.8 + n * 0.06 + g * 0.06, r: hole > 0 ? 0.55 : 0.78 + 0.08 * g };
+  });
+  const cheeseSet = pbr(cheese, 7, [9, 9]);
   const paper = surface(256, 256, (u, v) => ({ h: fbm(u, v, 64, 64, 2) * 0.6 + 0.4 * sstep(0.48, 0.5, Math.abs(fbm(u, v, 2, 2, 2) - 0.5) + 0.48), r: 0.55 + 0.1 * fbm(u, v, 8, 8, 2) }));
   const paperN = tx(normalCanvas(paper.H, 256, 256, 2.5));
   const terracotta = surface(256, 256, (u, v) => { const n = fbm(u, v, 8, 8, 4); return { c: [0.62 + 0.1 * n, 0.32 + 0.06 * n, 0.2], h: fbm(u, v, 40, 40, 2), r: 0.85 }; });
@@ -1538,39 +1546,56 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   };
   const B = {
     yogurt(g) {
-      // printed cup: green hills, the name twice around the cup, a nutrition strip
+      // printed cup in a current, flat style: pale sky blue, a big lowercase wordmark over a soft sun, a weight pill
+      // and a navy band with the origin. Shown twice around the cup.
+      const NAVY = '#1b2f5e', SKY = '#9fbde6', SUN = '#f3cf72', CREAM = '#f7f3ea';
+      // the shelves' front lips hide the lowest centimetre: nothing important sits in the bottom fifth
       const lab = label(1024, 256, (c, w, h) => {
-        c.fillStyle = '#f7f3ea'; c.fillRect(0, 0, w, h);
-        c.fillStyle = '#cfe6d4'; c.beginPath(); c.moveTo(0, h * 0.62); for (let x = 0; x <= w; x += 16) c.lineTo(x, h * (0.58 + 0.05 * Math.sin(x / 60) + 0.03 * Math.sin(x / 23))); c.lineTo(w, h); c.lineTo(0, h); c.fill();
-        c.fillStyle = '#2e6b46'; c.beginPath(); c.moveTo(0, h * 0.72); for (let x = 0; x <= w; x += 16) c.lineTo(x, h * (0.7 + 0.04 * Math.sin(x / 41 + 1))); c.lineTo(w, h); c.lineTo(0, h); c.fill();
-        c.fillStyle = '#2e6b46'; c.fillRect(0, 0, w, h * 0.12);
-        for (let i = 0; i < 2; i++) {
-          const x0 = i * w / 2 + w * 0.08;
-          c.fillStyle = '#1c3a2a'; c.font = `italic 700 58px Georgia, serif`; c.fillText('Nature', x0, h * 0.42);
-          c.font = `600 22px ${FONT}`; c.fillText('Rahmjoghurt mild · 180 g', x0, h * 0.54);
-          c.fillStyle = '#f7f3ea'; c.font = `700 18px ${FONT}`; c.fillText('Schweizer Milch', x0, h * 0.09);
-          c.fillStyle = '#f7f3ea'; c.font = `500 15px ${FONT}`; c.fillText('Energie 412 kJ · Fett 7.2 g · Eiweiss 3.6 g', x0, h * 0.93);
+        c.fillStyle = SKY; c.fillRect(0, 0, w, h);
+        c.fillStyle = NAVY; c.fillRect(0, 0, w, h * 0.17); // band under the rim
+        for (let i = 0; i < 3; i++) {
+          const cx = i * w / 2; // centred on the cup's front (u = 0, wrapping round the seam) and its back
+          // origin in the band, with a small Swiss cross
+          c.textBaseline = 'middle'; c.textAlign = 'left';
+          c.fillStyle = '#d52b1e'; c.fillRect(cx - 98, h * 0.085 - 9, 18, 18);
+          c.fillStyle = '#ffffff'; c.fillRect(cx - 98 + 7, h * 0.085 - 6, 4, 12); c.fillRect(cx - 98 + 3, h * 0.085 - 2, 12, 4);
+          c.fillStyle = CREAM; c.font = `700 15px ${FONT}`;
+          if (c.letterSpacing !== undefined) c.letterSpacing = '2px';
+          c.fillText('SCHWEIZER MILCH', cx - 72, h * 0.09);
+          if (c.letterSpacing !== undefined) c.letterSpacing = '0px';
+          c.textBaseline = 'alphabetic';
+          // a soft sun behind the end of the wordmark
+          c.fillStyle = SUN; c.beginPath(); c.arc(cx + 72, h * 0.37, 40, 0, 7); c.fill();
+          c.fillStyle = NAVY; c.textAlign = 'center';
+          c.font = `800 80px ${FONT}`; c.fillText('nature', cx, h * 0.58);
+          c.font = `600 20px ${FONT}`; c.fillText('Rahmjoghurt mild · 180 g', cx, h * 0.71);
+          c.globalAlpha = 0.6; c.font = `500 12px ${FONT}`; c.fillText('412 kJ · Fett 7.2 g · Eiweiss 3.6 g', cx, h * 0.79); c.globalAlpha = 1;
         }
       });
-      // printed foil lid: name ring, best-before date and «Hier öffnen» at the tab
+      // printed foil lid: navy with the wordmark, the best-before date and «Hier öffnen» at the tab
       if (!yogLid) yogLid = label(256, 256, (c, w, h) => {
-        const gr = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); gr.addColorStop(0, '#f2f6f1'); gr.addColorStop(1, '#c9dccd'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-        c.strokeStyle = '#2e6b46'; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w * 0.4, 0, 7); c.stroke();
-        c.fillStyle = '#1c3a2a'; c.textAlign = 'center'; c.font = `italic 700 40px Georgia, serif`; c.fillText('Nature', w / 2, h * 0.5);
-        c.font = `600 15px ${FONT}`; c.fillText('mindestens haltbar bis', w / 2, h * 0.62); c.font = `700 18px 'JetBrains Mono', monospace`; c.fillText('27.11.26', w / 2, h * 0.7);
-        c.fillStyle = '#2e6b46'; c.font = `700 14px ${FONT}`; c.fillText('Hier öffnen ›', w * 0.78, h * 0.53);
+        c.fillStyle = NAVY; c.fillRect(0, 0, w, h);
+        c.fillStyle = SUN; c.beginPath(); c.arc(w * 0.62, h * 0.36, 22, 0, 7); c.fill();
+        c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = `800 44px ${FONT}`; c.fillText('nature', w / 2, h * 0.5);
+        c.globalAlpha = 0.8; c.font = `600 13px ${FONT}`; c.fillText('mindestens haltbar bis', w / 2, h * 0.63); c.globalAlpha = 1;
+        c.font = `700 17px 'JetBrains Mono', monospace`; c.fillText('27.11.26', w / 2, h * 0.71);
+        c.fillStyle = SUN; c.font = `700 13px ${FONT}`; c.fillText('Hier öffnen ›', w * 0.8, h * 0.53);
       });
-      mk(lathe([[0, 0], [0.026, 0], [0.028, 0.003], [0.035, 0.068], [0.037, 0.071]], 48), plastic({ color: '#ffffff', map: lab, side: T.DoubleSide }), 0, 0, 0, g);
+      // the label spans the whole wall: v follows the height (the lathe's own v runs per profile point, which put
+      // three quarters of the print on the base and the rim)
+      const cup = lathe([[0, 0], [0.026, 0], [0.028, 0.003], [0.035, 0.068], [0.037, 0.071]], 48);
+      { const P = cup.attributes.position, U = cup.attributes.uv; for (let i = 0; i < P.count; i++) U.setY(i, clamp((P.getY(i) - 0.003) / 0.065, 0, 1)); }
+      mk(cup, plastic({ color: '#ffffff', map: lab, side: T.DoubleSide }), 0, 0, 0, g);
       mk(new T.TorusGeometry(0.037, 0.0018, 8, 48), plastic({ color: '#f4f1ea' }), 0, 0.0715, 0, g).rotation.x = Math.PI / 2;
       const lid = displace(new T.CircleGeometry(0.0385, 48, 0), (p) => { p.z = 0.0012 * (1 - (p.x * p.x + p.y * p.y) / 0.0015); });
       const lidM = std('#ffffff', 0.4, 0.6, { map: yogLid, roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.25, 0.25), envMapIntensity: 0.8 });
       mk(lid, lidM, 0, 0.0735, 0, g).rotation.x = -Math.PI / 2;
-      mk(RB(0.014, 0.0008, 0.012, 0.0004), foil('#c9d8cc'), 0.043, 0.0738, 0, g).rotation.z = 0.12; // pull tab, lifted a little
+      mk(RB(0.014, 0.0008, 0.012, 0.0004), foil('#2a3f72'), 0.043, 0.0738, 0, g).rotation.z = 0.12; // pull tab, lifted a little
       return 0.08;
     },
     cheese(g) {
       const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(0.13, 0.02); sh.quadraticCurveTo(0.12, 0.06, 0.08, 0.085); sh.lineTo(0, 0);
-      const m = mk(new T.ExtrudeGeometry(sh, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 }), foodSSS(foodMat(std('#ffffff', 1, 0, Object.assign({}, cheeseSet, { normalScale: new T.Vector2(0.8, 0.8) }))), '#ffcc55', 0.75, 0.6), -0.05, 0.002, 0.04, g);
+      const m = mk(new T.ExtrudeGeometry(sh, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 4 }), foodSSS(foodMat(std('#ffffff', 1, 0, Object.assign({}, cheeseSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: ENV * 0.6 }))), '#f2d999', 0.3, 0.6), -0.05, 0.002, 0.04, g);
       m.rotation.x = -Math.PI / 2;
       return 0.06;
     },
