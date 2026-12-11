@@ -1037,7 +1037,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply';
         const r = c.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.5); r.addColorStop(0, '#fff'); r.addColorStop(1, '#000'); c.fillStyle = r; c.fillRect(0, 0, w, h);
       }, { srgb: true });
-      const domeM = phys({ color: '#000000', roughness: 0.14, metalness: 0, envMapIntensity: 4.5, emissive: '#dfe8ff', emissiveMap: sheen, emissiveIntensity: 0.05, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+      const domeM = phys({ color: '#000000', roughness: 0.14, metalness: 0, envMapIntensity: 4.5, emissive: '#dfe8ff', emissiveMap: sheen, emissiveIntensity: 0.13, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
       mk(dome, domeM, 0, 0, 0.057 - R, clockG, false);
       mk(new T.TorusGeometry(cap + 0.002, 0.012, 12, 64), std('#1b1d1c', 0.5, 0.1), 0, 0, 0.044, clockG); }
     const calG = new T.Group(); calG.position.set(-2.94, 1.5, -0.414); scene.add(calG);
