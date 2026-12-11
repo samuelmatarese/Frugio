@@ -8,7 +8,7 @@
 // pictures are sharper and cleaner than on any screen.
 //
 // Usage: serve the built site (scripts/build-pages.sh, SKIP_APP=1 is enough), then
-//   node scripts/showcase-pdf.cjs http://localhost:8000/ [--out dist-pdf] [--samples 64] [--quality 92] [--workers 4] [--limit n]
+//   node scripts/showcase-pdf.cjs http://localhost:8000/ [--out dist-pdf] [--samples 64] [--quality 92] [--workers 4] [--limit n] [--reuse]
 // Needs Playwright with Chromium and pdf-lib (not project dependencies; the workflow presentation-pdf.yml installs them).
 const fs = require('fs');
 const path = require('path');
@@ -21,6 +21,7 @@ const OUT = path.resolve(opt('out', 'dist-pdf'));
 const SAMPLES = +opt('samples', 64); // supersampled frames per still
 const QUALITY = +opt('quality', 92); // JPEG quality of the scene pictures
 const LIMIT = +opt('limit', 0); // only the first n steps (for trying it out)
+const REUSE = args.includes('--reuse') && args.splice(args.indexOf('--reuse'), 1); // keep pages already in OUT/pages/
 const WORKERS = Math.max(1, +opt('workers', Math.min(4, require('os').cpus().length))); // browsers side by side
 const base = args[0];
 if (!base) { console.error('Usage: node scripts/showcase-pdf.cjs <presentation URL> [--out dir] [--samples n] [--quality q] [--limit n]'); process.exit(1); }
@@ -63,12 +64,26 @@ async function worker(w, n, browserArgs, log) {
     bc.onmessage = (e) => { if (e.data && e.data.type === 'state') { bc.close(); resolve(e.data); } };
     bc.postMessage({ type: 'hello' });
   }));
+  // the pages: per chapter the steps listed in its pdf field (app.js), each standing for the steps since the last page
+  // (a step that only adds to the one before it is shown once, in the end state); without the field every step
   const all = [];
-  state.chapters.forEach((C, ch) => { for (let step = 0; step < C.steps; step++) all.push({ ch, step }); });
+  let g = 0;
+  state.chapters.forEach((C, ch) => {
+    let from = 0;
+    for (let step = 0; step < C.steps; step++, g++) {
+      if (C.pdf && !C.pdf.includes(step)) continue;
+      all.push({ ch, step, from, g }); from = step + 1;
+    }
+  });
   const total = LIMIT ? Math.min(LIMIT, all.length) : all.length;
   const done = [];
   for (let i = w; i < total; i += n) {
-    const { ch, step } = all[i], C = state.chapters[ch];
+    const { ch, step, from, g: gi } = all[i], C = state.chapters[ch];
+    const file = path.join(OUT, 'pages', `${String(gi + 1).padStart(2, '0')}-${C.id}-${step + 1}.pdf`);
+    const meta = { i, title: C.title, from, step, steps: C.steps, time: C.time, note: (C.notes || []).slice(from, step + 1).filter(Boolean).join('\n\n'), by: null };
+    const by = Array.isArray(C.by) ? C.by[Math.min(step, C.by.length - 1)] : C.by;
+    meta.by = by && state.presenters ? (state.presenters[by] || {}).name || by : null;
+    if (REUSE && fs.existsSync(file)) { done.push({ ...meta, pdf: fs.readFileSync(file) }); log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps} (kept from before)`); continue; }
     await page.evaluate(([c, s]) => { const bc = new BroadcastChannel('frugio-notes'); bc.postMessage({ type: 'goto', ch: c, step: s }); bc.close(); }, [ch, step]);
     await page.waitForTimeout(5000); // camera move and slide animations
     await page.mouse.move(W - 2, H - 2); // keep the pointer off hover effects
@@ -87,10 +102,9 @@ async function worker(w, n, browserArgs, log) {
     const pdf = await page.pdf({ width: W + 'px', height: H + 'px', printBackground: true, pageRanges: '1' });
     // each finished page right away in OUT/pages/, to look at while the rest still renders
     fs.mkdirSync(path.join(OUT, 'pages'), { recursive: true });
-    fs.writeFileSync(path.join(OUT, 'pages', `${String(i + 1).padStart(2, '0')}-${C.id}-${step + 1}.pdf`), pdf);
+    fs.writeFileSync(file, pdf);
     await page.evaluate(() => { document.getElementById('pdfscene').remove(); document.documentElement.classList.remove('pdf-print'); });
-    const by = Array.isArray(C.by) ? C.by[Math.min(step, C.by.length - 1)] : C.by;
-    done.push({ i, pdf, title: C.title, step, steps: C.steps, time: C.time, note: (C.notes || [])[step] || '', by: by && state.presenters ? (state.presenters[by] || {}).name || by : null });
+    done.push({ ...meta, pdf });
     log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps}${ok ? '' : ' (not fully refined)'}`);
   }
   await browser.close();
@@ -123,7 +137,7 @@ async function worker(w, n, browserArgs, log) {
     .meta { font-size: 17px; color: #6b7a72; letter-spacing: .02em; margin-bottom: 12px }
     .meta b { color: #1f6b46; font-weight: 700 }
     p { margin: 0 0 .6em } .dir { font-style: italic; color: #a06a12; font-size: .78em }</style>
-    ${pages.map((p) => `<section><div class="txt"><div class="meta"><b>${esc(p.title)}</b> · Schritt ${p.step + 1} von ${p.steps}${p.time ? ' · Kapitel ca. ' + esc(p.time) : ''}${p.by ? ' · ' + esc(p.by) : ''}</div>${noteHtml(p.note)}</div></section>`).join('\n')}`;
+    ${pages.map((p) => `<section><div class="txt"><div class="meta"><b>${esc(p.title)}</b> · ${p.from < p.step ? `Schritte ${p.from + 1}–${p.step + 1}` : `Schritt ${p.step + 1}`} von ${p.steps}${p.time ? ' · Kapitel ca. ' + esc(p.time) : ''}${p.by ? ' · ' + esc(p.by) : ''}</div>${noteHtml(p.note)}</div></section>`).join('\n')}`;
   const f = path.join(OUT, '.notes.html');
   fs.writeFileSync(f, html);
   const pp = await browser.newPage();
