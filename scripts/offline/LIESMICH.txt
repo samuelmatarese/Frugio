@@ -1,0 +1,23 @@
+Frugio – Präsentation offline
+=============================
+
+Ersatz, falls GitHub Pages oder das Internet ausfällt. Alles, was die Präsentation braucht, liegt im Ordner
+«praesentation». Vorher auf den Präsentationslaptop (und einen USB-Stick) kopieren und einmal ausprobieren.
+
+Starten
+-------
+Mac:      Doppelklick auf «Start (Mac).command».
+          Beim ersten Mal meldet macOS evtl., die Datei stamme aus dem Internet: Rechtsklick → Öffnen → Öffnen.
+Windows:  Doppelklick auf «Start (Windows).bat».
+Linux:    ./start-linux.sh
+
+Die Präsentation öffnet sich in Chrome oder Edge, in einem eigenen Fenster mit eigenem Profil (ohne Lesezeichen und
+Erweiterungen). Direkt «index.html» doppelklicken funktioniert NICHT: Browser sperren dann das Laden der 3D-Szene.
+
+Bedienung wie online: Pfeiltasten oder Leertaste, N öffnet die Notizen, F Vollbild, P Leistungsanzeige.
+
+Hinweise
+--------
+- Der erste Start dauert etwas länger, solange der Browser die Szene vorbereitet.
+- Nicht enthalten ist die live eingebettete App (Kapitel «Prototyp» zeigt dann die Screenshots).
+- Ohne Chrome und Edge startet auf dem Mac ein kleiner lokaler Webserver (Python), sofern vorhanden.

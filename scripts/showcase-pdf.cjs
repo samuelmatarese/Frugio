@@ -4,11 +4,11 @@
 // Text stays text: only the 3D scene (with the dark scrim and veil over it) goes in as a picture; slide copy, tags,
 // numbers and the notes are printed by Chromium as real, selectable and searchable text.
 // Every step is shown in the real page (?snap: animations settle at once; ?rest=1: the still image is then refined by
-// supersampling) at a fixed pixel density of 2 (3200×1800 rendered pixels) and with 64 refining frames, so the
-// pictures are sharper and cleaner than on any screen.
+// supersampling) at a fixed pixel density (default 1.5: 2400×1350 rendered pixels) with 64 refining frames, so the
+// pictures are cleaner than on any screen; JPEG quality 85 keeps the files small.
 //
 // Usage: serve the built site (scripts/build-pages.sh, SKIP_APP=1 is enough), then
-//   node scripts/showcase-pdf.cjs http://localhost:8000/ [--out dist-pdf] [--samples 64] [--quality 92] [--workers 4] [--limit n] [--reuse]
+//   node scripts/showcase-pdf.cjs http://localhost:8000/ [--out dist-pdf] [--samples 64] [--quality 85] [--scale 1.5] [--workers 4] [--limit n] [--reuse]
 // Split over several machines (the workflow does this): each renders a share of the pages into OUT/pages/, then one
 // joins them:
 //   node scripts/showcase-pdf.cjs <URL> --shard 2/6 --out dist-pdf     (pages 2, 8, 14, ... only, no PDFs)
@@ -23,16 +23,16 @@ const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf('--' + name); if (i < 0) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
 const OUT = path.resolve(opt('out', 'dist-pdf'));
 const SAMPLES = +opt('samples', 64); // supersampled frames per still
-const QUALITY = +opt('quality', 92); // JPEG quality of the scene pictures
+const QUALITY = +opt('quality', 85); // JPEG quality of the scene pictures
 const LIMIT = +opt('limit', 0); // only the first n steps (for trying it out)
 const REUSE = args.includes('--reuse') && args.splice(args.indexOf('--reuse'), 1); // keep pages already in OUT/pages/
 const SHARD = (opt('shard', '1/1').match(/^(\d+)\/(\d+)$/) || [0, 1, 1]).slice(1).map(Number); // [k, n]: this machine's share
 const ASSEMBLE = args.includes('--assemble') && args.splice(args.indexOf('--assemble'), 1); // only join OUT/pages/
 const ANGLE = opt('angle', 'swiftshader'); // WebGL backend (software: swiftshader; with Mesa installed e.g. vulkan or gl)
 const WORKERS = Math.max(1, +opt('workers', Math.min(4, require('os').cpus().length))); // browsers side by side
+const W = 1600, H = 900, DPR = +opt('scale', 1.5); // scene picture: 1600×900 times this
 const base = args[0];
 if (!base && !ASSEMBLE) { console.error('Usage: node scripts/showcase-pdf.cjs <presentation URL> [--out dir] [--samples n] [--quality q] [--limit n]'); process.exit(1); }
-const W = 1600, H = 900, DPR = 2;
 const NH = 620; // height of the notes area below the slide on the notes pages (CSS px)
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

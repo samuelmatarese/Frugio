@@ -1,7 +1,9 @@
 # Renders the presentation into PDFs for handing in (scripts/showcase-pdf.cjs) whenever it changes on main.
-# Text stays text; the 3D scene is rendered in software (no GPU on the runner) at 3200×1800 and refined.
+# Text stays text; the 3D scene is rendered in software (no GPU on the runner: Mesa's llvmpipe under a virtual
+# display, several times faster than Chromium's own SwiftShader) at 2400×1350 and refined.
 # The pages are rendered by several runners side by side (free for a public repository), then joined.
-# Result: the release "presentation" (stable download links, always the latest main) and a workflow artifact.
+# The same release carries the presentation as a zip that runs without internet (scripts/build-offline.sh).
+# Result: the release "presentation" (stable download links, always the latest main) and workflow artifacts.
 name: Presentation PDF
 
 on:
@@ -11,6 +13,8 @@ on:
       - 'showcase/**'
       - 'scripts/showcase-pdf.cjs'
       - 'scripts/build-pages.sh'
+      - 'scripts/build-offline.sh'
+      - 'scripts/offline/**'
       - '.github/workflows/presentation-pdf.yml'
   workflow_dispatch:
 
@@ -45,6 +49,14 @@ jobs:
           npm init -y > /dev/null
           npm install playwright@1.63.0 pdf-lib@1.17.1
           npx playwright install --with-deps chromium
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri
+
+      # compiled shaders from the last run: the scene is ready in about half the time
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mesa_shader_cache
+          key: mesa-shaders-${{ matrix.shard }}-${{ hashFiles('showcase/world.js') }}
+          restore-keys: mesa-shaders-${{ matrix.shard }}-
 
       - name: Build the presentation
         run: SKIP_APP=1 OUT=dist-pages bash scripts/build-pages.sh
@@ -53,7 +65,8 @@ jobs:
         run: |
           python3 -m http.server 8000 --directory dist-pages > /dev/null 2>&1 &
           until curl -sf http://localhost:8000/ > /dev/null; do sleep 1; done
-          NODE_PATH="$RUNNER_TEMP/pdf-tools/node_modules" node scripts/showcase-pdf.cjs http://localhost:8000/ --shard ${{ matrix.shard }}/$SHARDS --out dist-pdf
+          NODE_PATH="$RUNNER_TEMP/pdf-tools/node_modules" xvfb-run -a -s "-screen 0 1920x1080x24" \
+            node scripts/showcase-pdf.cjs http://localhost:8000/ --angle gl --shard ${{ matrix.shard }}/$SHARDS --out dist-pdf
 
       - uses: actions/upload-artifact@v4
         with:
@@ -93,6 +106,9 @@ jobs:
           name: presentation-pdf
           path: dist-pdf/*.pdf
 
+      - name: Build the offline zip
+        run: bash scripts/build-offline.sh
+
       - name: Publish as release "presentation"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,4 +120,4 @@ jobs:
           else
             gh release create presentation --title "Präsentation (PDF)" --notes "$notes" --latest=false
           fi
-          gh release upload presentation dist-pdf/*.pdf --clobber
+          gh release upload presentation dist-pdf/*.pdf dist-offline/Frugio-Praesentation-offline.zip --clobber
