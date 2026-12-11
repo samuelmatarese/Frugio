@@ -1026,7 +1026,18 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     { const R = 1.05, cap = 0.158, th = Math.asin(cap / R); // about 12 mm of dome
       const dome = new T.SphereGeometry(R, 64, 6, 0, Math.PI * 2, 0, th).rotateX(Math.PI / 2);
       // only its reflection is drawn (added on top): seen through, the face stays as sharp as without glass
-      const domeM = phys({ color: '#000000', roughness: 0.14, metalness: 0, envMapIntensity: 4.5, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+      // planar uv over the face, for the sheen below
+      { const pa = dome.attributes.position, uv = dome.attributes.uv; for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / cap * 0.5 + 0.5, pa.getY(i) / cap * 0.5 + 0.5); uv.needsUpdate = true; }
+      // at night the room it faces is dark, so the glass also carries the faint reflection of the window: two soft
+      // diagonal bands across the upper left, fading towards the rim
+      const sheen = draw(256, 256, (c, w, h) => {
+        c.translate(w / 2, h / 2); c.rotate(-Math.PI / 4);
+        const band = (y, hw, a) => { const g = c.createLinearGradient(0, y - hw, 0, y + hw); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-w, y - hw, 2 * w, 2 * hw); };
+        c.fillStyle = '#000'; c.fillRect(-w, -h, 2 * w, 2 * h); band(-62, 26, 0.9); band(-18, 9, 0.55);
+        c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply';
+        const r = c.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.5); r.addColorStop(0, '#fff'); r.addColorStop(1, '#000'); c.fillStyle = r; c.fillRect(0, 0, w, h);
+      }, { srgb: true });
+      const domeM = phys({ color: '#000000', roughness: 0.14, metalness: 0, envMapIntensity: 4.5, emissive: '#dfe8ff', emissiveMap: sheen, emissiveIntensity: 0.05, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
       mk(dome, domeM, 0, 0, 0.057 - R, clockG, false);
       mk(new T.TorusGeometry(cap + 0.002, 0.012, 12, 64), std('#1b1d1c', 0.5, 0.1), 0, 0, 0.044, clockG); }
     const calG = new T.Group(); calG.position.set(-2.94, 1.5, -0.414); scene.add(calG);
