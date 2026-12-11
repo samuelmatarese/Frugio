@@ -85,6 +85,9 @@ async function worker(w, n, browserArgs, log) {
       return im.decode();
     }, 'data:image/jpeg;base64,' + jpg.toString('base64'));
     const pdf = await page.pdf({ width: W + 'px', height: H + 'px', printBackground: true, pageRanges: '1' });
+    // each finished page right away in OUT/pages/, to look at while the rest still renders
+    fs.mkdirSync(path.join(OUT, 'pages'), { recursive: true });
+    fs.writeFileSync(path.join(OUT, 'pages', `${String(i + 1).padStart(2, '0')}-${C.id}-${step + 1}.pdf`), pdf);
     await page.evaluate(() => { document.getElementById('pdfscene').remove(); document.documentElement.classList.remove('pdf-print'); });
     const by = Array.isArray(C.by) ? C.by[Math.min(step, C.by.length - 1)] : C.by;
     done.push({ i, pdf, title: C.title, step, steps: C.steps, time: C.time, note: (C.notes || [])[step] || '', by: by && state.presenters ? (state.presenters[by] || {}).name || by : null });
