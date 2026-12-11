@@ -429,10 +429,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   }
   floor.rotation.x = -Math.PI / 2;
   const wall = mk(new T.PlaneGeometry(10.8, 4.2), phys(Object.assign({ color: new T.Color(0.72, 0.48, 0.54), roughness: 1, metalness: 0, ior: 1.7 }, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 1.5 })), 0, 2.1, -0.42, scene, false);
-  // a thick, glossy glaze (ior 1.7: a little more reflective than plain glass): the specular anti-aliasing may widen
-  // the highlight only a little here (SA_CAP, see above), or the tiles turn matte from a few metres away; the
-  // temporal smoothing keeps the remaining sparkle calm
-  wall.material.defines = Object.assign({}, wall.material.defines, { SA_CAP: '0.006' });
+  // a thick, glossy glaze (ior 1.7: a little more reflective than plain glass). No specular anti-aliasing here
+  // (SA_CAP 0, see above): it turned the tiles matte from a few metres away; the temporal smoothing keeps the
+  // sparkle calm
+  wall.material.defines = Object.assign({}, wall.material.defines, { SA_CAP: '0.0' });
   // hand-made tiles: the texture repeats every 90 cm, so each tile (found from the map's uv: 4 per row, every
   // other row shifted by half a tile) gets its own shade, gloss and a slight tilt and bulge, so reflections run
   // wavy across the wall instead of in one flat sheet; the grout lines sit a little deeper in shadow
