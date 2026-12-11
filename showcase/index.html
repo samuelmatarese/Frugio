@@ -41,7 +41,7 @@ body.proto #protobadge{transform:translate(-50%,0)}
 #grain{position:fixed;inset:-50%;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 100% at 60% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
 #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);pointer-events:auto;opacity:0;transition:opacity .35s;white-space:nowrap}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);will-change:transform;pointer-events:auto;opacity:0;transition:opacity .35s;white-space:nowrap}
 .tag.show{opacity:1}
 .tag .pill{display:flex;align-items:baseline;gap:7px;padding:2px 13px 3px;color:#24231f;font:700 18px/1.1 Caveat,cursive;cursor:default;
   /* a strip of masking tape, written on with a marker: cream, a little translucent, torn short ends, slightly askew */
@@ -638,6 +638,92 @@ body.mouse .nav button{opacity:1;pointer-events:auto}
 <aside id="notes"><b>Notizen für die Präsentation</b><div id="notest"></div></aside>
 <div id="loader"><section><div><img src="img/mascot.svg" alt="">Frugio</div><p>Preparing the kitchen for this device so nothing stutters later.</p><div id="loadstep" aria-live="polite"><small></small><strong></strong><span></span></div><span><i id="loadbar"></i></span></section></div>
 
+<script>
+// Beamer preview (key V while the performance overlay, P, is open): the presentation as a projector shows it, on any
+// screen. The page reloads as a plain host that runs the real page in an iframe at the projector's exact size (so
+// vw/vh, media queries and the 3D resolution are the projector's) with one device pixel per CSS pixel, scaled down
+// to fit the window. V steps through the sizes and back to normal. K (also without the preview) gives an
+// approximate projected look: a projector cannot make black (the screen reflects the room's light, so blacks are
+// grey and contrast is low), its colours are a little paler, and lens and screen soften the image slightly. It is
+// one CSS filter, set only while on: off, nothing is drawn differently or costs anything.
+// Only the host runs the 3D, inside the iframe; the chapter is kept in both directions.
+(() => {
+  const KEY = 'frugio-beamer', SIZES = [[1920, 1080, '16:9 · Full HD'], [1280, 800, '16:10 · WXGA'], [1024, 768, '4:3 · XGA'], [1280, 720, '16:9 · HD']];
+  const store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); return true; } catch (e) { return v === undefined ? null : false; } };
+  const typing = (t) => t && (t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName));
+  const inFrame = window.name === KEY && window.parent !== window;
+  const LOOK = 'contrast(.82) brightness(1.1) saturate(.84) blur(.4px)', lookOn = () => store(KEY + '-k') === '1';
+  const profOpen = () => { const p = document.getElementById('profiler'); return !!p && p.style.display !== 'none'; };
+  if (inFrame) {
+    // a projector's pixels: one device pixel per CSS pixel, whatever this screen has
+    try { Object.defineProperty(window, 'devicePixelRatio', { get: () => 1, configurable: true }); } catch (e) { /* keep */ }
+    const host = () => { try { return window.parent.__beamer || null; } catch (e) { return null; } };
+    // the chapter in the host's address too, so leaving the preview stays on it
+    addEventListener('hashchange', () => { try { const L = window.parent.location; window.parent.history.replaceState(null, '', L.pathname + L.search + location.hash); } catch (e) { /* keep */ } });
+    addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      const h = host(); if (!h) return;
+      if (e.key === 'v' || e.key === 'V') { e.stopImmediatePropagation(); h.next(); }
+      else if (e.key === 'k' || e.key === 'K') { e.stopImmediatePropagation(); h.contrast(); }
+      else if (e.key === 'f' || e.key === 'F') { e.stopImmediatePropagation(); h.fullscreen(); } // the host, not the frame
+    }, true);
+    return;
+  }
+  const cur = +store(KEY);
+  const want = store(KEY) !== null && cur >= 0 && cur < SIZES.length;
+  const restart = (i) => { if (i === null) store(KEY, null); else if (!store(KEY, String(i))) return false; location.reload(); return true; };
+  if (!want) {
+    // normal page: V (with the overlay open) starts the preview; a hint under the overlay says so
+    let look = lookOn();
+    const setLook = () => { document.documentElement.style.filter = look ? LOOK : ''; };
+    setLook();
+    addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !profOpen()) return;
+      if (e.key === 'v' || e.key === 'V') { if (!restart(0)) alert('Die Beamer-Vorschau braucht sessionStorage, das in diesem Browser gesperrt ist.'); }
+      else if (e.key === 'k' || e.key === 'K') { look = !look; store(KEY + '-k', look ? '1' : null); setLook(); }
+    });
+    addEventListener('DOMContentLoaded', () => {
+      const hint = document.createElement('div');
+      const hintText = () => `V  Beamer-Vorschau (Seitenverhältnis und Auflösung eines Projektors)\nK  Beamer-Look (projiziertes Bild, ungefähr): ${look ? 'an' : 'aus'}`;
+      Object.assign(hint.style, { position: 'fixed', right: '12px', zIndex: 60, display: 'none', padding: '6px 12px', borderRadius: '10px', background: 'rgba(4,8,6,.82)', color: '#d6efe0', font: '12px/1.45 "JetBrains Mono", ui-monospace, monospace', pointerEvents: 'none', whiteSpace: 'pre' });
+      document.body.appendChild(hint);
+      setInterval(() => { const p = document.getElementById('profiler'), on = profOpen(); hint.style.display = on ? 'block' : 'none'; if (on && hint.textContent !== hintText()) hint.textContent = hintText(); if (on) hint.style.top = Math.round(p.getBoundingClientRect().bottom + 8) + 'px'; }, 300);
+    });
+    return;
+  }
+  // host: the page itself does not start (the module below checks this); only the frame and a label
+  window.__beamerHost = true;
+  let idx = cur, washed = lookOn(), fr = null, label = null, hideT = 0;
+  const fit = () => {
+    const [w, h] = SIZES[idx], s = Math.min(innerWidth / w, innerHeight / h);
+    Object.assign(fr.style, { width: w + 'px', height: h + 'px', transform: `translate(${Math.round((innerWidth - w * s) / 2)}px, ${Math.round((innerHeight - h * s) / 2)}px) scale(${s})`, filter: washed ? LOOK : 'none' });
+    label.textContent = `Beamer-Vorschau ${w}×${h} (${SIZES[idx][2]})${s < 1 ? ', verkleinert auf ' + Math.round(s * 100) + ' %' : ''}${washed ? ' · Beamer-Look' : ''}   V nächste Grösse / beenden · K Beamer-Look · F Vollbild`;
+    label.style.opacity = '1'; clearTimeout(hideT); hideT = setTimeout(() => { label.style.opacity = '0'; }, 3500);
+  };
+  window.__beamer = {
+    next() { idx++; if (idx >= SIZES.length) { restart(null); return; } store(KEY, String(idx)); fit(); },
+    contrast() { washed = !washed; store(KEY + '-k', washed ? '1' : null); fit(); },
+    fullscreen() { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) { /* not allowed */ } },
+  };
+  addEventListener('DOMContentLoaded', () => {
+    document.body.replaceChildren();
+    document.documentElement.style.background = document.body.style.background = '#000';
+    Object.assign(document.body.style, { margin: 0, overflow: 'hidden', height: '100vh' });
+    fr = document.createElement('iframe'); fr.name = KEY; fr.src = location.href; fr.allow = 'fullscreen; microphone; camera';
+    Object.assign(fr.style, { position: 'fixed', left: 0, top: 0, border: 0, transformOrigin: '0 0', background: '#000' });
+    label = document.createElement('div');
+    Object.assign(label.style, { position: 'fixed', left: '12px', bottom: '10px', zIndex: 2, padding: '6px 12px', borderRadius: '10px', background: 'rgba(4,8,6,.86)', color: '#d6efe0', font: '12px/1.45 "JetBrains Mono", ui-monospace, monospace', pointerEvents: 'none', transition: 'opacity .6s' });
+    document.body.append(fr, label);
+    fit(); addEventListener('resize', fit);
+    fr.addEventListener('load', () => { try { fr.contentWindow.focus(); } catch (e) { /* keep */ } });
+    addEventListener('pointerdown', () => { try { fr.contentWindow.focus(); } catch (e) { /* keep */ } });
+    // keys that reach the host (focus outside the frame)
+    addEventListener('keydown', (e) => { if (e.key === 'v' || e.key === 'V') window.__beamer.next(); else if (e.key === 'k' || e.key === 'K') window.__beamer.contrast(); else if (e.key === 'f' || e.key === 'F') window.__beamer.fullscreen(); });
+    // where this page may not frame itself, back to normal instead of a black screen
+    setTimeout(() => { let ok = false; try { const d = fr.contentDocument; ok = !!d && d.location.href !== 'about:blank' && !!d.body && d.body.children.length > 0; } catch (e) { ok = false; } if (!ok) { store(KEY, null); label.textContent = 'Beamer-Vorschau ist hier nicht möglich (die Seite lässt sich nicht einbetten). Neu laden für die normale Ansicht.'; label.style.opacity = '1'; clearTimeout(hideT); } }, 15000);
+  });
+})();
+</script>
 <script src="mirror.js"></script>
 <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }</script>
 <script type="module">
@@ -676,6 +762,8 @@ T.ColorManagement.enabled = false; // colours as written are linear values, as i
 window.THREE = T;
 const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
 // the bloom as tuned in r147 (8-bit buffers, its blur widths): r187's version blooms much stronger
-await load('vendor/three147/UnrealBloomPass.js');
-await load('world.js'); await load('app.js');
+if (!window.__beamerHost) { // the Beamer preview's host runs the page only inside its frame
+  await load('vendor/three147/UnrealBloomPass.js');
+  await load('world.js'); await load('app.js');
+}
 </script>
