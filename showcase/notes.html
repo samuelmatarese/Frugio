@@ -25,6 +25,12 @@ header{display:flex;align-items:center;gap:18px;padding:10px clamp(20px,4vw,48px
 #watch{font-size:30px;font-weight:700;color:var(--ink);transition:color .3s}
 #watch.idle{color:var(--dim)}
 #now{font-size:18px;font-weight:500;color:var(--muted)}
+/* the pace under the stopwatch: a quiet orientation, never an alarm. Inside the chapter's planned window it says
+   nothing; ahead it shows the reserve, behind it only says by how much, in the same calm grey, and never flashes */
+#pace{margin-top:5px;font:600 12px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted);text-align:right;min-height:14px;white-space:nowrap}
+#pace.ok{color:color-mix(in srgb,var(--basil) 70%,var(--dim))}
+#blankst{display:none;align-self:center;padding:4px 10px;border-radius:999px;border:1px solid var(--line);font:600 12px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted)}
+body.blank #blankst{display:inline-block}
 .sep{width:1px;height:24px;background:var(--line)}
 /* the whole script as one list: the current note is bright and sits at the top, the rest stays faint */
 main{overflow:auto;position:relative;padding:0 clamp(20px,4vw,48px)}
@@ -131,7 +137,8 @@ body.away #back{display:inline-block}
     <div class="dots" id="dots"></div>
     <span class="who" id="who" title="Spricht jetzt"></span>
   </div>
-  <div class="clock" title="Vortragszeit (startet mit dem ersten Blättern, R setzt zurück)"><div id="watch" class="idle">00:00</div></div>
+  <span id="blankst" title="Die Leinwand ist schwarz. Eine beliebige Taste holt die Folie zurück.">Leinwand schwarz</span>
+  <div class="clock" title="Vortragszeit (startet mit dem ersten Blättern, R setzt zurück)"><div id="watch" class="idle">00:00</div><div id="pace"></div></div>
   <div class="sep"></div>
   <div class="clock" title="Uhrzeit"><div id="now">--:--</div></div>
 </header>
@@ -140,7 +147,7 @@ body.away #back{display:inline-block}
 <footer>
   <div class="nx" id="next"></div>
   <button id="back" title="Zurück zur Stelle vor dem Sprung (Z)"></button>
-  <span><kbd>←</kbd> <kbd>→</kbd> blättern · <kbd>M</kbd> Folien · <kbd>I</kbd> App bedienen · <kbd>P</kbd> Prototyp ein/aus</span>
+  <span><kbd>←</kbd> <kbd>→</kbd> blättern (auch mit Presenter) · <kbd>B</kbd> Leinwand schwarz · <kbd>M</kbd> Folien · <kbd>I</kbd> App bedienen · <kbd>P</kbd> Prototyp ein/aus</span>
   <button id="reset" title="Stoppuhr zurücksetzen (R)">Stoppuhr zurücksetzen</button>
 </footer>
 <div id="scrimm"></div>
@@ -320,6 +327,21 @@ body.away #back{display:inline-block}
     const w = $('#watch'), started = st && st.startedAt;
     w.textContent = started ? fmt(Math.max(0, Date.now() - st.startedAt)) : '00:00';
     w.classList.toggle('idle', !started);
+    document.body.classList.toggle('blank', !!(st && st.blank));
+    // pace: where the talk stands against the plan (chapter times). Within the current chapter's planned window
+    // (plus a minute of slack either way) all is well and nothing is shown; ahead it names the reserve
+    // («1:30 Luft»), behind it says plainly by how much («2 Min. über Plan»), as information, not as a call to hurry
+    const pc = $('#pace'); let ptxt = '', pok = false;
+    if (started && st.chapters && st.chapters.some((c) => c.time)) {
+      const sec = (t) => { const [m, s2] = String(t || '0:0').split(':').map(Number); return m * 60 + (s2 || 0); };
+      let from = 0; for (let i = 0; i < st.ch; i++) from += sec(st.chapters[i].time);
+      const to = from + sec(st.chapters[st.ch] && st.chapters[st.ch].time), el = (Date.now() - st.startedAt) / 1000;
+      if (el < from - 60) { const r = Math.round(from - el); ptxt = `${Math.floor(r / 60)}:${pad(r % 60)} Luft`; pok = true; }
+      else if (el > to + 60) ptxt = `${Math.round((el - to) / 60)} Min. über Plan`;
+    }
+    if (pc.textContent !== ptxt) pc.textContent = ptxt;
+    pc.classList.toggle('ok', pok);
+    pc.title = ptxt ? 'Verglichen mit den geplanten Zeiten der Kapitel. Nur zur Orientierung.' : '';
     // the presentation answers every «hello»; without an answer for a while it is closed
     document.body.classList.toggle('offline', performance.now() - lastSeen > 3000);
   }
@@ -393,7 +415,9 @@ body.away #back{display:inline-block}
   const reset = () => bc.postMessage({ type: 'reset' });
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'F5') { e.preventDefault(); return; } // the clicker's start button: never reload the notes
     if (NAV.includes(e.key)) { e.preventDefault(); bc.postMessage({ type: 'key', key: e.key }); }
+    else if (e.key === 'b' || e.key === 'B' || e.key === '.') bc.postMessage({ type: 'blank' });
     else if (e.key === 'r' || e.key === 'R') reset();
     else if (e.key === 'i' || e.key === 'I') bc.postMessage({ type: 'proto' });
     else if ((e.key === 'p' || e.key === 'P') && document.body.classList.contains('live')) setFold(!folded);

@@ -266,9 +266,16 @@
   // only shows it and sends back the keys pressed there. The stopwatch starts with the first navigation key.
   const NAV_FWD = ['ArrowRight', 'ArrowDown', 'PageDown', ' '], NAV_BACK = ['ArrowLeft', 'ArrowUp', 'PageUp'];
   let watchStart = null; // epoch ms, null until the first navigation key
+  // Presentation remotes (clickers): next and back send PageDown and PageUp (or the arrows), the blank button sends
+  // «B» or «.» (PowerPoint's black screen), and the start button sends F5 and Escape in turn. Black: any key or a
+  // click brings the slide back without stepping on, so a stray press never skips ahead.
+  let blank = false;
+  const blankEl = document.createElement('div'); blankEl.id = 'blank'; blankEl.setAttribute('aria-hidden', 'true');
+  blankEl.addEventListener('click', () => setBlank(false)); document.body.append(blankEl);
+  function setBlank(v) { if (blank === !!v) return; blank = !!v; blankEl.classList.toggle('on', blank); notesSync(); }
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('frugio-notes') : null;
   const notesState = () => ({
-    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart, proto: !!S.proto,
+    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart, proto: !!S.proto, blank,
     live: three && three.live && three.live.ready() ? { w: three.live.size[0], h: three.live.size[1], path: three.live.path() } : null,
     presenters: PRESENTERS,
     chapters: CH.map((c) => ({ id: c.id, title: c.title, time: c.time || null, notes: c.notes, steps: c.views.length, by: c.by || null, pdf: c.pdf || null })),
@@ -289,7 +296,8 @@
   if (bc) bc.onmessage = (e) => {
     const m = e.data || {};
     if (m.type === 'hello') notesSync();
-    else if (m.type === 'key') navKey(m.key);
+    else if (m.type === 'key') { if (blank) setBlank(false); else navKey(m.key); }
+    else if (m.type === 'blank') setBlank(!blank);
     else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
     else if (m.type === 'reset') { watchStart = null; notesSync(); }
     else if (m.type === 'proto') setProto(!S.proto);
@@ -334,6 +342,9 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typing(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
     const k = e.key;
+    if (k === 'F5') { e.preventDefault(); if (!document.fullscreenElement) try { document.documentElement.requestFullscreen(); } catch (er) { /* not allowed */ } return; } // the clicker's start button: full screen, never a reload
+    if (blank) { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(k)) { e.preventDefault(); setBlank(false); } return; }
+    if (k === 'b' || k === 'B' || k === '.') { setBlank(true); return; }
     if (k === 'i' || k === 'I') { setProto(!S.proto); return; }
     if (k === 'Escape' && S.proto) { setProto(false); return; }
     if (NAV_FWD.includes(k) || NAV_BACK.includes(k)) { e.preventDefault(); navKey(k); }

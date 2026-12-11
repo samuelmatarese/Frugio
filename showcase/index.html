@@ -391,6 +391,9 @@ html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) sa
   html.glass .ch:not(.html) .copy,html.glass .saved .copy{background:rgba(7,11,9,.62);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-top-color:rgba(243,239,230,.2)}
   html.glass .ch[data-id=start] .copy,html.glass .ch[data-id=ende] .copy{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+/* black screen (clicker «B» / «.», see app.js) */
+#blank{position:fixed;inset:0;z-index:200;background:#000;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s;cursor:none}
+#blank.on{opacity:1;visibility:visible;transition:opacity .35s ease}
 @media (prefers-reduced-motion:reduce){[data-s]{transition:opacity .3s}.ch.on .flow .pk{animation:none;opacity:1}}
 </style>
 
