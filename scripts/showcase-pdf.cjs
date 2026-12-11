@@ -36,8 +36,11 @@ if (!base && !ASSEMBLE) { console.error('Usage: node scripts/showcase-pdf.cjs <p
 const NH = 620; // height of the notes area below the slide on the notes pages (CSS px)
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-// speaker notes: [stage directions] set apart, paragraphs kept
-const noteHtml = (t) => esc(t || '').split(/\n{2,}/).map((p) => '<p>' + p.replace(/\[([^\]]+)\]/g, '<span class="dir">$1</span>').replace(/\n/g, '<br>') + '</p>').join('');
+// speaker notes: [stage directions] set apart, **keywords** in bold, paragraphs kept
+const noteHtml = (t) => esc(t || '').split(/\n{2,}/).map((p) => '<p>' + p.replace(/\[([^\]]+)\]/g, '<span class="dir">$1</span>').replace(/\*\*([^*]+)\*\*/g, '<b class="kw">$1</b>').replace(/\n/g, '<br>') + '</p>').join('');
+// a chapter's notes are one text or one per step, the last one covering the remaining steps; a page standing for
+// several steps carries each of their texts once
+const noteFor = (C, from, to) => { const n = [].concat(C.notes || []), out = []; for (let s = from; s <= to; s++) { const t = n[Math.min(s, n.length - 1)]; if (t && !out.includes(t)) out.push(t); } return out.join('\n\n'); };
 const frames = (page, n = 2) => page.evaluate((k) => new Promise((r) => { const f = () => (--k > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }), n);
 
 // One worker: its own browser with the presentation, rendering every n-th step. Software WebGL uses about one CPU
@@ -93,7 +96,7 @@ async function worker(w, n, browserArgs, log) {
   for (const i of mine) {
     const { ch, step, from } = all[i], C = state.chapters[ch];
     const file = fileOf(all[i]);
-    const meta = { i, total, title: C.title, from, step, steps: C.steps, time: C.time, note: [].concat(C.notes || []).slice(from, step + 1).filter(Boolean).join('\n\n'), by: null };
+    const meta = { i, total, title: C.title, from, step, steps: C.steps, time: C.time, note: noteFor(C, from, step), by: null };
     const by = Array.isArray(C.by) ? C.by[Math.min(step, C.by.length - 1)] : C.by;
     meta.by = by && state.presenters ? (state.presenters[by] || {}).name || by : null;
     if (kept(i)) { fs.writeFileSync(file.replace(/\.pdf$/, '.json'), JSON.stringify(meta)); done.push({ ...meta, pdf: fs.readFileSync(file) }); log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps} (kept from before)`); continue; }
@@ -160,7 +163,7 @@ async function worker(w, n, browserArgs, log) {
     .txt { padding: 34px 64px; font: 24px/1.5 Figtree, system-ui, sans-serif; color: #1c2621 }
     .meta { font-size: 17px; color: #6b7a72; letter-spacing: .02em; margin-bottom: 12px }
     .meta b { color: #1f6b46; font-weight: 700 }
-    p { margin: 0 0 .6em } .dir { font-style: italic; color: #a06a12; font-size: .78em }</style>
+    p { margin: 0 0 .6em } .dir { font-style: italic; color: #a06a12; font-size: .78em } .kw { font-weight: 800; color: #0f1a14 }</style>
     ${pages.map((p) => `<section><div class="txt"><div class="meta"><b>${esc(p.title)}</b> · ${p.from < p.step ? `Schritte ${p.from + 1}–${p.step + 1}` : `Schritt ${p.step + 1}`} von ${p.steps}${p.time ? ' · Kapitel ca. ' + esc(p.time) : ''}${p.by ? ' · ' + esc(p.by) : ''}</div>${noteHtml(p.note)}</div></section>`).join('\n')}`;
   const f = path.join(OUT, '.notes.html');
   fs.writeFileSync(f, html);
