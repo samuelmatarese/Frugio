@@ -5289,6 +5289,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   let aoSamplesNow = 0;
   function applyTier(name, source, runtime = false) {
     const t = TIERS[name]; Q.name = name; if (source) Q.source = source;
+    document.documentElement.classList.toggle('glass', name !== 'low' && !SNAP); // frosted panels (index.html), not in stills
     motionLow = false; PR = tierPR(); prReduced = false;
     { const s = R.capabilities.isWebGL2 ? msaaFor(t) : 0; if (sceneRT.samples !== s) { sceneRT.samples = s; sceneRT.dispose(); } }
     aoTier = t.ao > 0; aogi.enabled = aoTier; if (t.ao) { if (!runtime || !aoSamplesNow) aoSamplesNow = t.ao; aogi.setQuality(aoSamplesNow, t.aoScale); }
@@ -5499,6 +5500,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     await nextFrame();
   }
   if (qParam) applyTier(qParam, 'URL');
+  document.documentElement.classList.toggle('glass', Q.name !== 'low' && !SNAP); // the starting level (applyTier keeps it current)
   // the live prototype for the speaker notes' mirror (mirror.js): the iframe, the element over it for the virtual
   // pointer, its size (the notes show their copy of the app at exactly this size) and a fresh start for both copies
   const liveApi = {
