@@ -459,7 +459,8 @@
     beam.style.opacity = 0;
     $('#aip').classList.remove('busy');
     const fi = chIndex('foto');
-    if (S.step < 2) setTimeout(() => { if (id === runId && S.ch === fi && S.step === 1) go(fi, 2); }, 900);
+    // (not in stills: the picture of this step shows the finished scan, the next step has its own)
+    if (S.step < 2 && !SNAP) setTimeout(() => { if (id === runId && S.ch === fi && S.step === 1) go(fi, 2); }, 900);
   }
   function fotoCards() {
     $('#pcards').innerHTML = RECEIPT.filter((r) => r[2]).map((r) => r[2]).sort((a, b) => isCritical(b.category) - isCritical(a.category))
@@ -651,7 +652,7 @@
     const text = parts.join('. ') + '.', n = $('#notif');
     // every new reminder drops in from the top, like the first one: a visible one slides out quickly first
     clearTimeout(notifT); clearTimeout(notifIn);
-    const show = () => { $('#notift').textContent = text; n.classList.remove('out'); void n.offsetWidth; n.classList.add('show'); notifT = setTimeout(() => n.classList.remove('show'), 3400); };
+    const show = () => { $('#notift').textContent = text; n.classList.remove('out'); void n.offsetWidth; n.classList.add('show'); if (!SNAP) notifT = setTimeout(() => n.classList.remove('show'), 3400); }; // stills keep it in the picture
     if (n.classList.contains('show')) { n.classList.add('out'); n.classList.remove('show'); notifIn = setTimeout(show, 240); } else show();
   }
   tr.addEventListener('input', () => { S.day = +tr.value; S.playing = false; playIcon(); timeUI(); });
@@ -682,7 +683,7 @@
     const t0 = performance.now();
     const loop = (now) => {
       if (S.ch !== chIndex('daten')) return;
-      const t = ((now - t0) / 1000) % 4.6;
+      const t = SNAP ? 2.4 : ((now - t0) / 1000) % 4.6; // stills: the photo half dissolved
       g.clearRect(0, 0, W, H);
       const prog = clamp((t - 1.3) / 2.2, 0, 1.4);
       for (const p of pts) {

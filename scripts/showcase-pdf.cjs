@@ -50,6 +50,7 @@ async function worker(w, n, browserArgs, log) {
   await page.emulateMedia({ media: 'screen' }); // print the page as it looks, not with print styles
   await page.addStyleTag({ content: `
     #hud,#notes,#loader,.hint{display:none!important}
+    .caret{animation:none!important}
     html.pdf-scene #deck, html.pdf-scene #ppt, html.pdf-scene #tags, html.pdf-scene #protobadge{visibility:hidden!important}
     html.pdf-print #bg, html.pdf-print #gl, html.pdf-print #scrim, html.pdf-print #veil{visibility:hidden!important}
     #pdfscene{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -72,7 +73,7 @@ async function worker(w, n, browserArgs, log) {
     await page.waitForTimeout(5000); // camera move and slide animations
     await page.mouse.move(W - 2, H - 2); // keep the pointer off hover effects
     // refined still: wait for the supersampled frames (bounded: a view that keeps moving goes as it is)
-    const ok = await page.waitForFunction((k) => (window.__acc || 0) >= k, SAMPLES, { timeout: 1800000, polling: 500 }).then(() => true, () => false);
+    const ok = await page.waitForFunction((k) => (window.__acc || 0) >= k, SAMPLES, { timeout: 900000, polling: 500 }).then(() => true, () => false);
     // 1. the scene alone (with scrim and veil, whose blur a PDF cannot hold), as a picture
     await page.evaluate(() => document.documentElement.classList.add('pdf-scene'));
     await frames(page);
