@@ -312,8 +312,16 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const film = surface(512, 512, (u, v) => { const wr = Math.abs(fbm(u, v, 3, 3, 3) - 0.5); const cl = cells(u, v, 26); const r0 = 0.12 + 0.28 * cl.r; const drop = cl.h > 0.45 && cl.d < r0 ? Math.sqrt(1 - (cl.d / r0) ** 2) : 0; return { h: wr * 0.8 + drop * 1.2, r: drop > 0 ? 0.02 : 0.1 + wr * 0.2 }; });
   const filmN = tx(normalCanvas(film.H, 512, 512, 10));
   const filmR = tx(film.rough);
-  const cheese = surface(256, 256, (u, v) => { const cl = cells(u, v, 6); const r0 = 0.18 + 0.2 * cl.r; const hole = cl.h > 0.4 && cl.d < r0 ? 1 - cl.d / r0 : 0; const n = fbm(u, v, 8, 8, 3); const c = hole > 0 ? mix3([0.9, 0.72, 0.28], [0.62, 0.45, 0.12], hole) : [0.96 + 0.03 * n, 0.8 + 0.04 * n, 0.36]; return { c, h: -hole * 1.2 + n * 0.1, r: 0.48 + 0.15 * hole }; });
-  const cheeseSet = pbr(cheese, 5, [9, 9]);
+  // Emmentaler paste: pale butter yellow, matte and a little waxy, fine grain; the holes are deep bowls, a touch
+  // darker and smoother inside (the glossy walls real eyes have), with a soft rim
+  const cheese = surface(256, 256, (u, v) => {
+    const cl = cells(u, v, 5); const r0 = 0.14 + 0.3 * cl.r; const t = cl.h > 0.5 && cl.d < r0 ? 1 - cl.d / r0 : 0; const hole = Math.sqrt(t);
+    const n = fbm(u, v, 8, 8, 3), g = fbm(u * 5, v * 5, 4, 4, 2);
+    const paste = [0.95 + 0.02 * n, 0.86 + 0.03 * n - 0.02 * g, 0.55 + 0.04 * n];
+    const c = hole > 0 ? mix3(mix3(paste, [0.88, 0.76, 0.46], 0.4), [0.72, 0.56, 0.3], hole) : paste;
+    return { c, h: -hole * 1.8 + n * 0.06 + g * 0.06, r: hole > 0 ? 0.55 : 0.78 + 0.08 * g };
+  });
+  const cheeseSet = pbr(cheese, 7, [9, 9]);
   const paper = surface(256, 256, (u, v) => ({ h: fbm(u, v, 64, 64, 2) * 0.6 + 0.4 * sstep(0.48, 0.5, Math.abs(fbm(u, v, 2, 2, 2) - 0.5) + 0.48), r: 0.55 + 0.1 * fbm(u, v, 8, 8, 2) }));
   const paperN = tx(normalCanvas(paper.H, 256, 256, 2.5));
   const terracotta = surface(256, 256, (u, v) => { const n = fbm(u, v, 8, 8, 4); return { c: [0.62 + 0.1 * n, 0.32 + 0.06 * n, 0.2], h: fbm(u, v, 40, 40, 2), r: 0.85 }; });
@@ -571,19 +579,21 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   mk(new T.BoxGeometry(0.61, 0.82, 0.6), cab, 1.965, 0.47, -0.12, scene);
   {
     // behind the tambour: an open cabinet (x 0.43 to 1.66) with a pale melamine inside and one shelf; the shelf
-    // leaves room on the right for the tambour's track
+    // leaves room on the right for the tambour's track. Bottom, top and back fit between the left side (x 0.43 to
+    // 0.45) and the lining (from 1.656): overlapping the side, their faces lay in its faces and flickered there
     const inside = std('#c9c3b5', 0.65, 0, { envMapIntensity: 0.2 });
     mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 0.44, 0.47, -0.12, scene);                  // left side
-    mk(new T.BoxGeometry(1.23, 0.04, 0.6), inside, 1.045, 0.08, -0.12, scene);              // bottom
-    mk(new T.BoxGeometry(1.23, 0.02, 0.6), inside, 1.045, 0.87, -0.12, scene);              // top
-    mk(new T.BoxGeometry(1.23, 0.78, 0.02), inside, 1.045, 0.47, -0.41, scene);             // back
+    mk(new T.BoxGeometry(1.206, 0.04, 0.6), inside, 1.053, 0.08, -0.12, scene);             // bottom
+    mk(new T.BoxGeometry(1.206, 0.02, 0.6), inside, 1.053, 0.87, -0.12, scene);             // top
+    mk(new T.BoxGeometry(1.206, 0.78, 0.02), inside, 1.053, 0.47, -0.41, scene);            // back
     mk(new T.BoxGeometry(0.004, 0.78, 0.58), inside, 1.658, 0.47, -0.12, scene);            // lining of the solid bay's side
     mk(new T.BoxGeometry(1.15, 0.018, 0.5), inside, 1.025, 0.469, -0.15, scene);            // shelf
   }
   mk(new T.BoxGeometry(0.76, 0.64, 0.6), cab, 2.65, 0.38, -0.12, scene);
   mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 3.02, 0.47, -0.12, scene);
   mk(new T.BoxGeometry(0.74, 0.18, 0.02), cab, 2.64, 0.79, 0.17, scene);
-  mk(new T.BoxGeometry(2.6, 0.08, 0.56), std('#090c0b', 0.85), 1.73, 0.04, -0.16, scene);
+  // plinth between the end panels (x 0.45 to 3.01): reaching their outer faces, its ends lay in them and flickered
+  mk(new T.BoxGeometry(2.56, 0.08, 0.56), std('#090c0b', 0.85), 1.73, 0.04, -0.16, scene);
   {
     // tambour in front of the first two bays: one mesh of rounded reeds (2.2 cm pitch) with smooth normals, flat
     // caps top and bottom, and a recessed finger pull near its right end instead of a bar handle
@@ -1538,39 +1548,56 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   };
   const B = {
     yogurt(g) {
-      // printed cup: green hills, the name twice around the cup, a nutrition strip
+      // printed cup in a current, flat style: pale sky blue, a big lowercase wordmark over a soft sun, a weight pill
+      // and a navy band with the origin. Shown twice around the cup.
+      const NAVY = '#1b2f5e', SKY = '#9fbde6', SUN = '#f3cf72', CREAM = '#f7f3ea';
+      // the shelves' front lips hide the lowest centimetre: nothing important sits in the bottom fifth
       const lab = label(1024, 256, (c, w, h) => {
-        c.fillStyle = '#f7f3ea'; c.fillRect(0, 0, w, h);
-        c.fillStyle = '#cfe6d4'; c.beginPath(); c.moveTo(0, h * 0.62); for (let x = 0; x <= w; x += 16) c.lineTo(x, h * (0.58 + 0.05 * Math.sin(x / 60) + 0.03 * Math.sin(x / 23))); c.lineTo(w, h); c.lineTo(0, h); c.fill();
-        c.fillStyle = '#2e6b46'; c.beginPath(); c.moveTo(0, h * 0.72); for (let x = 0; x <= w; x += 16) c.lineTo(x, h * (0.7 + 0.04 * Math.sin(x / 41 + 1))); c.lineTo(w, h); c.lineTo(0, h); c.fill();
-        c.fillStyle = '#2e6b46'; c.fillRect(0, 0, w, h * 0.12);
-        for (let i = 0; i < 2; i++) {
-          const x0 = i * w / 2 + w * 0.08;
-          c.fillStyle = '#1c3a2a'; c.font = `italic 700 58px Georgia, serif`; c.fillText('Nature', x0, h * 0.42);
-          c.font = `600 22px ${FONT}`; c.fillText('Rahmjoghurt mild · 180 g', x0, h * 0.54);
-          c.fillStyle = '#f7f3ea'; c.font = `700 18px ${FONT}`; c.fillText('Schweizer Milch', x0, h * 0.09);
-          c.fillStyle = '#f7f3ea'; c.font = `500 15px ${FONT}`; c.fillText('Energie 412 kJ · Fett 7.2 g · Eiweiss 3.6 g', x0, h * 0.93);
+        c.fillStyle = SKY; c.fillRect(0, 0, w, h);
+        c.fillStyle = NAVY; c.fillRect(0, 0, w, h * 0.17); // band under the rim
+        for (let i = 0; i < 3; i++) {
+          const cx = i * w / 2; // centred on the cup's front (u = 0, wrapping round the seam) and its back
+          // origin in the band, with a small Swiss cross
+          c.textBaseline = 'middle'; c.textAlign = 'left';
+          c.fillStyle = '#d52b1e'; c.fillRect(cx - 98, h * 0.085 - 9, 18, 18);
+          c.fillStyle = '#ffffff'; c.fillRect(cx - 98 + 7, h * 0.085 - 6, 4, 12); c.fillRect(cx - 98 + 3, h * 0.085 - 2, 12, 4);
+          c.fillStyle = CREAM; c.font = `700 15px ${FONT}`;
+          if (c.letterSpacing !== undefined) c.letterSpacing = '2px';
+          c.fillText('SCHWEIZER MILCH', cx - 72, h * 0.09);
+          if (c.letterSpacing !== undefined) c.letterSpacing = '0px';
+          c.textBaseline = 'alphabetic';
+          // a soft sun behind the end of the wordmark
+          c.fillStyle = SUN; c.beginPath(); c.arc(cx + 72, h * 0.37, 40, 0, 7); c.fill();
+          c.fillStyle = NAVY; c.textAlign = 'center';
+          c.font = `800 80px ${FONT}`; c.fillText('nature', cx, h * 0.58);
+          c.font = `600 20px ${FONT}`; c.fillText('Rahmjoghurt mild · 180 g', cx, h * 0.71);
+          c.globalAlpha = 0.6; c.font = `500 12px ${FONT}`; c.fillText('412 kJ · Fett 7.2 g · Eiweiss 3.6 g', cx, h * 0.79); c.globalAlpha = 1;
         }
       });
-      // printed foil lid: name ring, best-before date and «Hier öffnen» at the tab
+      // printed foil lid: navy with the wordmark, the best-before date and «Hier öffnen» at the tab
       if (!yogLid) yogLid = label(256, 256, (c, w, h) => {
-        const gr = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); gr.addColorStop(0, '#f2f6f1'); gr.addColorStop(1, '#c9dccd'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-        c.strokeStyle = '#2e6b46'; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w * 0.4, 0, 7); c.stroke();
-        c.fillStyle = '#1c3a2a'; c.textAlign = 'center'; c.font = `italic 700 40px Georgia, serif`; c.fillText('Nature', w / 2, h * 0.5);
-        c.font = `600 15px ${FONT}`; c.fillText('mindestens haltbar bis', w / 2, h * 0.62); c.font = `700 18px 'JetBrains Mono', monospace`; c.fillText('27.11.26', w / 2, h * 0.7);
-        c.fillStyle = '#2e6b46'; c.font = `700 14px ${FONT}`; c.fillText('Hier öffnen ›', w * 0.78, h * 0.53);
+        c.fillStyle = NAVY; c.fillRect(0, 0, w, h);
+        c.fillStyle = SUN; c.beginPath(); c.arc(w * 0.62, h * 0.36, 22, 0, 7); c.fill();
+        c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = `800 44px ${FONT}`; c.fillText('nature', w / 2, h * 0.5);
+        c.globalAlpha = 0.8; c.font = `600 13px ${FONT}`; c.fillText('mindestens haltbar bis', w / 2, h * 0.63); c.globalAlpha = 1;
+        c.font = `700 17px 'JetBrains Mono', monospace`; c.fillText('27.11.26', w / 2, h * 0.71);
+        c.fillStyle = SUN; c.font = `700 13px ${FONT}`; c.fillText('Hier öffnen ›', w * 0.8, h * 0.53);
       });
-      mk(lathe([[0, 0], [0.026, 0], [0.028, 0.003], [0.035, 0.068], [0.037, 0.071]], 48), plastic({ color: '#ffffff', map: lab, side: T.DoubleSide }), 0, 0, 0, g);
+      // the label spans the whole wall: v follows the height (the lathe's own v runs per profile point, which put
+      // three quarters of the print on the base and the rim)
+      const cup = lathe([[0, 0], [0.026, 0], [0.028, 0.003], [0.035, 0.068], [0.037, 0.071]], 48);
+      { const P = cup.attributes.position, U = cup.attributes.uv; for (let i = 0; i < P.count; i++) U.setY(i, clamp((P.getY(i) - 0.003) / 0.065, 0, 1)); }
+      mk(cup, plastic({ color: '#ffffff', map: lab, side: T.DoubleSide }), 0, 0, 0, g);
       mk(new T.TorusGeometry(0.037, 0.0018, 8, 48), plastic({ color: '#f4f1ea' }), 0, 0.0715, 0, g).rotation.x = Math.PI / 2;
       const lid = displace(new T.CircleGeometry(0.0385, 48, 0), (p) => { p.z = 0.0012 * (1 - (p.x * p.x + p.y * p.y) / 0.0015); });
       const lidM = std('#ffffff', 0.4, 0.6, { map: yogLid, roughnessMap: crinkleR, normalMap: crinkleN, normalScale: new T.Vector2(0.25, 0.25), envMapIntensity: 0.8 });
       mk(lid, lidM, 0, 0.0735, 0, g).rotation.x = -Math.PI / 2;
-      mk(RB(0.014, 0.0008, 0.012, 0.0004), foil('#c9d8cc'), 0.043, 0.0738, 0, g).rotation.z = 0.12; // pull tab, lifted a little
+      mk(RB(0.014, 0.0008, 0.012, 0.0004), foil('#2a3f72'), 0.043, 0.0738, 0, g).rotation.z = 0.12; // pull tab, lifted a little
       return 0.08;
     },
     cheese(g) {
       const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(0.13, 0.02); sh.quadraticCurveTo(0.12, 0.06, 0.08, 0.085); sh.lineTo(0, 0);
-      const m = mk(new T.ExtrudeGeometry(sh, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 }), foodSSS(foodMat(std('#ffffff', 1, 0, Object.assign({}, cheeseSet, { normalScale: new T.Vector2(0.8, 0.8) }))), '#ffcc55', 0.75, 0.6), -0.05, 0.002, 0.04, g);
+      const m = mk(new T.ExtrudeGeometry(sh, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 4 }), foodSSS(foodMat(std('#ffffff', 1, 0, Object.assign({}, cheeseSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: ENV * 0.6 }))), '#f2d999', 0.3, 0.6), -0.05, 0.002, 0.04, g);
       m.rotation.x = -Math.PI / 2;
       return 0.06;
     },
@@ -3345,7 +3372,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }' });
     const quad = new T.FullScreenQuad(mat);
     // motion vectors of moving meshes: screen offset since the last frame (unjittered) and view depth now and then
-    const VEL_L = 7, velRT = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+    // its own layer: 7 holds the moving things' shadow casters (renderDyn), and a caster that stood still was taken off
+    // it here, so everything lost its shadow the moment it came to rest
+    const VEL_L = 9, velRT = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
     const curVP = new T.Matrix4(), VU = { prevModel: { value: new T.Matrix4() }, prevVPv: { value: prevVP }, curVPv: { value: curVP } };
     const velMat = new T.ShaderMaterial({ uniforms: VU, side: T.DoubleSide,
       vertexShader: `uniform mat4 prevModel, prevVPv, curVPv; varying vec4 vC, vP;
@@ -3456,10 +3485,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const TONE_EXP = [1, 1, 1.3]; // per-curve exposure, matched so mid-greys land in the same place
   const AGX_OUT = new T.Matrix3().set(0.899796955911611, 0.0871996192028351, 0.013003424885555, 0.11142098895748, 0.875575586156966, 0.0130034248855548, 0.11142098895748, 0.0871996192028349, 0.801379391839686).invert();
   const grade = new T.ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT }, uSpot: { value: new T.Vector4(0.5, 0.5, 0.1, 0) }, uSat: { value: 1 } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uPG: { value: new T.Vector2(1, 1) }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT }, uSpot: { value: new T.Vector4(0.5, 0.5, 0.1, 0) }, uSat: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; uniform vec4 uSpot; uniform float uSat; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; uniform vec4 uSpot; uniform float uSat; uniform vec2 uPG; varying vec2 vUv;
       // AgX (Troy Sobotka; as in three.js r160+): log encoding in a wider gamut, a sigmoid, then back. Highlights
       // drift towards white without the hue shifts of ACES (saturated greens and reds stay the same colour)
       vec3 agxContrast(vec3 x){ vec3 x2=x*x, x4=x2*x2; return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232; }
@@ -3494,6 +3523,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         if (uSpot.w > 0.001) { vec2 sd = (vUv - uSpot.xy) * vec2(uRes.x / uRes.y, 1.); sd.y *= sd.y > 0. ? .55 : 1.; // taller above: the beams
           c *= 1. - uSpot.w * smoothstep(uSpot.z, uSpot.z * 2.2, length(sd)); }
         float vg=smoothstep(.95,.2,length(d*vec2(1.,.85))*1.15); c*=mix(1.,vg,uVig);
+        #ifdef PROJ_GRADE
+        // for a projector (overlay, key G): it cannot show the dark end (the room's light on the screen lies above
+        // it), so shadows and mid-tones are raised by a curve that keeps black at black and white at white (no
+        // clipping, x.g / (1 + (g - 1) x)), and the colour it washes out is given back
+        c = c * uPG.x / (1. + (uPG.x - 1.) * c);
+        c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, uPG.y), 0.);
+        #endif
         float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-l*.5);
         gl_FragColor=vec4(c,1.);
       }`,
@@ -3737,6 +3773,29 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2);
     item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.9, sy: 0.85 });
     food.length = food0; // not part of the products' spoiling (time chapter)
+    // a drop with weight: everything is let go above the frame and falls freely (real gravity). The bags fall taller
+    // and narrower, their contents hanging; on the floor they slump with a thud: squash with the volume kept that eases
+    // back slowly without overshoot, a short rock on the base. A bag landing on top squashes the ones below once more,
+    // each thud kicks up a little dust and gives the camera a tiny jolt. Food bounces once or twice and tips to rest.
+    // Timings are in seconds; C.heap runs over HT. Per-part variation comes from a fixed hash, so rand() (and with
+    // it the leaves' flight below) stays as it was.
+    const G = 9.81, HT = 3.0;
+    const hsh = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+    const bagT = [0, 0.2, 0.34, 0.62, 0.78];
+    parts.forEach((pt, i) => {
+      pt.bag = i < 5; pt.lying = Math.abs(pt.rot.x) > 1;
+      pt.t0 = pt.bag ? bagT[i] : 1.05 + (i - 5) * 0.085;
+      pt.h = pt.bag ? 1.35 - pt.pos.y : 0.95 + hsh(i, 1) * 0.3;
+      pt.tf = Math.sqrt(2 * pt.h / G);
+      pt.e = pt.bag ? 0 : 0.2 + 0.15 * hsh(i, 5);
+      pt.tx = (hsh(i, 2) - 0.5) * (pt.bag ? 0.5 : 0.9); pt.tz = (hsh(i, 3) - 0.5) * (pt.bag ? 0.5 : 0.9);
+      pt.spin = (hsh(i, 4) - 0.5) * (pt.bag ? 1.0 : 2.4);
+      pt.hits = [[pt.t0 + pt.tf, 1]];
+      pt.sh = pt.lying ? null : pt.g.children.filter((c) => c.renderOrder === 1).pop() || null;
+      if (pt.sh) pt.shOp = pt.sh.material.opacity;
+    });
+    // the bag on top lands on the two below it
+    [0, 1].forEach((j) => parts[j].hits.push([parts[3].t0 + parts[3].tf, 0.55]));
     const heapDis = { value: 0 }, heapY = { value: 0 }, heapH = { value: 0.62 };
     // the dissolve changes a material's shader: materials the builders share with the rest of the scene get a copy
     { const inRoot = (o) => { for (let q = o; q; q = q.parent) if (q === root) return true; return false; }, others = new Set();
@@ -3744,6 +3803,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const own = (m) => { if (!others.has(m)) return m; const c = m.clone(); if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) c.onBeforeCompile = m.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey; return c; };
       root.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material); }); }
     applyDissolve(root, heapDis, heapY, heapH);
+    // dust kicked up by the bags hitting the floor (after the dissolve: never part of it, gone long before)
+    const dust = parts.slice(0, 5).filter((pt) => pt.pos.y < 0.2).map((pt) => {
+      const m = new T.Mesh(new T.PlaneGeometry(0.95, 0.7), new T.MeshBasicMaterial({ color: '#b3a58e', alphaMap: blobA, transparent: true, opacity: 0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(pt.pos.x, 0.012, pt.pos.z); m.renderOrder = 2; m.visible = false; root.add(m); fx.push(m);
+      m.userData.pt = pt; return m;
+    });
+    let shake = 0;
 
     // the plant: a big basil bush in a clay pot (the small one's pot profile, 2.3 times the size)
     const PP = new V3(-3.0, 0, -0.17); // on the floor below the calendar, past the end of the left cabinet run
@@ -3833,22 +3899,59 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     function update(dt) {
       const want = S.ch === PROB ? 1 : S.ch > PROB ? -1 : 0; // -1: keep the heap as it is, the plant takes over
       const h0 = C.heap || 0, m0 = C.morph || 0;
-      if (SNAP) { C.heap = S.ch >= PROB ? 1 : 0; C.morph = window.__morph !== undefined ? window.__morph : S.ch > PROB ? 1 : 0; }
+      if (SNAP) { C.heap = window.__heap !== undefined ? window.__heap : S.ch >= PROB ? 1 : 0; // test hook: hold a frame of the drop
+        C.morph = window.__morph !== undefined ? window.__morph : S.ch > PROB ? 1 : 0; }
       else {
-        if (want === 1) C.heap = Math.min(1, h0 + dt / (reduce ? 0.4 : 1.8)); else if (want === 0) C.heap = Math.max(0, h0 - dt / 0.6);
+        if (want === 1) C.heap = reduce ? 1 : Math.min(1, h0 + dt / HT); else if (want === 0) C.heap = Math.max(0, h0 - dt / 0.6);
         C.morph = S.ch > PROB ? Math.min(1, m0 + dt / (reduce ? 0.8 : MT)) : Math.max(0, m0 - dt / 2.2);
       }
       const hk = C.heap, mk2 = C.morph;
       heapDis.value = sstep(0.08, 0.4, mk2);
       root.visible = hk > 0.001 && heapDis.value < 0.999;
-      if (root.visible) parts.forEach((pt) => {
-        const e = clamp((hk - pt.t0) / 0.28, 0, 1), fall = 1 - e * e;
-        pt.g.visible = e > 0;
-        pt.g.position.copy(pt.pos); pt.g.position.y += fall * 0.5;
-        pt.g.rotation.set(pt.rot.x, pt.rot.y + fall * 0.4, pt.rot.z);
-        const land = Math.sin(Math.PI * clamp((e - 0.82) / 0.18, 0, 1)) * 0.05;
-        pt.g.scale.set(pt.s * (1 + land * 0.5), pt.s * (1 - land) * (pt.sy || 1), pt.s * (1 + land * 0.5));
-      });
+      shake = 0;
+      if (root.visible) {
+        const tS = hk * HT, done = hk >= 1;
+        parts.forEach((pt) => {
+          const t = tS - pt.t0, tl = t - pt.tf; // since let go, since the first impact
+          pt.g.visible = t > 0;
+          if (t <= 0) return;
+          let y = 0, sq = 1, sxz = 1, tx = 0, tz = 0, sp = 0;
+          if (tl < 0) { // in the air
+            y = pt.h - 0.5 * G * t * t; tx = pt.tx; tz = pt.tz; sp = pt.spin * (1 - t / pt.tf);
+            if (pt.bag) { sq = 1.05; sxz = 0.975; }
+          } else if (!done) {
+            if (pt.bag) {
+              let q = 0;
+              // a slump, not a spring: flattened within ~60 ms, then easing back slowly without overshoot
+              for (const [th, k] of pt.hits) { const u = tS - th; if (u > 0) q += k * (1 - Math.exp(-u / 0.025)) * Math.exp(-u / 0.38); }
+              sq = lerp(1.05, 1, Math.min(1, tl / 0.05)) - 0.26 * q; sxz = 1 / Math.sqrt(sq);
+              const r = Math.exp(-9 * tl) * Math.cos(7 * tl); tx = pt.tx * 0.6 * r; tz = pt.tz * 0.6 * r;
+              const u = tl; shake += 0.009 * (pt.h / 1.35) * Math.exp(-13 * u) * Math.sin(52 * u);
+            } else {
+              let v = G * pt.tf * pt.e, u = tl; // bounces: each a little lower
+              for (let n = 0; n < 3 && v > 0.05; n++) { const d = 2 * v / G; if (u < d) { y = v * u - 0.5 * G * u * u; break; } u -= d; v *= pt.e; }
+              const r = Math.exp(-6 * tl) * Math.cos(14 * tl); tx = pt.tx * 0.5 * r; tz = pt.tz * 0.5 * r;
+              sq = 1 - 0.1 * Math.exp(-14 * tl) * Math.sin(30 * tl); sxz = 1 / Math.sqrt(sq);
+            }
+          }
+          const s0 = pt.s, sy0 = pt.sy || 1;
+          pt.g.position.copy(pt.pos); pt.g.position.y += y;
+          if (pt.lying) pt.g.position.y -= (1 - sq) * pt.pos.y; // squashed across its body: stays on the floor
+          pt.g.rotation.set(pt.rot.x + tx, pt.rot.y + sp, pt.rot.z + tz);
+          if (pt.lying) pt.g.scale.set(s0 * sxz, s0 * sxz * sy0, s0 * sq); else pt.g.scale.set(s0 * sxz, s0 * sq * sy0, s0 * sxz);
+          if (pt.sh) { // the contact shadow stays on the floor: wide and faint while high, dark once down
+            const k = clamp(1 - y / pt.h, 0, 1);
+            pt.sh.position.y = (0.002 - y) / (s0 * sq * sy0); pt.sh.scale.setScalar(1 + 0.7 * (1 - k));
+            pt.sh.material.opacity = pt.shOp * (0.15 + 0.85 * k * k);
+          }
+        });
+        dust.forEach((m) => {
+          const u = tS - (m.userData.pt.t0 + m.userData.pt.tf);
+          m.visible = u > 0 && u < 1.6 && !done;
+          if (!m.visible) return;
+          m.scale.setScalar(0.55 + 0.8 * (1 - Math.exp(-4 * u))); m.material.opacity = 0.2 * Math.min(1, u / 0.04) * Math.exp(-2.6 * u);
+        });
+      }
       // pot builds up from the floor, the bush grows out of it with a slight unwinding turn
       potDis.value = 1 - sstep(0.48, 0.66, mk2);
       const gk = sstep(0.56, 1, mk2), gs = (1 - Math.pow(1 - gk, 3)) * (1 + 0.035 * Math.sin(Math.PI * gk));
@@ -3871,7 +3974,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const moving = Math.abs(hk - h0) > 1e-5 || Math.abs(mk2 - m0) > 1e-5;
       const out = moving || wasMoving; wasMoving = moving; return out;
     }
-    return { root, plant, fol, flock, parts, tag, update, heapDis, potDis };
+    return { root, plant, fol, flock, parts, dust, tag, update, heapDis, potDis, get shake() { return reduce ? 0 : shake; } };
   })();
 
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
@@ -3889,7 +3992,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), heapFx.fol]);
+    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), ...heapFx.dust, heapFx.fol]);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
@@ -3965,27 +4068,46 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const HEMI_NIGHT = new T.Color('#9fb8aa'), HEMI_DAY = new T.Color('#dbe6ee'), DAY_SKY = +((/[?&]sky=([\d.]+)/.exec(location.search) || [])[1] || 11); // ?sky= to tune
   const KEY_BASE = { c: key.color.clone(), i: key.intensity }, MOON_I = moon.intensity;
   const daylight = { k: 0, applied: -1, baking: false, win: new T.Color(), winI: MOON_I, lamp: 1 };
-  // ASSUMPTION: a Swiss late-November day: sunrise about 7:30, sunset about 16:50
+  // ASSUMPTION: a Swiss late-November day (Zurich, 47.4 deg N, sun declination -20.5 deg, solar noon about 12:15):
+  // sunrise about 7:45, sunset about 16:45, the sun at most 22 deg above the horizon
   // dawn and dusk each take about five hours of the clock (0.7 s of the 3.3 s day): a real twilight is shorter, but a
   // quick one read as a switch (bright, then dark at once); a long one reads as morning and evening
-  const dayAt = (hour) => sstep(4.8, 10.2, hour) * (1 - sstep(14.4, 19.8, hour));
-  // By day the window light turns with the sun, so the window's frame and mullions sweep through the open fridge
-  // over the day: low from the left in the morning, higher around noon, low from the front in the afternoon. At
-  // night it is the moon from the fixed direction. Only the real-time light turns: the floor and the wall keep
-  // their baked direction (they are not in view in this chapter).
-  const SUN_AM = new V3(-0.86, 0.3, 0.42).normalize(), SUN_NOON = new V3(-0.42, 0.58, 0.7).normalize(), SUN_PM = new V3(0.02, 0.3, 0.95).normalize();
+  const dayAt = (hour) => sstep(5.0, 10.4, hour) * (1 - sstep(14.1, 19.5, hour));
+  // By day the window light is the sun, a directional light (its rays arrive parallel; its half-degree disc gives
+  // the soft edge). It moves as the real one does on that day: along a circle about the earth's axis, 15 deg per
+  // hour, rising in the south-east, low in the south at noon, setting in the south-west. The window is upright in a
+  // wall facing south and stays where it is, so the patch of sun travels as it would: high on the left-hand walls in
+  // the morning, across the open fridge around noon, out towards the room in the afternoon, the panes' shadow
+  // shearing with the angle. At night it is the moon through the window as baked (the window then where the bake had
+  // it; it eases over with the daylight, unseen while the light is faint). Only the real-time light turns: the floor
+  // and the wall keep their baked direction (they are not in view in this chapter).
+  const LAT = 47.4 * Math.PI / 180, DECL = -20.5 * Math.PI / 180, NOON = 12.25;
+  const SOUTH = new V3(moonDir.x, 0, moonDir.z).normalize(), EAST = new V3(SOUTH.z, 0, -SOUTH.x); // x east, z south
+  const sunAt = (hour, out) => {
+    const h = (hour - NOON) * Math.PI / 12, cd = Math.cos(DECL), sd = Math.sin(DECL), cl = Math.cos(LAT), sl = Math.sin(LAT);
+    const up = sl * sd + cl * cd * Math.cos(h), east = -cd * Math.sin(h), north = cl * sd - sl * cd * Math.cos(h);
+    out.copy(EAST).multiplyScalar(east).addScaledVector(SOUTH, -north); out.y = up;
+    // below the horizon (dawn and dusk, still faintly lit): held just above it, the colour says the rest
+    const hz = Math.hypot(out.x, out.z), minUp = Math.tan(4 * Math.PI / 180) * hz; if (out.y < minUp) out.y = minUp;
+    return out.normalize();
+  };
+  const goboNight = { p: gobo.position.clone(), q: gobo.quaternion.clone() };
+  const goboDay = (() => { const o = new T.Object3D(); o.position.copy(winP).addScaledVector(sunAt(NOON, new V3()), 2.2); o.lookAt(o.position.clone().sub(SOUTH)); return { p: o.position, q: o.quaternion }; })();
   const sunTmp = new V3(), sunDir = moonDir.clone(), WIN_DAY = +((/[?&]win=([\d.]+)/.exec(location.search) || [])[1] || 6); // ?win= to tune
+  let aimedK = 0;
   function aimWindow(k, hour) {
-    const t = clamp((hour - 5.2) / (19.4 - 5.2), 0, 1);
-    if (t < 0.5) sunTmp.copy(SUN_AM).lerp(SUN_NOON, ease(t * 2)); else sunTmp.copy(SUN_NOON).lerp(SUN_PM, ease((t - 0.5) * 2));
-    sunTmp.normalize().lerp(moonDir, 1 - k).normalize();
-    if (sunTmp.distanceToSquared(sunDir) < 1e-9) return false;
-    sunDir.copy(sunTmp);
-    moon.position.copy(winP).addScaledVector(sunDir, 7);
-    gobo.position.copy(winP).addScaledVector(sunDir, 3.2); gobo.lookAt(winP);
-    const full = beamLen + winP.y / sunDir.y;
-    winBeam.material.uniforms.len.value = full; winBeam.quaternion.copy(gobo.quaternion);
-    winBeam.scale.z = full / beamFull; winBeam.position.copy(winP).addScaledVector(sunDir, beamLen - full / 2);
+    sunAt(hour, sunTmp).lerp(moonDir, 1 - k).normalize();
+    if (sunTmp.distanceToSquared(sunDir) < 1e-9 && Math.abs(k - aimedK) < 1e-6) return false;
+    sunDir.copy(sunTmp); aimedK = k;
+    gobo.position.lerpVectors(goboNight.p, goboDay.p, k); gobo.quaternion.slerpQuaternions(goboNight.q, goboDay.q, k);
+    const gp = gobo.position;
+    // the shadow camera looks along the ray through the window's middle (at night exactly as baked: through winP)
+    moon.target.position.copy(gp).addScaledVector(sunDir, -3.2); moon.position.copy(moon.target.position).addScaledVector(sunDir, 7);
+    moon.target.updateMatrix(); moon.target.updateMatrixWorld(); // its matrix is frozen with the static things
+    // the shaft of light from the window down to the floor, along the rays
+    const full = gp.y / sunDir.y;
+    winBeam.material.uniforms.len.value = full; winBeam.scale.z = full / beamFull;
+    winBeam.position.copy(gp).addScaledVector(sunDir, -full / 2); winBeam.lookAt(sunTmp.copy(winBeam.position).sub(sunDir));
     return true;
   }
   function applyDaylight(k) {
@@ -4291,11 +4413,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     #else
     varying vec4 vPkV; varying vec3 vPkGk, vPkGm, vPkGf;
     #endif
-    float pkDepth(vec4 v) { return dot(v, vec4(1.0 / 16777216.0, 1.0 / 65536.0, 1.0 / 256.0, 1.0)) * (255.0 / 256.0); }
+    // depth as three.js (r16x on) packs it: the most significant byte in r (its unpackRGBAToDepth)
+    float pkDepth(vec4 v) { return dot(v, vec4(255.0 / 256.0, 255.0 / 65536.0, 255.0 / 16777216.0, 1.0 / 16777216.0)); }
     // shadow of what the map holds (the moving things; by day, for the window, everything): 6 taps, rotated per pixel
-    float pkDyn(sampler2D m, mat4 M, float rad) {
+    // outside the map: outV (lit where the map holds only the moving things; by day, for the window, the wall around it)
+    float pkDyn(sampler2D m, mat4 M, float rad, float outV) {
       vec4 c = M * vec4(vPkW + vPkN * 0.006, 1.0); c.xyz /= c.w;
-      if (c.w <= 0.0 || c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+      if (c.w <= 0.0 || c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return outV;
       float a0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853, s = 0.0;
       for (int i = 0; i < 6; i++) { float fi = float(i); float r = sqrt((fi + 0.5) / 6.0) * rad; float a = a0 + fi * 2.3999632;
         s += step(c.z, pkDepth(texture2D(m, c.xy + vec2(cos(a), sin(a)) * r)) + 0.0006); }
@@ -4365,12 +4489,12 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           float pkK = pv.r * pv.r, pkM = mix(pv.g * pv.g, 1.0, pkDay);
           if (pkK > 0.0005 && pkKeyCol.r + pkKeyCol.g + pkKeyCol.b > 0.0) {
             directLight.direction = normalize((viewMatrix * vec4(pkKeyPos, 1.0)).xyz - geometryPosition);
-            directLight.color = pkKeyCol * (PI * pkK * pkDyn(pkDynK, pkDynKM, 0.0022));
+            directLight.color = pkKeyCol * (PI * pkK * pkDyn(pkDynK, pkDynKM, 0.0022, 1.0));
             PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }
           if (pkM > 0.0005 && pkMoonCol.r + pkMoonCol.g + pkMoonCol.b > 0.0) {
             directLight.direction = normalize((viewMatrix * vec4(pkMoonDir, 0.0)).xyz);
-            directLight.color = pkMoonCol * (PI * pkM * pkDyn(pkDynM, pkDynMM, 0.0012));
+            directLight.color = pkMoonCol * (PI * pkM * pkDyn(pkDynM, pkDynMM, 0.0016, 1.0 - pkDay));
             PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }
           directLight.direction = normalize((viewMatrix * vec4(pkRimDir, 0.0)).xyz);
@@ -4848,7 +4972,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const still = (1 - clamp(C.qr * 1.5, 0, 1)) * (1 - (C.intro || 0));
     const breathe = reduce ? 0 : Math.sin(elapsed * 0.25) * 0.03 * still;
     cam.position.copy(C.pos);
-    cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still;
+    cam.position.x += C.px * 0.07 * still + breathe; cam.position.y += -C.py * 0.04 * still + heapFx.shake; // the bags' thud
     bloom.enabled = C.qr < 0.3 && dbg.bloom;
     // glow belongs to the night (by day the room is crisp), and the scan close-up sits right in the lamp's pool on the
     // white marble: less bloom and exposure there, or it greys out. Less exposure for the code too: the glow of the lit
@@ -5066,7 +5190,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     });
     if (v.tags === 'buy') purchaseTags(v, list, W2, H2, lim); else buyItems.forEach((it) => list.push({ p: it, show: false, y: -1 }));
     // one person's year, on the waste heap
-    { const ht = heapFx.tag; let show = v.tags === 'heap' && heapFx.root.visible && (C.heap || 0) > 0.95 && (C.morph || 0) < 0.05;
+    { const ht = heapFx.tag; let show = v.tags === 'heap' && heapFx.root.visible && (C.heap || 0) > 0.8 && (C.morph || 0) < 0.05;
       tmp2.copy(ht.anchor).project(cam); const x = (tmp2.x * 0.5 + 0.5) * W2, y = (-tmp2.y * 0.5 + 0.5) * H2;
       if (tmp2.z > 1 || x < 0 || x > W2 || y < 0 || y > H2 || y > lim - 8) show = false;
       list.push({ p: ht, show, txt: 'pro Person und Jahr', col: '#eaa53f', x, y }); }
@@ -5086,8 +5210,15 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       let lift = 0;
       for (let tries = 0; tries < 6; tries++) { if (!tagRects.some((r) => Math.abs(r.x - it.x) < (r.w + w) / 2 + 6 && Math.abs(r.y - (it.y - lift)) < h)) break; lift += h + 2; }
       tagRects.push({ x: it.x, y: it.y - lift, w });
-      el.querySelector('.stem').style.height = 16 + lift + 'px';
-      const tr = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px) translate(-50%, -100%)`; if (el._tr !== tr) { el._tr = tr; el.style.transform = tr; }
+      // a tag that has to make room rises to its new height over a few frames instead of jumping there and back
+      el._lift = el._lift === undefined || !el.classList.contains('show') ? lift : el._lift + (lift - el._lift) * 0.25;
+      if (Math.abs(el._lift - lift) < 0.3) el._lift = lift;
+      const sh = (16 + el._lift).toFixed(1) + 'px', stem = el.querySelector('.stem'); if (stem.style.height !== sh) stem.style.height = sh;
+      // while it moves the tag follows at fractions of a pixel (whole pixels made it step and flicker in slow camera
+      // moves); once it stands still it settles on whole pixels, where the text is sharpest
+      const still = el._x !== undefined && Math.abs(it.x - el._x) < 0.01 && Math.abs(it.y - el._y) < 0.01; el._x = it.x; el._y = it.y;
+      const tx = still ? Math.round(it.x) : it.x.toFixed(2), ty = still ? Math.round(it.y) : it.y.toFixed(2);
+      const tr = `translate(${tx}px, ${ty}px) translate(-50%, -100%)`; if (el._tr !== tr) { el._tr = tr; el.style.transform = tr; }
     }
   }
   // ---- quality levels: chosen per device on the loading screen (timed frames), stepped down at runtime if needed,
@@ -5179,11 +5310,21 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       `Auflösung ${PR.toFixed(2)}× = ${W2}×${H2}   MSAA ${sceneRT.samples ? sceneRT.samples + '×' : 'aus'}   TAA ${taa.enabled ? 'an' : 'aus'}`,
       `Draw Calls ${prof.info.calls}   Dreiecke ${(prof.info.tris / 1e6).toFixed(2)} M`,
       bakeInfo && bakeInfo.pack ? 'Licht vorberechnet: aus Datei (img/bake/)' : bakeInfo ? `Licht vorberechnet: ${bakeInfo.samples} + ${bakeInfo.door} Schattenproben in ${Math.round(bakeInfo.ms)} ms` : 'Licht: in Echtzeit (nicht vorberechnet)',
+      `G Farbanpassung für Beamer: ${PGRADES[pgrade] ? PGRADES[pgrade][0] : 'aus'}`,
       `Schalter: A Verdeckung ${dbg.ao ? 'an' : 'aus'} · D Unschärfe ${dbg.dof ? 'an' : 'aus'} · B Bloom ${dbg.bloom ? 'an' : 'aus'} · M MSAA ${dbg.msaa ? 'an' : 'aus'} · R Spiegelung ${dbg.refl ? 'an' : 'aus'} · S SMAA ${dbg.smaa ? 'an' : 'aus'} · T TAA ${taa.enabled ? 'an' : 'aus'} · L Flächenlichter ${dbg.area ? 'an' : 'aus'}`,
       `GPU-Zeit pro Schritt (ms)${prof.ext ? '' : ', gemessen per Rücklesen (bremst die Bildrate selbst etwas)'}:`,
       ...rows,
       `  ${'Summe'.padEnd(30)} ${sum.toFixed(2).padStart(6)}`,
     ].join('\n');
+  }
+  // grades for a projector (key G with the overlay open): compiled into the last pass only while one is chosen
+  const PGRADES = [null, ['Beamer, abgedunkelter Raum', 1.5, 1.12], ['Beamer, heller Raum', 2.2, 1.28], ['schwacher Beamer, grosse Leinwand', 2.9, 1.24]];
+  let pgrade = 0;
+  function setPGrade(i) {
+    pgrade = i; const g = PGRADES[i], m = grade.material, on = !!g;
+    if (on) grade.uniforms.uPG.value.set(g[1], g[2]);
+    if (on !== ('PROJ_GRADE' in m.defines)) { if (on) m.defines.PROJ_GRADE = ''; else delete m.defines.PROJ_GRADE; m.needsUpdate = true; }
+    rest.input = performance.now(); // refresh a still image
   }
   function profToggle() {
     prof.on = !prof.on; R.info.autoReset = !(prof.on || SNAP); R.info.reset(); prof.ms = {};
@@ -5195,6 +5336,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (e.key === 'p' || e.key === 'P') profToggle();
     else if (prof.on && e.key >= '1' && e.key <= '3') { Q.auto = false; applyTier(['high', 'medium', 'low'][+e.key - 1], 'manuell'); }
     else if (prof.on && e.key === '0') { Q.auto = true; Q.source = 'auto'; }
+    else if (prof.on && (e.key === 'g' || e.key === 'G')) setPGrade((pgrade + 1) % PGRADES.length);
     else if (prof.on && /^[admrsblt]$/i.test(e.key)) {
       const k = { a: 'ao', d: 'dof', b: 'bloom', m: 'msaa', r: 'refl', s: 'smaa', l: 'area', t: 'taa' }[e.key.toLowerCase()]; dbg[k] = !dbg[k]; Q.auto = false;
       if (k === 'taa') { taa.enabled = dbg.taa; taa.reset(); motesAfterTaa(dbg.taa); } // without it the level's own MSAA and SMAA come back
@@ -5208,11 +5350,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   // render one full frame with everything visible, so nothing compiles or uploads mid-presentation.
   // WebGL only compiles a material's program the first time it is drawn; hidden things (fridge contents, the
   // dish, the phone, refraction and post passes) would otherwise stall the first time they appear.
-  // Every light on the layers of the extra passes too (glass 6, motion vectors and moving shadows 7, dust motes 8;
+  // Every light on the layers of the extra passes too (glass 6, moving shadows 7, dust motes 8, motion vectors 9;
   // not 5, the bake's own). three.js only takes the lights a camera's layers see; a pass that saw none changed the
   // renderer's light state, and the next main render then rebuilt the program key of every lit material (about 200
   // per frame, most of the CPU time three.js spent per frame). Lights draw nothing, so this changes no image.
-  const lightsOnPassLayers = () => scene.traverse((o) => { if (o.isLight) { o.layers.enable(GLASS_L); o.layers.enable(DYN); o.layers.enable(MOTE_L); } });
+  const lightsOnPassLayers = () => scene.traverse((o) => { if (o.isLight) { o.layers.enable(GLASS_L); o.layers.enable(DYN); o.layers.enable(MOTE_L); o.layers.enable(9); } });
   async function prewarm(onStep = () => {}) {
     lightsOnPassLayers();
     onStep('files');
