@@ -3370,7 +3370,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }' });
     const quad = new T.FullScreenQuad(mat);
     // motion vectors of moving meshes: screen offset since the last frame (unjittered) and view depth now and then
-    const VEL_L = 7, velRT = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+    // its own layer: 7 holds the moving things' shadow casters (renderDyn), and a caster that stood still was taken off
+    // it here, so everything lost its shadow the moment it came to rest
+    const VEL_L = 9, velRT = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
     const curVP = new T.Matrix4(), VU = { prevModel: { value: new T.Matrix4() }, prevVPv: { value: prevVP }, curVPv: { value: curVP } };
     const velMat = new T.ShaderMaterial({ uniforms: VU, side: T.DoubleSide,
       vertexShader: `uniform mat4 prevModel, prevVPv, curVPv; varying vec4 vC, vP;
@@ -4057,27 +4059,46 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const HEMI_NIGHT = new T.Color('#9fb8aa'), HEMI_DAY = new T.Color('#dbe6ee'), DAY_SKY = +((/[?&]sky=([\d.]+)/.exec(location.search) || [])[1] || 11); // ?sky= to tune
   const KEY_BASE = { c: key.color.clone(), i: key.intensity }, MOON_I = moon.intensity;
   const daylight = { k: 0, applied: -1, baking: false, win: new T.Color(), winI: MOON_I, lamp: 1 };
-  // ASSUMPTION: a Swiss late-November day: sunrise about 7:30, sunset about 16:50
+  // ASSUMPTION: a Swiss late-November day (Zurich, 47.4 deg N, sun declination -20.5 deg, solar noon about 12:15):
+  // sunrise about 7:45, sunset about 16:45, the sun at most 22 deg above the horizon
   // dawn and dusk each take about five hours of the clock (0.7 s of the 3.3 s day): a real twilight is shorter, but a
   // quick one read as a switch (bright, then dark at once); a long one reads as morning and evening
-  const dayAt = (hour) => sstep(4.8, 10.2, hour) * (1 - sstep(14.4, 19.8, hour));
-  // By day the window light turns with the sun, so the window's frame and mullions sweep through the open fridge
-  // over the day: low from the left in the morning, higher around noon, low from the front in the afternoon. At
-  // night it is the moon from the fixed direction. Only the real-time light turns: the floor and the wall keep
-  // their baked direction (they are not in view in this chapter).
-  const SUN_AM = new V3(-0.86, 0.3, 0.42).normalize(), SUN_NOON = new V3(-0.42, 0.58, 0.7).normalize(), SUN_PM = new V3(0.02, 0.3, 0.95).normalize();
+  const dayAt = (hour) => sstep(5.0, 10.4, hour) * (1 - sstep(14.1, 19.5, hour));
+  // By day the window light is the sun, a directional light (its rays arrive parallel; its half-degree disc gives
+  // the soft edge). It moves as the real one does on that day: along a circle about the earth's axis, 15 deg per
+  // hour, rising in the south-east, low in the south at noon, setting in the south-west. The window is upright in a
+  // wall facing south and stays where it is, so the patch of sun travels as it would: high on the left-hand walls in
+  // the morning, across the open fridge around noon, out towards the room in the afternoon, the panes' shadow
+  // shearing with the angle. At night it is the moon through the window as baked (the window then where the bake had
+  // it; it eases over with the daylight, unseen while the light is faint). Only the real-time light turns: the floor
+  // and the wall keep their baked direction (they are not in view in this chapter).
+  const LAT = 47.4 * Math.PI / 180, DECL = -20.5 * Math.PI / 180, NOON = 12.25;
+  const SOUTH = new V3(moonDir.x, 0, moonDir.z).normalize(), EAST = new V3(SOUTH.z, 0, -SOUTH.x); // x east, z south
+  const sunAt = (hour, out) => {
+    const h = (hour - NOON) * Math.PI / 12, cd = Math.cos(DECL), sd = Math.sin(DECL), cl = Math.cos(LAT), sl = Math.sin(LAT);
+    const up = sl * sd + cl * cd * Math.cos(h), east = -cd * Math.sin(h), north = cl * sd - sl * cd * Math.cos(h);
+    out.copy(EAST).multiplyScalar(east).addScaledVector(SOUTH, -north); out.y = up;
+    // below the horizon (dawn and dusk, still faintly lit): held just above it, the colour says the rest
+    const hz = Math.hypot(out.x, out.z), minUp = Math.tan(4 * Math.PI / 180) * hz; if (out.y < minUp) out.y = minUp;
+    return out.normalize();
+  };
+  const goboNight = { p: gobo.position.clone(), q: gobo.quaternion.clone() };
+  const goboDay = (() => { const o = new T.Object3D(); o.position.copy(winP).addScaledVector(sunAt(NOON, new V3()), 2.2); o.lookAt(o.position.clone().sub(SOUTH)); return { p: o.position, q: o.quaternion }; })();
   const sunTmp = new V3(), sunDir = moonDir.clone(), WIN_DAY = +((/[?&]win=([\d.]+)/.exec(location.search) || [])[1] || 6); // ?win= to tune
+  let aimedK = 0;
   function aimWindow(k, hour) {
-    const t = clamp((hour - 5.2) / (19.4 - 5.2), 0, 1);
-    if (t < 0.5) sunTmp.copy(SUN_AM).lerp(SUN_NOON, ease(t * 2)); else sunTmp.copy(SUN_NOON).lerp(SUN_PM, ease((t - 0.5) * 2));
-    sunTmp.normalize().lerp(moonDir, 1 - k).normalize();
-    if (sunTmp.distanceToSquared(sunDir) < 1e-9) return false;
-    sunDir.copy(sunTmp);
-    moon.position.copy(winP).addScaledVector(sunDir, 7);
-    gobo.position.copy(winP).addScaledVector(sunDir, 3.2); gobo.lookAt(winP);
-    const full = beamLen + winP.y / sunDir.y;
-    winBeam.material.uniforms.len.value = full; winBeam.quaternion.copy(gobo.quaternion);
-    winBeam.scale.z = full / beamFull; winBeam.position.copy(winP).addScaledVector(sunDir, beamLen - full / 2);
+    sunAt(hour, sunTmp).lerp(moonDir, 1 - k).normalize();
+    if (sunTmp.distanceToSquared(sunDir) < 1e-9 && Math.abs(k - aimedK) < 1e-6) return false;
+    sunDir.copy(sunTmp); aimedK = k;
+    gobo.position.lerpVectors(goboNight.p, goboDay.p, k); gobo.quaternion.slerpQuaternions(goboNight.q, goboDay.q, k);
+    const gp = gobo.position;
+    // the shadow camera looks along the ray through the window's middle (at night exactly as baked: through winP)
+    moon.target.position.copy(gp).addScaledVector(sunDir, -3.2); moon.position.copy(moon.target.position).addScaledVector(sunDir, 7);
+    moon.target.updateMatrix(); moon.target.updateMatrixWorld(); // its matrix is frozen with the static things
+    // the shaft of light from the window down to the floor, along the rays
+    const full = gp.y / sunDir.y;
+    winBeam.material.uniforms.len.value = full; winBeam.scale.z = full / beamFull;
+    winBeam.position.copy(gp).addScaledVector(sunDir, -full / 2); winBeam.lookAt(sunTmp.copy(winBeam.position).sub(sunDir));
     return true;
   }
   function applyDaylight(k) {
@@ -4383,11 +4404,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     #else
     varying vec4 vPkV; varying vec3 vPkGk, vPkGm, vPkGf;
     #endif
-    float pkDepth(vec4 v) { return dot(v, vec4(1.0 / 16777216.0, 1.0 / 65536.0, 1.0 / 256.0, 1.0)) * (255.0 / 256.0); }
+    // depth as three.js (r16x on) packs it: the most significant byte in r (its unpackRGBAToDepth)
+    float pkDepth(vec4 v) { return dot(v, vec4(255.0 / 256.0, 255.0 / 65536.0, 255.0 / 16777216.0, 1.0 / 16777216.0)); }
     // shadow of what the map holds (the moving things; by day, for the window, everything): 6 taps, rotated per pixel
-    float pkDyn(sampler2D m, mat4 M, float rad) {
+    // outside the map: outV (lit where the map holds only the moving things; by day, for the window, the wall around it)
+    float pkDyn(sampler2D m, mat4 M, float rad, float outV) {
       vec4 c = M * vec4(vPkW + vPkN * 0.006, 1.0); c.xyz /= c.w;
-      if (c.w <= 0.0 || c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+      if (c.w <= 0.0 || c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return outV;
       float a0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853, s = 0.0;
       for (int i = 0; i < 6; i++) { float fi = float(i); float r = sqrt((fi + 0.5) / 6.0) * rad; float a = a0 + fi * 2.3999632;
         s += step(c.z, pkDepth(texture2D(m, c.xy + vec2(cos(a), sin(a)) * r)) + 0.0006); }
@@ -4457,12 +4480,12 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           float pkK = pv.r * pv.r, pkM = mix(pv.g * pv.g, 1.0, pkDay);
           if (pkK > 0.0005 && pkKeyCol.r + pkKeyCol.g + pkKeyCol.b > 0.0) {
             directLight.direction = normalize((viewMatrix * vec4(pkKeyPos, 1.0)).xyz - geometryPosition);
-            directLight.color = pkKeyCol * (PI * pkK * pkDyn(pkDynK, pkDynKM, 0.0022));
+            directLight.color = pkKeyCol * (PI * pkK * pkDyn(pkDynK, pkDynKM, 0.0022, 1.0));
             PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }
           if (pkM > 0.0005 && pkMoonCol.r + pkMoonCol.g + pkMoonCol.b > 0.0) {
             directLight.direction = normalize((viewMatrix * vec4(pkMoonDir, 0.0)).xyz);
-            directLight.color = pkMoonCol * (PI * pkM * pkDyn(pkDynM, pkDynMM, 0.0012));
+            directLight.color = pkMoonCol * (PI * pkM * pkDyn(pkDynM, pkDynMM, 0.0016, 1.0 - pkDay));
             PK_DIRECT(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }
           directLight.direction = normalize((viewMatrix * vec4(pkRimDir, 0.0)).xyz);
@@ -5300,11 +5323,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   // render one full frame with everything visible, so nothing compiles or uploads mid-presentation.
   // WebGL only compiles a material's program the first time it is drawn; hidden things (fridge contents, the
   // dish, the phone, refraction and post passes) would otherwise stall the first time they appear.
-  // Every light on the layers of the extra passes too (glass 6, motion vectors and moving shadows 7, dust motes 8;
+  // Every light on the layers of the extra passes too (glass 6, moving shadows 7, dust motes 8, motion vectors 9;
   // not 5, the bake's own). three.js only takes the lights a camera's layers see; a pass that saw none changed the
   // renderer's light state, and the next main render then rebuilt the program key of every lit material (about 200
   // per frame, most of the CPU time three.js spent per frame). Lights draw nothing, so this changes no image.
-  const lightsOnPassLayers = () => scene.traverse((o) => { if (o.isLight) { o.layers.enable(GLASS_L); o.layers.enable(DYN); o.layers.enable(MOTE_L); } });
+  const lightsOnPassLayers = () => scene.traverse((o) => { if (o.isLight) { o.layers.enable(GLASS_L); o.layers.enable(DYN); o.layers.enable(MOTE_L); o.layers.enable(9); } });
   async function prewarm(onStep = () => {}) {
     lightsOnPassLayers();
     onStep('files');
