@@ -85,7 +85,7 @@ async function worker(w, n, browserArgs, log) {
   for (const i of mine) {
     const { ch, step, from } = all[i], C = state.chapters[ch];
     const file = fileOf(all[i]);
-    const meta = { i, title: C.title, from, step, steps: C.steps, time: C.time, note: (C.notes || []).slice(from, step + 1).filter(Boolean).join('\n\n'), by: null };
+    const meta = { i, title: C.title, from, step, steps: C.steps, time: C.time, note: [].concat(C.notes || []).slice(from, step + 1).filter(Boolean).join('\n\n'), by: null };
     const by = Array.isArray(C.by) ? C.by[Math.min(step, C.by.length - 1)] : C.by;
     meta.by = by && state.presenters ? (state.presenters[by] || {}).name || by : null;
     if (kept(i)) { done.push({ ...meta, pdf: fs.readFileSync(file) }); log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps} (kept from before)`); continue; }
