@@ -43,7 +43,7 @@ const frames = (page, n = 2) => page.evaluate((k) => new Promise((r) => { const 
 // One worker: its own browser with the presentation, rendering every n-th step. Software WebGL uses about one CPU
 // core per browser, so the steps are spread over several browsers side by side.
 async function worker(w, n, browserArgs, log) {
-  const browser = await chromium.launch({ args: browserArgs });
+  const browser = await chromium.launch({ args: browserArgs, headless: ANGLE === 'swiftshader' }) // Mesa needs a display (xvfb-run);
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
   page.on('pageerror', (e) => console.error(`[${w}] page error:`, e.message));
   const url = new URL(base);
