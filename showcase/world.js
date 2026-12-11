@@ -1026,7 +1026,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     { const R = 1.05, cap = 0.158, th = Math.asin(cap / R); // about 12 mm of dome
       const dome = new T.SphereGeometry(R, 64, 6, 0, Math.PI * 2, 0, th).rotateX(Math.PI / 2);
       // only its reflection is drawn (added on top): seen through, the face stays as sharp as without glass
-      const domeM = phys({ color: '#000000', roughness: 0.04, metalness: 0, envMapIntensity: 2.4, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+      const domeM = phys({ color: '#000000', roughness: 0.14, metalness: 0, envMapIntensity: 4.5, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
       mk(dome, domeM, 0, 0, 0.057 - R, clockG, false);
       mk(new T.TorusGeometry(cap + 0.002, 0.012, 12, 64), std('#1b1d1c', 0.5, 0.1), 0, 0, 0.044, clockG); }
     const calG = new T.Group(); calG.position.set(-2.94, 1.5, -0.414); scene.add(calG);
