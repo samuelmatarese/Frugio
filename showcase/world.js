@@ -428,7 +428,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     floor.material.customProgramCacheKey = () => 'floor-grime';
   }
   floor.rotation.x = -Math.PI / 2;
-  const wall = mk(new T.PlaneGeometry(10.8, 4.2), phys(Object.assign({ color: new T.Color(0.72, 0.48, 0.54), roughness: 1, metalness: 0, ior: 1.7 }, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 1.5 })), 0, 2.1, -0.42, scene, false);
+  const wall = mk(new T.PlaneGeometry(10.8, 4.2), phys(Object.assign({ color: new T.Color(0.72, 0.48, 0.54), roughness: 1, metalness: 0, ior: 1.7 }, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 2.1 })), 0, 2.1, -0.42, scene, false);
   // a thick, glossy glaze (ior 1.7: a little more reflective than plain glass). No specular anti-aliasing here
   // (SA_CAP 0, see above): it turned the tiles matte from a few metres away; the temporal smoothing keeps the
   // sparkle calm
@@ -1025,7 +1025,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // a slightly domed glass over the face, held by a black bezel: it catches the lamp and the room
     { const R = 1.05, cap = 0.158, th = Math.asin(cap / R); // about 12 mm of dome
       const dome = new T.SphereGeometry(R, 64, 6, 0, Math.PI * 2, 0, th).rotateX(Math.PI / 2);
-      mk(dome, glassMat({ thickness: 0.002, envMapIntensity: 2.4 }), 0, 0, 0.057 - R, clockG, false);
+      // only its reflection is drawn (added on top): seen through, the face stays as sharp as without glass
+      const domeM = phys({ color: '#000000', roughness: 0.04, metalness: 0, envMapIntensity: 2.4, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+      mk(dome, domeM, 0, 0, 0.057 - R, clockG, false);
       mk(new T.TorusGeometry(cap + 0.002, 0.012, 12, 64), std('#1b1d1c', 0.5, 0.1), 0, 0, 0.044, clockG); }
     const calG = new T.Group(); calG.position.set(-2.94, 1.5, -0.414); scene.add(calG);
     mk(displace(new T.PlaneGeometry(0.28, 0.42, 6, 8), (p) => { const tt = (0.21 - p.y) / 0.42; p.z = 0.012 * tt * tt; }), calM, 0, 0, 0.002, calG, false);
