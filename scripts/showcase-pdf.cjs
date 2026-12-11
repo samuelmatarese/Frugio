@@ -9,6 +9,10 @@
 //
 // Usage: serve the built site (scripts/build-pages.sh, SKIP_APP=1 is enough), then
 //   node scripts/showcase-pdf.cjs http://localhost:8000/ [--out dist-pdf] [--samples 64] [--quality 92] [--workers 4] [--limit n] [--reuse]
+// Split over several machines (the workflow does this): each renders a share of the pages into OUT/pages/, then one
+// joins them:
+//   node scripts/showcase-pdf.cjs <URL> --shard 2/6 --out dist-pdf     (pages 2, 8, 14, ... only, no PDFs)
+//   node scripts/showcase-pdf.cjs --assemble --out dist-pdf            (the two PDFs from OUT/pages/)
 // Needs Playwright with Chromium and pdf-lib (not project dependencies; the workflow presentation-pdf.yml installs them).
 const fs = require('fs');
 const path = require('path');
@@ -22,9 +26,12 @@ const SAMPLES = +opt('samples', 64); // supersampled frames per still
 const QUALITY = +opt('quality', 92); // JPEG quality of the scene pictures
 const LIMIT = +opt('limit', 0); // only the first n steps (for trying it out)
 const REUSE = args.includes('--reuse') && args.splice(args.indexOf('--reuse'), 1); // keep pages already in OUT/pages/
+const SHARD = (opt('shard', '1/1').match(/^(\d+)\/(\d+)$/) || [0, 1, 1]).slice(1).map(Number); // [k, n]: this machine's share
+const ASSEMBLE = args.includes('--assemble') && args.splice(args.indexOf('--assemble'), 1); // only join OUT/pages/
+const ANGLE = opt('angle', 'swiftshader'); // WebGL backend (software: swiftshader; with Mesa installed e.g. vulkan or gl)
 const WORKERS = Math.max(1, +opt('workers', Math.min(4, require('os').cpus().length))); // browsers side by side
 const base = args[0];
-if (!base) { console.error('Usage: node scripts/showcase-pdf.cjs <presentation URL> [--out dir] [--samples n] [--quality q] [--limit n]'); process.exit(1); }
+if (!base && !ASSEMBLE) { console.error('Usage: node scripts/showcase-pdf.cjs <presentation URL> [--out dir] [--samples n] [--quality q] [--limit n]'); process.exit(1); }
 const W = 1600, H = 900, DPR = 2;
 const NH = 620; // height of the notes area below the slide on the notes pages (CSS px)
 
@@ -77,18 +84,19 @@ async function worker(w, n, browserArgs, log) {
   });
   const total = LIMIT ? Math.min(LIMIT, all.length) : all.length;
   const done = [];
+  const share = (i) => i % SHARD[1] === SHARD[0] - 1;
   const fileOf = ({ ch, step, g: gi }) => path.join(OUT, 'pages', `${String(gi + 1).padStart(2, '0')}-${state.chapters[ch].id}-${step + 1}.pdf`);
   const kept = (i) => REUSE && fs.existsSync(fileOf(all[i]));
   // pages kept from before go to the first worker, the ones to render are dealt out evenly
-  const todo = [...Array(total).keys()].filter((i) => !kept(i));
-  const mine = [...(w === 0 ? [...Array(total).keys()].filter(kept) : []), ...todo.filter((_, k) => k % n === w)];
+  const todo = [...Array(total).keys()].filter((i) => share(i) && !kept(i));
+  const mine = [...(w === 0 ? [...Array(total).keys()].filter((i) => share(i) && kept(i)) : []), ...todo.filter((_, k) => k % n === w)];
   for (const i of mine) {
     const { ch, step, from } = all[i], C = state.chapters[ch];
     const file = fileOf(all[i]);
-    const meta = { i, title: C.title, from, step, steps: C.steps, time: C.time, note: [].concat(C.notes || []).slice(from, step + 1).filter(Boolean).join('\n\n'), by: null };
+    const meta = { i, total, title: C.title, from, step, steps: C.steps, time: C.time, note: [].concat(C.notes || []).slice(from, step + 1).filter(Boolean).join('\n\n'), by: null };
     const by = Array.isArray(C.by) ? C.by[Math.min(step, C.by.length - 1)] : C.by;
     meta.by = by && state.presenters ? (state.presenters[by] || {}).name || by : null;
-    if (kept(i)) { done.push({ ...meta, pdf: fs.readFileSync(file) }); log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps} (kept from before)`); continue; }
+    if (kept(i)) { fs.writeFileSync(file.replace(/\.pdf$/, '.json'), JSON.stringify(meta)); done.push({ ...meta, pdf: fs.readFileSync(file) }); log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps} (kept from before)`); continue; }
     await page.evaluate(([c, s]) => { const bc = new BroadcastChannel('frugio-notes'); bc.postMessage({ type: 'goto', ch: c, step: s }); bc.close(); }, [ch, step]);
     await page.waitForTimeout(5000); // camera move and slide animations
     await page.mouse.move(W - 2, H - 2); // keep the pointer off hover effects
@@ -108,6 +116,7 @@ async function worker(w, n, browserArgs, log) {
     // each finished page right away in OUT/pages/, to look at while the rest still renders
     fs.mkdirSync(path.join(OUT, 'pages'), { recursive: true });
     fs.writeFileSync(file, pdf);
+    fs.writeFileSync(file.replace(/\.pdf$/, '.json'), JSON.stringify(meta));
     await page.evaluate(() => { document.getElementById('pdfscene').remove(); document.documentElement.classList.remove('pdf-print'); });
     done.push({ ...meta, pdf });
     log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps}${ok ? '' : ' (not fully refined)'}`);
@@ -117,12 +126,22 @@ async function worker(w, n, browserArgs, log) {
 }
 
 (async () => {
-  // software WebGL: runs on machines and CI runners without a GPU
-  const browserArgs = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
   const t0 = Date.now();
   const log = (m) => console.log(`${m} (${Math.round((Date.now() - t0) / 1000)} s)`);
-  const results = await Promise.all(Array.from({ length: WORKERS }, (_, w) => worker(w, WORKERS, browserArgs, log)));
-  const pages = results.flat().sort((x, y) => x.i - y.i);
+  let pages;
+  if (ASSEMBLE) {
+    // the pages rendered before (also on other machines), with what each stands for
+    const dir = path.join(OUT, 'pages');
+    pages = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => ({ ...JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), pdf: fs.readFileSync(path.join(dir, f.replace(/\.json$/, '.pdf'))) })).sort((x, y) => x.i - y.i);
+    const want = pages.length ? pages[0].total : 0;
+    if (!want || pages.length !== want || pages.some((p, k) => p.i !== k)) throw new Error(`OUT/pages/ holds ${pages.length} of ${want} pages`);
+  } else {
+    // software WebGL: runs on machines and CI runners without a GPU
+    const browserArgs = [`--use-angle=${ANGLE}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+    const results = await Promise.all(Array.from({ length: WORKERS }, (_, w) => worker(w, WORKERS, browserArgs, log)));
+    pages = results.flat().sort((x, y) => x.i - y.i);
+    if (SHARD[1] > 1) { console.log(`shard ${SHARD.join('/')}: ${pages.length} pages in ${OUT}/pages/`); return; }
+  }
   const slides = pages.map((p) => p.pdf);
   const browser = await chromium.launch();
 

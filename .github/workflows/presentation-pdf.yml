@@ -1,5 +1,6 @@
 # Renders the presentation into PDFs for handing in (scripts/showcase-pdf.cjs) whenever it changes on main.
 # Text stays text; the 3D scene is rendered in software (no GPU on the runner) at 3200×1800 and refined.
+# The pages are rendered by several runners side by side (free for a public repository), then joined.
 # Result: the release "presentation" (stable download links, always the latest main) and a workflow artifact.
 name: Presentation PDF
 
@@ -20,10 +21,16 @@ concurrency:
   group: presentation-pdf
   cancel-in-progress: true
 
+env:
+  SHARDS: 6
+
 jobs:
-  pdf:
+  render:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6] # keep in step with SHARDS
     steps:
       - uses: actions/checkout@v7
 
@@ -42,11 +49,44 @@ jobs:
       - name: Build the presentation
         run: SKIP_APP=1 OUT=dist-pages bash scripts/build-pages.sh
 
-      - name: Render the PDFs
+      - name: Render this share of the pages
         run: |
           python3 -m http.server 8000 --directory dist-pages > /dev/null 2>&1 &
           until curl -sf http://localhost:8000/ > /dev/null; do sleep 1; done
-          NODE_PATH="$RUNNER_TEMP/pdf-tools/node_modules" node scripts/showcase-pdf.cjs http://localhost:8000/ --out dist-pdf
+          NODE_PATH="$RUNNER_TEMP/pdf-tools/node_modules" node scripts/showcase-pdf.cjs http://localhost:8000/ --shard ${{ matrix.shard }}/$SHARDS --out dist-pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages-${{ matrix.shard }}
+          path: dist-pdf/pages
+          retention-days: 2
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Playwright and pdf-lib
+        run: |
+          mkdir -p "$RUNNER_TEMP/pdf-tools" && cd "$RUNNER_TEMP/pdf-tools"
+          npm init -y > /dev/null
+          npm install playwright@1.63.0 pdf-lib@1.17.1
+          npx playwright install --with-deps chromium
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pages-*
+          merge-multiple: true
+          path: dist-pdf/pages
+
+      - name: Join the pages into the PDFs
+        run: NODE_PATH="$RUNNER_TEMP/pdf-tools/node_modules" node scripts/showcase-pdf.cjs --assemble --out dist-pdf
 
       - uses: actions/upload-artifact@v4
         with:
