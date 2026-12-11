@@ -79,6 +79,7 @@ async function worker(w, n, browserArgs, log) {
   const all = [];
   let g = 0;
   state.chapters.forEach((C, ch) => {
+    if (C.backup) return; // backup slides for questions are not part of the talk
     let from = 0;
     for (let step = 0; step < C.steps; step++, g++) {
       if (C.pdf && !C.pdf.includes(step)) continue;

@@ -12,7 +12,7 @@
 :root{color-scheme:dark;--ink:#fafaf7;--muted:#9a9a96;--dim:#5c5c59;--line:rgba(255,255,255,.1);--basil:#6fd49a;--amber:#ffc35a}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:#000;color:var(--ink);font:18px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+body{background:#000;color:var(--ink);font:18px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:grid;grid-template-rows:auto 1fr auto auto;overflow:hidden}
 /* one slim row: the notes below are what matters */
 header{display:flex;align-items:center;gap:18px;padding:10px clamp(20px,4vw,48px);border-bottom:1px solid var(--line)}
 .where{flex:1;min-width:0;display:flex;align-items:baseline;gap:14px}
@@ -126,6 +126,30 @@ body.menu #scrimm{opacity:1;pointer-events:auto}
 #back{display:none;background:var(--basil);color:#000;border-color:var(--basil)}
 #back:hover{background:#8fe2b2}
 body.away #back{display:inline-block}
+/* backup slides for questions (app.js: chapters with backup): a panel at the top of the script, shown by itself at
+   the end of the talk and on the backup slides, docked above the footer so the current note stays visible, and from the «Reserve» button once they are unlocked */
+#bk{display:none;position:relative;z-index:2;margin:0 clamp(20px,4vw,48px) 14px;padding:16px 18px 18px;border:1px solid var(--line);border-radius:16px;background:#0e0e0d;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+body.bk #bk{display:block}
+body.live:not(.pfold) #bk{margin-right:calc(var(--pw,400px) + clamp(40px,5vw,72px))}
+#bk .bkh{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#bk .bkh span{flex:1}
+#bkl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:12px}
+.bki{display:block;text-align:left;border-radius:14px;padding:12px 14px;background:#151514}
+.bki b{display:block;font-size:19px;font-weight:700;margin-bottom:3px}
+.bki span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;font-weight:500;line-height:1.35;color:var(--muted)}
+.bki.cur{border-color:var(--basil)}.bki.cur b{color:var(--basil)}
+#bkend{display:none;margin-top:12px}
+body.onbk #bkend{display:inline-block}
+#bkbtn{display:none}
+body.bkopen #bkbtn{display:inline-block}
+body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
+/* the menu: the backup slides after the talk, locked behind a switch that has to be held */
+#grid .mh{grid-column:1/-1;margin:14px 0 2px;color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.cc.lock{cursor:default;border-style:dashed}
+.cc.lock .hold{position:relative;overflow:hidden;margin-top:10px;touch-action:none;user-select:none}
+.cc.lock .hold i{position:absolute;inset:0;width:0;background:color-mix(in srgb,var(--amber) 35%,transparent);transition:width .15s}
+.cc.lock .hold.holding i{width:100%;transition:width 1.4s linear}
+.cc.lock .hold em{position:relative;font-style:normal}
 </style>
 </head>
 <body>
@@ -137,18 +161,20 @@ body.away #back{display:inline-block}
     <div class="dots" id="dots"></div>
     <span class="who" id="who" title="Spricht jetzt"></span>
   </div>
+  <button id="bkbtn" title="Reserve-Folien für Fragen ein- und ausblenden">Reserve</button>
   <span id="blankst" title="Die Leinwand ist schwarz. Eine beliebige Taste holt die Folie zurück.">Leinwand schwarz</span>
   <div class="clock" title="Vortragszeit (startet mit dem ersten Blättern, R setzt zurück)"><div id="watch" class="idle">00:00</div><div id="pace"></div></div>
   <div class="sep"></div>
   <div class="clock" title="Uhrzeit"><div id="now">--:--</div></div>
 </header>
 <main id="main"><div id="list"></div></main>
+<section id="bk" aria-label="Reserve-Folien"><div class="bkh"><span>Reserve-Folien für Fragen</span><button id="bkhide">Ausblenden</button></div><div id="bkl"></div><button id="bkend">↩ Zur Schlussfolie</button></section>
 <div id="handover" role="status"><em>Übergabe an</em><i></i><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6"/></svg></div>
 <footer>
   <div class="nx" id="next"></div>
   <button id="back" title="Zurück zur Stelle vor dem Sprung (Z)"></button>
   <span><kbd>←</kbd> <kbd>→</kbd> blättern (auch mit Presenter) · <kbd>B</kbd> Leinwand schwarz · <kbd>M</kbd> Folien · <kbd>I</kbd> App bedienen · <kbd>P</kbd> Prototyp ein/aus</span>
-  <button id="reset" title="Stoppuhr zurücksetzen (R)">Stoppuhr zurücksetzen</button>
+  <button id="reset" title="Neuer Durchgang: Stoppuhr auf null, Reserve-Folien wieder gesperrt (R)">Zurücksetzen</button>
 </footer>
 <div id="scrimm"></div>
 <nav id="menu" aria-label="Folien"><div class="top"><span>Zu einer Folie springen</span><button id="menuclose">Schliessen (Esc)</button></div><div id="grid"></div></nav>
@@ -178,7 +204,7 @@ body.away #back{display:inline-block}
   function renderBack() {
     if (away && st && !before({ ch: st.ch, step: st.step }, away)) away = null; // reached it again by stepping
     document.body.classList.toggle('away', !!away);
-    if (away) { const c = st.chapters[away.ch]; $('#back').textContent = `↩ Zurück zu ${away.ch + 1} · ${c.title}` + (c.steps > 1 ? ` (Schritt ${away.step + 1})` : ''); }
+    if (away) { const c = st.chapters[away.ch]; $('#back').textContent = `↩ Zurück zu ${c.backup ? 'Reserve' : away.ch + 1} · ${c.title}` + (c.steps > 1 ? ` (Schritt ${away.step + 1})` : ''); }
   }
   // speakers: from the presentation's PRESENTERS; colours from this palette unless set there
   const PALETTE = ['#5ab8ff', '#ff8a65', '#c792ea', '#ffd166', '#4dd0c8', '#f48fb1'];
@@ -205,13 +231,13 @@ body.away #back{display:inline-block}
   function renderMenu() {
     if (!st) return;
     const grid = $('#grid'); grid.textContent = '';
-    st.chapters.forEach((c, ch) => {
+    const card = (c, ch, num) => {
       const el = document.createElement('div'); el.className = 'cc' + (ch === st.ch ? ' cur' : '');
       if (c.id) el.style.setProperty('--img', `url("${shotSrc(c.id, 0)}")`);
       const ps = [...new Set(Array.from({ length: c.steps }, (_, i) => byAt(c, i)))].map(who).filter(Boolean);
       if (ps.length) { el.classList.add('has'); el.style.setProperty('--pc', ps[0].color); }
       el.innerHTML = '<div class="n"></div><div class="t"></div><div class="x"></div>';
-      el.querySelector('.n').textContent = pad(ch + 1);
+      el.querySelector('.n').textContent = num;
       el.querySelector('.t').textContent = c.title;
       el.querySelector('.x').textContent = noteText(c);
       el.onclick = () => jump(ch, 0);
@@ -228,6 +254,41 @@ body.away #back{display:inline-block}
         el.append(ss);
       }
       grid.append(el);
+    };
+    st.chapters.forEach((c, ch) => { if (!c.backup) card(c, ch, pad(ch + 1)); });
+    const bks = st.chapters.map((c, ch) => [c, ch]).filter(([c]) => c.backup);
+    if (!bks.length) return;
+    const mh = document.createElement('div'); mh.className = 'mh'; mh.textContent = 'Reserve-Folien für Fragen'; grid.append(mh);
+    if (st.backupOpen) { bks.forEach(([c, ch], k) => card(c, ch, 'R' + (k + 1))); return; }
+    // before the end of the talk: locked. Holding the switch (1.4 s) unlocks them, a click or a stray key does not
+    const el = document.createElement('div'); el.className = 'cc lock';
+    el.innerHTML = '<div class="n"></div><div class="t">Gesperrt bis zum Ende</div><div class="x">Erscheinen automatisch auf der Schlussfolie. Für den Notfall jetzt freischalten:</div><button class="hold" type="button"><i></i><em>Gedrückt halten</em></button>';
+    el.querySelector('.n').textContent = `${bks.length} ${bks.length === 1 ? 'Folie' : 'Folien'}`;
+    const hb = el.querySelector('.hold'); let ht = 0;
+    const stop = () => { clearTimeout(ht); hb.classList.remove('holding'); };
+    hb.addEventListener('pointerdown', (e) => { e.preventDefault(); hb.setPointerCapture(e.pointerId); hb.classList.add('holding'); ht = setTimeout(() => { stop(); bc.postMessage({ type: 'backup-unlock' }); }, 1400); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => hb.addEventListener(ev, stop));
+    grid.append(el);
+  }
+  // the backup panel: by itself at the end of the talk and on a backup slide (until hidden there), anywhere else
+  // from the «Reserve» button
+  let bkPinned = false, bkHiddenAt = -1;
+  function renderBackup() {
+    const open = !!st.backupOpen, c = st.chapters[st.ch], atEnd = st.ch === (st.main || st.chapters.length) - 1;
+    if (!open) { bkPinned = false; bkHiddenAt = -1; }
+    if (bkHiddenAt !== -1 && bkHiddenAt !== st.ch) bkHiddenAt = -1;
+    const show = open && (bkPinned || ((atEnd || c.backup) && bkHiddenAt !== st.ch));
+    document.body.classList.toggle('bkopen', open);
+    document.body.classList.toggle('bk', show);
+    document.body.classList.toggle('onbk', !!c.backup);
+    if (!show) return;
+    const l = $('#bkl'), sig = st.ch + '|' + st.chapters.length;
+    if (l.dataset.sig === sig) return; l.dataset.sig = sig; l.textContent = '';
+    st.chapters.forEach((b, ch) => {
+      if (!b.backup) return;
+      const btn = document.createElement('button'); btn.className = 'bki' + (ch === st.ch ? ' cur' : ''); btn.type = 'button';
+      const t = document.createElement('b'); t.textContent = b.title; const x = document.createElement('span'); x.textContent = noteText(b);
+      btn.append(t, x); btn.onclick = (e) => { e.currentTarget.blur(); jump(ch, 0); }; l.append(btn);
     });
   }
   const menuOpen = () => document.body.classList.contains('menu');
@@ -241,13 +302,14 @@ body.away #back{display:inline-block}
   }
   function render() {
     if (!st) return;
-    const c = st.chapters[st.ch], n = st.chapters[st.ch + 1];
-    $('#pos').textContent = `${st.ch + 1}/${st.chapters.length}`;
+    const c = st.chapters[st.ch], n = c.backup || (st.chapters[st.ch + 1] || {}).backup ? null : st.chapters[st.ch + 1]; // the talk ends at «Ende»
+    $('#pos').textContent = c.backup ? 'Reserve' : `${st.ch + 1}/${st.main || st.chapters.length}`;
     $('#dots').title = c.steps > 1 ? `Schritt ${st.step + 1} von ${c.steps}` : '';
     $('#title').textContent = c.title;
     $('#dots').innerHTML = c.steps > 1 ? Array.from({ length: c.steps }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('') : '';
     renderList();
     renderBack();
+    renderBackup();
     if (menuOpen()) renderMenu();
     const now = who(byAt(c, st.step)), wh = $('#who');
     wh.textContent = now ? now.name : ''; if (now) wh.style.setProperty('--pc', now.color);
@@ -256,7 +318,7 @@ body.away #back{display:inline-block}
     const b = document.createElement('b');
     // the steps left in this chapter are already in the header (dots), so only the next chapter here
     if (n) { b.textContent = n.title; $('#next').append(more > 0 ? 'Danach: ' : 'Als Nächstes: ', b); }
-    else $('#next').textContent = more > 0 ? 'Letztes Kapitel' : 'Letzte Folie';
+    else $('#next').textContent = c.backup ? 'Reserve-Folie' : more > 0 ? 'Letztes Kapitel' : 'Letzte Folie';
     // the next speaker change, so the handover does not come as a surprise
     const nx = entries.slice(curIdx + 1).find((en) => en.by && en.by !== byAt(c, st.step));
     const np = nx && who(nx.by);
@@ -275,7 +337,7 @@ body.away #back{display:inline-block}
   // A chapter's notes are one text, or an array with one text per step (the last one covers the remaining steps).
   // Each text becomes one entry of the list.
   function renderList() {
-    const key = JSON.stringify([st.presenters, st.chapters.map((c) => [c.title, c.notes, c.steps, c.by])]);
+    const key = JSON.stringify([st.presenters, !!st.backupOpen, st.chapters.map((c) => [c.title, c.notes, c.steps, c.by])]);
     if (key !== listKey) {
       listKey = key; entries = []; curIdx = -1;
       // time budget: each chapter's share (c.time, m:ss) and the running total by its end, to read against the stopwatch
@@ -283,6 +345,7 @@ body.away #back{display:inline-block}
       const mmss = (v) => `${Math.floor(v / 60)}:${pad(v % 60)}`;
       let run = 0; const until = st.chapters.map((c) => (run += sec(c.time)));
       st.chapters.forEach((c, ch) => {
+        if (c.backup && !st.backupOpen) return; // the backup slides join the script once they are unlocked
         // one entry per run of steps with the same text and the same speaker
         const parts = Array.isArray(c.notes) ? c.notes : [c.notes], runs = [];
         for (let i = 0; i < c.steps; i++) {
@@ -290,7 +353,7 @@ body.away #back{display:inline-block}
           if (last && last.ni === ni && last.by === by) last.to = i; else runs.push({ ni, by, from: i, to: i });
         }
         runs.forEach((r) => entries.push({ ch, from: r.from, to: r.to, by: r.by, text: parts[r.ni],
-          label: `${ch + 1} · ${c.title}` + (runs.length > 1 ? ` · Schritt ${r.from + 1}` + (r.to > r.from ? `–${r.to + 1}` : '') : ''),
+          label: (c.backup ? `Reserve · ${c.title}` : `${ch + 1} · ${c.title}`) + (runs.length > 1 ? ` · Schritt ${r.from + 1}` + (r.to > r.from ? `–${r.to + 1}` : '') : ''),
           time: r.from === 0 && c.time ? `ca. ${c.time} · bis ${mmss(until[ch])}` : '' }));
       });
       const list = $('#list'); document.body.append($('#handover')); list.textContent = '';
@@ -304,7 +367,7 @@ body.away #back{display:inline-block}
         el.append(h, t); list.append(el); en.el = el;
         const c = st.chapters[en.ch];
         if (c.id) {
-          const img = document.createElement('img'); img.className = 'shot'; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+          const img = document.createElement('img'); img.className = 'shot'; img.onerror = () => img.remove(); /* no picture yet (e.g. a new backup slide) */ img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
           img.src = shotSrc(c.id, en.from); img.onerror = () => img.remove(); // no pictures (e.g. as artifact): text only
           el.append(img); en.shot = img;
         }
@@ -426,6 +489,9 @@ body.away #back{display:inline-block}
     else if ((e.key === 'z' || e.key === 'Z') && away) $('#back').click();
   });
   $('#menubtn').onclick = (e) => { e.currentTarget.blur(); openMenu(); };
+  $('#bkbtn').onclick = (e) => { e.currentTarget.blur(); const on = document.body.classList.contains('bk'); bkPinned = !on; bkHiddenAt = on ? st.ch : -1; renderBackup(); };
+  $('#bkhide').onclick = (e) => { e.currentTarget.blur(); bkPinned = false; bkHiddenAt = st.ch; renderBackup(); };
+  $('#bkend').onclick = (e) => { e.currentTarget.blur(); if (st) jump((st.main || st.chapters.length) - 1, 0); };
   $('#menuclose').onclick = closeMenu;
   $('#scrimm').onclick = closeMenu;
   $('#back').onclick = (e) => { e.currentTarget.blur(); if (away) { const a = away; away = null; bc.postMessage({ type: 'goto', ch: a.ch, step: a.step }); renderBack(); } };

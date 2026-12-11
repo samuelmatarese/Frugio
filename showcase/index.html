@@ -383,7 +383,7 @@ body.mouse .nav button{opacity:1;pointer-events:auto}
    edge like the rim of a glass pane. Only where the scene runs at the medium or high level (world.js sets html.glass):
    backdrop blur over a canvas that redraws every frame costs a weak GPU too much */
 html.glass{--panel:rgba(18,26,21,.56)}
-html.glass :is(.mode,.pc,.mp,.liv div,.persona,.sc.cur,.tm,#notes){backdrop-filter:blur(16px) saturate(1.45);-webkit-backdrop-filter:blur(16px) saturate(1.45);border-top-color:rgba(243,239,230,.22)}
+html.glass :is(.mode,.pc,.mp,.liv div,.persona,.sc.cur,.tm,#notes,.why-cut){backdrop-filter:blur(16px) saturate(1.45);-webkit-backdrop-filter:blur(16px) saturate(1.45);border-top-color:rgba(243,239,230,.22)}
 html.glass .tm{background:rgba(14,21,17,.6)}
 html.glass #notes{background:rgba(12,18,14,.7)}
 html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8)}
@@ -391,6 +391,17 @@ html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) sa
   html.glass .ch:not(.html) .copy,html.glass .saved .copy{background:rgba(7,11,9,.62);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-top-color:rgba(243,239,230,.2)}
   html.glass .ch[data-id=start] .copy,html.glass .ch[data-id=ende] .copy{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+/* backup slide «Warum so viele Funktionen?» */
+.why{max-width:1100px;width:100%;margin:0 auto}
+.why3 .mode{position:relative}
+.why3 .mode small{position:absolute;top:14px;right:16px;font:700 13px 'JetBrains Mono',ui-monospace,monospace;color:var(--dim)}
+.why3 .mode b{font-size:20px}
+.why3 .mode span{font-size:14px}
+.why-key{margin-top:18px;color:var(--cream);font-weight:600}
+.why-cut{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-top:22px;padding:14px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:15px;color:var(--muted)}
+.why-cut b{color:var(--cream)}
+.why-cut s{text-decoration-thickness:1.5px;color:var(--muted)}
+.why-cut span{flex-basis:100%}
 /* black screen (clicker «B» / «.», see app.js) */
 #blank{position:fixed;inset:0;z-index:200;background:#000;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s;cursor:none}
 #blank.on{opacity:1;visibility:visible;transition:opacity .35s ease}
@@ -634,6 +645,21 @@ html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) sa
         <a class="cta" href="https://samuelmatarese.github.io/Frugio/app/" target="_blank" rel="noopener">Prototyp im Browser öffnen <span aria-hidden="true">↗</span></a>
         <p class="small">Mit Beispieldaten, ohne Anmeldung.</p>
       </div>
+    </div>
+  </section>
+
+  <!-- backup slides for questions: only reachable from the speaker notes (see app.js, backup) -->
+  <section class="ch html" data-id="warum">
+    <div class="why">
+      <h2 data-s="0">Warum so viele Funktionen?</h2>
+      <p class="lead" data-s="0">Unser Ziel ist weniger Food Waste, nicht nur eine Erinnerung ans Ablaufdatum.</p>
+      <div class="modes why3" data-s="0">
+        <div class="mode"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><small>1</small><b>Wissen</b><span>Was habe ich, und bis wann? Erfassen per Foto, Sprache oder von Hand.</span></div>
+        <div class="mode"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><small>2</small><b>Erinnern</b><span>Was läuft bald ab? Jeden Abend um 18:00.</span></div>
+        <div class="mode"><svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7zM8 8c0-1.5 1-1.5 1-3M12 8c0-1.5 1-1.5 1-3M16 8c0-1.5 1-1.5 1-3"/></svg><small>3</small><b>Handeln</b><span>Was mache ich jetzt damit? Rezepte mit genau diesen Produkten.</span></div>
+      </div>
+      <p class="lead why-key" data-s="0">Eine Erinnerung allein reicht nicht. Wer nicht weiss, was er mit dem Produkt kochen soll, wirft es trotzdem weg.</p>
+      <p class="why-cut" data-s="0"><b>Bewusst weggelassen</b><s>Teilen mit der Familie</s><s>«Meine Wirkung» und Statistiken</s><span>Wir konzentrieren uns auf den Kern: erfassen, erinnern, verwerten.</span></p>
     </div>
   </section>
 </main>
