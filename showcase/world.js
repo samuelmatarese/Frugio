@@ -68,7 +68,10 @@ window.FrugioWorld = function (ctx) {
   { const lp = T.ShaderChunk.lights_physical_fragment, at = 'material.roughness += geometryRoughness;';
     if (lp.includes(at)) T.ShaderChunk.lights_physical_fragment = lp.replace(at, at + `
 vec3 saDx = dFdx( normal ), saDy = dFdy( normal );
-float saA2 = pow2( pow2( max( material.roughness, 0.045 ) ) ) + min( 0.5 * ( dot( saDx, saDx ) + dot( saDy, saDy ) ), 0.18 );
+#ifndef SA_CAP
+#define SA_CAP 0.18
+#endif
+float saA2 = pow2( pow2( max( material.roughness, 0.045 ) ) ) + min( 0.5 * ( dot( saDx, saDx ) + dot( saDy, saDy ) ), SA_CAP );
 material.roughness = sqrt( sqrt( saA2 ) );`); }
   const cam = new T.PerspectiveCamera(34, 1, 0.02, 40);
   cam.position.set(4, 1.6, 8);
@@ -425,7 +428,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     floor.material.customProgramCacheKey = () => 'floor-grime';
   }
   floor.rotation.x = -Math.PI / 2;
-  const wall = mk(new T.PlaneGeometry(10.8, 4.2), std(new T.Color(0.72, 0.48, 0.54), 1, 0, Object.assign({}, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 0.55 })), 0, 2.1, -0.42, scene, false);
+  const wall = mk(new T.PlaneGeometry(10.8, 4.2), phys(Object.assign({ color: new T.Color(0.72, 0.48, 0.54), roughness: 1, metalness: 0, ior: 1.7 }, tileSet, { normalScale: new T.Vector2(1, 1), envMapIntensity: 2.1 })), 0, 2.1, -0.42, scene, false);
+  // a thick, glossy glaze (ior 1.7: a little more reflective than plain glass). No specular anti-aliasing here
+  // (SA_CAP 0, see above): it turned the tiles matte from a few metres away; the temporal smoothing keeps the
+  // sparkle calm
+  wall.material.defines = Object.assign({}, wall.material.defines, { SA_CAP: '0.0' });
   // hand-made tiles: the texture repeats every 90 cm, so each tile (found from the map's uv: 4 per row, every
   // other row shifted by half a tile) gets its own shade, gloss and a slight tilt and bulge, so reflections run
   // wavy across the wall instead of in one flat sheet; the grout lines sit a little deeper in shadow
@@ -447,11 +454,14 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           vec2 ed = min(tileL, 1.0 - tileL) * vec2(0.225, 0.075); float e = min(ed.x, ed.y), fw = fwidth(e);
           diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0008, 0.0045 + fw, e + 0.5 * fw));
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * (0.8 + 0.45 * tileId.w), 0.03, 1.0);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * (0.55 + 0.35 * tileId.w), 0.03, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           // world x and y on this wall (a plane facing +z) in view space: a random tilt per tile plus a soft bulge
-          vec2 tilt = (tileId.yz - 0.5) * 0.035 + (tileL - 0.5) * vec2(0.03, 0.05);
+          vec2 tilt = (tileId.yz - 0.5) * 0.035 + (tileL - 0.5) * vec2(0.05, 0.08);
+          // the hand-pressed glaze runs in soft waves, so reflections ripple across each tile
+          vec2 wv = tileL * vec2(6.3, 3.1) + tileId.xy * 6.2832;
+          tilt += vec2(sin(wv.x + 1.7 * sin(wv.y)), sin(wv.y * 1.6 + 1.3 * sin(wv.x * 0.7))) * vec2(0.022, 0.03) * (0.6 + 0.8 * tileId.z);
           normal = normalize(normal + mat3(viewMatrix) * vec3(tilt, 0.0));
         }`);
   };
@@ -1012,6 +1022,24 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const hand = (len, wd, z) => { const g = new T.BoxGeometry(wd, len, 0.003); g.translate(0, len / 2 - 0.02, 0); return mk(g, handM, 0, 0, z, clockG); };
     clockHands.h = hand(0.09, 0.011, 0.036); clockHands.m = hand(0.13, 0.007, 0.04);
     mk(new T.CylinderGeometry(0.008, 0.008, 0.008, 20).rotateX(Math.PI / 2), handM, 0, 0, 0.042, clockG);
+    // a slightly domed glass over the face, held by a black bezel: it catches the lamp and the room
+    { const R = 1.05, cap = 0.158, th = Math.asin(cap / R); // about 12 mm of dome
+      const dome = new T.SphereGeometry(R, 64, 6, 0, Math.PI * 2, 0, th).rotateX(Math.PI / 2);
+      // only its reflection is drawn (added on top): seen through, the face stays as sharp as without glass
+      // planar uv over the face, for the sheen below
+      { const pa = dome.attributes.position, uv = dome.attributes.uv; for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / cap * 0.5 + 0.5, pa.getY(i) / cap * 0.5 + 0.5); uv.needsUpdate = true; }
+      // at night the room it faces is dark, so the glass also carries the faint reflection of the window: two soft
+      // diagonal bands across the upper left, fading towards the rim
+      const sheen = draw(256, 256, (c, w, h) => {
+        c.translate(w / 2, h / 2); c.rotate(-Math.PI / 4);
+        const band = (y, hw, a) => { const g = c.createLinearGradient(0, y - hw, 0, y + hw); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-w, y - hw, 2 * w, 2 * hw); };
+        c.fillStyle = '#000'; c.fillRect(-w, -h, 2 * w, 2 * h); band(-62, 26, 0.9); band(-18, 9, 0.55);
+        c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply';
+        const r = c.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.5); r.addColorStop(0, '#fff'); r.addColorStop(1, '#000'); c.fillStyle = r; c.fillRect(0, 0, w, h);
+      }, { srgb: true });
+      const domeM = phys({ color: '#000000', roughness: 0.14, metalness: 0, envMapIntensity: 4.5, emissive: '#dfe8ff', emissiveMap: sheen, emissiveIntensity: 0.13, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+      mk(dome, domeM, 0, 0, 0.057 - R, clockG, false);
+      mk(new T.TorusGeometry(cap + 0.002, 0.012, 12, 64), std('#1b1d1c', 0.5, 0.1), 0, 0, 0.044, clockG); }
     const calG = new T.Group(); calG.position.set(-2.94, 1.5, -0.414); scene.add(calG);
     mk(displace(new T.PlaneGeometry(0.28, 0.42, 6, 8), (p) => { const tt = (0.21 - p.y) / 0.42; p.z = 0.012 * tt * tt; }), calM, 0, 0, 0.002, calG, false);
     mk(new T.CylinderGeometry(0.0018, 0.0018, 0.02, 8), chrome, 0, 0.215, 0.008, calG).rotation.x = Math.PI / 2; // nail
@@ -2270,6 +2298,12 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     live.state = 'loading';
     live.css = new T.CSS3DRenderer(); live.el = live.css.domElement; live.el.id = 'live';
     Object.assign(live.el.style, { position: 'fixed', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', display: 'none' });
+    // The layer is far larger than the window once laid out in 3D, so with overflow:hidden it is a scroll container:
+    // a focus or scrollIntoView inside the app (more likely after a resize, when the phone reaches past the window
+    // edge) scrolled it, and the app then sat offset from the phone for good. overflow:clip cannot be scrolled at all;
+    // where it is unknown, any scroll is undone at once.
+    live.el.style.overflow = 'clip';
+    live.el.addEventListener('scroll', () => { live.el.scrollTop = 0; live.el.scrollLeft = 0; });
     document.body.appendChild(live.el); live.css.setSize(innerWidth, innerHeight);
     const box = live.box = document.createElement('div');
     Object.assign(box.style, { width: LIVE_W + 'px', height: LIVE_H + 'px', borderRadius: Math.round((SR / SW) * LIVE_W) + 'px', overflow: 'hidden', background: '#f7f5ef', opacity: 0 });
@@ -2307,6 +2341,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (!live.k) return;
     live.box.style.opacity = live.k.toFixed(3);
     live.box.style.pointerEvents = live.k > 0.9 ? 'auto' : 'none';
+    if (live.el.scrollTop || live.el.scrollLeft) { live.el.scrollTop = 0; live.el.scrollLeft = 0; }
+    { const sz = live.css.getSize(); if (sz.width !== innerWidth || sz.height !== innerHeight) live.css.setSize(innerWidth, innerHeight); } // a resize missed while hidden
     live.obj.matrixWorld.multiplyMatrices(scrMesh.matrixWorld, live.m);
     live.css.render(live.scene, cam);
   }
