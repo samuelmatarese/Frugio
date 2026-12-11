@@ -5201,8 +5201,15 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       let lift = 0;
       for (let tries = 0; tries < 6; tries++) { if (!tagRects.some((r) => Math.abs(r.x - it.x) < (r.w + w) / 2 + 6 && Math.abs(r.y - (it.y - lift)) < h)) break; lift += h + 2; }
       tagRects.push({ x: it.x, y: it.y - lift, w });
-      el.querySelector('.stem').style.height = 16 + lift + 'px';
-      const tr = `translate(${Math.round(it.x)}px, ${Math.round(it.y)}px) translate(-50%, -100%)`; if (el._tr !== tr) { el._tr = tr; el.style.transform = tr; }
+      // a tag that has to make room rises to its new height over a few frames instead of jumping there and back
+      el._lift = el._lift === undefined || !el.classList.contains('show') ? lift : el._lift + (lift - el._lift) * 0.25;
+      if (Math.abs(el._lift - lift) < 0.3) el._lift = lift;
+      const sh = (16 + el._lift).toFixed(1) + 'px', stem = el.querySelector('.stem'); if (stem.style.height !== sh) stem.style.height = sh;
+      // while it moves the tag follows at fractions of a pixel (whole pixels made it step and flicker in slow camera
+      // moves); once it stands still it settles on whole pixels, where the text is sharpest
+      const still = el._x !== undefined && Math.abs(it.x - el._x) < 0.01 && Math.abs(it.y - el._y) < 0.01; el._x = it.x; el._y = it.y;
+      const tx = still ? Math.round(it.x) : it.x.toFixed(2), ty = still ? Math.round(it.y) : it.y.toFixed(2);
+      const tr = `translate(${tx}px, ${ty}px) translate(-50%, -100%)`; if (el._tr !== tr) { el._tr = tr; el.style.transform = tr; }
     }
   }
   // ---- quality levels: chosen per device on the loading screen (timed frames), stepped down at runtime if needed,
