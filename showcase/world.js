@@ -579,19 +579,21 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   mk(new T.BoxGeometry(0.61, 0.82, 0.6), cab, 1.965, 0.47, -0.12, scene);
   {
     // behind the tambour: an open cabinet (x 0.43 to 1.66) with a pale melamine inside and one shelf; the shelf
-    // leaves room on the right for the tambour's track
+    // leaves room on the right for the tambour's track. Bottom, top and back fit between the left side (x 0.43 to
+    // 0.45) and the lining (from 1.656): overlapping the side, their faces lay in its faces and flickered there
     const inside = std('#c9c3b5', 0.65, 0, { envMapIntensity: 0.2 });
     mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 0.44, 0.47, -0.12, scene);                  // left side
-    mk(new T.BoxGeometry(1.23, 0.04, 0.6), inside, 1.045, 0.08, -0.12, scene);              // bottom
-    mk(new T.BoxGeometry(1.23, 0.02, 0.6), inside, 1.045, 0.87, -0.12, scene);              // top
-    mk(new T.BoxGeometry(1.23, 0.78, 0.02), inside, 1.045, 0.47, -0.41, scene);             // back
+    mk(new T.BoxGeometry(1.206, 0.04, 0.6), inside, 1.053, 0.08, -0.12, scene);             // bottom
+    mk(new T.BoxGeometry(1.206, 0.02, 0.6), inside, 1.053, 0.87, -0.12, scene);             // top
+    mk(new T.BoxGeometry(1.206, 0.78, 0.02), inside, 1.053, 0.47, -0.41, scene);            // back
     mk(new T.BoxGeometry(0.004, 0.78, 0.58), inside, 1.658, 0.47, -0.12, scene);            // lining of the solid bay's side
     mk(new T.BoxGeometry(1.15, 0.018, 0.5), inside, 1.025, 0.469, -0.15, scene);            // shelf
   }
   mk(new T.BoxGeometry(0.76, 0.64, 0.6), cab, 2.65, 0.38, -0.12, scene);
   mk(new T.BoxGeometry(0.02, 0.82, 0.6), cab, 3.02, 0.47, -0.12, scene);
   mk(new T.BoxGeometry(0.74, 0.18, 0.02), cab, 2.64, 0.79, 0.17, scene);
-  mk(new T.BoxGeometry(2.6, 0.08, 0.56), std('#090c0b', 0.85), 1.73, 0.04, -0.16, scene);
+  // plinth between the end panels (x 0.45 to 3.01): reaching their outer faces, its ends lay in them and flickered
+  mk(new T.BoxGeometry(2.56, 0.08, 0.56), std('#090c0b', 0.85), 1.73, 0.04, -0.16, scene);
   {
     // tambour in front of the first two bays: one mesh of rounded reeds (2.2 cm pitch) with smooth normals, flat
     // caps top and bottom, and a recessed finger pull near its right end instead of a bar handle
@@ -3483,10 +3485,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const TONE_EXP = [1, 1, 1.3]; // per-curve exposure, matched so mid-greys land in the same place
   const AGX_OUT = new T.Matrix3().set(0.899796955911611, 0.0871996192028351, 0.013003424885555, 0.11142098895748, 0.875575586156966, 0.0130034248855548, 0.11142098895748, 0.0871996192028349, 0.801379391839686).invert();
   const grade = new T.ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT }, uSpot: { value: new T.Vector4(0.5, 0.5, 0.1, 0) }, uSat: { value: 1 } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uExp: { value: 1.0 }, uVig: { value: 0.55 }, uGrain: { value: 0.035 }, uCA: { value: 0.0022 }, uTone: { value: TONE }, uPG: { value: new T.Vector2(1, 1) }, uTExp: { value: TONE_EXP[TONE] }, uAgxOut: { value: AGX_OUT }, uSpot: { value: new T.Vector4(0.5, 0.5, 0.1, 0) }, uSat: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; uniform vec4 uSpot; uniform float uSat; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uTime, uExp, uVig, uGrain, uCA, uTone, uTExp; uniform vec2 uRes; uniform mat3 uAgxOut; uniform vec4 uSpot; uniform float uSat; uniform vec2 uPG; varying vec2 vUv;
       // AgX (Troy Sobotka; as in three.js r160+): log encoding in a wider gamut, a sigmoid, then back. Highlights
       // drift towards white without the hue shifts of ACES (saturated greens and reds stay the same colour)
       vec3 agxContrast(vec3 x){ vec3 x2=x*x, x4=x2*x2; return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232; }
@@ -3521,6 +3523,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         if (uSpot.w > 0.001) { vec2 sd = (vUv - uSpot.xy) * vec2(uRes.x / uRes.y, 1.); sd.y *= sd.y > 0. ? .55 : 1.; // taller above: the beams
           c *= 1. - uSpot.w * smoothstep(uSpot.z, uSpot.z * 2.2, length(sd)); }
         float vg=smoothstep(.95,.2,length(d*vec2(1.,.85))*1.15); c*=mix(1.,vg,uVig);
+        #ifdef PROJ_GRADE
+        // for a projector (overlay, key G): it cannot show the dark end (the room's light on the screen lies above
+        // it), so shadows and mid-tones are raised by a curve that keeps black at black and white at white (no
+        // clipping, x.g / (1 + (g - 1) x)), and the colour it washes out is given back
+        c = c * uPG.x / (1. + (uPG.x - 1.) * c);
+        c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, uPG.y), 0.);
+        #endif
         float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-l*.5);
         gl_FragColor=vec4(c,1.);
       }`,
@@ -5301,11 +5310,21 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       `Auflösung ${PR.toFixed(2)}× = ${W2}×${H2}   MSAA ${sceneRT.samples ? sceneRT.samples + '×' : 'aus'}   TAA ${taa.enabled ? 'an' : 'aus'}`,
       `Draw Calls ${prof.info.calls}   Dreiecke ${(prof.info.tris / 1e6).toFixed(2)} M`,
       bakeInfo && bakeInfo.pack ? 'Licht vorberechnet: aus Datei (img/bake/)' : bakeInfo ? `Licht vorberechnet: ${bakeInfo.samples} + ${bakeInfo.door} Schattenproben in ${Math.round(bakeInfo.ms)} ms` : 'Licht: in Echtzeit (nicht vorberechnet)',
+      `G Farbanpassung für Beamer: ${PGRADES[pgrade] ? PGRADES[pgrade][0] : 'aus'}`,
       `Schalter: A Verdeckung ${dbg.ao ? 'an' : 'aus'} · D Unschärfe ${dbg.dof ? 'an' : 'aus'} · B Bloom ${dbg.bloom ? 'an' : 'aus'} · M MSAA ${dbg.msaa ? 'an' : 'aus'} · R Spiegelung ${dbg.refl ? 'an' : 'aus'} · S SMAA ${dbg.smaa ? 'an' : 'aus'} · T TAA ${taa.enabled ? 'an' : 'aus'} · L Flächenlichter ${dbg.area ? 'an' : 'aus'}`,
       `GPU-Zeit pro Schritt (ms)${prof.ext ? '' : ', gemessen per Rücklesen (bremst die Bildrate selbst etwas)'}:`,
       ...rows,
       `  ${'Summe'.padEnd(30)} ${sum.toFixed(2).padStart(6)}`,
     ].join('\n');
+  }
+  // grades for a projector (key G with the overlay open): compiled into the last pass only while one is chosen
+  const PGRADES = [null, ['Beamer, abgedunkelter Raum', 1.5, 1.12], ['Beamer, heller Raum', 2.2, 1.28], ['schwacher Beamer, grosse Leinwand', 2.9, 1.24]];
+  let pgrade = 0;
+  function setPGrade(i) {
+    pgrade = i; const g = PGRADES[i], m = grade.material, on = !!g;
+    if (on) grade.uniforms.uPG.value.set(g[1], g[2]);
+    if (on !== ('PROJ_GRADE' in m.defines)) { if (on) m.defines.PROJ_GRADE = ''; else delete m.defines.PROJ_GRADE; m.needsUpdate = true; }
+    rest.input = performance.now(); // refresh a still image
   }
   function profToggle() {
     prof.on = !prof.on; R.info.autoReset = !(prof.on || SNAP); R.info.reset(); prof.ms = {};
@@ -5317,6 +5336,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (e.key === 'p' || e.key === 'P') profToggle();
     else if (prof.on && e.key >= '1' && e.key <= '3') { Q.auto = false; applyTier(['high', 'medium', 'low'][+e.key - 1], 'manuell'); }
     else if (prof.on && e.key === '0') { Q.auto = true; Q.source = 'auto'; }
+    else if (prof.on && (e.key === 'g' || e.key === 'G')) setPGrade((pgrade + 1) % PGRADES.length);
     else if (prof.on && /^[admrsblt]$/i.test(e.key)) {
       const k = { a: 'ao', d: 'dof', b: 'bloom', m: 'msaa', r: 'refl', s: 'smaa', l: 'area', t: 'taa' }[e.key.toLowerCase()]; dbg[k] = !dbg[k]; Q.auto = false;
       if (k === 'taa') { taa.enabled = dbg.taa; taa.reset(); motesAfterTaa(dbg.taa); } // without it the level's own MSAA and SMAA come back
