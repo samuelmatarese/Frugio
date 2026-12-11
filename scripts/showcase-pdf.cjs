@@ -77,13 +77,18 @@ async function worker(w, n, browserArgs, log) {
   });
   const total = LIMIT ? Math.min(LIMIT, all.length) : all.length;
   const done = [];
-  for (let i = w; i < total; i += n) {
-    const { ch, step, from, g: gi } = all[i], C = state.chapters[ch];
-    const file = path.join(OUT, 'pages', `${String(gi + 1).padStart(2, '0')}-${C.id}-${step + 1}.pdf`);
+  const fileOf = ({ ch, step, g: gi }) => path.join(OUT, 'pages', `${String(gi + 1).padStart(2, '0')}-${state.chapters[ch].id}-${step + 1}.pdf`);
+  const kept = (i) => REUSE && fs.existsSync(fileOf(all[i]));
+  // pages kept from before go to the first worker, the ones to render are dealt out evenly
+  const todo = [...Array(total).keys()].filter((i) => !kept(i));
+  const mine = [...(w === 0 ? [...Array(total).keys()].filter(kept) : []), ...todo.filter((_, k) => k % n === w)];
+  for (const i of mine) {
+    const { ch, step, from } = all[i], C = state.chapters[ch];
+    const file = fileOf(all[i]);
     const meta = { i, title: C.title, from, step, steps: C.steps, time: C.time, note: (C.notes || []).slice(from, step + 1).filter(Boolean).join('\n\n'), by: null };
     const by = Array.isArray(C.by) ? C.by[Math.min(step, C.by.length - 1)] : C.by;
     meta.by = by && state.presenters ? (state.presenters[by] || {}).name || by : null;
-    if (REUSE && fs.existsSync(file)) { done.push({ ...meta, pdf: fs.readFileSync(file) }); log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps} (kept from before)`); continue; }
+    if (kept(i)) { done.push({ ...meta, pdf: fs.readFileSync(file) }); log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps} (kept from before)`); continue; }
     await page.evaluate(([c, s]) => { const bc = new BroadcastChannel('frugio-notes'); bc.postMessage({ type: 'goto', ch: c, step: s }); bc.close(); }, [ch, step]);
     await page.waitForTimeout(5000); // camera move and slide animations
     await page.mouse.move(W - 2, H - 2); // keep the pointer off hover effects
