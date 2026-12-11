@@ -3,6 +3,7 @@
 #   /<repo>/       the presentation (showcase/)
 #   /<repo>/app/   the app's web version with the mock backend and mock AI (no keys, data stays in the browser)
 # Usage: REPO_NAME=Frugio OUT=dist-pages bash scripts/build-pages.sh
+#        SKIP_APP=1 builds only the presentation (for scripts/showcase-pdf.cjs)
 set -euo pipefail
 REPO_NAME="${REPO_NAME:-Frugio}"
 OUT="${OUT:-dist-pages}"
@@ -10,10 +11,12 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 
 # 1) the app, exported for the browser under /<repo>/app
-EXPO_BASE_URL="/$REPO_NAME/app" EXPO_PUBLIC_BACKEND=mock EXPO_PUBLIC_AI=mock \
-  npx expo export --platform web --output-dir "$OUT/app"
-# deep links (e.g. /<repo>/app/capture/review) load the single-page app
-cp "$OUT/app/index.html" "$OUT/404.html"
+if [ -z "${SKIP_APP:-}" ]; then
+  EXPO_BASE_URL="/$REPO_NAME/app" EXPO_PUBLIC_BACKEND=mock EXPO_PUBLIC_AI=mock \
+    npx expo export --platform web --output-dir "$OUT/app"
+  # deep links (e.g. /<repo>/app/capture/review) load the single-page app
+  cp "$OUT/app/index.html" "$OUT/404.html"
+fi
 
 # 2) the presentation. showcase/index.html has no document skeleton (it is also published as a claude.ai
 #    artifact, which adds one), so wrap it here.

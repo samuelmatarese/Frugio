@@ -1,0 +1,123 @@
+# Renders the presentation into PDFs for handing in (scripts/showcase-pdf.cjs) whenever it changes on main.
+# Text stays text; the 3D scene is rendered in software (no GPU on the runner: Mesa's llvmpipe under a virtual
+# display, several times faster than Chromium's own SwiftShader) at 2400×1350 and refined.
+# The pages are rendered by several runners side by side (free for a public repository), then joined.
+# The same release carries the presentation as a zip that runs without internet (scripts/build-offline.sh).
+# Result: the release "presentation" (stable download links, always the latest main) and workflow artifacts.
+name: Presentation PDF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'showcase/**'
+      - 'scripts/showcase-pdf.cjs'
+      - 'scripts/build-pages.sh'
+      - 'scripts/build-offline.sh'
+      - 'scripts/offline/**'
+      - '.github/workflows/presentation-pdf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write # the release with the PDFs
+
+concurrency:
+  group: presentation-pdf
+  cancel-in-progress: true
+
+env:
+  SHARDS: 6
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6] # keep in step with SHARDS
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Playwright and pdf-lib only for this job, not as project dependencies
+      - name: Install Playwright and pdf-lib
+        run: |
+          mkdir -p "$RUNNER_TEMP/pdf-tools" && cd "$RUNNER_TEMP/pdf-tools"
+          npm init -y > /dev/null
+          npm install playwright@1.63.0 pdf-lib@1.17.1
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri
+
+      # compiled shaders from the last run: the scene is ready in about half the time
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mesa_shader_cache
+          key: mesa-shaders-${{ matrix.shard }}-${{ hashFiles('showcase/world.js') }}
+          restore-keys: mesa-shaders-${{ matrix.shard }}-
+
+      - name: Build the presentation
+        run: SKIP_APP=1 OUT=dist-pages bash scripts/build-pages.sh
+
+      - name: Render this share of the pages
+        run: |
+          python3 -m http.server 8000 --directory dist-pages > /dev/null 2>&1 &
+          until curl -sf http://localhost:8000/ > /dev/null; do sleep 1; done
+          NODE_PATH="$RUNNER_TEMP/pdf-tools/node_modules" xvfb-run -a -s "-screen 0 1920x1080x24" \
+            node scripts/showcase-pdf.cjs http://localhost:8000/ --angle gl --shard ${{ matrix.shard }}/$SHARDS --out dist-pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages-${{ matrix.shard }}
+          path: dist-pdf/pages
+          retention-days: 2
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Playwright and pdf-lib
+        run: |
+          mkdir -p "$RUNNER_TEMP/pdf-tools" && cd "$RUNNER_TEMP/pdf-tools"
+          npm init -y > /dev/null
+          npm install playwright@1.63.0 pdf-lib@1.17.1
+          npx playwright install --with-deps chromium
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pages-*
+          merge-multiple: true
+          path: dist-pdf/pages
+
+      - name: Join the pages into the PDFs
+        run: NODE_PATH="$RUNNER_TEMP/pdf-tools/node_modules" node scripts/showcase-pdf.cjs --assemble --out dist-pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: presentation-pdf
+          path: dist-pdf/*.pdf
+
+      - name: Build the offline zip
+        run: bash scripts/build-offline.sh
+
+      - name: Publish as release "presentation"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Stand: $(date -u '+%Y-%m-%d %H:%M') UTC, Commit ${GITHUB_SHA::7}. Wird bei jeder Änderung der Präsentation auf main neu erzeugt."
+          git tag -f presentation "$GITHUB_SHA" && git push -f origin refs/tags/presentation
+          if gh release view presentation > /dev/null 2>&1; then
+            gh release edit presentation --title "Präsentation (PDF)" --notes "$notes"
+          else
+            gh release create presentation --title "Präsentation (PDF)" --notes "$notes" --latest=false
+          fi
+          gh release upload presentation dist-pdf/*.pdf dist-offline/Frugio-Praesentation-offline.zip --clobber

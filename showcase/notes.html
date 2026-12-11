@@ -41,6 +41,7 @@ main{overflow:auto;position:relative;padding:0 clamp(20px,4vw,48px)}
 .nt.cur h2{color:var(--basil)}
 .nt h2 .tb{margin-left:14px;font-weight:500;letter-spacing:.04em;color:var(--muted)}
 .nt p{margin:0;font-size:clamp(26px,2.9vw,40px);line-height:1.42;font-weight:500;color:var(--ink);text-wrap:pretty}
+.nt p .kw{font-weight:800;color:#fff}
 .nt p .dir{display:block;margin:.3em 0;font-size:.52em;line-height:1.4;font-weight:600;font-style:italic;color:var(--amber)}
 footer{display:flex;align-items:center;gap:18px;padding:18px clamp(20px,4vw,48px);border-top:1px solid var(--line);color:var(--muted);font-size:16px}
 footer .nx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -184,12 +185,14 @@ body.away #back{display:inline-block}
   const shotSrc = (id, step) => `img/slides/${id}-${step}.jpg`; // made by scripts/showcase-thumbs.cjs
   // stage directions sit in [square brackets] inside a note: shown on a line of their own, small, so the spoken
   // text stays easy to read aloud; left out of the chapter menu
-  const noteText = (c) => ((Array.isArray(c.notes) ? c.notes[0] : c.notes) || '').replace(/\[[^\]]*\]\s*/g, '').trim();
+  const noteText = (c) => ((Array.isArray(c.notes) ? c.notes[0] : c.notes) || '').replace(/\[[^\]]*\]\s*/g, '').replace(/\*\*/g, '').trim();
+  // **keywords** in bold, to speak freely and still follow the text
+  const addText = (el, t) => t.split(/(\*\*[^*]+\*\*)/).forEach((x) => { if (!x) return; if (x.startsWith('**')) { const k = document.createElement('strong'); k.className = 'kw'; k.textContent = x.slice(2, -2); el.append(k); } else el.append(x); });
   function fillNote(el, text) {
     el.textContent = '';
     (text || '').split(/(\[[^\]]*\])/).forEach((part) => {
       const t = part.trim(); if (!t) return;
-      if (t[0] === '[') { const d = document.createElement('span'); d.className = 'dir'; d.textContent = t.slice(1, -1); el.append(d); } else el.append(t + ' ');
+      if (t[0] === '[') { const d = document.createElement('span'); d.className = 'dir'; d.textContent = t.slice(1, -1); el.append(d); } else addText(el, t + ' ');
     });
   }
   function renderMenu() {
