@@ -1,0 +1,141 @@
+// Renders the presentation into two PDFs for handing in:
+//   Frugio-Praesentation.pdf          one page per step, as on the projector (16:9)
+//   Frugio-Praesentation-Notizen.pdf  the same pages, each with its speaker note, presenter and time budget
+// Text stays text: only the 3D scene (with the dark scrim and veil over it) goes in as a picture; slide copy, tags,
+// numbers and the notes are printed by Chromium as real, selectable and searchable text.
+// Every step is shown in the real page (?snap: animations settle at once; ?rest=1: the still image is then refined by
+// supersampling) at a fixed pixel density of 2 (3200×1800 rendered pixels) and with 64 refining frames, so the
+// pictures are sharper and cleaner than on any screen.
+//
+// Usage: serve the built site (scripts/build-pages.sh, SKIP_APP=1 is enough), then
+//   node scripts/showcase-pdf.cjs http://localhost:8000/ [--out dist-pdf] [--samples 64] [--quality 92] [--workers 4] [--limit n]
+// Needs Playwright with Chromium and pdf-lib (not project dependencies; the workflow presentation-pdf.yml installs them).
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const { PDFDocument } = require('pdf-lib');
+
+const args = process.argv.slice(2);
+const opt = (name, def) => { const i = args.indexOf('--' + name); if (i < 0) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
+const OUT = path.resolve(opt('out', 'dist-pdf'));
+const SAMPLES = +opt('samples', 64); // supersampled frames per still
+const QUALITY = +opt('quality', 92); // JPEG quality of the scene pictures
+const LIMIT = +opt('limit', 0); // only the first n steps (for trying it out)
+const WORKERS = Math.max(1, +opt('workers', Math.min(4, require('os').cpus().length))); // browsers side by side
+const base = args[0];
+if (!base) { console.error('Usage: node scripts/showcase-pdf.cjs <presentation URL> [--out dir] [--samples n] [--quality q] [--limit n]'); process.exit(1); }
+const W = 1600, H = 900, DPR = 2;
+const NH = 620; // height of the notes area below the slide on the notes pages (CSS px)
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// speaker notes: [stage directions] set apart, paragraphs kept
+const noteHtml = (t) => esc(t || '').split(/\n{2,}/).map((p) => '<p>' + p.replace(/\[([^\]]+)\]/g, '<span class="dir">$1</span>').replace(/\n/g, '<br>') + '</p>').join('');
+const frames = (page, n = 2) => page.evaluate((k) => new Promise((r) => { const f = () => (--k > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }), n);
+
+// One worker: its own browser with the presentation, rendering every n-th step. Software WebGL uses about one CPU
+// core per browser, so the steps are spread over several browsers side by side.
+async function worker(w, n, browserArgs, log) {
+  const browser = await chromium.launch({ args: browserArgs });
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
+  page.on('pageerror', (e) => console.error(`[${w}] page error:`, e.message));
+  const url = new URL(base);
+  url.searchParams.set('snap', '1'); // animations settle at once
+  url.searchParams.set('rest', '1'); // ...and the still image is refined
+  url.searchParams.set('q', 'high'); // full quality, whatever this machine would choose
+  url.searchParams.set('pr', String(DPR)); // render at the full pixel density, not within the screen's pixel budget
+  url.searchParams.set('acc', String(SAMPLES)); // refining frames per still
+  url.searchParams.set('live', '0'); // the phone shows screenshots, not the live app
+  await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelector('#loader').classList.contains('done'), null, { timeout: 3600000, polling: 1000 });
+  await page.emulateMedia({ media: 'screen' }); // print the page as it looks, not with print styles
+  await page.addStyleTag({ content: `
+    #hud,#notes,#loader,.hint{display:none!important}
+    html.pdf-scene #deck, html.pdf-scene #ppt, html.pdf-scene #tags, html.pdf-scene #protobadge{visibility:hidden!important}
+    html.pdf-print #bg, html.pdf-print #gl, html.pdf-print #scrim, html.pdf-print #veil{visibility:hidden!important}
+    #pdfscene{position:fixed;inset:0;width:100%;height:100%;display:block}
+    html, body{overflow:hidden!important}` });
+  await page.evaluate(() => document.fonts.ready);
+
+  // the presentation's own state, over the channel the notes tab uses
+  const state = await page.evaluate(() => new Promise((resolve) => {
+    const bc = new BroadcastChannel('frugio-notes');
+    bc.onmessage = (e) => { if (e.data && e.data.type === 'state') { bc.close(); resolve(e.data); } };
+    bc.postMessage({ type: 'hello' });
+  }));
+  const all = [];
+  state.chapters.forEach((C, ch) => { for (let step = 0; step < C.steps; step++) all.push({ ch, step }); });
+  const total = LIMIT ? Math.min(LIMIT, all.length) : all.length;
+  const done = [];
+  for (let i = w; i < total; i += n) {
+    const { ch, step } = all[i], C = state.chapters[ch];
+    await page.evaluate(([c, s]) => { const bc = new BroadcastChannel('frugio-notes'); bc.postMessage({ type: 'goto', ch: c, step: s }); bc.close(); }, [ch, step]);
+    await page.waitForTimeout(5000); // camera move and slide animations
+    await page.mouse.move(W - 2, H - 2); // keep the pointer off hover effects
+    // refined still: wait for the supersampled frames (bounded: a view that keeps moving goes as it is)
+    const ok = await page.waitForFunction((k) => (window.__acc || 0) >= k, SAMPLES, { timeout: 1800000, polling: 500 }).then(() => true, () => false);
+    // 1. the scene alone (with scrim and veil, whose blur a PDF cannot hold), as a picture
+    await page.evaluate(() => document.documentElement.classList.add('pdf-scene'));
+    await frames(page);
+    const jpg = await page.screenshot({ type: 'jpeg', quality: QUALITY });
+    // 2. the page printed over that picture: everything else stays text and vector
+    await page.evaluate((src) => {
+      const im = document.createElement('img'); im.id = 'pdfscene'; im.src = src; document.body.prepend(im);
+      document.documentElement.classList.remove('pdf-scene'); document.documentElement.classList.add('pdf-print');
+      return im.decode();
+    }, 'data:image/jpeg;base64,' + jpg.toString('base64'));
+    const pdf = await page.pdf({ width: W + 'px', height: H + 'px', printBackground: true, pageRanges: '1' });
+    await page.evaluate(() => { document.getElementById('pdfscene').remove(); document.documentElement.classList.remove('pdf-print'); });
+    const by = Array.isArray(C.by) ? C.by[Math.min(step, C.by.length - 1)] : C.by;
+    done.push({ i, pdf, title: C.title, step, steps: C.steps, time: C.time, note: (C.notes || [])[step] || '', by: by && state.presenters ? (state.presenters[by] || {}).name || by : null });
+    log(`${i + 1}/${total} ${C.id} ${step + 1}/${C.steps}${ok ? '' : ' (not fully refined)'}`);
+  }
+  await browser.close();
+  return done;
+}
+
+(async () => {
+  // software WebGL: runs on machines and CI runners without a GPU
+  const browserArgs = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+  const t0 = Date.now();
+  const log = (m) => console.log(`${m} (${Math.round((Date.now() - t0) / 1000)} s)`);
+  const results = await Promise.all(Array.from({ length: WORKERS }, (_, w) => worker(w, WORKERS, browserArgs, log)));
+  const pages = results.flat().sort((x, y) => x.i - y.i);
+  const slides = pages.map((p) => p.pdf);
+  const browser = await chromium.launch();
+
+  fs.mkdirSync(OUT, { recursive: true });
+  // slides: the single pages joined
+  const deck = await PDFDocument.create();
+  for (const bytes of slides) { const src = await PDFDocument.load(bytes); const [p] = await deck.copyPages(src, [0]); deck.addPage(p); }
+  deck.setTitle('Frugio – Präsentation'); deck.setLanguage('de-CH');
+  fs.writeFileSync(path.join(OUT, 'Frugio-Praesentation.pdf'), await deck.save());
+
+  // notes: Chromium prints the notes text below an empty slide area, the slide page goes into that area as it is
+  const fonts = path.join(__dirname, '..', 'showcase', 'vendor', 'fonts', 'fonts.css');
+  const html = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="file://${fonts}"><style>
+    @page { size: ${W}px ${H + NH}px; margin: 0 } html, body { margin: 0; background: #fff }
+    section { width: ${W}px; height: ${H + NH}px; break-after: page; overflow: hidden; box-sizing: border-box; padding-top: ${H}px }
+    .txt { padding: 34px 64px; font: 24px/1.5 Figtree, system-ui, sans-serif; color: #1c2621 }
+    .meta { font-size: 17px; color: #6b7a72; letter-spacing: .02em; margin-bottom: 12px }
+    .meta b { color: #1f6b46; font-weight: 700 }
+    p { margin: 0 0 .6em } .dir { font-style: italic; color: #a06a12; font-size: .78em }</style>
+    ${pages.map((p) => `<section><div class="txt"><div class="meta"><b>${esc(p.title)}</b> · Schritt ${p.step + 1} von ${p.steps}${p.time ? ' · Kapitel ca. ' + esc(p.time) : ''}${p.by ? ' · ' + esc(p.by) : ''}</div>${noteHtml(p.note)}</div></section>`).join('\n')}`;
+  const f = path.join(OUT, '.notes.html');
+  fs.writeFileSync(f, html);
+  const pp = await browser.newPage();
+  await pp.goto('file://' + f, { waitUntil: 'load' });
+  await pp.evaluate(() => document.fonts.ready);
+  const notes = await PDFDocument.load(await pp.pdf({ preferCSSPageSize: true, printBackground: true }));
+  fs.rmSync(f);
+  const np = notes.getPages();
+  for (let i = 0; i < np.length && i < slides.length; i++) {
+    const [emb] = await notes.embedPdf(slides[i], [0]);
+    const { width, height } = np[i].getSize(), s = width / emb.width;
+    np[i].drawPage(emb, { x: 0, y: height - emb.height * s, width, height: emb.height * s });
+  }
+  notes.setTitle('Frugio – Präsentation mit Notizen'); notes.setLanguage('de-CH');
+  fs.writeFileSync(path.join(OUT, 'Frugio-Praesentation-Notizen.pdf'), await notes.save());
+  for (const n of ['Frugio-Praesentation.pdf', 'Frugio-Praesentation-Notizen.pdf']) console.log(path.join(OUT, n), (fs.statSync(path.join(OUT, n)).size / 1048576).toFixed(1) + ' MB');
+  console.log(`${pages.length} pages in ${Math.round((Date.now() - t0) / 60000)} min`);
+  await browser.close();
+})().catch((e) => { console.error(e); process.exit(1); });

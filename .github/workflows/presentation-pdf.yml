@@ -1,0 +1,67 @@
+# Renders the presentation into PDFs for handing in (scripts/showcase-pdf.cjs) whenever it changes on main.
+# Text stays text; the 3D scene is rendered in software (no GPU on the runner) at 3200×1800 and refined.
+# Result: the release "presentation" (stable download links, always the latest main) and a workflow artifact.
+name: Presentation PDF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'showcase/**'
+      - 'scripts/showcase-pdf.cjs'
+      - 'scripts/build-pages.sh'
+      - '.github/workflows/presentation-pdf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write # the release with the PDFs
+
+concurrency:
+  group: presentation-pdf
+  cancel-in-progress: true
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Playwright and pdf-lib only for this job, not as project dependencies
+      - name: Install Playwright and pdf-lib
+        run: |
+          mkdir -p "$RUNNER_TEMP/pdf-tools" && cd "$RUNNER_TEMP/pdf-tools"
+          npm init -y > /dev/null
+          npm install playwright@1.63.0 pdf-lib@1.17.1
+          npx playwright install --with-deps chromium
+
+      - name: Build the presentation
+        run: SKIP_APP=1 OUT=dist-pages bash scripts/build-pages.sh
+
+      - name: Render the PDFs
+        run: |
+          python3 -m http.server 8000 --directory dist-pages > /dev/null 2>&1 &
+          until curl -sf http://localhost:8000/ > /dev/null; do sleep 1; done
+          NODE_PATH="$RUNNER_TEMP/pdf-tools/node_modules" node scripts/showcase-pdf.cjs http://localhost:8000/ --out dist-pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: presentation-pdf
+          path: dist-pdf/*.pdf
+
+      - name: Publish as release "presentation"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Stand: $(date -u '+%Y-%m-%d %H:%M') UTC, Commit ${GITHUB_SHA::7}. Wird bei jeder Änderung der Präsentation auf main neu erzeugt."
+          git tag -f presentation "$GITHUB_SHA" && git push -f origin refs/tags/presentation
+          if gh release view presentation > /dev/null 2>&1; then
+            gh release edit presentation --title "Präsentation (PDF)" --notes "$notes"
+          else
+            gh release create presentation --title "Präsentation (PDF)" --notes "$notes" --latest=false
+          fi
+          gh release upload presentation dist-pdf/*.pdf --clobber

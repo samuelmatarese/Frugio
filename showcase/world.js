@@ -19,7 +19,9 @@ window.FrugioWorld = function (ctx) {
   // ------------------------------------------------------------------ renderer
   const canvas = $('#gl');
   const R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
-  let PR = Math.max(0.75, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.7e6 / Math.max(1, innerWidth * innerHeight)))); // pixel budget of the high level (see tierPR)
+  // ?pr=2 and ?acc=96: a fixed pixel density and more refining frames, for renders of the stills (scripts/showcase-pdf.cjs)
+  const PR_FORCE = +(/[?&]pr=([\d.]+)/.exec(location.search) || [])[1] || 0, ACC_FORCE = +(/[?&]acc=(\d+)/.exec(location.search) || [])[1] || 0;
+  let PR = PR_FORCE || Math.max(0.75, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.7e6 / Math.max(1, innerWidth * innerHeight)))); // pixel budget of the high level (see tierPR)
   R.setPixelRatio(PR);
   R.outputColorSpace = T.LinearSRGBColorSpace; // the grading pass does the tone curve + sRGB
   R.toneMapping = T.NoToneMapping;
@@ -5240,10 +5242,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   // 5 to 6 million pixels on the high level, each through a dozen lights and 4x MSAA
   let prReduced = false;
   let motionLow = false;
-  const tierPR = () => { const t = TIERS[Q.name], px = motionLow && t.motionPx ? Math.min(t.px, t.motionPx) : t.px; return Math.max(0.75, Math.min(devicePixelRatio || 1, t.pr, Math.sqrt(px / Math.max(1, innerWidth * innerHeight)))); };
+  const tierPR = () => { if (PR_FORCE) return PR_FORCE; const t = TIERS[Q.name], px = motionLow && t.motionPx ? Math.min(t.px, t.motionPx) : t.px; return Math.max(0.75, Math.min(devicePixelRatio || 1, t.pr, Math.sqrt(px / Math.max(1, innerWidth * innerHeight)))); };
   addEventListener('resize', () => { if (!prReduced && TIERS[Q.name].px) { const p2 = tierPR(); if (Math.abs(p2 - PR) > 0.01) { PR = p2; resize(); } } });
   // with temporal anti-aliasing 2x MSAA is enough for clean edges within each frame, and SMAA is not needed
-  const msaaFor = (t) => (dbg.msaa ? (taa.enabled ? Math.min(t.msaa, 2) : t.msaa) : 0);
+  // with ?acc= (stills only, refined by many jittered frames) the jitter does the anti-aliasing, MSAA would only cost time
+  const msaaFor = (t) => (dbg.msaa && !ACC_FORCE ? (taa.enabled ? Math.min(t.msaa, 2) : t.msaa) : 0);
   // runtime: a step down while the show runs. It keeps everything that would need new shader programs (the light
   // setup with its bounce fills, the glass, the occlusion's sample count, the shadow blur) and lowers only the
   // resolution, MSAA, bloom, depth of field and reflections, which reuse the programs that are already compiled.
@@ -5263,7 +5266,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (!runtime) glassChanged();
     if (!runtime) glassMats.forEach((o, m) => { if (t.glass) Object.assign(m, o); else Object.assign(m, { transmission: 0, transparent: true, opacity: 1 - o.transmission * 0.75, depthWrite: false }); m.needsUpdate = true; });
     if (!runtime) shadowLights.forEach((l) => { l.shadow.blurSamples = Math.max(4, Math.round(blurDefaults.get(l) * t.shadowBlur)); });
-    acc.max = { high: 48, medium: 32, low: 16 }[name]; acc.n = 0;
+    acc.max = ACC_FORCE || { high: 48, medium: 32, low: 16 }[name]; acc.n = 0;
     resize(); markAllShadows(); shadowDirty = true;
   }
 
