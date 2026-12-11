@@ -379,6 +379,18 @@ body.mouse .nav button{opacity:1;pointer-events:auto}
   .mp{grid-template-columns:minmax(0,1fr)}.mp .ar{display:none}
   #json{height:260px}
 }
+/* frosted glass over the 3D scene: panels blur and lift the colour of what lies behind them, with a faint lit upper
+   edge like the rim of a glass pane. Only where the scene runs at the medium or high level (world.js sets html.glass):
+   backdrop blur over a canvas that redraws every frame costs a weak GPU too much */
+html.glass{--panel:rgba(18,26,21,.56)}
+html.glass :is(.mode,.pc,.mp,.liv div,.persona,.sc.cur,.tm,#notes){backdrop-filter:blur(16px) saturate(1.45);-webkit-backdrop-filter:blur(16px) saturate(1.45);border-top-color:rgba(243,239,230,.22)}
+html.glass .tm{background:rgba(14,21,17,.6)}
+html.glass #notes{background:rgba(12,18,14,.7)}
+html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8)}
+@media (max-width:820px){
+  html.glass .ch:not(.html) .copy,html.glass .saved .copy{background:rgba(7,11,9,.62);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-top-color:rgba(243,239,230,.2)}
+  html.glass .ch[data-id=start] .copy,html.glass .ch[data-id=ende] .copy{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
 @media (prefers-reduced-motion:reduce){[data-s]{transition:opacity .3s}.ch.on .flow .pk{animation:none;opacity:1}}
 </style>
 
