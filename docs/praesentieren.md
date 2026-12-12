@@ -58,7 +58,12 @@ Neue Reserve-Folien: ein Kapitel mit `backup: true` in `showcase/app.js` und ein
 **Wozu:** Mit einem Presenter frei im Raum stehen, und die Aufmerksamkeit bei einer Diskussion vom Bild weg zu den Personen holen können.
 
 - **Blättern:** Die üblichen Presenter-Tasten (`Bild↓`/`Bild↑`) blättern weiter und zurück, im Präsentations- wie im Notizenfenster.
-- **Schwarze Leinwand:** Die Taste für «Bildschirm schwarz» am Presenter (sendet `B` oder `.`) macht die Leinwand schwarz. Die Notizen zeigen dann ein Hinweisschild. Jede weitere Taste holt das Bild zurück, **ohne** weiterzublättern; man verliert also nie die Stelle.
+- **Schwarze Leinwand:** Viele Presenter haben eine eigene Taste «Bildschirm schwarz» (sie sendet `B` oder `.`, die übliche Taste dafür in Präsentationsprogrammen). Darum reagiert auch diese Präsentation darauf und macht die Leinwand schwarz. Die Notizen zeigen dann ein Hinweisschild. Jede weitere Taste holt das Bild zurück, **ohne** weiterzublättern; man verliert also nie die Stelle.
+- **Wozu schwarz?** Ohne Bild schaut das Publikum zu den Vortragenden statt auf die Folie. Das passt zum Beispiel:
+  - bei Fragen und Diskussionen, damit man sich gegenseitig zuhört statt zu lesen;
+  - bei einer Geschichte oder einem persönlichen Punkt, der nicht mit Text oder der bewegten Küche im Hintergrund konkurrieren soll;
+  - bei einer Frage zu etwas, das nicht auf der aktuellen Folie ist: schwarz, antworten, Bild zurück, ohne eine unpassende Folie stehen zu lassen;
+  - bei Pausen oder Pannen (Wechsel der vortragenden Person, Technik prüfen), damit kein eingefrorenes Bild ablenkt.
 - **Start-Taste:** Die Taste, die bei vielen Presentern `F5` sendet, schaltet ins Vollbild, statt die Seite neu zu laden. Ein versehentlicher Druck setzt also nichts zurück.
 
 ## 5. Zeit im Blick, ohne Druck
