@@ -62,6 +62,7 @@ body.offline #off{display:grid}
    with the one on the 3D phone (mirror.js). Taps here happen there too, shown with a virtual pointer. */
 #proto{position:fixed;right:clamp(16px,3vw,40px);top:64px;bottom:76px;display:none;flex-direction:column;align-items:center;gap:10px;z-index:3}
 body.live #proto{display:flex}
+body.lvpre:not(.live) #proto{display:flex;visibility:hidden;pointer-events:none}
 body.live:not(.pfold) main{padding-right:calc(var(--pw,400px) + clamp(40px,5vw,72px))}
 #proto .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--muted)}
 #proto .bar b{color:var(--basil);font-weight:700}
@@ -433,7 +434,11 @@ body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
     document.body.classList.toggle('proto', !!(st && st.proto));
     if (st && st.proto && !wasProto && folded) setFold(false);
     wasProto = !!(st && st.proto);
-    if (!on || live.frame) return;
+    // the mirrored app starts as soon as the presentation has its own copy running (usually before the talk), not
+    // when the prototype chapter begins: both windows share one main thread, and starting a web app there stuttered
+    // the 3D transition into that chapter. Until then it waits laid out but invisible (body.lvpre).
+    if (!(st && st.live) || live.frame) return;
+    document.body.classList.add('lvpre');
     live.w = st.live.w; live.h = st.live.h; fitLive();
     const f = live.frame = document.createElement('iframe');
     f.title = 'Frugio Prototyp (gespiegelt)'; f.src = appUrl(); f.setAttribute('allow', 'microphone; camera; autoplay');
