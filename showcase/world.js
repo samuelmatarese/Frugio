@@ -2292,12 +2292,12 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const live = { state: 'off', k: 0, el: null, box: null, frame: null, css: null, obj: null, scene: null, sent: -1, m: new T.Matrix4().makeScale(SW / LIVE_W, SW / LIVE_W, 1).setPosition(0, 0, 0.0004) };
   const liveBase = (() => { try { return new URL('app/', location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '')); } catch (e) { return null; } })();
   if (liveBase && T.CSS3DRenderer && PROTO_CH >= 0 && /^https?:$/.test(location.protocol) && !/[?&]live=0/.test(location.search) && (!SNAP || /[?&]live=1/.test(location.search))) {
-    fetch(liveBase.href, { method: 'HEAD', cache: 'no-store' }).then((r) => { if (r.ok && /html/.test(r.headers.get('content-type') || '')) live.state = 'available'; }).catch(() => { /* no app next to this page */ });
+    live.probe = fetch(liveBase.href, { method: 'HEAD', cache: 'no-store' }).then((r) => { if (r.ok && /html/.test(r.headers.get('content-type') || '')) live.state = 'available'; }).catch(() => { /* no app next to this page */ });
   }
   function buildLive() {
     live.state = 'loading';
     live.css = new T.CSS3DRenderer(); live.el = live.css.domElement; live.el.id = 'live';
-    Object.assign(live.el.style, { position: 'fixed', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', display: 'none' });
+    Object.assign(live.el.style, { position: 'fixed', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', visibility: 'hidden' });
     // The layer is far larger than the window once laid out in 3D, so with overflow:hidden it is a scroll container:
     // a focus or scrollIntoView inside the app (more likely after a resize, when the phone reaches past the window
     // edge) scrolled it, and the app then sat offset from the phone for good. overflow:clip cannot be scrolled at all;
@@ -2337,7 +2337,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       if (LIVE_PATHS[id]) { live.path = LIVE_PATHS[id]; live.frame.contentWindow.postMessage({ type: 'frugio:navigate', path: live.path }, location.origin); if (ctx.onLive) ctx.onLive('nav', live.path); }
       live.sent = S.screen;
     }
-    live.el.style.display = live.k > 0 ? '' : 'none';
+    // hidden, not display:none: the app stays laid out at its size, so showing it is a paint and not a relayout
+    live.el.style.visibility = live.k > 0 ? '' : 'hidden';
     if (!live.k) return;
     live.box.style.opacity = live.k.toFixed(3);
     live.box.style.pointerEvents = live.k > 0.9 ? 'auto' : 'none';
@@ -5456,16 +5457,42 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // one full offscreen frame from a viewpoint that sees fridge contents, dish and phone: exercises shadows,
     // refraction, reflection, occlusion, depth of field, bloom, grading and anti-aliasing passes
     const camSaved = [cam.position.clone(), cam.quaternion.clone()];
+    // nothing is culled in these frames: a shadow caster outside a light's view now (the receipt before it is pinned
+    // to the fridge) would otherwise compile its shadow program and upload its geometry the first time it moves in
+    const culled = [], noCull = () => scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    const reCull = () => { culled.forEach((o) => { o.frustumCulled = true; }); culled.length = 0; };
+    // three's own shadow pass draws every caster with one shared depth material and only picks its program anew when
+    // the kind of object changes (instanced or not), taking the colour map, alpha test and sides of the caster at
+    // hand; the program key also holds the scene's light counts. Which variants exist therefore depends on the order
+    // things are drawn in: at the end of the talk the flying coffee beans (instanced) came right before the coffee
+    // bag (mapped, no alpha test), a pair the loading never drew, and its program was compiled in the middle of the
+    // scene. warmDepth draws every caster once more, each right after a stand-in of the other kind, into the real
+    // shadow maps (out of sight, far below the floor), so each one gets its own variant under the current lights.
+    const warmDepth = () => {
+      const g = new T.Group(), plain = new T.MeshBasicMaterial(), box = new T.BoxGeometry(0.01, 0.01, 0.01), list = [];
+      scene.traverse((o) => { if (o.isMesh && o.material && (o.castShadow || o.receiveShadow)) list.push(o); });
+      list.forEach((o) => {
+        const c = o.isInstancedMesh ? new T.InstancedMesh(o.geometry, o.material, o.count) : new T.Mesh(o.geometry, o.material);
+        if (o.isInstancedMesh && o.instanceColor) c.instanceColor = o.instanceColor;
+        const other = o.isInstancedMesh ? new T.Mesh(box, plain) : new T.InstancedMesh(box, plain, 1);
+        [other, c].forEach((m) => { m.frustumCulled = false; m.castShadow = true; m.layers.enableAll(); g.add(m); });
+      });
+      g.position.y = -40; scene.add(g); g.updateMatrixWorld(true);
+      markAllShadows(); composer.render(0.016);
+      scene.remove(g); plain.dispose(); box.dispose(); markAllShadows();
+    };
+    noCull();
     cam.position.set(0.2, 1.3, 3.2); cam.lookAt(-0.2, 1.0, 0.4); cam.updateMatrixWorld();
     scene.updateMatrixWorld(); bokeh.enabled = true; markAllShadows(); refl.update(); markAllShadows();
-    composer.render(0.016);
+    composer.render(0.016); warmDepth();
     // the door-closed light setup (the fridge's area light off) through the whole pipeline once
-    if (area) { const av = area.visible; area.visible = false; markAllShadows(); composer.render(0.016); area.visible = av; }
+    if (area) { const av = area.visible; area.visible = false; markAllShadows(); composer.render(0.016); warmDepth(); area.visible = av; }
     // the moving things' shadow maps: by day the window light's map takes every mesh, not only the moving ones, which
     // needs depth programs (plain meshes, one- and two-sided) that the night setup never draws
     if (packOn) { const pd = PK.day.value; PK.day.value = 1; renderDyn(); PK.day.value = pd; renderDyn(); }
     // the rest refinement's own shaders (averaging and copy), otherwise compiled the first time the image stands still
     acc.n = 0; accumulate(); acc.n = 0; cam.clearViewOffset(); taa.warm();
+    reCull(); // the benchmark below times frames as they run
     // choose the quality level: time full frames of this heavy view (everything visible) and step down until it fits
     if (Q.auto && !SNAP) {
       let stored = null; try { stored = localStorage.getItem('frugio-quality:' + gpuName); } catch (e) { /* storage blocked */ }
@@ -5488,16 +5515,30 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       if (Q.name !== keep) applyTier(keep, src); }
     // the quality level may have changed the light setup (bounce fills): compile for the one it runs with, both door
     // states, and the post passes that go with it (programs that already exist cost nothing here)
-    await compileAll(); if (area) { const av = area.visible; area.visible = !av; markAllShadows(); composer.render(0.016); area.visible = av; markAllShadows(); composer.render(0.016); }
+    noCull(); await compileAll(); if (area) { const av = area.visible; area.visible = !av; markAllShadows(); composer.render(0.016); warmDepth(); area.visible = av; markAllShadows(); composer.render(0.016); } warmDepth();
     // the time chapter's daylight at the level it runs with: the window light's soft shadow is blurred with the
     // level's sample count, a shader of its own, which was otherwise first compiled when the first morning came in
-    { const dk = daylight.k, pd = PK.day.value; applyDaylight(1); PK.day.value = 1; if (packOn) renderDyn(); markAllShadows(); composer.render(0.016);
+    { const dk = daylight.k, pd = PK.day.value; applyDaylight(1); PK.day.value = 1; if (packOn) renderDyn(); markAllShadows(); composer.render(0.016); warmDepth();
       applyDaylight(dk); PK.day.value = pd; if (packOn) renderDyn(); markAllShadows(); composer.render(0.016); }
-    cam.position.copy(camSaved[0]); cam.quaternion.copy(camSaved[1]);
+    reCull(); cam.position.copy(camSaved[0]); cam.quaternion.copy(camSaved[1]);
     shown.forEach((o) => { o.visible = false; });
     pivot.rotation.y = saved.door; prodDis.value = saved.dis[0]; dishDis.value = saved.dis[1];
     shadowDirty = true;
     await nextFrame();
+    // the live app of the prototype chapter starts here too: a whole web app starting up in the middle of the talk
+    // (it used to load two chapters ahead) took the main thread from the 3D frames for a few seconds
+    if (live.probe && !SNAP) {
+      await Promise.race([live.probe, new Promise((r) => setTimeout(r, 3000))]);
+      if (live.state === 'available') {
+        onStep('app'); buildLive();
+        const t0 = performance.now();
+        while (live.state !== 'ready' && performance.now() - t0 < 15000) {
+          try { live.frame.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (e) { /* loading */ }
+          await new Promise((r) => setTimeout(r, 300));
+        }
+        await nextFrame(); await nextFrame(); // its first layout and paint, still behind the loading screen
+      }
+    }
   }
   if (qParam) applyTier(qParam, 'URL');
   document.documentElement.classList.toggle('glass', Q.name !== 'low' && !SNAP); // the starting level (applyTier keeps it current)

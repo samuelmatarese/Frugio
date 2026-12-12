@@ -762,6 +762,7 @@
     ['upload', 'Uploading textures to the GPU', ''],
     ['frame', 'Rendering a test frame', 'shadows, reflections, depth of field, bloom'],
     ['bench', 'Choosing quality for this device', ''],
+    ['app', 'Starting the live prototype', 'the real app for the phone in the presentation'],
   ];
   let loadAt = -1;
   const loadList = $('#loadstep');
