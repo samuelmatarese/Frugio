@@ -2338,11 +2338,12 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       live.sent = S.screen;
     }
     // hidden, not display:none: the app stays laid out at its size, so showing it is a paint and not a relayout
-    live.el.style.visibility = live.k > 0 ? '' : 'hidden';
+    // style writes only on change, and the layout read (scroll) before them, so it never forces a fresh layout
+    const vis = live.k > 0 ? '' : 'hidden'; if (live.vis !== vis) { live.vis = vis; live.el.style.visibility = vis; }
     if (!live.k) return;
-    live.box.style.opacity = live.k.toFixed(3);
-    live.box.style.pointerEvents = live.k > 0.9 ? 'auto' : 'none';
     if (live.el.scrollTop || live.el.scrollLeft) { live.el.scrollTop = 0; live.el.scrollLeft = 0; }
+    const op = live.k.toFixed(3); if (live.op !== op) { live.op = op; live.box.style.opacity = op; }
+    const pe = live.k > 0.9 ? 'auto' : 'none'; if (live.pe !== pe) { live.pe = pe; live.box.style.pointerEvents = pe; }
     { const sz = live.css.getSize(); if (sz.width !== innerWidth || sz.height !== innerHeight) live.css.setSize(innerWidth, innerHeight); } // a resize missed while hidden
     live.obj.matrixWorld.multiplyMatrices(scrMesh.matrixWorld, live.m);
     live.css.render(live.scene, cam);
@@ -3423,6 +3424,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // between two refreshes of the list): it then counts as not moved instead of stopping the frame loop
     velMat.onBeforeRender = (r, sc, c, g, obj) => { const p = obj.userData.taaPrev; VU.prevModel.value.copy(p && p.isMatrix4 ? p : obj.matrixWorld); velMat.uniformsNeedUpdate = true; };
     let movers = null, moversAt = 0;
+    const velCC = new T.Color();
     const usable = (o) => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.morphTargetInfluences &&
       [].concat(o.material).every((m) => m && !(m.transmission > 0) && !(m.transparent && !(m.alphaTest > 0)) && m.colorWrite !== false);
     function velocity(r) {
@@ -3436,7 +3438,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       }
       U.velOn.value = any ? 1 : 0;
       if (any) {
-        const bg = scene.background, ov = scene.overrideMaterial, lm = cam.layers.mask, cc = r.getClearColor(new T.Color()), ca = r.getClearAlpha(), sm = r.shadowMap.needsUpdate;
+        const bg = scene.background, ov = scene.overrideMaterial, lm = cam.layers.mask, cc = r.getClearColor(velCC), ca = r.getClearAlpha(), sm = r.shadowMap.needsUpdate;
         scene.background = null; scene.overrideMaterial = velMat; cam.layers.set(VEL_L); r.setClearColor(0x000000, 0); r.shadowMap.needsUpdate = false;
         r.setRenderTarget(velRT); r.clear(); r.render(scene, cam);
         scene.background = bg; scene.overrideMaterial = ov; cam.layers.mask = lm; r.setClearColor(cc, ca); r.shadowMap.needsUpdate = sm;
@@ -3589,6 +3591,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const camPos = new V3(), view = new V3(), look = new V3(), target = new V3();
     const frustum = new T.Frustum(), pm = new T.Matrix4(), box = new T.Box3();
     const hideR = (o) => { o.userData.rv = o.visible; o.visible = false; }, showR = (o) => { o.visible = o.userData.rv; };
+    const stoneBox = new T.Box3(), c4 = new T.Vector4(), subM = new T.Matrix4();
     const uniforms = { reflMap: { value: rt.texture }, reflTexMatrix: { value: texMat }, reflStrength: { value: 1.4 },
       reflBake: { value: null }, reflBakeOn: { value: 0 }, reflBoxMin: { value: new V3(-5.4, 0, -0.42) }, reflBoxMax: { value: new V3(5.4, 4.2, 4.2) }, reflCap: { value: new V3(1.6, 1.35, 0.6) }, reflSeed: { value: 0 } };
     stoneM.onBeforeCompile = (sh) => {
@@ -3677,10 +3680,40 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - 0.003; e[14] = clip.w;
       // hide glass and every stone surface: the second counter run shares stoneM, and a mesh that samples reflMap while
       // the reflection renders into it forms a WebGL feedback loop (the draw is dropped)
-      if (!reflHide) { reflHide = []; scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material) && (o.material.transmission > 0 || o.material.userData.planarRefl)) reflHide.push(o); }); }
+      if (!reflHide) {
+        reflHide = []; stoneBox.makeEmpty();
+        scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material) && (o.material.transmission > 0 || o.material.userData.planarRefl)) { reflHide.push(o); if (o.material.userData.planarRefl) stoneBox.expandByObject(o); } });
+      }
+      // only the part of the target the stone samples is drawn: the stone's rectangle in the mirror image, widened by
+      // the blur's reach (at most 0.038 of the image) and a pixel for the bilinear taps. A projection for that
+      // sub-rectangle, drawn into the same pixels of the target, gives exactly the pixels of the full image there,
+      // and everything whose mirror image lands outside the stone is culled instead of drawn
+      const W = rt.width, H = rt.height; let x0 = 0, y0 = 0, x1 = W, y1 = H;
+      if (!stoneBox.isEmpty()) {
+        let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity, ok = true;
+        for (let i = 0; i < 8 && ok; i++) {
+          c4.set(i & 1 ? stoneBox.max.x : stoneBox.min.x, i & 2 ? stoneBox.max.y : stoneBox.min.y, i & 4 ? stoneBox.max.z : stoneBox.min.z, 1).applyMatrix4(texMat);
+          if (c4.w < 1e-4) { ok = false; break; } // a corner behind the camera: keep the whole image
+          const u = c4.x / c4.w, v = c4.y / c4.w; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+        }
+        if (ok) {
+          x0 = clamp(Math.floor((u0 - 0.05) * W) - 1, 0, W); x1 = clamp(Math.ceil((u1 + 0.05) * W) + 1, 0, W);
+          y0 = clamp(Math.floor((v0 - 0.05) * H) - 1, 0, H); y1 = clamp(Math.ceil((v1 + 0.05) * H) + 1, 0, H);
+          if (x1 - x0 < 1 || y1 - y0 < 1) { x0 = 0; y0 = 0; x1 = W; y1 = H; }
+        }
+      }
+      const sub = x0 > 0 || y0 > 0 || x1 < W || y1 < H;
+      if (sub) { // clip' = S * clip with x' = (x - cx * w) / sx (and y alike): the sub-rectangle fills the new frustum
+        const sx = (x1 - x0) / W, sy = (y1 - y0) / H, cx = (x0 + x1) / W - 1, cy = (y0 + y1) / H - 1;
+        subM.set(1 / sx, 0, 0, -cx / sx, 0, 1 / sy, 0, -cy / sy, 0, 0, 1, 0, 0, 0, 0, 1); rCam.projectionMatrix.premultiply(subM);
+      }
       fx.forEach(hideR); reflHide.forEach(hideR);
       R.shadowMap.needsUpdate = false;
-      R.setRenderTarget(rt); R.clear(); KARIS.value = 0; R.render(scene, rCam); KARIS.value = 1; R.setRenderTarget(null);
+      R.setRenderTarget(rt); R.clear();
+      if (sub) { rt.viewport.set(x0, y0, x1 - x0, y1 - y0); R.setRenderTarget(rt); }
+      KARIS.value = 0; R.render(scene, rCam); KARIS.value = 1;
+      if (sub) rt.viewport.set(0, 0, W, H);
+      R.setRenderTarget(null);
       fx.forEach(showR); reflHide.forEach(showR);
     };
     return { update, setSize, setQuality, setBaked, dayNight, seed: (v) => { uniforms.reflSeed.value = v; } };
@@ -4039,6 +4072,18 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
 
   // shadows: each light's map is only re-rendered when something that can change *its* shadows moved
   const shadowLights = [moon, key, inSpot, dishKey];
+  // does any of these objects reach into a light's shadow map? Movers outside it need no redraw of that map
+  const shFr = new T.Frustum(), shM = new T.Matrix4(), shBox = new T.Box3();
+  function inShadow(l, objs) {
+    const c = l.shadow.camera; shFr.setFromProjectionMatrix(shM.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+    for (const o of objs) if (shFr.intersectsBox(shBox.setFromObject(o))) return true;
+    return false;
+  }
+  const shMovers = [];
+  const mwPrev = new Map(); // has its world matrix changed since the last call for it?
+  const movedM = (o) => { const m = mwPrev.get(o); if (!m) { mwPrev.set(o, o.matrixWorld.clone()); return true; } if (m.equals(o.matrixWorld)) return false; m.copy(o.matrixWorld); return true; };
+  // redraw a map while a mover is in it, and once more after it left (or stopped), so no stale shadow stays behind
+  function shadowFollow(l, hit, k) { const u = l.userData; if (hit || u[k]) l.shadow.needsUpdate = true; u[k] = hit; }
   shadowLights.forEach((l) => { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; });
   const markAllShadows = () => { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); R.shadowMap.needsUpdate = true; };
 
@@ -4635,8 +4680,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   function updateProbes() {
     if (!probe.K) return;
     const kc = bakeU.keyCol.value, mc = bakeU.moonCol.value, f = PK.fridge.value;
-    const sig = [kc.r, kc.g, kc.b, mc.r, mc.g, mc.b, f].map((x) => x.toFixed(4)).join();
-    if (sig === probe.sig) return; probe.sig = sig;
+    // redone only when a light colour changed (to 4 decimals, as before); no string built per frame
+    const ps = probe.ps || (probe.ps = new Float64Array(7).fill(NaN));
+    const chg = (i, x) => { const r = Math.round(x * 1e4); if (r === ps[i]) return 0; ps[i] = r; return 1; };
+    if (!(chg(0, kc.r) | chg(1, kc.g) | chg(2, kc.b) | chg(3, mc.r) | chg(4, mc.g) | chg(5, mc.b) | chg(6, f))) return;
     const [gx, gy, gz] = PROBE.dim, d = probe.tex.image.data, w = 3 * gx, K = probe.K, M = probe.M, F = probe.F, kk = [kc.r, kc.g, kc.b], mm = [mc.r, mc.g, mc.b];
     for (let z = 0; z < gz; z++) for (let y = 0; y < gy; y++) for (let x = 0; x < gx; x++) {
       const p = ((z * gy + y) * gx + x) * 12;
@@ -4647,14 +4694,15 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   // shadow maps for the static surfaces: the moving things only (and by day, for the window, everything)
   const DYN = 7;
   const dyn = { key: null, moon: null, day: -1, mats: new Map() };
+  const dynCC = new T.Color();
   // depth material per original material, so cut-outs (leaves) cast the right shadow
   const depthOf = (m) => {
     let d = dyn.mats.get(m);
     if (!d) { d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: m.side }); if (m.alphaTest > 0) { d.map = m.map; d.alphaMap = m.alphaMap; d.alphaTest = m.alphaTest; } dyn.mats.set(m, d); }
     return d;
   };
-  function renderDyn() {
-    const bg = scene.background, ac = R.autoClear, cc = R.getClearColor(new T.Color()), ca = R.getClearAlpha(), nu = R.shadowMap.needsUpdate;
+  function renderDyn(doKey = true, doMoon = true) {
+    const bg = scene.background, ac = R.autoClear, cc = R.getClearColor(dynCC), ca = R.getClearAlpha(), nu = R.shadowMap.needsUpdate;
     const swapped = [];
     // casters draw their depth; everything else stays out (by day the window light's map takes all layers, and a
     // non-caster drawn with its own material would write colour into the map, or sample the map it is drawn into)
@@ -4664,7 +4712,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       else if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o.visible) { muted.push(o); o.visible = false; }
     });
     scene.background = null; R.shadowMap.needsUpdate = false; R.autoClear = true; R.setClearColor(0xffffff, 1);
-    [[key, dyn.key, PK.dynKM, false], [moon, dyn.moon, PK.dynMM, PK.day.value > 0.5]].forEach(([l, rt, u, all]) => {
+    [[key, dyn.key, PK.dynKM, false, doKey], [moon, dyn.moon, PK.dynMM, PK.day.value > 0.5, doMoon]].forEach(([l, rt, u, all, on]) => {
+      if (!on) return;
       l.shadow.updateMatrices(l); const c = l.shadow.camera, lm = c.layers.mask; if (all) c.layers.enableAll(); else c.layers.set(DYN);
       R.setRenderTarget(rt); R.render(scene, c); c.layers.mask = lm; u.value.copy(l.shadow.matrix);
     });
@@ -4737,7 +4786,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     probe.tex = new T.Data3DTexture(new Uint16Array(3 * gx * gy * gz * 4), 3 * gx, gy, gz);
     Object.assign(probe.tex, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, unpackAlignment: 1 });
     probe.tex.wrapS = probe.tex.wrapT = probe.tex.wrapR = T.ClampToEdgeWrapping;
-    PK.pbTex.value = probe.tex; probe.sig = '';
+    PK.pbTex.value = probe.tex; probe.ps = null;
     // reflections: chrome and phone (env), and the worktop on the levels without its real-time mirror
     if (E['ENV:night']) {
       envTex.night = decodeEnv(E['ENV:night']); envTex.day = decodeEnv(E['ENV:day']); envTex.cur = null; envCaptured = true;
@@ -5150,7 +5199,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     R.shadowMap.autoUpdate = false;
     const doorMoving = Math.abs(dOpen - (C.lastDoor === undefined ? -1 : C.lastDoor)) > 1e-4;
     const heapMoving = heapFx.update(dt); // the waste heap drops in, or dissolves into the plant
-    const flyMoving = C.fly > 0.001 || buyMoving || heapMoving, outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
+    const outMoving = PRODUCTS.some((p) => p.outT > 0.001 && p.outT < 0.999);
     C.lastDoor = dOpen;
     // under a fully opaque, blurred veil (HTML chapters) the 3D only needs a third of the frames
     C.veilV = damp(C.veilV || 0, v.veil, 2.5, dt);
@@ -5162,23 +5211,36 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       if (dbg.refl) refl.update(); // mirrored worktop view (reuses the current shadow maps)
       const slow = frameNo % 3 === 0; // slow movers (turning dish, floating phone) refresh at a third of the rate
       if (shadowDirty) { shadowLights.forEach((l) => { l.shadow.needsUpdate = true; }); shadowDirty = false; }
-      if (doorMoving || flyMoving || outMoving) { moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
-      // products on their way (out of the receipt, into the fridge or the cabinet) also cast the lamp's shadow: it
-      // follows them, and is drawn once more after they stop, so they never land without one
-      const prodMoving = flyMoving || outMoving;
-      if (prodMoving || C.prodWas) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
-      C.prodWas = prodMoving;
+      if (doorMoving) { moon.shadow.needsUpdate = true; inSpot.shadow.needsUpdate = true; }
+      // products on their way (out of the receipt, into the fridge or the cabinet, hovering for the recipe) cast the
+      // lamp's, the moon's and the fridge light's shadows: each map follows them while they are inside it, and is drawn
+      // once more after they stop or leave, so they never land without one. Dissolved ingredients no longer count.
+      const movers = shMovers; movers.length = 0;
+      if (C.fly > 0.001 && prodDis.value < 0.995) PRODUCTS.forEach((p) => { if (p.id === 'poulet' || p.id === 'spinat') movers.push(p.g); });
+      if (outMoving) PRODUCTS.forEach((p) => { if (p.outT > 0.001 && p.outT < 0.999) movers.push(p.g); });
+      if (buyMoving) buyItems.forEach((it) => movers.push(it.g));
+      for (const l of [key, moon, inSpot]) shadowFollow(l, heapMoving || (movers.length > 0 && inShadow(l, movers)), 'prodWas');
+      if (dish.visible) shadowFollow(dishKey, movers.length > 0 && inShadow(dishKey, movers), 'prodWas'); // the ingredients gliding into the dish's light
+      // the dish and the phone only count while they really move (turn, rise, float) or appear and go: once the
+      // idle motion has eased out for the still-image refinement, their maps are not redrawn for nothing
+      const dishMov = (dish.visible && movedM(dishSpin)) || dish.visible !== C.dishVis, phoneMov = (phone.visible && movedM(phone)) || phone.visible !== C.phoneVis;
+      C.dishVis = dish.visible; C.phoneVis = phone.visible; C.dishAcc = C.dishAcc || dishMov; C.phoneAcc = C.phoneAcc || phoneMov;
       // the phone over the worktop sits right under the lamp: its shadow follows it every frame (also while it comes
       // down), and once more when it appears or goes, so the shadow never lags behind or pops in later
       const phoneNear = phone.visible && C.cam > 0.01, phoneFlip = phone.visible !== C.phoneWas; C.phoneWas = phone.visible;
-      if (phoneNear || phoneFlip) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; }
+      if ((phoneNear && phoneMov) || phoneFlip) { key.shadow.needsUpdate = true; moon.shadow.needsUpdate = true; }
       if (daylight.moved) { moon.shadow.needsUpdate = true; daylight.moved = false; } // the sun turned
-      if ((flyMoving || dish.visible) && slow) key.shadow.needsUpdate = true;
-      if ((dish.visible || phone.visible) && slow) moon.shadow.needsUpdate = true;
-      if (dish.visible) dishKey.shadow.needsUpdate = true;
+      if (slow) { // (moves since the last slow frame)
+        const d = C.dishAcc ? [dish] : null; shadowFollow(key, !!d && inShadow(key, d), 'dishWas'); shadowFollow(moon, !!d && inShadow(moon, d), 'dishWas');
+        if (C.phoneAcc) moon.shadow.needsUpdate = true;
+        C.dishAcc = false; C.phoneAcc = false;
+      }
+      if (dishMov) dishKey.shadow.needsUpdate = true;
       if (mascot.root.visible) { key.shadow.needsUpdate = true; if (slow) moon.shadow.needsUpdate = true; } // the dancing mascot under the lamp
       R.shadowMap.needsUpdate = shadowLights.some((l) => l.shadow.needsUpdate);
-      { const pf = packFrame(); if (pf === 2 || (pf && (R.shadowMap.needsUpdate || doorMoving || frameNo < 3))) renderDyn(); } // moving things' shadows on the baked surfaces
+      { // moving things' shadows on the baked surfaces: each light's map only when its own shadow map is redrawn
+        const pf = packFrame(), all = pf === 2 || frameNo < 3;
+        if (pf) { const dk = all || key.shadow.needsUpdate, dm = all || doorMoving || moon.shadow.needsUpdate; if (dk || dm) renderDyn(dk, dm); } }
       if (accumulating) accumulate(); else { const jit = taa.jitter(halton); composer.renderToScreen = true; composer.render(dt); if (jit) cam.clearViewOffset(); }
     }
     updateTags(v, tDay);
@@ -5206,7 +5268,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     tagRects.length = 0;
     if ((!v.tags || v.tags === 'none') && C.fly <= 0.5) {
       // no labels in this view: skip the layout reads (getBoundingClientRect) and style writes every frame
-      if (tagsShown) { tagsShown = false; [...PRODUCTS, ...buyItems, heapFx.tag].forEach((p) => { if (!p.tag) return; p.tag.classList.remove('show', 'open'); p.tag.style.pointerEvents = 'none'; }); }
+      if (tagsShown) { tagsShown = false; [...PRODUCTS, ...buyItems, heapFx.tag].forEach((p) => { if (!p.tag) return; p.tag.classList.remove('show', 'open'); p.tag.style.pointerEvents = 'none'; p.tag._pe = 'none'; }); }
       return;
     }
     tagsShown = true;
@@ -5239,10 +5301,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       if (!el) continue;
       el.classList.toggle('show', it.show);
       el.classList.toggle('open', S.open === it.p.id && S.ch === TIME_CH);
-      if (!it.show) { el.style.pointerEvents = 'none'; continue; }
-      el.style.pointerEvents = 'auto';
-      el.style.setProperty('--c', it.col);
-      const nEl = el.querySelector('.n'), eEl = el.querySelector('em');
+      const pe = it.show ? 'auto' : 'none'; if (el._pe !== pe) { el._pe = pe; el.style.pointerEvents = pe; } // style writes only on change
+      if (!it.show) continue;
+      if (el._c !== it.col) { el._c = it.col; el.style.setProperty('--c', it.col); }
+      const nEl = el._nEl || (el._nEl = el.querySelector('.n')), eEl = el._eEl || (el._eEl = el.querySelector('em'));
       if (nEl.textContent !== it.p.name) { nEl.textContent = it.p.name; el._w = 0; }
       if (eEl.textContent !== it.txt) { eEl.textContent = it.txt; el._w = 0; }
       const w = el._w || (el._w = el.offsetWidth || 150), h = 32;
@@ -5252,7 +5314,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       // a tag that has to make room rises to its new height over a few frames instead of jumping there and back
       el._lift = el._lift === undefined || !el.classList.contains('show') ? lift : el._lift + (lift - el._lift) * 0.25;
       if (Math.abs(el._lift - lift) < 0.3) el._lift = lift;
-      const sh = (16 + el._lift).toFixed(1) + 'px', stem = el.querySelector('.stem'); if (stem.style.height !== sh) stem.style.height = sh;
+      const sh = (16 + el._lift).toFixed(1) + 'px', stem = el._stem || (el._stem = el.querySelector('.stem')); if (stem.style.height !== sh) stem.style.height = sh;
       // while it moves the tag follows at fractions of a pixel (whole pixels made it step and flicker in slow camera
       // moves); once it stands still it settles on whole pixels, where the text is sharpest
       const still = el._x !== undefined && Math.abs(it.x - el._x) < 0.01 && Math.abs(it.y - el._y) < 0.01; el._x = it.x; el._y = it.y;
