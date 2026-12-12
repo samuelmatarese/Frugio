@@ -527,7 +527,7 @@
   function voiceSetup() {
     let t = 0.5;
     voice.times = SENT.map(([w]) => { const s = t; t += 0.2 + w.length * 0.045; return [s, t]; });
-    voice.end = t;
+    voice.end = t; voice.words = null;
     $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${[...w].map((ch) => `<span class="l">${esc(ch)}</span>`).join('')}</span>`).join(' ');
     $('#vmap').innerHTML = VMAP.map(([q, n, m]) => `<div class="mp"><q>${esc(q)}</q><span class="ar">→</span><div><b>${esc(n)}</b><span>${esc(m)}</span></div></div>`).join('') + '<p class="small" style="margin:4px 2px 0">«poschtet» heisst «eingekauft». Gelernt hat das niemand von Hand, das Sprachmodell kennt es.</p>';
   }
@@ -535,7 +535,7 @@
   function voiceLoop(now) {
     if (S.ch !== chIndex('sprache')) return;
     const t = (now - voice.t0) / 1000;
-    const words = $$('#trans .w');
+    const words = voice.words || (voice.words = $$('#trans .w')); // looked up once per build, not every frame
     let active = -1;
     // lyrics-style karaoke: each word fills from left to right while it is spoken; the current one grows a little,
     // lifts and glows, then settles fully lit
