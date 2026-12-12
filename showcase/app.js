@@ -159,8 +159,16 @@
         "Damit sind wir **am Ende**. Frugio soll helfen, Lebensmittel zu **verbrauchen, bevor sie verderben**, und das mit **möglichst wenig Aufwand** im Alltag. **Vielen Dank** für Ihre Aufmerksamkeit.",
         "[Die Kacheln drehen sich zu einem QR-Code.] Wer den Prototyp selbst ausprobieren möchte, kann den **QR-Code** mit der Handykamera scannen. Er läuft **im Browser**, mit Beispieldaten und **ohne Anmeldung**. Wir freuen uns auf Ihre **Fragen**. [Offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.]",
       ] },
+    // ---- backup slides for questions. Never in the flow of the talk (arrows and clickers stop at «Ende»), only
+    // reachable from the speaker notes: there they appear once «Ende» is reached, or earlier behind a safety switch,
+    // and stay available until the notes reset (R). Not in the PDF.
+    { id: 'warum', backup: true, title: 'Warum so viele Funktionen?', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.55, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: "Die Frage ist berechtigt. Unser Ziel ist nicht, Ablaufdaten zu verwalten, sondern dass **weniger Lebensmittel im Abfall** landen. Dafür braucht es drei Schritte. Erstens muss die App **wissen**, was im Kühlschrank ist. Deshalb gibt es drei Wege zu erfassen, damit es im Alltag schnell geht. Zweitens muss sie im richtigen Moment **erinnern**. Und drittens, das ist der entscheidende Punkt: Eine Erinnerung allein ändert nichts, wenn man **nicht weiss, was man damit machen soll**. Dann liegt der Spinat halt bis übermorgen im Kühlschrank und landet doch im Abfall. Darum die **Rezeptvorschläge**: Sie machen aus der Erinnerung eine konkrete Handlung. Gleichzeitig haben wir den Umfang **bewusst reduziert**. Das **Teilen mit der Familie** und den Screen **«Meine Wirkung» mit Statistiken** haben wir für den Prototyp **gestrichen**. Beides wäre spannend, aber für unsere zentrale Frage, ob die App hilft, weniger wegzuwerfen, nicht nötig." },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
+  // the talk itself: every chapter up to «Ende»; the backup slides follow it
+  const MAIN = CH.filter((c) => !c.backup).length, LAST = MAIN - 1;
+  let backupOpen = false; // unlocked once «Ende» is reached (or by the safety switch in the notes), until the reset
   const chIndex = (id) => CH.findIndex((c) => c.id === id);
   const view = () => CH[S.ch].views[Math.min(S.step, CH[S.ch].views.length - 1)];
 
@@ -215,7 +223,7 @@
   // ---------------------------------------------------------------- HUD & navigation
   const prog = $('#prog');
   // a quiet progress line, one segment per chapter: it only shows where the talk is (jumping goes through the notes)
-  prog.innerHTML = CH.map(() => '<i><b></b></i>').join('');
+  prog.innerHTML = CH.slice(0, MAIN).map(() => '<i><b></b></i>').join('');
   $('#next').onclick = () => next();
   $('#prev').onclick = () => prev();
 
@@ -228,13 +236,14 @@
     if (changed && hooksLeave) { hooksLeave(); hooksLeave = null; }
     const prevStep = changed ? -1 : S.step;
     S.ch = ci; S.step = si; go.did = true;
+    if (ci === LAST) backupOpen = true; // the end of the talk: the backup slides are ready for the questions
     if (S.proto && c.id !== 'prototyp') setProto(false);
     c.el.dataset.step = si;
     if (changed) c.el.scrollTop = 0; // phones: each chapter starts with the scene in view
     CH.forEach((x, i) => x.el.classList.toggle('on', i === ci));
     $$('[data-s]', c.el).forEach((el) => el.classList.toggle('vis', +el.dataset.s <= si));
     $$('#prog > i').forEach((b, i) => { b.querySelector('b').style.width = i < ci ? '100%' : i === ci ? `${((si + 1) / c.views.length) * 100}%` : '0%'; });
-    $('#lbl').textContent = `${ci + 1} / ${CH.length} · ${c.title}`;
+    $('#lbl').textContent = c.backup ? `Reserve · ${c.title}` : `${ci + 1} / ${MAIN} · ${c.title}`;
     { const nt = $('#notest'), txt = Array.isArray(c.notes) ? c.notes[Math.min(si, c.notes.length - 1)] : c.notes; // one text, or one per step
       nt.textContent = ''; // stage directions ([...]) on a line of their own
       txt.split(/(\[[^\]]*\])/).forEach((part) => { const t = part.trim(); if (!t) return; if (t[0] === '[') { const d = document.createElement('span'); d.className = 'dir'; d.textContent = t.slice(1, -1); nt.append(d); } else t.concat(' ').split(/(\*\*[^*]+\*\*)/).forEach((x) => { if (!x) return; if (x.startsWith('**')) { const k = document.createElement('strong'); k.className = 'kw'; k.textContent = x.slice(2, -2); nt.append(k); } else nt.append(x); }); }); } // **keywords** in bold
@@ -258,20 +267,27 @@
     notesSync();
   }
   // a chapter can take the «next» press itself (the timeline uses it to start playback before moving on)
-  const next = () => { const c = CH[S.ch], h = HOOKS[c.id]; if (h && h.next && h.next()) return; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < CH.length - 1) go(S.ch + 1, 0); };
-  const prev = () => { if (S.step > 0) go(S.ch, S.step - 1, -1); else if (S.ch > 0) go(S.ch - 1, CH[S.ch - 1].views.length - 1, -1); };
+  const next = () => { const c = CH[S.ch], h = HOOKS[c.id]; if (h && h.next && h.next()) return; if (S.step < c.views.length - 1) go(S.ch, S.step + 1); else if (S.ch < LAST) go(S.ch + 1, 0); }; // never on into the backup slides
+  const prev = () => { if (S.step > 0) go(S.ch, S.step - 1, -1); else if (S.ch > 0 && !CH[S.ch].backup) go(S.ch - 1, CH[S.ch - 1].views.length - 1, -1); }; // a backup slide is left through the notes
 
   // ---------------------------------------------------------------- speaker notes in a separate tab (notes.html)
   // Both tabs talk over a BroadcastChannel (same origin only). This tab owns the state; the notes tab
   // only shows it and sends back the keys pressed there. The stopwatch starts with the first navigation key.
   const NAV_FWD = ['ArrowRight', 'ArrowDown', 'PageDown', ' '], NAV_BACK = ['ArrowLeft', 'ArrowUp', 'PageUp'];
   let watchStart = null; // epoch ms, null until the first navigation key
+  // Presentation remotes (clickers): next and back send PageDown and PageUp (or the arrows), the blank button sends
+  // «B» or «.» (PowerPoint's black screen), and the start button sends F5 and Escape in turn. Black: any key or a
+  // click brings the slide back without stepping on, so a stray press never skips ahead.
+  let blank = false;
+  const blankEl = document.createElement('div'); blankEl.id = 'blank'; blankEl.setAttribute('aria-hidden', 'true');
+  blankEl.addEventListener('click', () => setBlank(false)); document.body.append(blankEl);
+  function setBlank(v) { if (blank === !!v) return; blank = !!v; blankEl.classList.toggle('on', blank); notesSync(); }
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('frugio-notes') : null;
   const notesState = () => ({
-    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart, proto: !!S.proto,
+    type: 'state', ch: S.ch, step: S.step, startedAt: watchStart, proto: !!S.proto, blank, backupOpen, main: MAIN,
     live: three && three.live && three.live.ready() ? { w: three.live.size[0], h: three.live.size[1], path: three.live.path() } : null,
     presenters: PRESENTERS,
-    chapters: CH.map((c) => ({ id: c.id, title: c.title, time: c.time || null, notes: c.notes, steps: c.views.length, by: c.by || null, pdf: c.pdf || null })),
+    chapters: CH.map((c) => ({ id: c.id, title: c.title, time: c.time || null, notes: c.notes, steps: c.views.length, by: c.by || null, pdf: c.pdf || null, backup: !!c.backup })),
   });
   const notesSync = () => { if (bc) try { bc.postMessage(notesState()); } catch (e) { /* closed */ } };
   function navKey(k) {
@@ -281,7 +297,7 @@
     if (fwd) next();
     else if (back) prev();
     else if (k === 'Home') go(0, 0);
-    else if (k === 'End') go(CH.length - 1, 0);
+    else if (k === 'End') go(LAST, 0);
     else return false;
     notesSync();
     return true;
@@ -289,9 +305,11 @@
   if (bc) bc.onmessage = (e) => {
     const m = e.data || {};
     if (m.type === 'hello') notesSync();
-    else if (m.type === 'key') navKey(m.key);
-    else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
-    else if (m.type === 'reset') { watchStart = null; notesSync(); }
+    else if (m.type === 'key') { if (blank) setBlank(false); else navKey(m.key); }
+    else if (m.type === 'blank') setBlank(!blank);
+    else if (m.type === 'backup-unlock') { backupOpen = true; notesSync(); }
+    else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step) && (!CH[m.ch] || !CH[m.ch].backup || backupOpen || SNAP)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
+    else if (m.type === 'reset') { watchStart = null; if (CH[S.ch].backup) go(LAST, 0); backupOpen = false; notesSync(); } // a new run of the talk
     else if (m.type === 'proto') setProto(!S.proto);
     else if (m.type === 'mirror' && m.ev && mirror) mirror.replay(m.ev);
     else if (m.type === 'mirror-reset' && three && three.live) three.live.reload();
@@ -334,6 +352,9 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typing(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
     const k = e.key;
+    if (k === 'F5') { e.preventDefault(); if (!document.fullscreenElement) try { document.documentElement.requestFullscreen(); } catch (er) { /* not allowed */ } return; } // the clicker's start button: full screen, never a reload
+    if (blank) { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(k)) { e.preventDefault(); setBlank(false); } return; }
+    if (k === 'b' || k === 'B' || k === '.') { setBlank(true); return; }
     if (k === 'i' || k === 'I') { setProto(!S.proto); return; }
     if (k === 'Escape' && S.proto) { setProto(false); return; }
     if (NAV_FWD.includes(k) || NAV_BACK.includes(k)) { e.preventDefault(); navKey(k); }
@@ -761,7 +782,7 @@
     if (window.FrugioWorld && window.FrugioWorld.preload) pack = await window.FrugioWorld.preload({ PRODUCTS, PURCHASE, RECEIPT, PH });
     try { init3D(pack); } catch (e) { ok = false; console.warn('3D disabled:', e); document.body.classList.add('no3d'); }
     const h = (location.hash || '').slice(1);
-    const ci = Math.max(0, CH.findIndex((c) => c.id === h));
+    const ci = Math.max(0, CH.findIndex((c) => c.id === h && (!c.backup || SNAP))); // a backup slide only through the notes
     go(ci, 0);
     const done = () => { loadDone(); setTimeout(() => $('#loader').classList.add('done'), 250); };
     if (!ok) return done();
