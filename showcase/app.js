@@ -119,15 +119,15 @@
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
         fr({ f: [0.62, 0.86, -0.02], d: 3.0, yaw: 0.36, pitch: 0.16, shift: 0.24, ax: 0.68, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.12 })],
       notes: [
-        "Die KI **kann sich irren**. Darum erscheint alles zuerst in der **Prüfübersicht**. Namen lassen sich **ändern**, Artikel **löschen** und fehlende **ergänzen**. [Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen».]",
-        "Dahinter stehen **drei Grundsätze**. **Heikle Lebensmittel stehen zuoberst**, mit dem Hinweis, das Datum auf der Packung zu prüfen. Geschätzte Daten sind **als Schätzung gekennzeichnet**. Und das **Foto wird nach der Auswertung gelöscht**, auch bei einem Fehler.",
-        "[«Artikel hinzufügen» antippen: Der Kühlschrank geht auf, die Produkte werden eingeräumt.] Gespeichert ist der Einkauf im **Inventar, nach Lagerort geordnet**: Gekühltes im Kühlschrank, der Rest im Vorrat.",
+        "Aber natürlich kann sich **die KI bei der Erfassung auch irren**. Deshalb kann der Nutzer alles noch einmal in einer **Übersicht überprüfen** und bei Bedarf **anpassen**. [Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen».]",
+        "Die **heiklen Lebensmittel** (also zum Beispiel Rindshackfleisch) werden dabei immer **zuoberst** angezeigt. Dazu erhält der Nutzer ebenfalls noch einen **Hinweis**, dass die Ablaufdaten dieser Lebensmittel nochmals **manuell geprüft** werden sollten. Lebensmittel, bei denen die KI nur eine **grobe Schätzung** machen konnte, werden ebenfalls **markiert**, damit der Nutzer diese nochmals überfliegen kann. Nachdem die KI die Daten analysiert hat, wird das **Foto** aus Datenschutzgründen natürlich **wieder gelöscht**.",
+        "[«Artikel hinzufügen» antippen: Der Kühlschrank geht auf, die Produkte werden eingeräumt.] Nach der Analyse und dem Überprüfen in der Übersicht werden die erfassten Produkte in ihrem **zugehörigen Lagerort** gespeichert. Gekühlte Dinge landen also zum Beispiel **im Kühlschrank**.",
       ] },
     { id: 'sprache', time: '0:50', by: 'samuel', title: 'Sprache', pdf: [2], html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, ax: 0.7, slide: 1, door: 0, veil: 1, scrim: 0 })),
       notes: [
-        "Der zweite Weg ist die **Sprache**. Man zählt den Einkauf auf, **so wie man spricht**, auch in **Mundart**. Genau solche **Hürden** entscheiden, ob jemand eine App nach einer Woche noch benutzt.",
-        "Die KI macht daraus eine **Produktliste**. **«Zwöi Joghurt»** wird zu zwei Rahmjoghurt, **«es Kilo Rüebli»** zu einem Kilo Rüebli, jeweils mit **Kategorie und Lagerort**. Das hat ihr niemand beigebracht, das Sprachmodell **kennt die Mundart**.",
-        "Praktisch ist das, wenn die **Hände voll** sind. Bestehende Apps erkennen **Schweizer Produkte** oft nicht. In unserem Test kannte **«NoWaste»** zum Beispiel die Migros-Eigenmarken nicht.",
+        "Eine weitere Erfassungsart ist die Erfassung per **Sprache**. Das Besondere dabei ist, dass man den Einkauf auch auf **Schweizerdeutsch** aufnehmen kann. Das ist auch einer unserer **Vorteile gegenüber der Konkurrenz**. Denn, wie vorhin schon erwähnt, hat ein Test gezeigt, dass die Konkurrenz **nicht für den Schweizer Markt** ausgelegt ist.",
+        "Nachdem die Sprachaufnahme aufgenommen wurde, erkennt die KI das Gesprochene und erstellt daraus eine **Liste an Produkten**. Die Produkte werden auch hier wieder, wie beim Foto, einer **Kategorie** und einem **Lagerort** zugeteilt.",
+        "Der Erfassungsmodus über Sprache ist vor allem praktisch, wenn man seine **Hände voll** hat, wie zum Beispiel beim **Einräumen von Lebensmitteln**.",
       ] },
     { id: 'regel', time: '0:35', by: 'nicolai', title: 'Regel', pdf: [1], views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' })],
       notes: [
