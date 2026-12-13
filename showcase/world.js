@@ -2119,6 +2119,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         for (let s = 0; s < w * h; s++) if (M[s]) M[s] = opts.largest ? (lab[s] === big ? 1 : 0) : sizes[lab[s]] >= (opts.minSize || 20) ? 1 : 0;
         // smooth the silhouette (two box blurs + threshold) so outlines are clean instead of pixel-ragged
         for (let pass = 0; pass < 2; pass++) { const F = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s2 = 0, n2 = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h) { s2 += M[nj * w + ni]; n2++; } } F[j * w + i] = s2 / n2; } for (let s2 = 0; s2 < w * h; s2++) M[s2] = F[s2] > 0.5 ? 1 : 0; }
+        // a soft copy of the mask: its 0.5 level is a smooth outline the rim vertices are moved onto (below)
+        let G = Float32Array.from(M);
+        for (let pass = 0; pass < 2; pass++) { const F = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s2 = 0, n2 = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h) { s2 += G[nj * w + ni]; n2++; } } F[j * w + i] = s2 / n2; } G = F; }
         let cxs = 0, cys = 0, cn = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (M[j * w + i]) { cxs += i; cys += j; cn++; }
         const ccx = cn ? cxs / cn : w / 2, ccy = cn ? cys / cn : h / 2;
         // chamfer distance to the outside (in photo pixels)
@@ -2129,16 +2132,25 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           const cand = [[i + di, j, 1], [i, j + dj, 1], [i + di, j + dj, 1.414], [i - di, j + dj, 1.414]];
           for (const [ni, nj, c] of cand) { const v = ni < 0 || nj < 0 || ni >= w || nj >= h ? 0 : Dt[nj * w + ni]; if (v + c * st < Dt[s]) Dt[s] = v + c * st; }
         }
-        // geometry: a vertex per grid point; cells touching the mask are kept so the edges slope down to the plate
+        // the chamfer distance is octagonal and steps from pixel to pixel; two blurs inside the mask round the domes off
+        for (let pass = 0; pass < 2; pass++) { const F = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const s0 = j * w + i; if (!M[s0]) continue; let s2 = 0, n2 = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h) { s2 += Dt[nj * w + ni]; n2++; } } F[s0] = s2 / n2; } Dt.set(F); }
+        // geometry: a vertex per grid point; cells touching the mask are kept so the edges slope down to the plate.
+        // The rim vertices (just outside the mask) slide onto the soft mask's 0.5 level, so outlines are smooth curves
+        // instead of pixel stairs. The texture is read a little further in (inset, along the same direction, without
+        // rounding), so the rim shows the food's own colour, not the plate's, and no stripes of repeated pixels
         const pos = new Float32Array(w * h * 3), uv = new Float32Array(w * h * 2), idx = [];
         for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-          const s = j * w + i; let ui = i, uj = j;
-          if (!M[s]) { for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h && M[nj * w + ni]) { ui = ni; uj = nj; break; } } }
-          { const dd = Math.hypot(ccx - ui, ccy - uj) || 1, inset = Math.max(0, (opts.inset || 0) - (M[s] ? Dt[s] / st : 0)); ui = Math.round(ui + (ccx - ui) / dd * inset); uj = Math.round(uj + (ccy - uj) / dd * inset); ui = Math.max(0, Math.min(w - 1, ui)); uj = Math.max(0, Math.min(h - 1, uj)); }
-          const t2 = Math.min(1, Dt[s] / dMax), lum = LUM[Y(uj) * W0 + X(ui)];
+          const s = j * w + i, i0 = Math.max(0, i - 1), i1 = Math.min(w - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(h - 1, j + 1);
+          const gx = (G[j * w + i1] - G[j * w + i0]) / (i1 - i0), gy = (G[j1 * w + i] - G[j0 * w + i]) / (j1 - j0), gl = Math.hypot(gx, gy);
+          let fi = i, fj = j;
+          if (!M[s] && gl > 1e-3) { const t = Math.min(1.2, Math.max(0, (0.5 - G[s]) / gl)); fi += (gx / gl) * t; fj += (gy / gl) * t; }
+          let dx, dy; if (gl > 0.02) { dx = gx / gl; dy = gy / gl; } else { const dd = Math.hypot(ccx - i, ccy - j) || 1; dx = (ccx - i) / dd; dy = (ccy - j) / dd; }
+          const inset = Math.max(0, (opts.inset || 0) - (M[s] ? Dt[s] / st : 0));
+          const ux = Math.max(0, Math.min(w - 1, fi + dx * inset)), uy = Math.max(0, Math.min(h - 1, fj + dy * inset));
+          const t2 = Math.min(1, Dt[s] / dMax), lum = LUM[Y(Math.round(uy)) * W0 + X(Math.round(ux))];
           const hh = M[s] ? hMax * Math.sqrt(1 - (1 - t2) ** 2) + (opts.detail || 0) * (lum - 0.4) * t2 : 0;
-          pos.set([(X(i) - CX) * PX, Y0 + 0.0004 + Math.max(0, hh), (Y(j) - CY) * PX], s * 3);
-          uv.set([(X(ui) + 0.5) / W0, 1 - (Y(uj) + 0.5) / H0], s * 2);
+          pos.set([(x0 + fi * st - CX) * PX, Y0 + 0.0004 + Math.max(0, hh), (y0 + fj * st - CY) * PX], s * 3);
+          uv.set([(x0 + ux * st + 0.5) / W0, 1 - (y0 + uy * st + 0.5) / H0], s * 2);
         }
         for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; if (M[a] || M[b] || M[c] || M[d]) idx.push(a, c, b, b, c, d); }
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
@@ -2147,10 +2159,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const foodPhoto = (o) => phys(Object.assign({ color: '#b8b8b8', map: photoTex, emissive: '#ffffff', emissiveMap: photoTex, emissiveIntensity: 0.42, roughness: 0.5, normalMap: photoN, normalScale: new T.Vector2(0.7, 0.7), clearcoat: 0.45, clearcoatRoughness: 0.3 }, o));
       // the seven whole chicken pieces in the photo (crop rectangles in photo pixels)
       const crops = [[330, 30, 438, 110, 0.013], [438, 46, 548, 150, 0.014], [236, 80, 382, 160, 0.012], [180, 146, 268, 276, 0.013], [360, 143, 454, 242, 0.014], [464, 202, 574, 296, 0.013], [310, 290, 426, 374, 0.011]];
-      const chickenGeos = crops.map(([x0, y0, x1, y1, hm]) => relief(x0, y0, x1, y1, isChicken, hm * 0.85, 30, { largest: true, detail: 0.0015, inset: 3 })); // gentle domes: the photo already carries the rounded shading
+      const chickenGeos = crops.map(([x0, y0, x1, y1, hm]) => relief(x0, y0, x1, y1, isChicken, hm * 0.85, 30, { largest: true, detail: 0.0015, inset: 1.5 })); // gentle domes: the photo already carries the rounded shading
       mk(T.BufferGeometryUtils.mergeGeometries(chickenGeos), foodPhoto({}), 0, 0, 0, dishSpin);
       // the sautéed greens: thin relief with stems standing a little proud of the leaves, oily and glossy
-      const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 2, minSize: 14, detail: 0.004, inset: 1 });
+      const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 1, minSize: 56, detail: 0.004, inset: 1 });
       mk(greens, foodPhoto({ roughness: 0.42, clearcoat: 0.75, clearcoatRoughness: 0.15, emissiveIntensity: 0.36 }), 0, 0, 0, dishSpin);
       applyDissolve(dishSpin, dishDis, dishY, dishH);
       shadowDirty = true;
@@ -2867,7 +2879,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // and the anime sleep bubble at the side of its mouth: it swells and shrinks with each breath, every fourth breath
     // it blows up big and pops, then starts again small. A clear film: see-through in the middle, brighter at the rim,
     // a faint rainbow sheen. Compiled with everything else (the warm-up shows hidden objects)
-    const bubM = phys({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessRange: [180, 420], envMapIntensity: 1.6 });
+    const bubM = phys({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 420, envMapIntensity: 1.6 });
     bubM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
         float glint = smoothstep(0.93, 0.975, dot(normal, normalize(vec3(-0.45, 0.55, 0.7)))); // the cartoon highlight, fixed to the view
         outgoingLight += vec3(0.75, 0.9, 1.0) * rim * 0.35 + glint * 1.6; diffuseColor.a = max(mix(0.14, 0.95, rim), glint); }
