@@ -281,16 +281,6 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .fh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--cream)}
 .fr{padding:14px 0;border-bottom:1px solid var(--line)}
 .fr .tbd{justify-self:start}
-.ut{display:flex;align-items:stretch;gap:14px;margin-top:22px;max-width:760px}
-.utc{flex:1;padding:16px 18px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
-.utc small{font-size:13px;color:var(--muted);letter-spacing:.02em}
-.utc b{display:block;font-size:20px;margin:6px 0 2px}
-.utc span{font-size:14px;color:var(--basil)}
-.utc.off b{text-decoration:line-through;text-decoration-color:var(--tomato);color:var(--muted)}
-.utc.off span{color:var(--tomato)}
-.uta{width:26px;flex:none;align-self:center;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ut+.find{max-width:760px}.ut+.find .fh{grid-template-columns:minmax(0,1fr)}
-.fq{padding:11px 0;border-bottom:1px solid var(--line);font-size:17px}
 .quote{display:flex;gap:16px;align-items:center;margin:22px 0 0;padding:6px 0 6px 16px;border-left:3px solid var(--basil);font-size:20px}
 .quote cite{font-size:13px}
 
@@ -632,20 +622,16 @@ html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) sa
 
   <section class="ch html" data-id="gelernt">
     <div style="max-width:1240px;width:100%;margin:0 auto">
-      <h2 data-s="0">Nutzertest</h2>
-      <p class="lead" data-s="0">Die Testperson ist krank geworden. Wir wiederholen den Test diese Woche.</p>
-      <div class="ut" data-s="0">
-        <div class="utc off"><small>Freitag, 11. Dezember</small><b>Geplant</b><span>Ausgefallen: Testperson krank</span></div>
-        <svg class="uta" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6"/></svg>
-        <div class="utc"><small>Diese Woche</small><b>Neuer Termin</b><span>Ergebnisse folgen</span></div>
-      </div>
+      <h2 data-s="0">Was wir von Testpersonen gelernt haben</h2>
+      <p class="lead" data-s="0"><span class="tbd">N</span> Personen haben Frugio <span class="tbd">eine Woche</span> lang im eigenen Haushalt benutzt.</p>
       <div class="find" data-s="0">
-        <div class="fh"><span>Das wollen wir herausfinden</span></div>
-        <div class="fq"><b>Ist ein Foto vom Kassenbon schneller als Einräumen?</b></div>
-        <div class="fq"><b>Erfassen die Testpersonen lieber auf Mundart?</b></div>
-        <div class="fq"><b>Hilft die Erinnerung um 18:00, oder stört sie?</b></div>
-        <div class="fq"><b>Vertrauen die Testpersonen den geschätzten Daten?</b></div>
+        <div class="fh"><span>Wir wollten wissen</span><span>Wir haben gesehen</span><span>Darum ändern wir</span></div>
+        <div class="fr"><b>Ist ein Foto vom Kassenbon schneller als Einräumen?</b><span class="tbd">Ergebnis, z.&nbsp;B. Zeit pro Bon</span><span class="tbd">Konsequenz</span></div>
+        <div class="fr"><b>Erfassen die Testpersonen lieber auf Mundart?</b><span class="tbd">Ergebnis, z.&nbsp;B. Zitat einer Testperson</span><span class="tbd">Konsequenz</span></div>
+        <div class="fr"><b>Hilft die Erinnerung um 18:00, oder stört sie?</b><span class="tbd">Ergebnis</span><span class="tbd">Konsequenz</span></div>
+        <div class="fr"><b>Vertrauen die Testpersonen den geschätzten Daten?</b><span class="tbd">Ergebnis</span><span class="tbd">Konsequenz</span></div>
       </div>
+      <blockquote class="quote" data-s="0"><span class="tbd">Stärkstes Zitat aus den Tests</span><cite class="tbd">Testperson, Rolle</cite></blockquote>
     </div>
   </section>
 

@@ -76,7 +76,7 @@
     { id: 'start', time: '0:30', by: 'olivier', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, ax: 0.6, door: 0, dof: 0 })],
       notes: [
         "[Titelfolie stehen lassen.] Guten Tag. Wir sind **Samuel, Olivier, Jannis und Nicolai** und stellen Ihnen **Frugio** vor: den Prototyp einer App gegen **Lebensmittelverschwendung im Haushalt**. [Weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.]",
-        "Frugio hält fest, **was zu Hause ist** und **wann es abläuft**, und erinnert rechtzeitig daran. Wir zeigen das **Problem**, die **Idee**, die **Abläufe im Prototyp** und wie wir ihn mit **Testpersonen** prüfen.",
+        "Frugio hält fest, **was zu Hause ist** und **wann es abläuft**, und erinnert rechtzeitig daran. Wir zeigen das **Problem**, die **Idee**, die **Abläufe im Prototyp** und was wir aus den **Tests mit Testpersonen** gelernt haben.",
       ] },
     { id: 'problem', time: '1:15', by: 'olivier', title: 'Problem', pdf: [1, 2, 3], views: [
         // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the
@@ -141,7 +141,7 @@
         "Was tun mit dem, was **bald abläuft**? Hier eine **Pouletbrust**, die heute weg muss, und **Blattspinat**, der morgen abläuft.",
         "[Aus den beiden Zutaten wird das Gericht.] Dafür schlägt die KI ein **passendes Rezept** vor, hier eine **Pouletbrust-Pfanne mit Spinat in 25 Minuten**. Was noch **fehlt**, hier der Reis, steht **separat**.",
       ] },
-    { id: 'prototyp', time: '2:25', by: 'jannis', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
+    { id: 'prototyp', time: '1:15', by: 'jannis', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
       notes: [
         "Das alles gibt es als **echte App** für **iOS und Android**, die Screens stammen direkt daraus. Der Startbildschirm beantwortet die Frage: **Was muss heute weg?** [Auf GitHub Pages läuft auf dem Handy die Web-Version mit Beispieldaten. Mit I in den Bedienmodus, I beendet ihn. Die App hier in den Notizen ist mit dem Handy gekoppelt: Was du hier antippst, passiert auch dort, mit sichtbarem Zeiger.]",
         "Im Kühlschrank sieht man, **wo was liegt**: **Kühlschrank, Tiefkühler und Vorrat**. [Die nächsten drei Screens kennt das Publikum schon: zügig weiterklicken.]",
@@ -149,8 +149,8 @@
         "die **Spracheingabe**",
         "und die **Rezeptvorschläge**.",
       ] },
-    { id: 'gelernt', time: '0:40', by: 'jannis', title: 'Nutzertest', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
-      notes: "Hier hätten wir Ihnen gern die Ergebnisse unseres **Nutzertests** gezeigt. Geplant war er für **letzten Freitag**, aber die Testperson ist **krank geworden**. Darum **wiederholen wir den Test diese Woche**. Herausfinden wollen wir vor allem vier Dinge: ob das **Foto schneller** ist als das Einräumen, ob man **lieber auf Mundart** erfasst, ob die **Erinnerung um 18 Uhr** hilft und ob man den **geschätzten Daten vertraut**." },
+    { id: 'gelernt', time: '1:50', by: 'jannis', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: "[Ergebnisse der Nutzertests einsetzen, gelb markierte Felder.] N Testpersonen haben Frugio **eine Woche lang im eigenen Haushalt** benutzt. Uns haben **vier Fragen** interessiert. [Pro Frage: was wir beobachtet haben und was wir deshalb ändern.] [Mit dem stärksten Zitat einer Testperson schliessen.]" },
     { id: 'ende', time: '0:20', by: 'jannis', title: 'Ende', pdf: [1], views: [
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, ax: 0.68, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
