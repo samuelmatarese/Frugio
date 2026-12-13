@@ -3927,7 +3927,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         if (!o.meat) {
           // rot and mould painted into the skin as vertex colours: dark sunken-brown patches, grey-green fuzzy mould
           // with a few pale flecks. (Separate spot meshes turned light under the lamp, in the heap's lighting.)
-          const base = o.rotC || ROTC, rotDark = new T.Color('#1a120a'), mouldC = new T.Color('#5d6b55'), fleck = new T.Color('#a7ae98'), c = new T.Color();
+          const base = o.rotC || ROTC, rotDark = new T.Color('#1a120a'), mouldC = new T.Color('#2f4a2e'), fleck = new T.Color('#6f7d62'), c = new T.Color();
           const sd = (spotSeed += 7919) % 1000;
           const nz = (x, y, z, f, k) => 0.5 + 0.25 * Math.sin(x * f + sd + k) * Math.sin(y * f * 1.3 + k * 2.1) + 0.25 * Math.sin(z * f * 0.9 + sd * 0.7 + k * 3.7) * Math.sin((x + y) * f * 1.7 + k);
           g.traverse((ms) => {
@@ -3935,8 +3935,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
             const pos = ms.geometry.attributes.position, col = new Float32Array(pos.count * 3);
             for (let i = 0; i < pos.count; i++) {
               const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-              const rot = sstep(0.56, 0.66, nz(x, y, z, 140, 1)), mould = sstep(0.6, 0.68, nz(x, y, z, 210, 5)) * (0.6 + 0.4 * nz(x, y, z, 900, 9));
-              c.copy(base).lerp(rotDark, rot * 0.85).lerp(mouldC, mould).lerp(fleck, mould * sstep(0.62, 0.7, nz(x, y, z, 1400, 13)));
+              const rot = sstep(0.5, 0.62, nz(x, y, z, 140, 1)), mould = sstep(0.63, 0.7, nz(x, y, z, 210, 5)) * (0.5 + 0.4 * nz(x, y, z, 900, 9));
+              c.copy(base).lerp(rotDark, rot * 0.9).lerp(mouldC, mould).lerp(fleck, mould * sstep(0.62, 0.7, nz(x, y, z, 1400, 13)));
               col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
             }
             ms.geometry.setAttribute('color', new T.BufferAttribute(col, 3)); ms.material.vertexColors = true; ms.material.color.set('#ffffff'); ms.material.needsUpdate = true;
@@ -4101,7 +4101,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? new T.Color(2.4, 2.3, 2.1) : new T.Color(2.1, 2.4, 2.2), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: true, alphaTest: 0.04 })); // the star writes its depth: the depth of field blurs it as on the floor, not as the wall behind
       sp.position.set(HP.x + (hsh(i, 11) - 0.5) * 1.6, 0.004 + hsh(i, 12) * 0.015, HP.z + (hsh(i, 13) - 0.5) * 0.9);
       sparkles.add(sp); fx.push(sp);
-      return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.03 + hsh(i, 15) * 0.035, rot: hsh(i, 16) * 0.8 };
+      return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.05 + hsh(i, 15) * 0.05, rot: hsh(i, 16) * 0.8 };
     });
     const PROB = ctx.chIndex('problem');
     const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), QB = new T.Quaternion(), S4 = new V3(), P4 = new V3();
