@@ -2862,7 +2862,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // sunglasses: two rounded wayfarer lenses of dark glass in a black frame with a bridge and temples back along the
     // sides. As it pops up a white light runs once around both rims (a comet with a tail, it blooms), then the glow
     // fades and the glasses shrink away: only an entrance, it dances without them. The glow is one additive shader compiled at warm-up like the rest (the glow is hidden then)
-    const LX = 3.15, LY = 11.6, LZ = D / 2 + 0.7, glassC = [], shades = new T.Group(); torso.add(shades);
+    const LX = 3.15, LY = 11.6, LZ = D / 2 + 1.1, glassC = [], shades = new T.Group(); torso.add(shades);
     for (const sx of [-1, 1]) {
       // outline from the inner top corner round the outside: a little wider at the top, rounded corners
       const pts = [[-0.3, 1.75], [2.2, 1.85], [2.75, 1.2], [2.6, -0.6], [1.6, -1.6], [-0.9, -1.65], [-2.4, -0.9], [-2.6, 1.0], [-2.0, 1.75]]
@@ -2881,8 +2881,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         void main(){ float d = uHead - vU; // distance behind the head along the rim
           float tail = d >= 0.0 ? pow(max(0.0, 1.0 - d / 0.45), 2.0) : 0.0, head = exp(-d * d * 900.0);
           float a = (tail * 0.9 + head * 2.6) * uFade; if (a < 0.002) discard;
-          gl_FragColor = vec4(vec3(1.0, 0.98, 0.94) * a * 3.0, 1.0); }` });
-    const rimGlow = glassC.map((c) => { const m = mk(new T.TubeGeometry(c, 96, 0.6, 8, true), rimGlowM, 0, 0, 0.05, shades, false); m.receiveShadow = false; m.renderOrder = 5; m.visible = false; return m; });
+          gl_FragColor = vec4(vec3(1.0, 0.98, 0.94) * a * 6.0, 1.0); }` });
+    const rimGlow = glassC.map((c) => { const m = mk(new T.TubeGeometry(c, 96, 0.85, 8, true), rimGlowM, 0, 0, 0.05, shades, false); m.receiveShadow = false; m.renderOrder = 5; m.visible = false; return m; });
     { const pv = new V3(0, LY + 0.3, LZ); shades.children.forEach((m) => m.position.sub(pv)); shades.position.copy(pv); } // pivot between the lenses, so they shrink into themselves
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
@@ -2945,7 +2945,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).lerp(dB.fromArray(SLEEP[key]), sl).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
       const shut = sstep(0.3, 0.8, sl); // eyes close once it has settled
       eyes.forEach((m) => { m.scale.y = 1.755 * (1 - 0.88 * shut); });
-      glints.forEach((m) => { m.visible = shut < 0.5; });
+      glints.forEach((m) => { m.visible = shut < 0.5 && !shades.visible; }); eyes.forEach((m) => { m.visible = !shades.visible; }); // behind the dark lenses
       tongue.visible = shut < 0.5;
       {
         const c = (t - SLEEP_AT - SLEEP_IN) / 3.6, n = Math.floor(c), ph = c - n, ex = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2), q = ((n % 4) + 4) % 4;
