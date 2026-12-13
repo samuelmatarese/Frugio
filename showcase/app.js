@@ -202,12 +202,44 @@
     c.textAlign = 'right'; c.fillText(thermal ? 'Bon 1' : '1', 1770, 1014);
     c.restore();
   }
-  const pptCv = $('#ppt .col'), pptTh = $('#ppt .th');
+  const pptCv = $('#ppt .col'), pptTh = $('#ppt .th'), pptSl = $('#ppt .sl');
   let pptLogo = null;
+  const pptBox = { sw: 0, sh: 0 };
+  // The slide follows the print on the receipt (world.js reports the print's four corners on the screen each frame
+  // while the opening runs): a perspective transform puts the page's slide exactly onto it, so the two line up at
+  // every moment of the hand-over, whenever the fades fall. At rest it is no transform at all (a sub-pixel one would
+  // resample the slide and soften it)
+  let slTr = null;
+  function homography(s, d) { // the 3x3 matrix (h8 = 1) taking the 4 points s to d, or null
+    const A = [];
+    for (let i = 0; i < 4; i++) {
+      const x = s[2 * i], y = s[2 * i + 1], u = d[2 * i], v = d[2 * i + 1];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+    }
+    for (let c = 0; c < 8; c++) { // Gaussian elimination with partial pivoting
+      let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (Math.abs(A[p][c]) < 1e-12) return null;
+      [A[c], A[p]] = [A[p], A[c]];
+      for (let r = 0; r < 8; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k]; }
+    }
+    return [...A.map((row, i) => row[8] / A[i][i]), 1];
+  }
+  function introFollow(q) {
+    let tr = 'none';
+    if (q && pptBox.sw) {
+      const { sw, sh } = pptBox, ch = (sw * 9) / 16, oy = (sh - ch) / 2, L = (innerWidth - sw) / 2, T0 = (innerHeight - sh) / 2;
+      const src = [0, oy, sw, oy, sw, oy + ch, 0, oy + ch], dst = Array.from(q, (v, i) => v - (i % 2 ? T0 : L));
+      let dev = 0; for (let i = 0; i < 8; i++) dev = Math.max(dev, Math.abs(dst[i] - src[i]));
+      const h = dev > 0.35 && dst.every(Number.isFinite) ? homography(src, dst) : null;
+      if (h) tr = `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].map((x) => +x.toPrecision(10)).join(',')})`;
+    }
+    if (tr !== slTr) { slTr = tr; pptSl.style.transform = tr === 'none' ? '' : tr; }
+  }
   function pptFit() {
     // a 16:10 screen gets a 16:10 slide (as a slide show set up for the projector would be); anything else 16:9
     const a = innerWidth / innerHeight, H = a > 1.5 && a < 1.7 ? 1200 : 1080, r = 1920 / H;
     const sw = Math.min(innerWidth, innerHeight * r), sh = sw / r, dpr = Math.min(devicePixelRatio || 1, 2);
+    pptBox.sw = sw; pptBox.sh = sh; slTr = null; // the 3D frames the receipt to this width; the follow transform is redone
     [pptCv, pptTh].forEach((cv) => { cv.style.width = `${sw}px`; cv.style.height = `${sh}px`; cv.width = Math.round(sw * dpr); cv.height = Math.round(sh * dpr); });
     pptSlide(pptCv.getContext('2d'), pptCv.width, pptCv.height, pptLogo, false, H);
     // the same slide as printed on the receipt: the colour drains into this before the camera moves
@@ -749,7 +781,7 @@
   let three = null;
   function init3D(pack) {
     if (!window.THREE || !THREE.RoomEnvironment || !THREE.RoundedBoxGeometry || !THREE.EffectComposer || !window.FrugioWorld) throw new Error('three.js not loaded');
-    three = window.FrugioWorld({ onLive: liveEvent, S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack, pptSlide });
+    three = window.FrugioWorld({ onLive: liveEvent, S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack, pptSlide, pptWidth: () => pptBox.sw, onIntro: introFollow });
   }
 
   // ---------------------------------------------------------------- boot

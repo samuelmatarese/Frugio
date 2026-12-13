@@ -1397,14 +1397,20 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       };
       paint(null);
       { const im = new Image(); im.onload = () => paint(im); im.src = 'img/mascot.svg'; }
-      const paper = mk(curled(RW, RL, 0.008), phys({ color: '#ffffff', map: rt, roughness: 0.7, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12), emissive: '#ffffff', emissiveMap: rt, emissiveIntensity: 0 }), 0, 0, 0.0004, g);
+      // the paper curls only below the printed slide: the slide itself lies flat (a row of the grid at its lower
+      // edge), so the page's flat slide can sit exactly on it at every moment of the hand-over
+      const t1 = 5 / 16; // grid row just below the slide (it ends at (TOP + SH) / RL = 0.29)
+      const paperGeo = displace(new T.PlaneGeometry(RW, RL, 6, 16), (p) => { const t = (RL / 2 - p.y) / RL, u = Math.max(0, (t - t1) / (1 - t1)), xn = p.x / (RW / 2); p.z = 0.008 * u * u + 0.0015 * xn * xn * u; });
+      const paper = mk(paperGeo, phys({ color: '#ffffff', map: rt, roughness: 0.7, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12), emissive: '#ffffff', emissiveMap: rt, emissiveIntensity: 0 }), 0, 0, 0.0004, g);
       decal(g, RW, RL, 0.4);
       roundMagnet(g, 0.0, RL / 2 - 0.012, '#2e6b46');
-      const c3 = new V3(), n3 = new V3(), q3 = new T.Quaternion(), loc = new V3(0, RL / 2 - TOP - SH / 2, 0.0006);
+      const c3 = new V3(), n3 = new V3(), u3 = new V3(), q3 = new T.Quaternion(), loc = new V3(0, RL / 2 - (top / pxW) * RW - SH / 2, 0), /* where the print really starts (whole pixels) */ k3 = [new V3(), new V3(), new V3(), new V3()];
       // where the slide on the receipt is and which way it faces, in the world (the door may have moved)
       // glow: at the start the paper is lit up to the slide's brightness, so the page's slide hands over to it without a
       // jump; it settles into the room's light as the camera backs away
-      slip = { SW, SH, glow: (k) => { paper.material.emissiveIntensity = 1.05 * k; }, pose: () => { paper.updateWorldMatrix(true, false); c3.copy(loc); paper.localToWorld(c3); n3.set(0, 0, 1).applyQuaternion(paper.getWorldQuaternion(q3)); return { c: c3, n: n3 }; } };
+      slip = { SW, SH, glow: (k) => { paper.material.emissiveIntensity = 1.05 * k; }, pose: () => { paper.updateWorldMatrix(true, false); c3.copy(loc); paper.localToWorld(c3); paper.getWorldQuaternion(q3); n3.set(0, 0, 1).applyQuaternion(q3); u3.set(0, 1, 0).applyQuaternion(q3); return { c: c3, n: n3, u: u3 }; },
+        // the slide's corners in the world (top left, top right, bottom right, bottom left)
+        corners: () => { paper.updateWorldMatrix(true, false); k3.forEach((v, i) => { v.set((i === 1 || i === 2 ? 0.5 : -0.5) * SW, loc.y + (i < 2 ? 0.5 : -0.5) * SH, 0); paper.localToWorld(v); }); return k3; } };
     }
     // magnets holding things, plus a few loose ones
     magnet(p1, 'img/mascot.svg', 0.0, PH2 / 2 - 0.006, -0.12);
@@ -3010,6 +3016,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     return { update, nodes: [g, ...beams, ...pools], get k() { return k; } };
   })();
   let danceT = 0;
+  const introQuad = new Float64Array(8); let introSent = false;
   const START_CH = ctx.chIndex('start'), INTRO_S = 3.6, INTRO_HOLD = 0.7 / 3.6, iEye = new V3(), iMid = new V3();
   const spotP = new V3(), spotQ = new V3(), spotR = new V3(), spotUp = new V3(0, 0.08, 0);
   // a tipped-over bag of coffee with a few spilled beans: just life on the worktop now
@@ -5037,12 +5044,18 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     slip.glow(sstep(0.5, 1, C.intro));
     if (C.intro > 0) {
       const sp = slip.pose(), e = 1 - C.intro, ep = e * e * e * (e * (e * 6 - 15) + 10);
-      const th = Math.tan((C.fov * Math.PI) / 360), a = innerWidth / innerHeight;
-      const dFit = a > 16 / 9 ? slip.SH / 2 / th : slip.SW / 2 / (th * a);
+      // the distance at which the slide's width on the paper spans the page slide's width in pixels (app.js decides
+      // that box: letterboxed 16:9, or 16:10 on such screens, the 16:9 content always the full width)
+      const fovNow = Math.abs(cam.fov - C.fov) > 0.01 ? C.fov : cam.fov, th = Math.tan((fovNow * Math.PI) / 360), a = innerWidth / innerHeight; // the fov this frame renders with (set below)
+      const sw = (ctx.pptWidth && ctx.pptWidth()) || Math.min(innerWidth, (innerHeight * 16) / 9);
+      const dFit = (slip.SW * innerWidth) / (2 * th * a * sw);
       iEye.copy(sp.c).addScaledVector(sp.n, dFit); iMid.copy(sp.c).addScaledVector(sp.n, dFit + 1.6); iMid.y += 0.1;
       C.pos.copy(iEye).multiplyScalar((1 - ep) * (1 - ep)).addScaledVector(iMid, 2 * ep * (1 - ep)).addScaledVector(goal.pos, ep * ep);
       C.tgt.lerpVectors(sp.c, goal.tgt, sstep(0.15, 1, ep));
-    }
+      // the receipt hangs a little askew: the camera starts rolled with it, so the print is square on the screen, and
+      // straightens up as it backs away
+      cam.up.set(0, 1, 0).lerp(sp.u, 1 - ep).normalize();
+    } else cam.up.set(0, 1, 0);
     C.sat = SNAP ? (v.sat ?? 1) : damp(C.sat ?? 1, v.sat ?? 1, 1.2, dt); grade.uniforms.uSat.value = C.sat;
 
     // camera travelling between steps: render with the tier's smaller motion budget (hysteresis: drop at 5 cm from
@@ -5072,8 +5085,20 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     winBeam.material.uniforms.opacity.value = 0.04 * (1 - C.qr) * (1 - 0.6 * daylight.k);
     aogi.enabled = aoTier && (!packOn || TIERS[Q.name].aoPack) && C.qr < 0.3 && dbg.ao; // a clean image for the scanner: no contact shadows between the beans
     // and a clean image for the scanner: no grain, colour fringes or heavy vignette
-    grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr); grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr);
+    // on the opening slide the lens is clean too (colour fringes and vignette would set the print apart from the
+    // page's flat slide during the hand-over); they come in as the camera backs away
+    const lens = 1 - (C.intro || 0);
+    grade.uniforms.uGrain.value = 0.035 * (1 - 0.9 * C.qr); grade.uniforms.uCA.value = 0.0022 * (1 - C.qr) * lens; grade.uniforms.uVig.value = 0.55 * (1 - 0.7 * C.qr) * lens;
     cam.lookAt(C.tgt);
+    // the page's slide follows the print: its corners on the screen this frame (the same camera the frame renders
+    // with), so the two line up at every moment of the hand-over, however the frames fall
+    if (ctx.onIntro) {
+      if (C.introR > 0) {
+        cam.updateMatrixWorld();
+        const q = introQuad; slip.corners().forEach((w, i) => { tmp.copy(w).project(cam); q[i * 2] = (tmp.x * 0.5 + 0.5) * innerWidth; q[i * 2 + 1] = (0.5 - tmp.y * 0.5) * innerHeight; });
+        ctx.onIntro(q); introSent = true;
+      } else if (introSent) { introSent = false; ctx.onIntro(null); }
+    }
     // depth of field follows the subject
     C.ap = damp(C.ap, C.noDof ? 0 : (v.dof || 0), 2, dt);
     C.focus = damp(C.focus, g.focus, 3, dt);
