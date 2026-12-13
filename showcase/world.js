@@ -2994,7 +2994,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         m.rotation.set(0, -0.3, -0.25 + 0.3 * Math.sin(u * 4 + n));
       });
     }
-    const nodes = [root, torso, sprout, shades, ...legs, ...arms, ...eyes, ...zs, bubble];
+    const nodes = [root, torso, sprout, shades, twinkle, ...legs, ...arms, ...eyes, ...zs, bubble];
     return { root, nodes, update, glow: cream };
   })();
   // disco lights while the mascot starts dancing, run like a stage show rather than random party lights: a row of six
@@ -4188,7 +4188,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const moving = Math.abs(hk - h0) > 1e-5 || Math.abs(mk2 - m0) > 1e-5;
       const out = moving || wasMoving; wasMoving = moving; return out;
     }
-    return { root, plant, fol, flock, parts, dust, tag, update, heapDis, potDis, get shake() { return reduce ? 0 : shake; } };
+    return { root, plant, fol, flock, parts, dust, tag, update, sparks: spark.map((k) => k.sp), spill: [spill.g, spill.pool, ...spill.drops], heapDis, potDis, get shake() { return reduce ? 0 : shake; } };
   })();
 
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
@@ -4206,7 +4206,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), ...heapFx.dust, heapFx.fol]);
+    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), ...heapFx.dust, ...heapFx.sparks, ...heapFx.spill, heapFx.fol]); // scaled or turned every frame: their matrices must follow
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
