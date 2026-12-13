@@ -818,7 +818,9 @@
     try { init3D(pack); } catch (e) { ok = false; console.warn('3D disabled:', e); document.body.classList.add('no3d'); }
     const h = (location.hash || '').slice(1);
     const ci = Math.max(0, CH.findIndex((c) => c.id === h && (!c.backup || SNAP))); // a backup slide only through the notes
-    go(ci, 0);
+    // after a reload because the graphics card dropped the scene (below): back on the same step, not only the chapter
+    let si = 0; try { const r = JSON.parse(sessionStorage.getItem('frugio-resume') || 'null'); sessionStorage.removeItem('frugio-resume'); if (r && r.ch === ci && Date.now() - r.at < 120000) si = clamp(r.step, 0, CH[ci].views.length - 1); } catch (e) { /* storage blocked */ }
+    go(ci, si);
     const done = () => { loadDone(); setTimeout(() => $('#loader').classList.add('done'), 250); };
     if (!ok) return done();
     // compile shaders and upload textures behind the loading screen, then start: no stutter later on
@@ -826,6 +828,25 @@
       .catch((e) => console.warn('prewarm skipped:', e))
       .then(() => { three.start(); done(); });
   }
+  // a talk can stay on one slide for minutes: keep the screen from dimming or locking while the page is shown
+  let wake = null;
+  const keepAwake = () => { if (document.visibilityState !== 'visible' || wake || !navigator.wakeLock) return; navigator.wakeLock.request('screen').then((l) => { wake = l; l.addEventListener('release', () => { wake = null; }); }).catch(() => { /* not allowed (no user gesture yet, battery saver): retried below */ }); };
+  keepAwake();
+  document.addEventListener('visibilitychange', keepAwake);
+  ['keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, keepAwake, { passive: true })); // some browsers grant it only after an input
+  // the graphics card can drop the scene (driver reset, switching to the projector, sleep): instead of a black
+  // canvas, say so and reload on the same chapter and step when the presenter is ready
+  const glCanvas = $('#gl');
+  if (glCanvas) glCanvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if ($('#gllost')) return;
+    const box = document.createElement('div'); box.id = 'gllost'; box.setAttribute('role', 'alert');
+    box.innerHTML = '<section><strong>Die 3D-Grafik wurde unterbrochen.</strong><p>Neu laden bringt dich zurück zu dieser Folie.</p><button type="button">Neu laden</button><small>oder <kbd>R</kbd> / <kbd>Enter</kbd></small></section>';
+    const reload = () => { try { sessionStorage.setItem('frugio-resume', JSON.stringify({ ch: S.ch, step: S.step, at: Date.now() })); } catch (er) { /* storage blocked */ } location.reload(); };
+    $('button', box).addEventListener('click', reload);
+    addEventListener('keydown', (k) => { if (['r', 'R', 'Enter', ' ', 'ArrowRight', 'PageDown'].includes(k.key)) { k.preventDefault(); k.stopImmediatePropagation(); reload(); } }, true);
+    document.body.appendChild(box);
+  });
   const fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px Figtree'), document.fonts.load('600 20px Figtree'), document.fonts.load('700 40px Caveat'), document.fonts.load("500 20px 'JetBrains Mono'"), document.fonts.load("700 20px 'JetBrains Mono'")]) : Promise.resolve();
   Promise.race([fontsReady, wait(2500)]).then(boot, boot);
 })();

@@ -3346,7 +3346,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           float d=texture2D(tDepth,vUv).x; if(d>=.99999){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
           vec3 P=viewPosD(vUv,d); vec3 N=normalize(texture2D(tNormal,vUv).xyz*2.-1.);
           float a=hash(vUv*res)*6.2831853; vec3 rv=vec3(cos(a),sin(a),0.);
-          vec3 Tn=normalize(rv-N*dot(rv,N)); vec3 Bn=cross(N,Tn); mat3 TBN=mat3(Tn,Bn,N);
+          // rv can fall (almost) along N: its projection is then zero and normalize() NaN, which the blur spreads into a
+          // flickering square without occlusion; take a fixed other direction there
+          vec3 tp=rv-N*dot(rv,N); if(dot(tp,tp)<1e-6) tp=vec3(-N.y,N.x,0.); vec3 Tn=normalize(tp); vec3 Bn=cross(N,Tn); mat3 TBN=mat3(Tn,Bn,N);
           float occ=0.; vec3 ind=vec3(0.);
           for(int i=0;i<SAMPLES;i++){
             float fi=float(i); float z=1.-(fi+.5)/float(SAMPLES); float r=sqrt(1.-z*z); float ph=fi*2.3999632+a*.0;
@@ -3488,7 +3490,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         float dz = abs(h.a - pz) / max(pz, 1e-3);
         w = max(w, 0.6 * smoothstep(0.02, 0.1, dz));
         vec3 hy = clamp(toY(h.rgb), lo, hi);
-        vec3 res = fromY(mix(hy, toY(c), w));
+        // the clamp is a box in YCoCg: for a saturated colour (the green scan beam) its corners lie outside RGB, and
+        // the negative channels that come back turned to black specks in the beam
+        vec3 res = max(fromY(mix(hy, toY(c), w)), 0.0);
         if (bad(vec4(res, 0.0))) res = c;
         gl_FragColor = vec4(res, linZ(dn)); // the nearest depth around it, like the lookup above: silhouettes stay consistent
       }` });
@@ -3557,9 +3561,12 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       unj.copy(cam.projectionMatrix); if (on) { v.enabled = true; cam.updateProjectionMatrix(); }
     };
     pass.render = (r, writeBuffer, readBuffer) => {
-      // this frame's (jittered) inverse view-projection, and the unjittered one kept for the next frame
-      invVP.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
+      // the unjittered view-projection, kept for the next frame, and its inverse: the output pixel stands for the
+      // unjittered image, so where it was a frame ago is found without this frame's sub-pixel shift. (With the
+      // jittered inverse the history was read up to half a pixel off, a different way every frame, and the whole
+      // picture shimmered while the camera moved or the idle motion ran, until the still image took over.)
       unjitter(); curVP.multiplyMatrices(unj, cam.matrixWorldInverse);
+      invVP.copy(unj).invert().premultiply(cam.matrixWorld);
       velocity(r);
       U.tCur.value = readBuffer.texture; U.tHist.value = ha.texture; U.reset.value = fresh ? 1 : 0;
       U.near.value = cam.near; U.far.value = cam.far;
@@ -3640,7 +3647,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       vec3 aces(vec3 c){ const mat3 I=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,0.90834,0.13383),vec3(0.04823,0.01566,0.83777));
         const mat3 O=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
         c*=uExp*uTExp/0.6; c=I*c; c=RRTAndODTFit(c); c=O*c; return clamp(c,0.,1.); }
-      vec3 toSRGB(vec3 c){ return mix(pow(c,vec3(0.41666))*1.055-0.055, c*12.92, vec3(lessThanEqual(c,vec3(0.0031308)))); }
+      // pow() of a negative is NaN, and mix() with weight 1 still carries it (NaN * 0): a black pixel
+      vec3 toSRGB(vec3 c){ c=max(c,0.); return mix(pow(c,vec3(0.41666))*1.055-0.055, c*12.92, vec3(lessThanEqual(c,vec3(0.0031308)))); }
       float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){
         vec2 d=vUv-.5; float r2=dot(d,d);

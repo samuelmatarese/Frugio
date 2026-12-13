@@ -393,6 +393,12 @@ html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) sa
 .why-cut s{text-decoration-thickness:1.5px;color:var(--muted)}
 .why-cut span{flex-basis:100%}
 /* black screen (clicker «B» / «.», see app.js) */
+#gllost{position:fixed;inset:0;z-index:210;display:grid;place-items:center;background:var(--night);color:#fff;text-align:center}
+#gllost section{width:min(420px,calc(100vw - 32px))}
+#gllost strong{display:block;font-size:24px;font-weight:800;letter-spacing:-.01em}
+#gllost p{margin:10px 0 20px;color:var(--muted);font-size:15px;line-height:1.4}
+#gllost button{font:inherit;font-weight:700;font-size:16px;padding:12px 24px;border:0;border-radius:999px;background:var(--basil);color:#fff;cursor:pointer}
+#gllost small{display:block;margin-top:12px;color:var(--muted);font-size:13px}
 #blank{position:fixed;inset:0;z-index:200;background:#000;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s;cursor:none}
 #blank.on{opacity:1;visibility:visible;transition:opacity .35s ease}
 @media (prefers-reduced-motion:reduce){[data-s]{transition:opacity .3s}.ch.on .flow .pk{animation:none;opacity:1}}
