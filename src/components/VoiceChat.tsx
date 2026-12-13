@@ -34,6 +34,7 @@ import { CATEGORY_ICONS, ICONS, MASCOT } from './assets';
 import { AvatarButton } from './AvatarButton';
 import { expiryText } from './product';
 import { Badge, Button, Header, Screen } from './ui';
+import { NATIVE_DRIVER } from './motion';
 
 type Message =
   | { id: number; from: 'user'; text: string }
@@ -338,8 +339,8 @@ function MicControl({ listening, busy, onPress }: { listening: boolean; busy: bo
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: NATIVE_DRIVER }),
+        Animated.timing(pulse, { toValue: 0, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: NATIVE_DRIVER }),
       ]),
     );
     loop.start();

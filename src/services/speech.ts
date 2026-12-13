@@ -12,6 +12,7 @@ import {
 } from 'expo-audio';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { getAi } from './ai';
 import type { SpeechVariant } from './devSettings';
@@ -39,6 +40,8 @@ export interface SpeechCapture {
 }
 
 async function chooseLocale(): Promise<{ locale: string; fallback: boolean }> {
+  // browsers do not list their languages (the module would only warn and return nothing): simply try de-CH
+  if (Platform.OS === 'web') return { locale: PREFERRED_LOCALE, fallback: false };
   try {
     const { locales } = await ExpoSpeechRecognitionModule.getSupportedLocales({});
     // Android 12 and lower return an empty list: then simply try de-CH.
@@ -88,8 +91,11 @@ export function useSpeechCapture(variant: SpeechVariant): SpeechCapture {
 
     if (variant === 'device') {
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) return setProblem('unavailable');
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!permission.granted) return setProblem('permissionDenied');
+      // in the browser the microphone prompt comes with start() itself; the module would only warn here
+      if (Platform.OS !== 'web') {
+        const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+        if (!permission.granted) return setProblem('permissionDenied');
+      }
       const { locale, fallback } = await chooseLocale();
       setUsedFallbackLocale(fallback);
       ExpoSpeechRecognitionModule.start({ lang: locale, interimResults: true, continuous: true });

@@ -7,6 +7,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react
 import { colors, space, typography } from '@/theme';
 
 import { Icon } from './Icon';
+import { NATIVE_DRIVER } from './motion';
 
 const ACTION_WIDTH = 92;
 
@@ -26,7 +27,7 @@ export function SwipeRow({
 
   const snap = (toOpen: boolean) => {
     setOpen(toOpen);
-    Animated.spring(offset, { toValue: toOpen ? -ACTION_WIDTH : 0, useNativeDriver: true, bounciness: 0 }).start();
+    Animated.spring(offset, { toValue: toOpen ? -ACTION_WIDTH : 0, useNativeDriver: NATIVE_DRIVER, bounciness: 0 }).start();
   };
 
   const responder = useMemo(
