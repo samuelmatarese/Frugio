@@ -223,6 +223,9 @@ export const de = {
     savedNext: (name: string) => `${name} ist im Einkauf. Erfasse den nächsten Artikel.`,
     apply: 'Übernehmen',
     remove: 'Aus dem Einkauf entfernen',
+    removeTitle: 'Artikel entfernen?',
+    removeMessage: (name: string) => `${name} wird aus diesem Einkauf entfernt.`,
+    removeConfirm: 'Entfernen',
   },
 
   dateInput: {

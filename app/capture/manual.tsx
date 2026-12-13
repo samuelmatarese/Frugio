@@ -9,11 +9,12 @@ import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DateInputSheet } from '@/components/DateInputSheet';
 import { Icon, type IconName } from '@/components/Icon';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ProductIllustration } from '@/components/ProductIllustration';
-import { Badge, Button, Header, Notice, Screen } from '@/components/ui';
+import { Badge, Button, goBack, Header, Notice, Screen } from '@/components/ui';
 import {
   CATEGORIES,
   defaultStorageLocation,
@@ -172,10 +173,13 @@ export default function ManualScreen() {
     }
   };
 
+  // removing is destructive: asked once more in a dialog
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const remove = () => {
+    setConfirmRemove(false);
     if (!draftItem) return;
     draft.removeItem(draftItem.key);
-    router.back();
+    goBack('/capture/review');
   };
 
   const spoilsFast = de.critical.spoilsFast[category];
@@ -281,7 +285,7 @@ export default function ManualScreen() {
           {draftItem ? (
             <>
               <Button label={de.manual.apply} onPress={() => submit(false)} />
-              <Button label={de.manual.remove} variant="danger" small onPress={remove} />
+              <Button label={de.manual.remove} variant="danger" small onPress={() => setConfirmRemove(true)} />
             </>
           ) : savedProduct ? (
             <Button label={de.manual.save} onPress={() => submit(false)} loading={saving} />
@@ -298,6 +302,7 @@ export default function ManualScreen() {
         visible={pickerOpen}
         title={name.trim() || undefined}
         value={{ date, type: dateType }}
+        product={{ name: illustrationName, category }}
         onApply={(entered) => {
           pickDate(entered.date);
           setDateType(entered.type);
@@ -305,6 +310,14 @@ export default function ManualScreen() {
           setPickerOpen(false);
         }}
         onClose={() => setPickerOpen(false)}
+      />
+      <ConfirmDialog
+        visible={confirmRemove}
+        title={de.manual.removeTitle}
+        message={draftItem ? de.manual.removeMessage(draftItem.product.name) : undefined}
+        confirmLabel={de.manual.removeConfirm}
+        onConfirm={remove}
+        onCancel={() => setConfirmRemove(false)}
       />
       <OptionSheet
         visible={sheet === 'category'}

@@ -1,0 +1,27 @@
+// A one-colour image (line icon) in the given colour. On phones expo-image tints it natively;
+// the web version (TintedImage.web.tsx) uses a CSS mask instead.
+
+import { Image } from 'expo-image';
+import type { ImageStyle, StyleProp } from 'react-native';
+
+export type TintedImageProps = {
+  source: number;
+  tintColor: string;
+  style?: StyleProp<ImageStyle>;
+  contentFit?: 'contain';
+  accessible?: boolean;
+  accessibilityLabel?: string;
+};
+
+export function TintedImage({ source, tintColor, style, accessible, accessibilityLabel }: TintedImageProps) {
+  return (
+    <Image
+      source={source}
+      style={style}
+      tintColor={tintColor}
+      contentFit="contain"
+      accessible={accessible}
+      accessibilityLabel={accessibilityLabel}
+    />
+  );
+}

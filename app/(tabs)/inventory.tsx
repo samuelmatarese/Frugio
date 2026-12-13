@@ -2,7 +2,6 @@
 // search, switch Kühlschrank / Tiefkühler / Vorrat (only Kühlschrank can be opened for now), and a picture of the storage place with one
 // compartment per category. Tapping a compartment lists its items sorted by date.
 
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Animated, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -18,6 +17,7 @@ import { byStorageLocation, inStock, sortByExpiry, type Category, type Product, 
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
+import { TintedImage } from '@/components/TintedImage';
 
 const LOCATIONS: StorageLocation[] = ['fridge', 'freezer', 'pantry'];
 // Figma only designs the fridge, so Tiefkühler and Vorrat are visible but cannot be opened (team decision).
@@ -60,7 +60,7 @@ export default function InventoryScreen() {
       </Animated.View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Animated.View style={[styles.search, chrome]}>
-          <Image source={ICONS.search} style={styles.searchIcon} tintColor={colors.inkMuted} />
+          <TintedImage source={ICONS.search} style={styles.searchIcon} tintColor={colors.inkMuted} />
           <TextInput
             value={query}
             onChangeText={setQuery}

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   addDays,
+  type RecognizedProduct,
   checkEnteredDate,
   monthGrid,
   monthOf,
@@ -25,6 +26,7 @@ import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
 import { Icon } from './Icon';
+import { ProductIllustration } from './ProductIllustration';
 import { Button, Notice, Segmented } from './ui';
 
 export function DateInputSheet({
@@ -33,6 +35,7 @@ export function DateInputSheet({
   title,
   value,
   applyLabel = de.dateInput.apply,
+  product,
   onApply,
   onClose,
 }: {
@@ -43,6 +46,8 @@ export function DateInputSheet({
   title?: string;
   value: { date: string | null; type: DateType };
   applyLabel?: string;
+  /** The product's picture next to its name, so it is recognised at a glance. */
+  product?: Pick<RecognizedProduct, 'name' | 'category'>;
   /** Called with the entered date; the caller closes the sheet or moves on to the next product. */
   onApply: (entered: { date: string; type: DateType }) => void;
   onClose: () => void;
@@ -66,6 +71,7 @@ export function DateInputSheet({
               title={title}
               value={value}
               applyLabel={applyLabel}
+              product={product}
               onApply={onApply}
             />
           )}
@@ -80,12 +86,14 @@ function Content({
   title,
   value,
   applyLabel,
+  product,
   onApply,
 }: {
   variant: SpeechVariant;
   title?: string;
   value: { date: string | null; type: DateType };
   applyLabel: string;
+  product?: Pick<RecognizedProduct, 'name' | 'category'>;
   onApply: (entered: { date: string; type: DateType }) => void;
 }) {
   const speech = useSpeechCapture(variant);
@@ -136,9 +144,12 @@ function Content({
 
   return (
     <>
-      <View style={styles.head}>
-        <Text style={[typography.title, { color: colors.ink }]}>{de.dateInput.title}</Text>
-        {title ? <Text style={[typography.bodySmall, styles.muted]}>{title}</Text> : null}
+      <View style={styles.headRow}>
+        {product ? <ProductIllustration product={product} highlightCritical /> : null}
+        <View style={[styles.head, styles.flex]}>
+          <Text style={[typography.title, { color: colors.ink }]}>{de.dateInput.title}</Text>
+          {title ? <Text style={[typography.bodySmall, styles.muted]}>{title}</Text> : null}
+        </View>
       </View>
 
       <Segmented
@@ -300,6 +311,7 @@ const styles = StyleSheet.create({
     gap: space[4],
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   head: { gap: 2 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   input: {

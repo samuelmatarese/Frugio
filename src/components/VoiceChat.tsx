@@ -34,6 +34,8 @@ import { CATEGORY_ICONS, ICONS, MASCOT } from './assets';
 import { AvatarButton } from './AvatarButton';
 import { expiryText } from './product';
 import { Badge, Button, Header, Screen } from './ui';
+import { NATIVE_DRIVER } from './motion';
+import { TintedImage } from './TintedImage';
 
 type Message =
   | { id: number; from: 'user'; text: string }
@@ -210,7 +212,7 @@ function Chat({ variant }: { variant: SpeechVariant }) {
             accessibilityRole="button"
             accessibilityLabel={de.voice.send}
           >
-            <Image source={ICONS.send} style={styles.icon20} tintColor={text.trim() ? colors.basil : colors.inkMuted} />
+            <TintedImage source={ICONS.send} style={styles.icon20} tintColor={text.trim() ? colors.basil : colors.inkMuted} />
           </Pressable>
         </View>
       </View>
@@ -289,7 +291,7 @@ function ResultCard({
             {index > 0 && <View style={styles.divider} />}
             <View style={styles.itemRow}>
               <View style={[styles.itemIcon, critical && { backgroundColor: colors.amberSoft }]}>
-                <Image
+                <TintedImage
                   source={CATEGORY_ICONS[item.product.category]}
                   style={styles.icon20}
                   tintColor={critical ? colors.amber : colors.ink}
@@ -301,7 +303,7 @@ function ResultCard({
               </View>
               {item.expiry.source === 'manual' ? (
                 <View style={styles.statedPill}>
-                  <Image source={ICONS.check} style={styles.icon14} tintColor={colors.basil} />
+                  <TintedImage source={ICONS.check} style={styles.icon14} tintColor={colors.basil} />
                   <Text style={[typography.caption, { color: colors.basil }]}>{de.voice.stated}</Text>
                 </View>
               ) : estimated ? (
@@ -338,8 +340,8 @@ function MicControl({ listening, busy, onPress }: { listening: boolean; busy: bo
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: NATIVE_DRIVER }),
+        Animated.timing(pulse, { toValue: 0, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: NATIVE_DRIVER }),
       ]),
     );
     loop.start();
@@ -376,7 +378,7 @@ function MicControl({ listening, busy, onPress }: { listening: boolean; busy: bo
             <Image source={MASCOT.listening} style={styles.mascot} contentFit="contain" />
           </Animated.View>
           <View style={[styles.micBadge, listening && { backgroundColor: colors.tomato }]}>
-            <Image source={ICONS.mic} style={styles.icon16} tintColor={colors.onBasil} />
+            <TintedImage source={ICONS.mic} style={styles.icon16} tintColor={colors.onBasil} />
           </View>
         </View>
         {wave([...BARS].reverse(), 'right')}

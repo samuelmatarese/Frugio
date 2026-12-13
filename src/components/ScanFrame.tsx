@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { darkColors } from '@/theme';
+import { NATIVE_DRIVER } from './motion';
 
 const FIGMA = { width: 390, height: 620, frameWidth: 310, frameHeight: 476, frameTop: 96 };
 const RADIUS = 24;
@@ -34,13 +35,13 @@ export function ScanFrame({ scanning = true }: { scanning?: boolean }) {
           toValue: 1,
           duration: DURATION,
           easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
+          useNativeDriver: NATIVE_DRIVER,
         }),
         Animated.timing(progress, {
           toValue: 0,
           duration: DURATION,
           easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
+          useNativeDriver: NATIVE_DRIVER,
         }),
       ]),
     );

@@ -27,6 +27,7 @@ import { useApp } from '@/state/AppProvider';
 import { setStableOpen, useStableOpen } from '@/state/secretStable';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
+import { TintedImage } from '@/components/TintedImage';
 
 const ASSETS = {
   background: require('../../assets/login/background.png'),
@@ -135,7 +136,7 @@ export default function LoginScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={showPassword ? de.auth.hidePassword : de.auth.showPassword}
                   >
-                    <Image
+                    <TintedImage
                       source={ASSETS.eye}
                       style={styles.icon20}
                       tintColor={showPassword ? colors.basil : colors.ink}

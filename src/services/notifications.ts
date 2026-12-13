@@ -10,8 +10,11 @@ import { planReminders, type Product } from '@/domain';
 import { de } from '@/strings/de';
 
 const CHANNEL_ID = 'daily-reminder';
+// The web build (the presentation) has no local notifications: expo-notifications only warns there, so it is
+// left alone; the reminder in the presentation is drawn by the page itself.
+const SUPPORTED = Platform.OS !== 'web';
 
-Notifications.setNotificationHandler({
+if (SUPPORTED) Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
@@ -23,6 +26,7 @@ Notifications.setNotificationHandler({
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
 
 export async function getNotificationPermission(): Promise<PermissionState> {
+  if (!SUPPORTED) return 'denied';
   try {
     const { status } = await Notifications.getPermissionsAsync();
     return status === 'granted' ? 'granted' : status === 'denied' ? 'denied' : 'undetermined';
@@ -32,6 +36,7 @@ export async function getNotificationPermission(): Promise<PermissionState> {
 }
 
 export async function requestNotificationPermission(): Promise<PermissionState> {
+  if (!SUPPORTED) return 'denied';
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
@@ -48,6 +53,7 @@ export async function requestNotificationPermission(): Promise<PermissionState> 
 
 /** Replaces all planned reminders. Never throws: reminders must not break the app. */
 export async function rescheduleReminders(products: readonly Product[], reminderTime: string): Promise<void> {
+  if (!SUPPORTED) return;
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
     if ((await getNotificationPermission()) !== 'granted') return;
@@ -71,6 +77,7 @@ export async function rescheduleReminders(products: readonly Product[], reminder
 }
 
 export async function cancelReminders(): Promise<void> {
+  if (!SUPPORTED) return;
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
   } catch {

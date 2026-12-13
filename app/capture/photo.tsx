@@ -16,7 +16,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AiErrorPanel } from '@/components/AiErrorPanel';
 import { ICON_SOURCES } from '@/components/Icon';
 import { ScanFrame } from '@/components/ScanFrame';
-import { Badge, Button, Notice } from '@/components/ui';
+import { Badge, Button, goBack, Notice } from '@/components/ui';
 import { today, type RecognitionResult } from '@/domain';
 import { getAi } from '@/services/ai';
 import { buildReviewItems } from '@/services/capture';
@@ -26,6 +26,7 @@ import { isAcceptedImage, prepareImage, withTemporaryFiles } from '@/services/me
 import { useReviewDraft } from '@/state/ReviewDraft';
 import { de } from '@/strings/de';
 import { darkColors, radius, space, typography } from '@/theme';
+import { TintedImage } from '@/components/TintedImage';
 
 const ICON = {
   x: ICON_SOURCES.x,
@@ -161,13 +162,13 @@ export default function PhotoScreen() {
 
           <View style={styles.topBar}>
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => goBack()}
               style={styles.roundButton}
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={de.common.close}
             >
-              <Image source={ICON.x} style={styles.icon22} tintColor={darkColors.ink} />
+              <TintedImage source={ICON.x} style={styles.icon22} tintColor={darkColors.ink} />
             </Pressable>
             {phase.kind === 'working' && (
               <View style={styles.chip}>
@@ -177,7 +178,7 @@ export default function PhotoScreen() {
             )}
             {phase.kind === 'recognized' && (
               <View style={styles.chip}>
-                <Image source={ICON.check} style={styles.icon16} tintColor={darkColors.ink} />
+                <TintedImage source={ICON.check} style={styles.icon16} tintColor={darkColors.ink} />
                 <Text style={[typography.label, styles.ink]}>{de.photo.recognized[phase.imageType]}</Text>
               </View>
             )}
@@ -190,7 +191,7 @@ export default function PhotoScreen() {
                 accessibilityLabel={torch ? de.photo.flashOff : de.photo.flashOn}
                 accessibilityState={{ selected: torch }}
               >
-                <Image
+                <TintedImage
                   source={ICON.flash}
                   style={styles.icon22}
                   tintColor={torch ? darkColors.surface : darkColors.ink}
@@ -295,7 +296,7 @@ function Action({
       style={[styles.action, disabled && styles.dimmed]}
     >
       <View style={styles.actionIcon}>
-        <Image source={icon} style={styles.icon22} tintColor={darkColors.ink} />
+        <TintedImage source={icon} style={styles.icon22} tintColor={darkColors.ink} />
       </View>
       <Text style={[typography.caption, styles.muted]}>{label}</Text>
     </Pressable>
@@ -316,6 +317,8 @@ const styles = StyleSheet.create({
   still: { backgroundColor: darkColors.surfaceRaised },
   topBar: {
     position: 'absolute',
+    // above the permission panel and the overlays, which come later in the tree and would cover the close button
+    zIndex: 2,
     top: 12,
     left: 0,
     right: 0,

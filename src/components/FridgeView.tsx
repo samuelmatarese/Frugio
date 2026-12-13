@@ -13,6 +13,7 @@ import { colors, radius, space, typography } from '@/theme';
 import { CATEGORY_ICONS, FRIDGE_ILLUSTRATIONS, ICONS as ICONS_UI } from './assets';
 import { otherCompartmentLayer, type CompartmentShape } from './CompartmentZoom';
 import { COMPARTMENT } from './metrics';
+import { TintedImage } from './TintedImage';
 
 const ICONS = CATEGORY_ICONS;
 
@@ -214,7 +215,7 @@ function CompartmentFace({
       {kind === 'drawer' && <View style={styles.drawerHandle} />}
       <View style={styles.labels}>
         <View style={styles.compartmentTop}>
-          <Image
+          <TintedImage
             source={ICONS[category]}
             style={styles.icon}
             tintColor={pressed ? colors.onBasil : colors.basil}
@@ -239,7 +240,7 @@ function AlertPill({ alert }: { alert: NonNullable<ReturnType<typeof compartment
   const tint = urgent ? colors.tomato : colors.amber;
   return (
     <View style={[styles.pill, { backgroundColor: urgent ? colors.tomatoSoft : colors.amberSoft }]}>
-      <Image source={CLOCK} style={styles.clock} tintColor={tint} contentFit="contain" />
+      <TintedImage source={CLOCK} style={styles.clock} tintColor={tint} contentFit="contain" />
       <Text style={[typography.caption, { color: tint }]} numberOfLines={1}>
         {de.inventory.alert(count, mostUrgent.kind, mostUrgent.kind === 'soon' ? mostUrgent.days : 0)}
       </Text>
@@ -250,7 +251,7 @@ function AlertPill({ alert }: { alert: NonNullable<ReturnType<typeof compartment
 export function InfoHint({ children }: { children: ReactNode }) {
   return (
     <View style={styles.hint}>
-      <Image source={ICONS_UI.info} style={styles.clock} tintColor={colors.inkMuted} contentFit="contain" />
+      <TintedImage source={ICONS_UI.info} style={styles.clock} tintColor={colors.inkMuted} contentFit="contain" />
       <Text style={[typography.caption, { color: colors.inkMuted }]}>{children}</Text>
     </View>
   );

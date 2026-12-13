@@ -3,10 +3,16 @@
 
 import { File } from 'expo-file-system';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
 
 /** Deletes a local file; never throws. */
 export function deleteLocalFile(uri: string | null | undefined): void {
   if (!uri) return;
+  // In the browser a photo is only an object URL in memory (no file system): releasing it is the delete.
+  if (Platform.OS === 'web') {
+    if (uri.startsWith('blob:')) URL.revokeObjectURL(uri);
+    return;
+  }
   try {
     const file = new File(uri);
     if (file.exists) file.delete();

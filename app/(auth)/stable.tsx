@@ -45,6 +45,7 @@ import { setStableOpen } from '@/state/secretStable';
 import { useHorseSounds } from '@/services/horseSounds';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
+import { NATIVE_DRIVER } from '@/components/motion';
 
 const t = de.horse;
 const RECORD_KEY = 'frugio.horse.record';
@@ -115,17 +116,17 @@ export default function HorseScreen() {
   const chewOnce = useCallback(() => {
     chew.setValue(0);
     Animated.sequence([
-      Animated.timing(chew, { toValue: 1, duration: 90, useNativeDriver: true }),
-      Animated.timing(chew, { toValue: 0, duration: 90, useNativeDriver: true }),
-      Animated.timing(chew, { toValue: 1, duration: 90, useNativeDriver: true }),
-      Animated.timing(chew, { toValue: 0, duration: 90, useNativeDriver: true }),
+      Animated.timing(chew, { toValue: 1, duration: 90, useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(chew, { toValue: 0, duration: 90, useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(chew, { toValue: 1, duration: 90, useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(chew, { toValue: 0, duration: 90, useNativeDriver: NATIVE_DRIVER }),
     ]).start();
   }, [chew]);
 
   const shakeHead = useCallback(() => {
     shake.setValue(0);
     Animated.sequence(
-      [1, -1, 1, -1, 0].map((toValue) => Animated.timing(shake, { toValue, duration: 60, useNativeDriver: true })),
+      [1, -1, 1, -1, 0].map((toValue) => Animated.timing(shake, { toValue, duration: 60, useNativeDriver: NATIVE_DRIVER })),
     ).start();
   }, [shake]);
 
@@ -412,10 +413,10 @@ function Slot({
             lift.setValue(0);
           } else {
             if (Math.abs(g.dx) < 12 && Math.abs(g.dy) < 12) onFeed(slot);
-            Animated.spring(lift, { toValue: 0, useNativeDriver: true }).start();
+            Animated.spring(lift, { toValue: 0, useNativeDriver: NATIVE_DRIVER }).start();
           }
         },
-        onPanResponderTerminate: () => Animated.spring(lift, { toValue: 0, useNativeDriver: true }).start(),
+        onPanResponderTerminate: () => Animated.spring(lift, { toValue: 0, useNativeDriver: NATIVE_DRIVER }).start(),
       }),
     [lift, slot, onFeed, onGive],
   );
@@ -425,7 +426,7 @@ function Slot({
   useEffect(() => {
     if (id === undefined) return;
     pop.setValue(0.5);
-    Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: true }).start();
+    Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: NATIVE_DRIVER }).start();
   }, [id, pop]);
 
   if (!item) {

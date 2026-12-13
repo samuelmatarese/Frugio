@@ -1459,6 +1459,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
 
   // ------------------------------------------------------------------ products
   const food = [];
+  const MOULD_COLS = ['#dfe3d2', '#c9d3b8', '#9fb39a', '#eef0e6', '#7f9a86'].map((c) => new T.Color(c));
   const foodMat = (m) => { food.push({ m, base: m.color.clone() }); return m; };
   const label = (w, h, fn) => draw(w, h, fn, { srgb: true });
   const plastic = (o) => phys(Object.assign({ roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.2, normalMap: peelN, normalScale: new T.Vector2(0.06, 0.06) }, o));
@@ -2020,42 +2021,52 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // upward-facing surfaces of the food itself and appear one after another as it spoils
     p.produce = p.cat === 'vegetables' || p.cat === 'fruit';
     if (p.produce) {
-      g.updateMatrixWorld(true);
-      const inv = new T.Matrix4().copy(g.matrixWorld).invert(), tris = [], va = new V3(), vb = new V3(), vc = new V3(), nn = new V3();
-      let total = 0;
-      g.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || !p.food.some((f) => f.m === o.material)) return;
-        const m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), pos = o.geometry.attributes.position, idx = o.geometry.index;
-        const n = idx ? idx.count / 3 : pos.count / 3;
-        for (let t = 0; t < n; t++) {
-          const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-          va.fromBufferAttribute(pos, i0).applyMatrix4(m); vb.fromBufferAttribute(pos, i1).applyMatrix4(m); vc.fromBufferAttribute(pos, i2).applyMatrix4(m);
-          nn.subVectors(vb, va).cross(vc.clone().sub(va)); const area = nn.length() / 2; nn.normalize();
-          if (area < 1e-9 || nn.y < 0.25) continue; // only surfaces that face up
-          total += area; tris.push({ a: va.clone(), b: vb.clone(), c: vc.clone(), n: nn.clone(), cum: total });
-        }
-      });
-      if (tris.length) {
-        let seed = [...p.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
-        const COUNT = 26, rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-        const mould = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), std('#ffffff', 1, 0, { envMapIntensity: 0.1 }), COUNT);
-        const base = [], cols = ['#dfe3d2', '#c9d3b8', '#9fb39a', '#eef0e6', '#7f9a86'].map((c) => new T.Color(c));
-        const q = new T.Quaternion(), up = new V3(0, 1, 0);
-        for (let i = 0; i < COUNT; i++) {
-          const r = rnd() * total; const t = tris.find((x) => x.cum >= r) || tris[tris.length - 1];
-          let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
-          const pt = t.a.clone().addScaledVector(t.b.clone().sub(t.a), u).addScaledVector(t.c.clone().sub(t.a), v);
-          q.setFromUnitVectors(up, t.n);
-          base.push({ pt, q: q.clone(), size: 0.003 + rnd() * 0.006, th: 0.15 + rnd() * 0.6 });
-          mould.setColorAt(i, cols[i % cols.length]);
-          mould.setMatrixAt(i, new T.Matrix4().makeScale(1e-5, 1e-5, 1e-5)); // grown in later by setMould
-        }
-        mould.frustumCulled = false; mould.castShadow = false; mould.visible = false; mould.userData.base = base; mould.count = COUNT; g.add(mould);
-        p.mould = mould; p.mouldV = -1;
-      }
+      const seed = [...p.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
+      const mould = surfaceSpots(g, (o) => p.food.some((f) => f.m === o.material), seed, 34, MOULD_COLS, 0.004, 0.009);
+      if (mould) { mould.visible = false; p.mould = mould; p.mouldV = -1; }
     }
   });
   const mouldM = new T.Matrix4(), mouldS = new V3();
+  // spots on the upward-facing surfaces of an object's meshes (those `use` accepts), spread by area: mould on
+  // spoiling food. One instanced mesh; each spot starts invisible (grown by setMould, or at once by growSpots).
+  // `th` is the degree of spoiling at which a spot starts to grow.
+  function surfaceSpots(g, use, seed, COUNT, cols, size0, size1) {
+    g.updateMatrixWorld(true);
+    const inv = new T.Matrix4().copy(g.matrixWorld).invert(), tris = [], va = new V3(), vb = new V3(), vc = new V3(), nn = new V3();
+    let total = 0;
+    g.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !use(o)) return;
+      const m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), pos = o.geometry.attributes.position, idx = o.geometry.index;
+      const n = idx ? idx.count / 3 : pos.count / 3;
+      for (let t = 0; t < n; t++) {
+        const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        va.fromBufferAttribute(pos, i0).applyMatrix4(m); vb.fromBufferAttribute(pos, i1).applyMatrix4(m); vc.fromBufferAttribute(pos, i2).applyMatrix4(m);
+        nn.subVectors(vb, va).cross(vc.clone().sub(va)); const area = nn.length() / 2; nn.normalize();
+        if (area < 1e-9 || nn.y < 0.25) continue; // only surfaces that face up
+        total += area; tris.push({ a: va.clone(), b: vb.clone(), c: vc.clone(), n: nn.clone(), cum: total });
+      }
+    });
+    if (!tris.length) return null;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), phys({ color: '#ffffff', roughness: 1, specularIntensity: 0, envMapIntensity: 0.1 }), COUNT); // no specular: seen at a grazing angle the flat spots would turn grey with sheen
+    const base = [], q = new T.Quaternion(), up = new V3(0, 1, 0);
+    for (let i = 0; i < COUNT; i++) {
+      const r = rnd() * total; const t = tris.find((x) => x.cum >= r) || tris[tris.length - 1];
+      let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      const pt = t.a.clone().addScaledVector(t.b.clone().sub(t.a), u).addScaledVector(t.c.clone().sub(t.a), v);
+      q.setFromUnitVectors(up, t.n);
+      base.push({ pt, q: q.clone(), size: size0 + rnd() * (size1 - size0), th: 0.15 + rnd() * 0.6 });
+      mesh.setColorAt(i, cols[i % cols.length]);
+      mesh.setMatrixAt(i, new T.Matrix4().makeScale(1e-5, 1e-5, 1e-5));
+    }
+    mesh.frustumCulled = false; mesh.castShadow = false; mesh.userData.base = base; mesh.count = COUNT; g.add(mesh);
+    return mesh;
+  }
+  // all spots at full size; flat = height relative to width (fuzzy mould ~0.45, a sunken rot patch much flatter)
+  function growSpots(mesh, flat) {
+    mesh.userData.base.forEach((b, i) => { mouldS.set(b.size, b.size * flat, b.size); mouldM.compose(b.pt, b.q, mouldS); mesh.setMatrixAt(i, mouldM); });
+    mesh.instanceMatrix.needsUpdate = true;
+  }
   // place the mould spots for a degree of spoiling k (0 fresh, 1 fully spoiled): fuzzy flattened dots that grow in
   function setMould(p, k) {
     if (!p.mould || Math.abs(k - p.mouldV) < 0.004) return; p.mouldV = k;
@@ -2119,6 +2130,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         for (let s = 0; s < w * h; s++) if (M[s]) M[s] = opts.largest ? (lab[s] === big ? 1 : 0) : sizes[lab[s]] >= (opts.minSize || 20) ? 1 : 0;
         // smooth the silhouette (two box blurs + threshold) so outlines are clean instead of pixel-ragged
         for (let pass = 0; pass < 2; pass++) { const F = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s2 = 0, n2 = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h) { s2 += M[nj * w + ni]; n2++; } } F[j * w + i] = s2 / n2; } for (let s2 = 0; s2 < w * h; s2++) M[s2] = F[s2] > 0.5 ? 1 : 0; }
+        // a soft copy of the mask: its 0.5 level is a smooth outline the rim vertices are moved onto (below)
+        let G = Float32Array.from(M);
+        for (let pass = 0; pass < 2; pass++) { const F = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s2 = 0, n2 = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h) { s2 += G[nj * w + ni]; n2++; } } F[j * w + i] = s2 / n2; } G = F; }
         let cxs = 0, cys = 0, cn = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (M[j * w + i]) { cxs += i; cys += j; cn++; }
         const ccx = cn ? cxs / cn : w / 2, ccy = cn ? cys / cn : h / 2;
         // chamfer distance to the outside (in photo pixels)
@@ -2129,16 +2143,25 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           const cand = [[i + di, j, 1], [i, j + dj, 1], [i + di, j + dj, 1.414], [i - di, j + dj, 1.414]];
           for (const [ni, nj, c] of cand) { const v = ni < 0 || nj < 0 || ni >= w || nj >= h ? 0 : Dt[nj * w + ni]; if (v + c * st < Dt[s]) Dt[s] = v + c * st; }
         }
-        // geometry: a vertex per grid point; cells touching the mask are kept so the edges slope down to the plate
+        // the chamfer distance is octagonal and steps from pixel to pixel; two blurs inside the mask round the domes off
+        for (let pass = 0; pass < 2; pass++) { const F = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const s0 = j * w + i; if (!M[s0]) continue; let s2 = 0, n2 = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h) { s2 += Dt[nj * w + ni]; n2++; } } F[s0] = s2 / n2; } Dt.set(F); }
+        // geometry: a vertex per grid point; cells touching the mask are kept so the edges slope down to the plate.
+        // The rim vertices (just outside the mask) slide onto the soft mask's 0.5 level, so outlines are smooth curves
+        // instead of pixel stairs. The texture is read a little further in (inset, along the same direction, without
+        // rounding), so the rim shows the food's own colour, not the plate's, and no stripes of repeated pixels
         const pos = new Float32Array(w * h * 3), uv = new Float32Array(w * h * 2), idx = [];
         for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-          const s = j * w + i; let ui = i, uj = j;
-          if (!M[s]) { for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < w && nj < h && M[nj * w + ni]) { ui = ni; uj = nj; break; } } }
-          { const dd = Math.hypot(ccx - ui, ccy - uj) || 1, inset = Math.max(0, (opts.inset || 0) - (M[s] ? Dt[s] / st : 0)); ui = Math.round(ui + (ccx - ui) / dd * inset); uj = Math.round(uj + (ccy - uj) / dd * inset); ui = Math.max(0, Math.min(w - 1, ui)); uj = Math.max(0, Math.min(h - 1, uj)); }
-          const t2 = Math.min(1, Dt[s] / dMax), lum = LUM[Y(uj) * W0 + X(ui)];
+          const s = j * w + i, i0 = Math.max(0, i - 1), i1 = Math.min(w - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(h - 1, j + 1);
+          const gx = (G[j * w + i1] - G[j * w + i0]) / (i1 - i0), gy = (G[j1 * w + i] - G[j0 * w + i]) / (j1 - j0), gl = Math.hypot(gx, gy);
+          let fi = i, fj = j;
+          if (!M[s] && gl > 1e-3) { const t = Math.min(1.2, Math.max(0, (0.5 - G[s]) / gl)); fi += (gx / gl) * t; fj += (gy / gl) * t; }
+          let dx, dy; if (gl > 0.02) { dx = gx / gl; dy = gy / gl; } else { const dd = Math.hypot(ccx - i, ccy - j) || 1; dx = (ccx - i) / dd; dy = (ccy - j) / dd; }
+          const inset = Math.max(0, (opts.inset || 0) - (M[s] ? Dt[s] / st : 0));
+          const ux = Math.max(0, Math.min(w - 1, fi + dx * inset)), uy = Math.max(0, Math.min(h - 1, fj + dy * inset));
+          const t2 = Math.min(1, Dt[s] / dMax), lum = LUM[Y(Math.round(uy)) * W0 + X(Math.round(ux))];
           const hh = M[s] ? hMax * Math.sqrt(1 - (1 - t2) ** 2) + (opts.detail || 0) * (lum - 0.4) * t2 : 0;
-          pos.set([(X(i) - CX) * PX, Y0 + 0.0004 + Math.max(0, hh), (Y(j) - CY) * PX], s * 3);
-          uv.set([(X(ui) + 0.5) / W0, 1 - (Y(uj) + 0.5) / H0], s * 2);
+          pos.set([(x0 + fi * st - CX) * PX, Y0 + 0.0004 + Math.max(0, hh), (y0 + fj * st - CY) * PX], s * 3);
+          uv.set([(x0 + ux * st + 0.5) / W0, 1 - (y0 + uy * st + 0.5) / H0], s * 2);
         }
         for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; if (M[a] || M[b] || M[c] || M[d]) idx.push(a, c, b, b, c, d); }
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
@@ -2147,10 +2170,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const foodPhoto = (o) => phys(Object.assign({ color: '#b8b8b8', map: photoTex, emissive: '#ffffff', emissiveMap: photoTex, emissiveIntensity: 0.42, roughness: 0.5, normalMap: photoN, normalScale: new T.Vector2(0.7, 0.7), clearcoat: 0.45, clearcoatRoughness: 0.3 }, o));
       // the seven whole chicken pieces in the photo (crop rectangles in photo pixels)
       const crops = [[330, 30, 438, 110, 0.013], [438, 46, 548, 150, 0.014], [236, 80, 382, 160, 0.012], [180, 146, 268, 276, 0.013], [360, 143, 454, 242, 0.014], [464, 202, 574, 296, 0.013], [310, 290, 426, 374, 0.011]];
-      const chickenGeos = crops.map(([x0, y0, x1, y1, hm]) => relief(x0, y0, x1, y1, isChicken, hm * 0.85, 30, { largest: true, detail: 0.0015, inset: 3 })); // gentle domes: the photo already carries the rounded shading
+      const chickenGeos = crops.map(([x0, y0, x1, y1, hm]) => relief(x0, y0, x1, y1, isChicken, hm * 0.85, 30, { largest: true, detail: 0.0015, inset: 1.5 })); // gentle domes: the photo already carries the rounded shading
       mk(T.BufferGeometryUtils.mergeGeometries(chickenGeos), foodPhoto({}), 0, 0, 0, dishSpin);
       // the sautéed greens: thin relief with stems standing a little proud of the leaves, oily and glossy
-      const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 2, minSize: 14, detail: 0.004, inset: 1 });
+      const greens = relief(200, 112, 584, 389, isGreen, 0.005, 6, { stride: 1, minSize: 56, detail: 0.004, inset: 1 });
       mk(greens, foodPhoto({ roughness: 0.42, clearcoat: 0.75, clearcoatRoughness: 0.15, emissiveIntensity: 0.36 }), 0, 0, 0, dishSpin);
       applyDissolve(dishSpin, dishDis, dishY, dishH);
       shadowDirty = true;
@@ -2188,7 +2211,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
       if (!m || m.userData.dis) return;
       m.userData.dis = true;
-      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+      // the key must tell materials apart by their own shader patch: three's default key is the current onBeforeCompile's
+      // text, which after this would be the same for all of them (one program shared, another material's patch and all)
+      const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : null;
+      const prevText = prev ? prev.toString() : '', prevKey = own || (() => prevText);
       m.onBeforeCompile = (sh, r) => {
         if (prev) prev(sh, r);
         sh.uniforms.uDis = uni; sh.uniforms.uDisY0 = y0; sh.uniforms.uDisH = hh;
@@ -2813,6 +2839,16 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   // keeps the real lights and the probe grid and is left out of the bake.
   // The dance is hand-keyed after the well-known default dance emote, an approximation from memory, not motion data:
   // four beats of both arms swinging across the body with a bounce, four beats of alternating arm pumps with side kicks.
+  // a four-pointed twinkle (glints on the clean floor, the gleam on the mascot's sunglasses)
+  const starTex = draw(128, 128, (g, w) => {
+      const c = w / 2, gr = g.createRadialGradient(c, c, 0, c, c, c * 0.42); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, w);
+      [[1, 0.06], [0, 0.06], [0.7, 0.035], [-0.7, 0.035]].forEach(([d, th]) => { // four long rays and four short ones
+        g.save(); g.translate(c, c); g.rotate(d * Math.PI / 4 + (d === 0 ? Math.PI / 2 : 0)); const L = Math.abs(d) === 0.7 ? c * 0.55 : c * 0.98, ly = g.createLinearGradient(-L, 0, L, 0);
+        ly.addColorStop(0, 'rgba(255,255,255,0)'); ly.addColorStop(0.5, 'rgba(255,255,255,.95)'); ly.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = ly; g.beginPath(); g.moveTo(-L, 0); g.lineTo(0, -w * th); g.lineTo(L, 0); g.lineTo(0, w * th); g.fill(); g.restore();
+      });
+    }, { srgb: true });
   const mascot = (() => {
     const sc = (h) => new T.Color(h).convertSRGBToLinear(); // the SVG's colours are sRGB, the scene's are linear
     const cream = std(sc('#FFFDF8'), 0.45), seam = std(sc('#E6DCC8'), 0.55), green = std(sc('#1F4E33'), 0.5), ink = std(sc('#1C2621'), 0.25);
@@ -2836,6 +2872,46 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const flat = (pts, mat, y, depth, dz) => { const s = new T.Shape(); s.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 6) s.bezierCurveTo(...pts.slice(i, i + 6)); const g = new T.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }); return mk(g, mat, 0, y, frontZ(0) + dz, torso, false); };
     flat([-1.755, 0, -1.35, -2.025, 1.35, -2.025, 1.755, 0], ink, 9.045, 0.15, -0.05); // mouth
     const tongue = flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
+    // sunglasses, the cool kind: angular wayfarers with a heavy flat brow, mirror-black glass that catches the room, a
+    // slanted cartoon glint on each lens, wrapped a little round the face; the temples run straight back into the head.
+    // As it pops up a light gleams across them once (below), then the glasses shrink away: only an entrance, it
+    // dances without them
+    const LX = 3.15, LY = 11.6, LZ = D / 2 + 0.35, glassC = [], lensGs = [], shades = new T.Group(); torso.add(shades);
+    shades.position.set(0, LY, LZ);
+    const shadeM = phys({ color: '#070908', metalness: 0.55, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.02 }), frameM = phys({ color: '#0c0e0d', roughness: 0.3, clearcoat: 0.8 });
+    const glintM = std('#ffffff', 0.4, 0, { transparent: true, opacity: 0.4, depthWrite: false });
+    for (const sx of [-1, 1]) {
+      const lg = new T.Group(); lg.position.x = sx * LX; lg.rotation.y = sx * 0.14; shades.add(lg); lensGs.push(lg);
+      // flat top, wide outer corner, the bottom slanting up toward the nose
+      const pts = [[-2.6, 1.55], [3.1, 1.65], [3.2, 0.3], [2.5, -1.35], [0.5, -1.7], [-1.7, -1.3], [-2.6, -0.1]].map(([x, y]) => new V3(sx * x, y, 0.66));
+      const curve = new T.CatmullRomCurve3(pts, true, 'catmullrom', 0.12); glassC.push({ curve, lg });
+      const shp = new T.Shape(curve.getPoints(60).map((q) => new T.Vector2(q.x, q.y)));
+      mk(new T.ExtrudeGeometry(shp, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.16, bevelSegments: 2, curveSegments: 4 }), shadeM, 0, 0, 0, lg, false);
+      mk(new T.RoundedBoxGeometry(6.2, 0.8, 0.9, 2, 0.3), frameM, sx * 0.3, 1.45, 0.3, lg, false); // the brow
+      const tm = mk(new T.RoundedBoxGeometry(0.55, 0.6, 3.2, 2, 0.22), frameM, sx * 3.15, 1.3, -1.4, lg, false); tm.rotation.y = -sx * 0.25; // temple, into the head
+      const gs = new T.Shape([new T.Vector2(-1.55, 1.05), new T.Vector2(-0.9, 1.05), new T.Vector2(0.15, -1.0), new T.Vector2(-0.5, -1.0)]);
+      mk(new T.ShapeGeometry(gs), glintM, sx * 0.2, 0, 0.82, lg, false).renderOrder = 4; // the glint, same slant on both
+    }
+    mk(new T.RoundedBoxGeometry(1.8, 0.6, 0.7, 2, 0.25), frameM, 0, 1.3, 0.25, shades, false); // bridge
+    // the gleam: a slanted bar of light sweeps across the glasses once, left to right, as if a light were moved past
+    // them: faint on the flat glass, bright where it catches the rims and bevels (grazing angles), then a twinkle
+    // flashes on the outer corner. Computed in the glasses' own space, so it ignores the dance
+    const sweep = { uHead: { value: -99 }, uInv: { value: new T.Matrix4() } };
+    [shadeM, frameM].forEach((mat) => {
+      mat.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, sweep);
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uInv; varying vec3 vSL;').replace('#include <project_vertex>', '#include <project_vertex>\nvSL = (uInv * modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHead; varying vec3 vSL;').replace('#include <opaque_fragment>', `{ float s = vSL.x + 0.5 * vSL.y - uHead, band = exp(-s * s / 0.5);
+          float graze = pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 1.5);
+          outgoingLight += vec3(1.0, 0.98, 0.95) * band * (0.6 + 9.0 * graze); }
+        #include <opaque_fragment>`);
+      };
+      mat.customProgramCacheKey = () => 'shades-gleam';
+    });
+    // the twinkle: a flat four-pointed star (four long points, four short) facing out, bright enough to bloom
+    const starShape = new T.Shape(); for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + Math.PI / 2, r = i % 4 === 0 ? 1 : i % 2 === 0 ? 0.42 : 0.09; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? starShape.lineTo(x, y) : starShape.moveTo(x, y); }
+    const twinkleM = new T.MeshBasicMaterial({ color: new T.Color(4, 3.9, 3.7), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const twinkle = mk(new T.ShapeGeometry(starShape), twinkleM, LX + 3.0, 1.55, 1.2, shades, false); twinkle.receiveShadow = false; twinkle.renderOrder = 6; twinkle.visible = false;
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
@@ -2855,7 +2931,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const BEAT = 0.5, DOWN = new V3(0, -1, 0), dA = new V3(), dB = new V3();
     const P = new V3(QR_C.x, 0.92, -0.33), SC = 0.0042; // on the stone under the code's centre, a hand's width from the wall
     root.position.copy(P); root.rotation.y = Math.atan2(QR_EYE.x - P.x, QR_EYE.z - P.z); root.visible = false; root.scale.setScalar(0.001);
-    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    root.traverse((o) => { if (o.isMesh) { const fx2 = o.material.transparent; o.castShadow = !fx2; o.receiveShadow = !fx2; } }); // light effects (glints, twinkle) cast and take no shadow
     scene.add(root);
     // after a minute of dancing it falls asleep, so it does not distract during the questions that follow: it sinks
     // down, arms hanging, head tilted, eyes shut, the sprout wilting, and breathes slowly while little Zs rise from it.
@@ -2867,7 +2943,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // and the anime sleep bubble at the side of its mouth: it swells and shrinks with each breath, every fourth breath
     // it blows up big and pops, then starts again small. A clear film: see-through in the middle, brighter at the rim,
     // a faint rainbow sheen. Compiled with everything else (the warm-up shows hidden objects)
-    const bubM = phys({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessRange: [180, 420], envMapIntensity: 1.6 });
+    const bubM = phys({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, iridescence: 0.7, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 420, envMapIntensity: 1.6 });
     bubM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
         float glint = smoothstep(0.93, 0.975, dot(normal, normalize(vec3(-0.45, 0.55, 0.7)))); // the cartoon highlight, fixed to the view
         outgoingLight += vec3(0.75, 0.9, 1.0) * rim * 0.35 + glint * 1.6; diffuseColor.a = max(mix(0.14, 0.95, rim), glint); }
@@ -2882,6 +2958,16 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const h = t / (BEAT / 2), i = Math.floor(h), f = h - i, e = f * f * (3 - 2 * f), A = K[i % K.length], B = K[(i + 1) % K.length];
       const sl = sstep(SLEEP_AT, SLEEP_AT + SLEEP_IN, t), br = Math.sin(((t - SLEEP_AT) * Math.PI * 2) / 3.6) * sl; // asleep 0..1, breathing
       const L = (key) => lerp(lerp(A[key], B[key], e), SLEEP[key], sl);
+      { // the light round the rims, once: 0.35 s after it appears, 1.1 s round, then gone
+        const g = (t - 0.45) / 0.6; // the bar crosses in 0.6 s, from beyond the left rim to beyond the right
+        sweep.uHead.value = g > 0 && g < 1 ? lerp(-10, 11, g) : -99;
+        if (g > 0 && g < 1.2) { shades.updateMatrixWorld(true); sweep.uInv.value.copy(shades.matrixWorld).invert(); }
+        const tw = (t - 0.9) / 0.5, twOn = tw > 0 && tw < 1; // the twinkle as the bar leaves the outer corner
+        twinkle.visible = twOn;
+        if (twOn) { const a = Math.sin(Math.PI * tw); twinkleM.opacity = a; twinkle.scale.setScalar(Math.max(0.001, 6.5 * a)); twinkle.rotation.z = tw * 1.2; }
+        const gone = sstep(1.75, 2.0, t); // then the glasses go: a quick shrink with a small turn, eased in
+        shades.visible = gone < 1; shades.scale.setScalar(Math.max(0.001, 1 - gone * gone)); shades.rotation.z = 0.5 * gone * gone;
+      }
       root.scale.setScalar(SC * Math.max(0.001, pop)); root.position.y = P.y + L('hop') * SC;
       torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0.14 * sl, L('tw'), L('tl'));
       torso.scale.set(1 - 0.012 * br, 1 + 0.022 * br, 1 - 0.012 * br);
@@ -2890,7 +2976,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       arms.forEach((arm, n) => { const key = n ? 'aR' : 'aL'; dA.fromArray(A[key]).lerp(dB.fromArray(B[key]), e).lerp(dB.fromArray(SLEEP[key]), sl).normalize(); arm.quaternion.setFromUnitVectors(DOWN, dA); });
       const shut = sstep(0.3, 0.8, sl); // eyes close once it has settled
       eyes.forEach((m) => { m.scale.y = 1.755 * (1 - 0.88 * shut); });
-      glints.forEach((m) => { m.visible = shut < 0.5; });
+      glints.forEach((m) => { m.visible = shut < 0.5 && !shades.visible; }); eyes.forEach((m) => { m.visible = !shades.visible; }); // behind the dark lenses
       tongue.visible = shut < 0.5;
       {
         const c = (t - SLEEP_AT - SLEEP_IN) / 3.6, n = Math.floor(c), ph = c - n, ex = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2), q = ((n % 4) + 4) % 4;
@@ -2908,7 +2994,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         m.rotation.set(0, -0.3, -0.25 + 0.3 * Math.sin(u * 4 + n));
       });
     }
-    const nodes = [root, torso, sprout, ...legs, ...arms, ...eyes, ...zs, bubble];
+    const nodes = [root, torso, sprout, shades, twinkle, ...legs, ...arms, ...eyes, ...zs, bubble];
     return { root, nodes, update, glow: cream };
   })();
   // disco lights while the mascot starts dancing, run like a stage show rather than random party lights: a row of six
@@ -3459,7 +3545,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     pass.warm = () => { const tmp = new T.WebGLRenderTarget(2, 2, o), prev = R.getRenderTarget(); copyHist.uniforms.t.value = ha.texture; quad.material = copyHist; R.setRenderTarget(tmp); quad.render(R); R.setRenderTarget(prev); tmp.dispose(); };
     pass.setSize = (w2, h2) => {
       if (ha.width === w2 && ha.height === h2) return;
-      velRT.setSize(w2, h2); U.tVel.value = velRT.texture;
+      velRT.setSize(w2, h2); U.tVel.value = velRT.texture; R.initRenderTarget(velRT); // allocated now: it is first drawn into when something moves, which was the first step of the talk
       // the resolution drops while the camera travels: keep the history, resampled to the new size, instead of starting over
       const na = new T.WebGLRenderTarget(w2, h2, o), nb = new T.WebGLRenderTarget(w2, h2, o);
       if (!fresh && ha.width > 2) { copyHist.uniforms.t.value = ha.texture; quad.material = copyHist; const prev = R.getRenderTarget(); R.setRenderTarget(na); quad.render(R); R.setRenderTarget(prev); }
@@ -3827,12 +3913,37 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     bag(1.3, 1.39, 0, 0.4, 1.2, 0.93);
     bag(1.9, 0.83, 0.27, 0.33, 2.2, 0.86, 0.05, 0.5);
     bag(2.6, 1.2, 0.14, 0.66, 0.3, 0.86, -1.32, 0.1);
-    // food thrown out with them: produce past its best (browned, a little shrunk), packs never opened
-    const ROTC = new T.Color('#6b5d45');
+    // food thrown out with them: produce well past its best (dark, dull, shrunk, furred with mould and sunken brown
+    // rot), grey mince, and packs dented and crushed in the bag
+    const ROTC = new T.Color('#3e2c1b'), MEATC = new T.Color('#7a6e5c');
     const food0 = food.length;
+    let spotSeed = 4271;
     const item = (build, x, y, z, ry, o = {}) => {
       const g = new T.Group(), f0 = food.length; build(g);
-      if (o.spoil) food.slice(f0).forEach((f) => f.m.color.lerp(ROTC, o.spoil));
+      const mats = food.slice(f0).map((f) => f.m);
+      if (o.spoil) {
+        // the skin's photo colour goes (a red apple times brown stays red): a dull brown with the normal map's relief
+        mats.forEach((m) => { if (!o.meat) m.map = null; if (o.meat) m.color.lerp(MEATC, o.spoil); else m.color.copy(o.rotC || ROTC); m.roughness = 1; m.roughnessMap = null; if (!o.meat) { m.metalnessMap = null; if (m.specularIntensity !== undefined) m.specularIntensity = 0.15; m.envMapIntensity = 0.35; } if (m.clearcoat !== undefined) m.clearcoat = 0; if (m.sheen !== undefined) m.sheen = 0; m.needsUpdate = true; });
+        if (!o.meat) {
+          // rot and mould painted into the skin as vertex colours: dark sunken-brown patches, grey-green fuzzy mould
+          // with a few pale flecks. (Separate spot meshes turned light under the lamp, in the heap's lighting.)
+          const base = o.rotC || ROTC, rotDark = new T.Color('#1a120a'), mouldC = new T.Color('#2f4a2e'), fleck = new T.Color('#6f7d62'), c = new T.Color();
+          const sd = (spotSeed += 7919) % 1000;
+          const nz = (x, y, z, f, k) => 0.5 + 0.25 * Math.sin(x * f + sd + k) * Math.sin(y * f * 1.3 + k * 2.1) + 0.25 * Math.sin(z * f * 0.9 + sd * 0.7 + k * 3.7) * Math.sin((x + y) * f * 1.7 + k);
+          g.traverse((ms) => {
+            if (!ms.isMesh || !mats.includes(ms.material)) return;
+            const pos = ms.geometry.attributes.position, col = new Float32Array(pos.count * 3);
+            for (let i = 0; i < pos.count; i++) {
+              const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+              const rot = sstep(0.5, 0.62, nz(x, y, z, 140, 1)), mould = sstep(0.63, 0.7, nz(x, y, z, 210, 5)) * (0.5 + 0.4 * nz(x, y, z, 900, 9));
+              c.copy(base).lerp(rotDark, rot * 0.9).lerp(mouldC, mould).lerp(fleck, mould * sstep(0.62, 0.7, nz(x, y, z, 1400, 13)));
+              col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+            }
+            ms.geometry.setAttribute('color', new T.BufferAttribute(col, 3)); ms.material.vertexColors = true; ms.material.color.set('#ffffff'); ms.material.needsUpdate = true;
+          });
+        }
+      }
+      if (o.crush) { const k = new V3(...o.crush); g.children.forEach((ch) => { ch.position.multiply(k); ch.scale.multiply(k); }); } // on the contents: the drop animation sets g's own scale
       if (o.rx || o.rz) { g.rotation.set(o.rx || 0, 0, o.rz || 0); const w = new T.Group(); w.add(g); g.position.y = o.lift || 0; const b2 = new T.Group(); b2.add(w); return place(b2, x, y, z, ry, o); }
       return place(g, x, y, z, ry, o);
     };
@@ -3842,16 +3953,27 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       parts.push({ g, pos: new V3(x, y, z), rot: new T.Euler(0, ry, 0), s: 1, sy: o.sy || 1, t0: 0.5 + (parts.length - 5) * 0.045 });
       root.add(g); return g;
     };
-    item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.88, sy: 0.86 });
-    item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.8, sy: 0.88 });
-    item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.037 });
-    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.72, sy: 0.82 });
-    item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.034 });
-    item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3);
-    item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.7, sy: 0.85 });
-    item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2);
-    item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.9, sy: 0.85 });
+    item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.9, sy: 0.78 });
+    item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.85, sy: 0.8 });
+    item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.034, crush: [1, 0.86, 0.8] });
+    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.85, sy: 0.74, rotC: new T.Color('#3d2817') });
+    const milkG = item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.03, crush: [0.94, 0.86, 0.9] });
+    item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3, { spoil: 0.75, meat: true });
+    item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.85, sy: 0.62, rotC: new T.Color('#4a2c1c') });
+    item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2, { crush: [1.08, 0.82, 0.92] });
+    item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.92, sy: 0.78 });
     food.length = food0; // not part of the products' spoiling (time chapter)
+    // the milk ran out of the burst carton: a glossy puddle, a little yellowish (it has turned), spreading from the
+    // spout once the carton is down, with a few drops beside it. Spout: the carton's top, turned on its side and by ry
+    const spill = (() => {
+      const dir = new V3(-Math.cos(0.5), 0, Math.sin(0.5)), c = new V3(1.02, 0, 0.9).addScaledVector(dir, 0.11), g = new T.Group();
+      const blob = (r, seed, n = 40) => { const sh = new T.Shape(); for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, k = 1 + 0.16 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 5 + seed * 2.3) + 0.05 * Math.sin(a * 9 + seed); const x = Math.cos(a) * r * k * 1.25, y = Math.sin(a) * r * k; i ? sh.lineTo(x, y) : sh.moveTo(x, y); } const geo = new T.ShapeGeometry(sh); geo.rotateX(-Math.PI / 2); return geo; };
+      const mat = phys({ color: '#efe9d6', roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 1 });
+      const pool = mk(blob(0.085, 1.7), mat, 0, 0, 0, g, false); pool.position.y = 0.0016;
+      [[0.11, 0.05, 0.012], [0.135, -0.03, 0.008], [-0.07, 0.07, 0.009], [0.09, -0.075, 0.006]].forEach(([x, z, r], n) => { const d = mk(blob(r, n * 2.1, 16), mat, x, 0.0016, z, g, false); d.userData.r = n; });
+      g.position.copy(c); g.rotation.y = Math.atan2(-dir.z, dir.x); g.visible = false; root.add(g);
+      return { g, pool, drops: g.children.slice(1) };
+    })();
     // a drop with weight: everything is let go above the frame and falls freely (real gravity). The bags fall taller
     // and narrower, their contents hanging; on the floor they slump with a thud: squash with the volume kept that eases
     // back slowly without overshoot, a short rock on the base. A bag landing on top squashes the ones below once more,
@@ -3972,6 +4094,15 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     ($('#tags') || document.body).appendChild(tagEl);
     const tag = { id: 'heap', name: '≈ 90 kg', tag: tagEl, anchor: new V3(1.0, 0.62, 0.38) };
 
+    // the floor is clean again: where the heap stood, short star glints pop up one after another as the dissolve
+    // finishes and are gone a moment later (only on the way forward, never when going back to the problem)
+    const sparkles = new T.Group(); sparkles.visible = false; scene.add(sparkles);
+    const spark = Array.from({ length: 34 }, (_, i) => {
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? new T.Color(2.4, 2.3, 2.1) : new T.Color(2.1, 2.4, 2.2), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: true, alphaTest: 0.04 })); // the star writes its depth: the depth of field blurs it as on the floor, not as the wall behind
+      sp.position.set(HP.x + (hsh(i, 11) - 0.5) * 1.6, 0.004 + hsh(i, 12) * 0.015, HP.z + (hsh(i, 13) - 0.5) * 0.9);
+      sparkles.add(sp); fx.push(sp);
+      return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.05 + hsh(i, 15) * 0.05, rot: hsh(i, 16) * 0.8 };
+    });
     const PROB = ctx.chIndex('problem');
     const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), QB = new T.Quaternion(), S4 = new V3(), P4 = new V3();
     let wasMoving = false;
@@ -3986,6 +4117,14 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       }
       const hk = C.heap, mk2 = C.morph;
       heapDis.value = sstep(0.08, 0.4, mk2);
+      // glints: each lives for a stretch of 0.12 of the morph (about half a second), rising and fading like a twinkle
+      const sparkOn = SNAP ? !!window.__spark : mk2 > m0 && hk > 0.5 && !reduce; // test hook: __spark with __morph
+      sparkles.visible = sparkOn && mk2 > 0.28 && mk2 < 0.8;
+      if (sparkles.visible) spark.forEach((k) => {
+        const u = (mk2 - k.t) / 0.12, a = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0;
+        k.sp.material.opacity = a * a * 0.85; k.sp.material.rotation = k.rot + u * 0.6;
+        k.sp.scale.setScalar(k.size * (0.4 + 0.6 * a));
+      });
       root.visible = hk > 0.001 && heapDis.value < 0.999;
       shake = 0;
       if (root.visible) {
@@ -4024,6 +4163,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
             pt.sh.material.opacity = pt.shOp * (0.15 + 0.85 * k * k);
           }
         });
+        { // the milk spreads after the carton's first impact: fast at first, slowing like a real puddle
+          const mp = parts.find((pt) => pt.g === milkG), u = done ? 9 : tS - mp.t0 - mp.tf;
+          spill.g.visible = u > 0.05;
+          if (spill.g.visible) { const k = 1 - Math.exp(-u / 0.35); spill.pool.scale.set(0.15 + 0.85 * k, 1, 0.15 + 0.85 * k); spill.drops.forEach((d, n) => d.scale.setScalar(sstep(0.1 + n * 0.07, 0.3 + n * 0.07, u) || 0.001)); }
+        }
         dust.forEach((m) => {
           const u = tS - (m.userData.pt.t0 + m.userData.pt.tf);
           m.visible = u > 0 && u < 1.6 && !done;
@@ -4053,7 +4197,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const moving = Math.abs(hk - h0) > 1e-5 || Math.abs(mk2 - m0) > 1e-5;
       const out = moving || wasMoving; wasMoving = moving; return out;
     }
-    return { root, plant, fol, flock, parts, dust, tag, update, heapDis, potDis, get shake() { return reduce ? 0 : shake; } };
+    return { root, plant, fol, flock, parts, dust, tag, update, sparks: spark.map((k) => k.sp), spill: [spill.g, spill.pool, ...spill.drops], heapDis, potDis, get shake() { return reduce ? 0 : shake; } };
   })();
 
   // objects that must not write into the occlusion depth/normal buffer: effects, cut-out leaves, shadow decals, the window gobo
@@ -4071,7 +4215,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   let interiorHidden = false;
   {
     // freeze the matrices of everything that never moves (only these objects animate)
-    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), ...heapFx.dust, heapFx.fol]);
+    const moving = new Set([tambour.root, pivot, drawer, phone, moon, gobo, winBeam, clockHands.h, clockHands.m, dish, dishSpin, dishKey, dishRim, dishKey.target, dishRim.target, beam3, ...PRODUCTS.map((p) => p.g), ...buyItems.map((it) => it.g), ...mist.map((m) => m.s), ...steam.map((s) => s.s), ...mascot.nodes, ...disco.nodes, ...heapFx.parts.map((p) => p.g), ...heapFx.dust, ...heapFx.sparks, ...heapFx.spill, heapFx.fol]); // scaled or turned every frame: their matrices must follow
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if (!moving.has(o) && o !== scene) o.matrixAutoUpdate = false; });
   }
@@ -4960,7 +5104,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
 
   const tmp = new V3(), tmp2 = new V3();
   const orbit = new V3(0.42, 1.12, 0.92);
-  const ROT = new T.Color('#6b5d45');
+  const ROT = new T.Color('#4a3d2a');
   let last = performance.now(), elapsed = 0, ftAcc = 0, ftN = 0;
   // ---- rest refinement. After ~1 s without input and with nothing moving, the idle motion (camera breathing,
   // floating phone, dust, steam, drifting beans) eases to a stop, and the still frame is refined: each new frame is
@@ -4991,7 +5135,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   accQuad.frustumCulled = false; accScene.add(accQuad);
   function accumulate() {
     const bw = R.domElement.width, bh = R.domElement.height, n = acc.n;
-    if (acc.a.width !== bw || acc.a.height !== bh) { acc.a.setSize(bw, bh); acc.b.setSize(bw, bh); }
+    if (acc.a.width !== bw || acc.a.height !== bh) { acc.a.setSize(bw, bh); acc.b.setSize(bw, bh); R.initRenderTarget(acc.a); R.initRenderTarget(acc.b); } // both now: they swap, and the second was first drawn into at the next rest
     cam.setViewOffset(bw, bh, halton(n + 1, 2) - 0.5, halton(n + 1, 3) - 0.5, bw, bh); // sub-pixel shift (n = 0: none)
     refl.seed(n * 0.618034); // the reflection's blur pattern too, so its grain averages out
     composer.renderToScreen = false; composer.render(0);
@@ -5141,7 +5285,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     PRODUCTS.forEach((p, i) => {
       const L = p.days - tDay, n = Math.floor(L + 1e-6);
       p.rotV = damp(p.rotV, clamp(-L / 4, 0, 1), 3, dt);
-      for (const f of p.food) f.m.color.copy(f.base).lerp(ROT, p.rotV * (p.produce ? 0.8 : 0.6));
+      for (const f of p.food) f.m.color.copy(f.base).lerp(ROT, p.rotV * (p.produce ? 0.88 : 0.6));
       if (p.produce) setMould(p, S.ch === TIME_CH ? p.rotV : 0);
       p.outT = damp(p.outT, p.out ? 1 : 0, 3, dt);
       const flying = p.id === 'poulet' || p.id === 'spinat';

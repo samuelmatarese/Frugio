@@ -21,6 +21,7 @@ import {
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
+import { NATIVE_DRIVER } from '@/components/motion';
 
 export default function MenuScreen() {
   const { user, updateUser, signOut, refreshReminders } = useApp();
@@ -37,7 +38,7 @@ export default function MenuScreen() {
       toValue: 0,
       duration: 220,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: NATIVE_DRIVER,
     }).start();
   }, [slide]);
 

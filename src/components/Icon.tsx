@@ -1,10 +1,10 @@
 // Figma icon set (Design System page, frame «Icons»): line icons, 24 px, 2 px stroke.
 // Rendered with expo-image and tinted with the given colour.
 
-import { Image } from 'expo-image';
 import type { StyleProp, ImageStyle } from 'react-native';
 
 import { colors } from '@/theme';
+import { TintedImage } from './TintedImage';
 
 export const ICON_SOURCES = {
   home: require('../../assets/icons/home.svg'),
@@ -71,7 +71,7 @@ export function Icon({
   accessibilityLabel?: string;
 }) {
   return (
-    <Image
+    <TintedImage
       source={ICON_SOURCES[name]}
       style={[{ width: size, height: size }, style]}
       tintColor={color}
