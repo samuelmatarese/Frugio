@@ -71,12 +71,12 @@
     // next step pulls the camera back from it into the kitchen
     // pdf: the steps that become pages of the PDF handout (scripts/showcase-pdf.cjs), each in its end state; a step
     // that only adds to the one before it is left out, the later one shows everything. Without it: every step.
-    { id: 'start', time: '0:45', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, ax: 0.6, door: 0, dof: 0 })],
+    { id: 'start', time: '0:30', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, ax: 0.6, door: 0, dof: 0 })],
       notes: [
-        "[Titelfolie stehen lassen.] Guten Tag. Wir sind **Samuel, Olivier, Jannis und Nicolai**, und wir stellen Ihnen heute **Frugio** vor: den Prototyp einer App gegen **Lebensmittelverschwendung im Haushalt**. [Weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.]",
-        "Frugio hält fest, **welche Lebensmittel zu Hause sind** und **wann sie ablaufen**, und erinnert rechtzeitig daran. Wir zeigen zuerst, von welchem **Problem** wir ausgegangen sind. Danach die **Idee**, die wichtigsten **Abläufe im Prototyp** und zum Schluss, was wir aus den **Tests mit Testpersonen** gelernt haben.",
+        "[Titelfolie stehen lassen.] Guten Tag. Wir sind **Samuel, Olivier, Jannis und Nicolai** und stellen Ihnen **Frugio** vor: den Prototyp einer App gegen **Lebensmittelverschwendung im Haushalt**. [Weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.]",
+        "Frugio hält fest, **was zu Hause ist** und **wann es abläuft**, und erinnert rechtzeitig daran. Wir zeigen das **Problem**, die **Idee**, die **Abläufe im Prototyp** und was wir aus den **Tests mit Testpersonen** gelernt haben.",
       ] },
-    { id: 'problem', time: '2:00', title: 'Problem', pdf: [1, 2, 3], views: [
+    { id: 'problem', time: '1:15', title: 'Problem', pdf: [1, 2, 3], views: [
         // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the
         // forgotten things at the back, the moment the problem gets a concrete cause
         // the waste heap beside the fridge (world.js) drops in while the number counts up; the second step holds
@@ -87,83 +87,83 @@
         // personas: the kitchen blurs behind the cards
         fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: [
-        "In der Schweiz gehen jedes Jahr rund **2,8 Millionen Tonnen** Lebensmittel verloren, über die ganze Kette **vom Feld bis zum Teller**. Die Zahl stammt vom **Bundesamt für Umwelt**. Der Bund will diese Verluste **bis 2030 halbieren**.",
-        "Ein beträchtlicher Teil davon entsteht **in den Haushalten**: rund **90 Kilogramm pro Person und Jahr**. Das zeigt eine Studie der **ETH Zürich** von 2019 im Auftrag des Bundesamts für Umwelt.",
-        "In unseren Interviews hat sich gezeigt: Kaum jemand wirft Lebensmittel **absichtlich** weg. Meistens fehlt der **Überblick**. Was **hinten im Kühlschrank** steht, gerät in Vergessenheit, bis es abgelaufen ist. **Hier setzt Frugio an**.",
-        "Aus den Interviews haben sich **drei Nutzergruppen** ergeben. **Luca wohnt in einer WG**. Den Kühlschrank teilen sich alle, und niemand fühlt sich für den Überblick zuständig. Für ihn ist das **Foto vom Kassenbon** der einfachste Weg. Die zweite Gruppe sind **Berufstätige mit wenig Zeit**. Sie kaufen spontan nach der Arbeit ein, und wenn das Erfassen länger als ein paar Sekunden dauert, lassen sie es bleiben. Ihnen helfen die **Spracheingabe** und die **Erinnerung**. **Monika kauft für ihre Familie ein**. Bei ihr bleiben oft Reste übrig, und weil Kinder mitessen, achtet sie besonders auf **Fleisch und Milchprodukte**. Für sie sind die **Rezeptvorschläge** und die Markierung **heikler Lebensmittel** gedacht.",
+        "In der Schweiz gehen jedes Jahr rund **2,8 Millionen Tonnen** Lebensmittel verloren, **vom Feld bis zum Teller**, so das **Bundesamt für Umwelt**. Der Bund will diese Verluste **bis 2030 halbieren**.",
+        "Rund **90 Kilogramm pro Person und Jahr** davon entstehen **in den Haushalten**. Das zeigt eine Studie der **ETH Zürich** von 2019.",
+        "In unseren Interviews wirft kaum jemand **absichtlich** weg. Es fehlt der **Überblick**: Was **hinten im Kühlschrank** steht, gerät in Vergessenheit. **Hier setzt Frugio an**.",
+        "Daraus haben sich **drei Nutzergruppen** ergeben. **Luca wohnt in einer WG**, in der sich niemand für den Kühlschrank zuständig fühlt. Für ihn ist das **Foto vom Kassenbon** der einfachste Weg. **Berufstätige mit wenig Zeit** geben auf, wenn das Erfassen länger dauert. Ihnen helfen **Spracheingabe** und **Erinnerung**. **Monika kauft für ihre Familie ein** und achtet besonders auf **Fleisch und Milchprodukte**. Für sie sind die **Rezeptvorschläge** und die Markierung **heikler Lebensmittel** gedacht.",
       ] },
-    { id: 'idee', time: '1:15', title: 'Idee', pdf: [2], views: [
+    { id: 'idee', time: '0:50', title: 'Idee', pdf: [2], views: [
         // the first view is wide: the waste heap right of the fridge turns into leaves that fly to the plant below the
         // calendar (world.js)
         fr({ f: [-1.0, 0.85, 0.2], d: 5.4, yaw: 0.04, pitch: 0.1, tags: 'urgent', ax: 0.5 }), fr({ tags: 'urgent', yaw: 0.34, ax: 0.66 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6, ax: 0.66 })],
       notes: [
-        "[Der Haufen löst sich in Blätter auf, unter dem Kalender wächst eine Pflanze.] Unsere Idee: Frugio speichert **jedes Produkt mit seinem Ablaufdatum** und hebt hervor, was bald abläuft. Im Kühlschrank sieht man das an den Schildern: **Grün** hat noch Zeit, **Orange** läuft in den nächsten Tagen ab, **Rot** muss heute oder morgen weg.",
-        "Das funktioniert nur, wenn das Erfassen **schnell** geht. Darum gibt es **drei Wege**. Ein **Foto vom Kassenbon** oder vom Einkauf, solange man den Bon noch in der Hand hat. Die **Spracheingabe**, wenn die Hände voll sind, auch auf **Schweizerdeutsch**. Und die **manuelle Eingabe**. Sie funktioniert **immer**, auch ohne Netz oder wenn die KI nicht erreichbar ist.",
-        "Danach kümmert sich Frugio um den Rest. **Jeden Abend um 18 Uhr** kommt eine Erinnerung an die Produkte, die bald ablaufen. Bewusst **nur eine pro Tag** und keine laufenden Benachrichtigungen, und zu einer Zeit, in der man **ans Abendessen** denkt.",
+        "[Der Haufen löst sich in Blätter auf, unter dem Kalender wächst eine Pflanze.] Unsere Idee: Frugio speichert **jedes Produkt mit seinem Ablaufdatum**. Die Schilder zeigen, was drängt: **Grün** hat noch Zeit, **Orange** läuft bald ab, **Rot** muss heute oder morgen weg.",
+        "Das funktioniert nur, wenn das Erfassen **schnell** geht. Darum gibt es **drei Wege**: ein **Foto vom Kassenbon**, die **Spracheingabe**, auch auf **Schweizerdeutsch**, und die **manuelle Eingabe**. Sie funktioniert **immer**, auch wenn die KI nicht erreichbar ist.",
+        "Dazu kommt **jeden Abend um 18 Uhr** eine Erinnerung an das, was bald abläuft. Bewusst **nur eine pro Tag**, und dann, wenn man **ans Abendessen** denkt.",
       ] },
     // the core flow in the kitchen: the phone photographs the receipt on the worktop (cam), the products rise out of
     // it (rise), and after the review they are put away into the fridge and the pantry corner (store)
-    { id: 'foto', time: '1:00', title: 'Foto', pdf: [1, 2], views: [
+    { id: 'foto', time: '0:40', title: 'Foto', pdf: [1, 2], views: [
         fr({ f: [0.95, 1.0, 0.05], d: 0.85, yaw: 0.15, pitch: 0.85, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
         fr({ f: [0.95, 1.0, 0.05], d: 0.8, yaw: 0.18, pitch: 0.88, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
         fr({ f: [0.88, 0.95, -0.03], d: 1.5, yaw: 0.1, pitch: 0.42, shift: 0.15, ax: 0.68, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
       notes: [
-        "Schauen wir uns die Abläufe genauer an, zuerst das **Foto**. Ein Foto ersetzt das Eintippen jedes einzelnen Produkts. Unser Ziel sind **weniger als 30 Sekunden pro Einkauf**. Dauert es **länger als das Einräumen**, macht es im Alltag niemand.",
-        "Die KI **liest die Zeilen des Bons**, **schreibt Abkürzungen aus** und **lässt weg**, was kein Lebensmittel ist, hier das Abwaschmittel und die Tragtasche. Ausgelegt ist das auf die Bons von **Coop, Migros und Denner**. Der Bon hier ist ein **erfundenes Beispiel**.",
-        "[Die erkannten Produkte steigen aus dem Bon.] Wichtig ist: Das sind **Vorschläge**. Gespeichert wird erst, wenn die Person die Liste **geprüft** hat. [Für Fragen: Ausgewertet wird mit Apertus, dem Sprachmodell der Swiss AI Initiative, über die Inference API des CSCS.]",
+        "Zuerst das **Foto**. Es ersetzt das Eintippen jedes einzelnen Produkts. Unser Ziel sind **weniger als 30 Sekunden pro Einkauf**. Dauert es **länger als das Einräumen**, macht es niemand.",
+        "Die KI **liest die Zeilen des Bons**, **schreibt Abkürzungen aus** und **lässt weg**, was kein Lebensmittel ist, hier Abwaschmittel und Tragtasche. Ausgelegt ist das auf **Coop, Migros und Denner**. Dieser Bon ist ein **erfundenes Beispiel**.",
+        "[Die erkannten Produkte steigen aus dem Bon.] Das sind **Vorschläge**. Gespeichert wird erst, wenn die Liste **geprüft** ist. [Für Fragen: Ausgewertet wird mit Apertus, dem Sprachmodell der Swiss AI Initiative, über die Inference API des CSCS.]",
       ] },
-    { id: 'pruefen', time: '1:30', title: 'Prüfen', pdf: [1, 2], html: true, views: [
+    { id: 'pruefen', time: '0:55', title: 'Prüfen', pdf: [1, 2], html: true, views: [
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
         fr({ f: [0.62, 0.86, -0.02], d: 3.0, yaw: 0.36, pitch: 0.16, shift: 0.24, ax: 0.68, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.12 })],
       notes: [
-        "Die KI **kann sich irren**. Darum erscheint alles, was sie erkannt hat, zuerst in der **Prüfübersicht**. Namen lassen sich **ändern**, Artikel **löschen** und fehlende **ergänzen**. [Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen».]",
-        "Hinter dieser Übersicht stehen **drei Grundsätze**. **Heikle Lebensmittel stehen immer zuoberst**, mit dem Hinweis, das Datum auf der Packung zu prüfen. Daten, die die KI geschätzt hat, sind **als Schätzung gekennzeichnet** und lassen sich mit einem Tipp korrigieren. Und das **Foto wird direkt nach der Auswertung gelöscht**, auch wenn dabei ein Fehler auftritt.",
-        "[«Artikel hinzufügen» antippen: Der Kühlschrank geht auf, die Produkte werden eingeräumt.] Nach dem Speichern sind die Produkte im **Inventar, nach Lagerort geordnet**: Gekühltes im Kühlschrank, der Rest im Vorrat. Was in der Prüfübersicht gelöscht wurde, wird **nicht gespeichert**. Von hier an behält Frugio die **Ablaufdaten im Blick**.",
+        "Die KI **kann sich irren**. Darum erscheint alles zuerst in der **Prüfübersicht**. Namen lassen sich **ändern**, Artikel **löschen** und fehlende **ergänzen**. [Live zeigen: einen Namen antippen und ändern, einen Artikel löschen, «Fehlenden Artikel hinzufügen».]",
+        "Dahinter stehen **drei Grundsätze**. **Heikle Lebensmittel stehen zuoberst**, mit dem Hinweis, das Datum auf der Packung zu prüfen. Geschätzte Daten sind **als Schätzung gekennzeichnet**. Und das **Foto wird nach der Auswertung gelöscht**, auch bei einem Fehler.",
+        "[«Artikel hinzufügen» antippen: Der Kühlschrank geht auf, die Produkte werden eingeräumt.] Gespeichert ist der Einkauf im **Inventar, nach Lagerort geordnet**: Gekühltes im Kühlschrank, der Rest im Vorrat.",
       ] },
-    { id: 'sprache', time: '1:15', title: 'Sprache', pdf: [2], html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, ax: 0.7, slide: 1, door: 0, veil: 1, scrim: 0 })),
+    { id: 'sprache', time: '0:50', title: 'Sprache', pdf: [2], html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, ax: 0.7, slide: 1, door: 0, veil: 1, scrim: 0 })),
       notes: [
-        "Der zweite Weg ist die **Sprache**. Man zählt den Einkauf einfach auf, **so wie man spricht**. Wer im Alltag **Mundart** spricht, muss dafür nicht ins Hochdeutsche wechseln. Das klingt nach einem Detail, aber genau solche **Hürden** entscheiden, ob jemand eine App nach einer Woche noch benutzt.",
-        "Die KI macht aus dem Gesagten eine **Produktliste**. **«Zwöi Joghurt»** wird zu zwei Rahmjoghurt, **«es Kilo Rüebli»** zu einem Kilo Rüebli, jeweils mit **Kategorie und Lagerort**. Auch **«poschtet»** versteht sie als «eingekauft». Das hat ihr niemand von Hand beigebracht, das Sprachmodell **kennt die Mundart**.",
-        "Nützlich ist das vor allem, wenn die **Hände voll** sind: Das Handy liegt auf dem Tisch, und man zählt **beim Auspacken** auf, statt zu tippen. Bestehende Apps erkennen **Schweizer Produkte und Mundart** oft nicht oder nur im **kostenpflichtigen Abo**. In unserem Test hat zum Beispiel die App **«NoWaste»** Migros-Eigenmarken nicht erkannt.",
+        "Der zweite Weg ist die **Sprache**. Man zählt den Einkauf auf, **so wie man spricht**, auch in **Mundart**. Genau solche **Hürden** entscheiden, ob jemand eine App nach einer Woche noch benutzt.",
+        "Die KI macht daraus eine **Produktliste**. **«Zwöi Joghurt»** wird zu zwei Rahmjoghurt, **«es Kilo Rüebli»** zu einem Kilo Rüebli, jeweils mit **Kategorie und Lagerort**. Das hat ihr niemand beigebracht, das Sprachmodell **kennt die Mundart**.",
+        "Praktisch ist das, wenn die **Hände voll** sind. Bestehende Apps erkennen **Schweizer Produkte** oft nicht. In unserem Test kannte **«NoWaste»** zum Beispiel die Migros-Eigenmarken nicht.",
       ] },
-    { id: 'regel', time: '0:45', title: 'Regel', pdf: [1], views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' })],
+    { id: 'regel', time: '0:35', title: 'Regel', pdf: [1], views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' })],
       notes: [
-        "[Kategorien antippen.] Bei Fleisch, Fisch, Milchprodukten und Fertiggerichten geht es um **Gesundheit**. Diese Entscheidung überlassen wir deshalb **nicht der KI**. Ob ein Produkt heikel ist, bestimmt eine **feste Regel anhand der Kategorie**. Ist es heikel, fordert die App dazu auf, das **Datum auf der Packung zu prüfen**.",
-        "Dabei verwenden wir **dieselben Begriffe wie auf der Packung**, so wie sie die Lebensmittelinformationsverordnung vorgibt. **«Zu verbrauchen bis»** heisst: **danach nicht mehr essen**. **«Mindestens haltbar bis»** heisst: **danach oft noch geniessbar**. Dann lohnt es sich, das Produkt **anzuschauen, daran zu riechen und es zu probieren**, bevor man es wegwirft.",
+        "[Kategorien antippen.] Bei Fleisch, Fisch, Milchprodukten und Fertiggerichten geht es um **Gesundheit**. Ob ein Produkt heikel ist, entscheidet darum **nicht die KI**, sondern eine **feste Regel anhand der Kategorie**. Dann fordert die App auf, das **Datum auf der Packung zu prüfen**.",
+        "Dabei verwenden wir **die Begriffe der Packung**. **«Zu verbrauchen bis»** heisst: **danach nicht mehr essen**. **«Mindestens haltbar bis»** heisst: **oft noch geniessbar**, also erst **anschauen, riechen und probieren**.",
       ] },
-    { id: 'zeit', time: '1:00', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, ax: 0.724, tags: 'time' })], // wide enough to see the room change from night to day
-      notes: "[Regler ziehen oder abspielen.] Hier sieht man eine **Woche im Zeitraffer**. **Jeden Abend um 18 Uhr** erinnert Frugio an das, was bald abläuft. Mit einem Tipp auf das Schild trägt man ein Produkt als **gegessen** oder als **weggeworfen** aus. [Ein Schild antippen.] Der Zähler zeigt die **Bilanz der Woche**." },
-    { id: 'rezept', time: '0:45', title: 'Rezepte', pdf: [1], views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, ax: 0.618, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, ax: 0.618, fly: 1, cook: 1, dof: 1.2 })],
+    { id: 'zeit', time: '0:30', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, ax: 0.724, tags: 'time' })], // wide enough to see the room change from night to day
+      notes: "[Regler ziehen oder abspielen.] Eine **Woche im Zeitraffer**, mit der Erinnerung **jeden Abend**. Ein Tipp auf das Schild trägt ein Produkt als **gegessen** oder **weggeworfen** aus. [Ein Schild antippen.] Der Zähler zeigt die **Bilanz der Woche**." },
+    { id: 'rezept', time: '0:30', title: 'Rezepte', pdf: [1], views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, ax: 0.618, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, ax: 0.618, fly: 1, cook: 1, dof: 1.2 })],
       notes: [
-        "Was macht man mit Produkten, die **bald ablaufen**? Hier sind es eine **Pouletbrust**, die heute weg muss, und **Blattspinat**, der morgen abläuft.",
-        "[Aus den beiden Zutaten wird das Gericht.] Für solche Produkte schlägt die KI ein **passendes Rezept** vor, hier eine **Pouletbrust-Pfanne mit Spinat in 25 Minuten**. Zutaten, die noch **fehlen**, führt sie **separat** auf, in diesem Fall den Reis. So muss man sich nicht selbst überlegen, was aus den Resten werden soll.",
+        "Was tun mit dem, was **bald abläuft**? Hier eine **Pouletbrust**, die heute weg muss, und **Blattspinat**, der morgen abläuft.",
+        "[Aus den beiden Zutaten wird das Gericht.] Dafür schlägt die KI ein **passendes Rezept** vor, hier eine **Pouletbrust-Pfanne mit Spinat in 25 Minuten**. Was noch **fehlt**, hier der Reis, steht **separat**.",
       ] },
-    { id: 'prototyp', time: '1:30', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
+    { id: 'prototyp', time: '1:15', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
       notes: [
-        "Das alles gibt es auch als **echte App**. Der Prototyp läuft auf **iOS und Android**, die Screens hier stammen direkt daraus. Der Startbildschirm beantwortet die Frage: **Was muss heute weg?** [Auf GitHub Pages läuft auf dem Handy die Web-Version mit Beispieldaten. Mit I in den Bedienmodus, I beendet ihn. Die App hier in den Notizen ist mit dem Handy gekoppelt: Was du hier antippst, passiert auch dort, mit sichtbarem Zeiger.]",
-        "Im Kühlschrank sieht man, **wo was liegt**, geordnet nach **Kühlschrank, Tiefkühler und Vorrat**.",
-        "Das ist die **Prüfübersicht**, die wir vorhin gesehen haben. Sie beantwortet die Frage: **Stimmt das so?**",
-        "Die **Spracheingabe**, für die Frage: **Was habe ich eingekauft?**",
-        "Und die **Rezeptvorschläge** für das, was bald abläuft.",
+        "Das alles gibt es als **echte App** für **iOS und Android**, die Screens stammen direkt daraus. Der Startbildschirm beantwortet die Frage: **Was muss heute weg?** [Auf GitHub Pages läuft auf dem Handy die Web-Version mit Beispieldaten. Mit I in den Bedienmodus, I beendet ihn. Die App hier in den Notizen ist mit dem Handy gekoppelt: Was du hier antippst, passiert auch dort, mit sichtbarem Zeiger.]",
+        "Im Kühlschrank sieht man, **wo was liegt**: **Kühlschrank, Tiefkühler und Vorrat**. [Die nächsten drei Screens kennt das Publikum schon: zügig weiterklicken.]",
+        "Die **Prüfübersicht**,",
+        "die **Spracheingabe**",
+        "und die **Rezeptvorschläge**.",
       ] },
-    { id: 'daten', time: '0:45', title: 'Daten', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
-      notes: "Wer seinen Einkauf fotografiert oder aufspricht, will wissen, was mit den Aufnahmen passiert. Fotos und Sprachaufnahmen brauchen wir **nur für die Auswertung**. Danach werden sie **gelöscht**, **auf dem Handy und auf dem Server**, auch wenn ein Fehler auftritt. **Gespeichert oder protokolliert wird nichts**. Ausgewertet wird **in der Schweiz**, mit dem Sprachmodell **Apertus** über die Inference API des **CSCS in Lugano**. [Für Fragen: Der Schlüssel für die KI liegt nie in der App, nur auf dem Server.]" },
-    { id: 'gelernt', time: '2:00', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+    { id: 'gelernt', time: '1:50', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: "[Ergebnisse der Nutzertests einsetzen, gelb markierte Felder.] N Testpersonen haben Frugio **eine Woche lang im eigenen Haushalt** benutzt. Uns haben **vier Fragen** interessiert. [Pro Frage: was wir beobachtet haben und was wir deshalb ändern.] [Mit dem stärksten Zitat einer Testperson schliessen.]" },
-    { id: 'ende', time: '0:30', title: 'Ende', pdf: [1], views: [
+    { id: 'ende', time: '0:20', title: 'Ende', pdf: [1], views: [
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, ax: 0.68, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
         fr({ f: [0.77, 1.235, -0.42], d: 1.1, yaw: 0, pitch: 0, shift: 0.22, door: 0, qr: 1, dof: 0, scrim: 0.6 })],
       notes: [
-        "Damit sind wir **am Ende**. Frugio soll helfen, Lebensmittel zu **verbrauchen, bevor sie verderben**, und das mit **möglichst wenig Aufwand** im Alltag. **Vielen Dank** für Ihre Aufmerksamkeit.",
-        "[Die Kacheln drehen sich zu einem QR-Code.] Wer den Prototyp selbst ausprobieren möchte, kann den **QR-Code** mit der Handykamera scannen. Er läuft **im Browser**, mit Beispieldaten und **ohne Anmeldung**. Wir freuen uns auf Ihre **Fragen**. [Offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.]",
+        "Damit sind wir **am Ende**. Frugio soll helfen, Lebensmittel zu **verbrauchen, bevor sie verderben**, mit **möglichst wenig Aufwand**. **Vielen Dank** für Ihre Aufmerksamkeit.",
+        "[Die Kacheln drehen sich zu einem QR-Code.] Den Prototyp können Sie über den **QR-Code** selbst ausprobieren: **im Browser**, mit Beispieldaten, **ohne Anmeldung**. Wir freuen uns auf Ihre **Fragen**. [Offene Punkte in ROADMAP.md unter «Offene Fragen» notieren.]",
       ] },
     // ---- backup slides for questions. Never in the flow of the talk (arrows and clickers stop at «Ende»), only
     // reachable from the speaker notes: there they appear once «Ende» is reached, or earlier behind a safety switch,
     // and stay available until the notes reset (R). Not in the PDF.
     { id: 'warum', backup: true, title: 'Warum so viele Funktionen?', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.55, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: "Die Frage ist berechtigt. Unser Ziel ist nicht, Ablaufdaten zu verwalten, sondern dass **weniger Lebensmittel im Abfall** landen. Dafür braucht es drei Schritte. Erstens muss die App **wissen**, was im Kühlschrank ist. Deshalb gibt es drei Wege zu erfassen, damit es im Alltag schnell geht. Zweitens muss sie im richtigen Moment **erinnern**. Und drittens, das ist der entscheidende Punkt: Eine Erinnerung allein ändert nichts, wenn man **nicht weiss, was man damit machen soll**. Dann liegt der Spinat halt bis übermorgen im Kühlschrank und landet doch im Abfall. Darum die **Rezeptvorschläge**: Sie machen aus der Erinnerung eine konkrete Handlung. Gleichzeitig haben wir den Umfang **bewusst reduziert**. Das **Teilen mit der Familie** und den Screen **«Meine Wirkung» mit Statistiken** haben wir für den Prototyp **gestrichen**. Beides wäre spannend, aber für unsere zentrale Frage, ob die App hilft, weniger wegzuwerfen, nicht nötig." },
+    { id: 'daten', backup: true, title: 'Was passiert mit den Daten?', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: "Wer fotografiert oder aufspricht, will wissen, was mit den Aufnahmen passiert. Sie dienen **nur der Auswertung** und werden danach **gelöscht**, **auf dem Handy und auf dem Server**, auch bei einem Fehler. **Gespeichert oder protokolliert wird nichts**. Ausgewertet wird **in der Schweiz**, mit **Apertus** über das **CSCS in Lugano**. [Für Fragen: Der Schlüssel für die KI liegt nie in der App, nur auf dem Server.]" },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
   // the talk itself: every chapter up to «Ende»; the backup slides follow it
@@ -202,12 +202,44 @@
     c.textAlign = 'right'; c.fillText(thermal ? 'Bon 1' : '1', 1770, 1014);
     c.restore();
   }
-  const pptCv = $('#ppt .col'), pptTh = $('#ppt .th');
+  const pptCv = $('#ppt .col'), pptTh = $('#ppt .th'), pptSl = $('#ppt .sl');
   let pptLogo = null;
+  const pptBox = { sw: 0, sh: 0 };
+  // The slide follows the print on the receipt (world.js reports the print's four corners on the screen each frame
+  // while the opening runs): a perspective transform puts the page's slide exactly onto it, so the two line up at
+  // every moment of the hand-over, whenever the fades fall. At rest it is no transform at all (a sub-pixel one would
+  // resample the slide and soften it)
+  let slTr = null;
+  function homography(s, d) { // the 3x3 matrix (h8 = 1) taking the 4 points s to d, or null
+    const A = [];
+    for (let i = 0; i < 4; i++) {
+      const x = s[2 * i], y = s[2 * i + 1], u = d[2 * i], v = d[2 * i + 1];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+    }
+    for (let c = 0; c < 8; c++) { // Gaussian elimination with partial pivoting
+      let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (Math.abs(A[p][c]) < 1e-12) return null;
+      [A[c], A[p]] = [A[p], A[c]];
+      for (let r = 0; r < 8; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k]; }
+    }
+    return [...A.map((row, i) => row[8] / A[i][i]), 1];
+  }
+  function introFollow(q) {
+    let tr = 'none';
+    if (q && pptBox.sw) {
+      const { sw, sh } = pptBox, ch = (sw * 9) / 16, oy = (sh - ch) / 2, L = (innerWidth - sw) / 2, T0 = (innerHeight - sh) / 2;
+      const src = [0, oy, sw, oy, sw, oy + ch, 0, oy + ch], dst = Array.from(q, (v, i) => v - (i % 2 ? T0 : L));
+      let dev = 0; for (let i = 0; i < 8; i++) dev = Math.max(dev, Math.abs(dst[i] - src[i]));
+      const h = dev > 0.35 && dst.every(Number.isFinite) ? homography(src, dst) : null;
+      if (h) tr = `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].map((x) => +x.toPrecision(10)).join(',')})`;
+    }
+    if (tr !== slTr) { slTr = tr; pptSl.style.transform = tr === 'none' ? '' : tr; }
+  }
   function pptFit() {
     // a 16:10 screen gets a 16:10 slide (as a slide show set up for the projector would be); anything else 16:9
     const a = innerWidth / innerHeight, H = a > 1.5 && a < 1.7 ? 1200 : 1080, r = 1920 / H;
     const sw = Math.min(innerWidth, innerHeight * r), sh = sw / r, dpr = Math.min(devicePixelRatio || 1, 2);
+    pptBox.sw = sw; pptBox.sh = sh; slTr = null; // the 3D frames the receipt to this width; the follow transform is redone
     [pptCv, pptTh].forEach((cv) => { cv.style.width = `${sw}px`; cv.style.height = `${sh}px`; cv.width = Math.round(sw * dpr); cv.height = Math.round(sh * dpr); });
     pptSlide(pptCv.getContext('2d'), pptCv.width, pptCv.height, pptLogo, false, H);
     // the same slide as printed on the receipt: the colour drains into this before the camera moves
@@ -527,7 +559,7 @@
   function voiceSetup() {
     let t = 0.5;
     voice.times = SENT.map(([w]) => { const s = t; t += 0.2 + w.length * 0.045; return [s, t]; });
-    voice.end = t;
+    voice.end = t; voice.words = null;
     $('#trans').innerHTML = SENT.map(([w, e], i) => `<span class="w" data-i="${i}" data-e="${e || ''}">${[...w].map((ch) => `<span class="l">${esc(ch)}</span>`).join('')}</span>`).join(' ');
     $('#vmap').innerHTML = VMAP.map(([q, n, m]) => `<div class="mp"><q>${esc(q)}</q><span class="ar">→</span><div><b>${esc(n)}</b><span>${esc(m)}</span></div></div>`).join('') + '<p class="small" style="margin:4px 2px 0">«poschtet» heisst «eingekauft». Gelernt hat das niemand von Hand, das Sprachmodell kennt es.</p>';
   }
@@ -535,7 +567,7 @@
   function voiceLoop(now) {
     if (S.ch !== chIndex('sprache')) return;
     const t = (now - voice.t0) / 1000;
-    const words = $$('#trans .w');
+    const words = voice.words || (voice.words = $$('#trans .w')); // looked up once per build, not every frame
     let active = -1;
     // lyrics-style karaoke: each word fills from left to right while it is spoken; the current one grows a little,
     // lifts and glows, then settles fully lit
@@ -749,7 +781,7 @@
   let three = null;
   function init3D(pack) {
     if (!window.THREE || !THREE.RoomEnvironment || !THREE.RoundedBoxGeometry || !THREE.EffectComposer || !window.FrugioWorld) throw new Error('three.js not loaded');
-    three = window.FrugioWorld({ onLive: liveEvent, S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack, pptSlide });
+    three = window.FrugioWorld({ onLive: liveEvent, S, PRODUCTS, RECEIPT, PURCHASE, chIndex, view, isCritical, freshColor, rel, playIcon, timeUI, SCREENS, PH, reduce, SNAP, $, ease, clamp, damp, CH, pack, pptSlide, pptWidth: () => pptBox.sw, onIntro: introFollow });
   }
 
   // ---------------------------------------------------------------- boot

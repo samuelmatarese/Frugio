@@ -291,7 +291,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
    colour last */
 #ppt{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(0,0,0,0);pointer-events:none;opacity:0;visibility:hidden;
   transition:opacity .35s ease .3s,background-color .6s ease,visibility 0s linear .65s}
-#ppt .sl{position:relative}
+#ppt .sl{position:relative;transform-origin:0 0} /* follows the print on the receipt (app.js introFollow) */
 #ppt canvas{display:block}
 #ppt .col{position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
 body.ppt #ppt{opacity:1;visibility:visible;background:#000;transition:opacity .5s ease 3.6s,background-color .5s ease 3.9s,visibility 0s linear 3.6s}
