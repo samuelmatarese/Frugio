@@ -2892,7 +2892,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     mk(new T.RoundedBoxGeometry(1.8, 0.6, 0.7, 2, 0.25), frameM, 0, 1.3, 0.25, shades, false); // bridge
     // the gleam: a slanted bar of light sweeps across the glasses once, left to right, as if a light were moved past
     // them: faint on the flat glass, bright where it catches the rims and bevels (grazing angles), then a twinkle
-    // flashes on the outer corner with a "shing". Computed in the glasses' own space, so it ignores the dance
+    // flashes on the outer corner. Computed in the glasses' own space, so it ignores the dance
     const sweep = { uHead: { value: -99 }, uInv: { value: new T.Matrix4() } };
     [shadeM, frameM].forEach((mat) => {
       mat.onBeforeCompile = (sh) => {
@@ -2907,27 +2907,6 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     });
     const twinkle = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: '#ffffff', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
     twinkle.position.set(LX + 3.0, 1.55, 1.0); twinkle.renderOrder = 6; twinkle.visible = false; shades.add(twinkle);
-    // the "shing": synthesised (no sound file): a bright metallic ring of a few detuned high partials over a short
-    // airy noise swish. Only live, once per entrance; the browser allows it after the presenter's first key or click
-    let actx = null;
-    const shing = () => {
-      try {
-        actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
-        const t0 = actx.currentTime + 0.01, out = actx.createGain(); out.gain.value = 0.16; out.connect(actx.destination);
-        [[2637, 1], [3951, 0.55], [5274, 0.35], [7040, 0.2]].forEach(([f, a], n) => {
-          const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine';
-          o.frequency.setValueAtTime(f * 0.97, t0); o.frequency.exponentialRampToValueAtTime(f * (1.003 + n * 0.001), t0 + 0.08);
-          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(a, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9 - n * 0.12);
-          o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 1);
-        });
-        const len = Math.floor(actx.sampleRate * 0.25), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-        const ns = actx.createBufferSource(), hp = actx.createBiquadFilter(), ng = actx.createGain(); ns.buffer = buf;
-        hp.type = 'highpass'; hp.frequency.setValueAtTime(3000, t0); hp.frequency.exponentialRampToValueAtTime(9000, t0 + 0.2); ng.gain.value = 0.35;
-        ns.connect(hp); hp.connect(ng); ng.connect(out); ns.start(t0 - 0.005);
-      } catch (e) { /* no audio: the gleam alone */ }
-    };
-    let lastT = 0;
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
@@ -2981,8 +2960,6 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         const tw = (t - 0.9) / 0.5, twOn = tw > 0 && tw < 1; // the twinkle as the bar leaves the outer corner
         twinkle.visible = twOn;
         if (twOn) { const a = Math.sin(Math.PI * tw); twinkle.material.opacity = a; twinkle.scale.setScalar(7 * a); twinkle.material.rotation = tw * 1.2; }
-        if (!SNAP && !reduce && lastT < 0.9 && t >= 0.9 && t < 1.5) shing();
-        lastT = t;
         const gone = sstep(1.75, 2.0, t); // then the glasses go: a quick shrink with a small turn, eased in
         shades.visible = gone < 1; shades.scale.setScalar(Math.max(0.001, 1 - gone * gone)); shades.rotation.z = 0.5 * gone * gone;
       }
