@@ -2211,7 +2211,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
       if (!m || m.userData.dis) return;
       m.userData.dis = true;
-      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+      // the key must tell materials apart by their own shader patch: three's default key is the current onBeforeCompile's
+      // text, which after this would be the same for all of them (one program shared, another material's patch and all)
+      const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : null;
+      const prevText = prev ? prev.toString() : '', prevKey = own || (() => prevText);
       m.onBeforeCompile = (sh, r) => {
         if (prev) prev(sh, r);
         sh.uniforms.uDis = uni; sh.uniforms.uDisY0 = y0; sh.uniforms.uDisH = hh;
