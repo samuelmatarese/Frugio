@@ -139,7 +139,7 @@
         "Was tun mit dem, was **bald abläuft**? Hier eine **Pouletbrust**, die heute weg muss, und **Blattspinat**, der morgen abläuft.",
         "[Aus den beiden Zutaten wird das Gericht.] Dafür schlägt die KI ein **passendes Rezept** vor, hier eine **Pouletbrust-Pfanne mit Spinat in 25 Minuten**. Was noch **fehlt**, hier der Reis, steht **separat**.",
       ] },
-    { id: 'prototyp', time: '0:45', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
+    { id: 'prototyp', time: '1:15', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
       notes: [
         "Das alles gibt es als **echte App** für **iOS und Android**, die Screens stammen direkt daraus. Der Startbildschirm beantwortet die Frage: **Was muss heute weg?** [Auf GitHub Pages läuft auf dem Handy die Web-Version mit Beispieldaten. Mit I in den Bedienmodus, I beendet ihn. Die App hier in den Notizen ist mit dem Handy gekoppelt: Was du hier antippst, passiert auch dort, mit sichtbarem Zeiger.]",
         "Im Kühlschrank sieht man, **wo was liegt**: **Kühlschrank, Tiefkühler und Vorrat**. [Die nächsten drei Screens kennt das Publikum schon: zügig weiterklicken.]",
@@ -147,8 +147,6 @@
         "die **Spracheingabe**",
         "und die **Rezeptvorschläge**.",
       ] },
-    { id: 'daten', time: '0:30', title: 'Daten', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
-      notes: "Wer fotografiert oder aufspricht, will wissen, was mit den Aufnahmen passiert. Sie dienen **nur der Auswertung** und werden danach **gelöscht**, **auf dem Handy und auf dem Server**, auch bei einem Fehler. **Gespeichert oder protokolliert wird nichts**. Ausgewertet wird **in der Schweiz**, mit **Apertus** über das **CSCS in Lugano**. [Für Fragen: Der Schlüssel für die KI liegt nie in der App, nur auf dem Server.]" },
     { id: 'gelernt', time: '1:50', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: "[Ergebnisse der Nutzertests einsetzen, gelb markierte Felder.] N Testpersonen haben Frugio **eine Woche lang im eigenen Haushalt** benutzt. Uns haben **vier Fragen** interessiert. [Pro Frage: was wir beobachtet haben und was wir deshalb ändern.] [Mit dem stärksten Zitat einer Testperson schliessen.]" },
     { id: 'ende', time: '0:20', title: 'Ende', pdf: [1], views: [
@@ -164,6 +162,8 @@
     // and stay available until the notes reset (R). Not in the PDF.
     { id: 'warum', backup: true, title: 'Warum so viele Funktionen?', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.55, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: "Die Frage ist berechtigt. Unser Ziel ist nicht, Ablaufdaten zu verwalten, sondern dass **weniger Lebensmittel im Abfall** landen. Dafür braucht es drei Schritte. Erstens muss die App **wissen**, was im Kühlschrank ist. Deshalb gibt es drei Wege zu erfassen, damit es im Alltag schnell geht. Zweitens muss sie im richtigen Moment **erinnern**. Und drittens, das ist der entscheidende Punkt: Eine Erinnerung allein ändert nichts, wenn man **nicht weiss, was man damit machen soll**. Dann liegt der Spinat halt bis übermorgen im Kühlschrank und landet doch im Abfall. Darum die **Rezeptvorschläge**: Sie machen aus der Erinnerung eine konkrete Handlung. Gleichzeitig haben wir den Umfang **bewusst reduziert**. Das **Teilen mit der Familie** und den Screen **«Meine Wirkung» mit Statistiken** haben wir für den Prototyp **gestrichen**. Beides wäre spannend, aber für unsere zentrale Frage, ob die App hilft, weniger wegzuwerfen, nicht nötig." },
+    { id: 'daten', backup: true, title: 'Was passiert mit den Daten?', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: -0.2, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: "Wer fotografiert oder aufspricht, will wissen, was mit den Aufnahmen passiert. Sie dienen **nur der Auswertung** und werden danach **gelöscht**, **auf dem Handy und auf dem Server**, auch bei einem Fehler. **Gespeichert oder protokolliert wird nichts**. Ausgewertet wird **in der Schweiz**, mit **Apertus** über das **CSCS in Lugano**. [Für Fragen: Der Schlüssel für die KI liegt nie in der App, nur auf dem Server.]" },
   ];
   CH.forEach((c) => (c.el = $(`.ch[data-id="${c.id}"]`)));
   // the talk itself: every chapter up to «Ende»; the backup slides follow it

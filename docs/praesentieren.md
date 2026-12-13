@@ -33,7 +33,7 @@ Die Notizen öffnet `N` in der Präsentation als eigenes Fenster. Die beiden Fen
 
 **Wozu:** Folien für erwartbare Fragen (z. B. «Warum so viele Funktionen?»), die im normalen Vortrag nicht vorkommen sollen. Sie sollen sofort bereitstehen, wenn die Fragerunde beginnt, aber während des Vortrags nicht versehentlich auf der Leinwand landen.
 
-- **Nur über die Notizen erreichbar.** Blättern in der Präsentation endet bei «Ende», auch mit `Ende`/`End` oder dem Presenter. Die Reserve-Folien zählen nicht in der Foliennummer («13 / 13») und nicht in der Fortschrittsleiste, und sie fehlen im PDF.
+- **Nur über die Notizen erreichbar.** Blättern in der Präsentation endet bei «Ende», auch mit `Ende`/`End` oder dem Presenter. Die Reserve-Folien zählen nicht in der Foliennummer («12 / 12») und nicht in der Fortschrittsleiste, und sie fehlen im PDF.
 - **Gesperrt bis zum Schluss.** Während des Vortrags zeigt das Menü sie nur als gesperrte Kachel.
 - **Automatisch frei auf der letzten Folie.** Sobald «Ende» erreicht ist, erscheint in den Notizen über der Fusszeile das Feld «Reserve-Folien für Fragen». Ein Klick zeigt die Folie auf der Leinwand. So ist man für die Fragen bereit, ohne etwas suchen zu müssen. Die Notiz der Reserve-Folie enthält die Antwort zum Vorlesen.
 - **Bleiben frei bis zum Zurücksetzen.** Springt man für eine Frage zu einer alten Folie, bleiben die Reserve-Folien trotzdem erreichbar: Der grüne Knopf «Reserve» oben in den Notizen blendet das Feld auf jeder Folie wieder ein, «Ausblenden» blendet es aus. Auf einer Reserve-Folie führt «↩ Zur Schlussfolie» zurück zu «Ende».
