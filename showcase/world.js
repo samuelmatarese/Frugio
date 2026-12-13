@@ -2859,6 +2859,30 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const flat = (pts, mat, y, depth, dz) => { const s = new T.Shape(); s.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 6) s.bezierCurveTo(...pts.slice(i, i + 6)); const g = new T.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }); return mk(g, mat, 0, y, frontZ(0) + dz, torso, false); };
     flat([-1.755, 0, -1.35, -2.025, 1.35, -2.025, 1.755, 0], ink, 9.045, 0.15, -0.05); // mouth
     const tongue = flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
+    // sunglasses: two rounded wayfarer lenses of dark glass in a black frame with a bridge and temples back along the
+    // sides. As it pops up a white light runs once around both rims (a comet with a tail, it blooms), then fades out;
+    // the glasses stay. The glow is one additive shader compiled at warm-up like the rest (the glow is hidden then)
+    const LX = 3.15, LY = 11.6, LZ = D / 2 + 0.7, glassC = [], shades = new T.Group(); torso.add(shades);
+    for (const sx of [-1, 1]) {
+      // outline from the inner top corner round the outside: a little wider at the top, rounded corners
+      const pts = [[-0.3, 1.75], [2.2, 1.85], [2.75, 1.2], [2.6, -0.6], [1.6, -1.6], [-0.9, -1.65], [-2.4, -0.9], [-2.6, 1.0], [-2.0, 1.75]]
+        .map(([x, y]) => new V3(sx * x + sx * LX, LY + y, LZ));
+      const curve = new T.CatmullRomCurve3(pts, true, 'centripetal'); glassC.push(curve);
+      mk(new T.TubeGeometry(curve, 72, 0.36, 6, true), ink, 0, 0, 0, shades, false);
+      const s = new T.Shape(curve.getPoints(48).map((p) => new T.Vector2(p.x, p.y)));
+      mk(new T.ShapeGeometry(s), std(sc('#151a18'), 0.08, 0.3, { side: T.DoubleSide }), 0, 0, LZ - 0.05, shades, false); // lens
+      mk(new T.TubeGeometry(new T.CatmullRomCurve3([new V3(sx * (LX + 2.7), LY + 1.2, LZ), new V3(sx * (W / 2 + 0.45), LY + 1.2, LZ - 2.2), new V3(sx * (W / 2 + 0.45), LY + 0.9, -1.5)]), 16, 0.3, 6), ink, 0, 0, 0, shades, false); // temple
+    }
+    mk(new T.TubeGeometry(new T.QuadraticBezierCurve3(new V3(-LX + 0.3, LY + 1.4, LZ), new V3(0, LY + 2.1, LZ + 0.2), new V3(LX - 0.3, LY + 1.4, LZ)), 12, 0.3, 6), ink, 0, 0, 0, shades, false); // bridge
+    const rimGlowM = new T.ShaderMaterial({
+      uniforms: { uHead: { value: -1 }, uFade: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      vertexShader: 'varying float vU; void main(){ vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uHead, uFade; varying float vU;
+        void main(){ float d = uHead - vU; // distance behind the head along the rim
+          float tail = d >= 0.0 ? pow(max(0.0, 1.0 - d / 0.45), 2.0) : 0.0, head = exp(-d * d * 900.0);
+          float a = (tail * 0.9 + head * 2.6) * uFade; if (a < 0.002) discard;
+          gl_FragColor = vec4(vec3(1.0, 0.98, 0.94) * a * 3.0, 1.0); }` });
+    const rimGlow = glassC.map((c) => { const m = mk(new T.TubeGeometry(c, 96, 0.6, 8, true), rimGlowM, 0, 0, 0.05, shades, false); m.receiveShadow = false; m.renderOrder = 5; m.visible = false; return m; });
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
@@ -2905,6 +2929,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const h = t / (BEAT / 2), i = Math.floor(h), f = h - i, e = f * f * (3 - 2 * f), A = K[i % K.length], B = K[(i + 1) % K.length];
       const sl = sstep(SLEEP_AT, SLEEP_AT + SLEEP_IN, t), br = Math.sin(((t - SLEEP_AT) * Math.PI * 2) / 3.6) * sl; // asleep 0..1, breathing
       const L = (key) => lerp(lerp(A[key], B[key], e), SLEEP[key], sl);
+      { // the light round the rims, once: 0.35 s after it appears, 1.1 s round, then gone
+        const g = (t - 0.35) / 1.1, on = g > 0 && g < 1.5;
+        rimGlow.forEach((m) => { m.visible = on; });
+        if (on) { rimGlowM.uniforms.uHead.value = g * 1.25; rimGlowM.uniforms.uFade.value = sstep(0, 0.1, g) * (1 - sstep(1.0, 1.5, g)); }
+      }
       root.scale.setScalar(SC * Math.max(0.001, pop)); root.position.y = P.y + L('hop') * SC;
       torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0.14 * sl, L('tw'), L('tl'));
       torso.scale.set(1 - 0.012 * br, 1 + 0.022 * br, 1 - 0.012 * br);
@@ -2931,7 +2960,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         m.rotation.set(0, -0.3, -0.25 + 0.3 * Math.sin(u * 4 + n));
       });
     }
-    const nodes = [root, torso, sprout, ...legs, ...arms, ...eyes, ...zs, bubble];
+    const nodes = [root, torso, sprout, shades, ...legs, ...arms, ...eyes, ...zs, bubble, ...rimGlow];
     return { root, nodes, update, glow: cream };
   })();
   // disco lights while the mascot starts dancing, run like a stage show rather than random party lights: a row of six
@@ -3852,18 +3881,21 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     bag(2.6, 1.2, 0.14, 0.66, 0.3, 0.86, -1.32, 0.1);
     // food thrown out with them: produce well past its best (dark, dull, shrunk, furred with mould and sunken brown
     // rot), grey mince, and packs dented and crushed in the bag
-    const ROTC = new T.Color('#4a3d2a'), MEATC = new T.Color('#7a6e5c');
-    const ROT_COLS = ['#3a2a18', '#4d3820', '#2e2416', '#5a4426'].map((c) => new T.Color(c));
+    const ROTC = new T.Color('#5a4128'), MEATC = new T.Color('#7a6e5c');
+    const ROT_COLS = ['#1f170e', '#2a1d10', '#17110a', '#33241a'].map((c) => new T.Color(c));
+    // mould as it grows on old fruit: small grey-green and blue-green tufts, only a few nearly white
+    const HEAP_MOULD = ['#7d8f74', '#94a28a', '#5f7a6c', '#a9b3a0', '#6d8478', '#c3c8b8'].map((c) => new T.Color(c));
     const food0 = food.length;
     let spotSeed = 4271;
     const item = (build, x, y, z, ry, o = {}) => {
       const g = new T.Group(), f0 = food.length; build(g);
       const mats = food.slice(f0).map((f) => f.m);
       if (o.spoil) {
-        mats.forEach((m) => { m.color.lerp(o.meat ? MEATC : ROTC, o.spoil); m.roughness = 0.95; if (m.clearcoat !== undefined) m.clearcoat = 0.04; if (m.sheen !== undefined) m.sheen = 0; });
+        // the skin's photo colour goes (a red apple times brown stays red): a dull brown with the normal map's relief
+        mats.forEach((m) => { if (!o.meat) m.map = null; if (o.meat) m.color.lerp(MEATC, o.spoil); else m.color.copy(o.rotC || ROTC); m.roughness = 0.95; if (m.clearcoat !== undefined) m.clearcoat = 0.04; if (m.sheen !== undefined) m.sheen = 0; m.needsUpdate = true; });
         if (!o.meat) {
-          const rot = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 16, ROT_COLS, 0.008, 0.016); if (rot) growSpots(rot, 0.12);
-          const fur = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 34, MOULD_COLS, 0.004, 0.011); if (fur) growSpots(fur, 0.5);
+          const rot = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 26, ROT_COLS, 0.009, 0.02); if (rot) growSpots(rot, 0.1);
+          const fur = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 70, HEAP_MOULD, 0.0025, 0.0065); if (fur) growSpots(fur, 0.35);
         }
       }
       if (o.crush) { const k = new V3(...o.crush); g.children.forEach((ch) => { ch.position.multiply(k); ch.scale.multiply(k); }); } // on the contents: the drop animation sets g's own scale
@@ -3879,13 +3911,24 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.9, sy: 0.78 });
     item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.85, sy: 0.8 });
     item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.034, crush: [1, 0.86, 0.8] });
-    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.85, sy: 0.74 });
-    item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.03, crush: [0.94, 0.86, 0.9] });
+    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.85, sy: 0.74, rotC: new T.Color('#4b3220') });
+    const milkG = item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.03, crush: [0.94, 0.86, 0.9] });
     item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3, { spoil: 0.75, meat: true });
-    item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.8, sy: 0.7 });
+    item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.85, sy: 0.62, rotC: new T.Color('#4a2c1c') });
     item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2, { crush: [1.08, 0.82, 0.92] });
     item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.92, sy: 0.78 });
     food.length = food0; // not part of the products' spoiling (time chapter)
+    // the milk ran out of the burst carton: a glossy puddle, a little yellowish (it has turned), spreading from the
+    // spout once the carton is down, with a few drops beside it. Spout: the carton's top, turned on its side and by ry
+    const spill = (() => {
+      const dir = new V3(-Math.cos(0.5), 0, Math.sin(0.5)), c = new V3(1.02, 0, 0.9).addScaledVector(dir, 0.11), g = new T.Group();
+      const blob = (r, seed, n = 40) => { const sh = new T.Shape(); for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, k = 1 + 0.16 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 5 + seed * 2.3) + 0.05 * Math.sin(a * 9 + seed); const x = Math.cos(a) * r * k * 1.25, y = Math.sin(a) * r * k; i ? sh.lineTo(x, y) : sh.moveTo(x, y); } const geo = new T.ShapeGeometry(sh); geo.rotateX(-Math.PI / 2); return geo; };
+      const mat = phys({ color: '#efe9d6', roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 1 });
+      const pool = mk(blob(0.085, 1.7), mat, 0, 0, 0, g, false); pool.position.y = 0.0016;
+      [[0.11, 0.05, 0.012], [0.135, -0.03, 0.008], [-0.07, 0.07, 0.009], [0.09, -0.075, 0.006]].forEach(([x, z, r], n) => { const d = mk(blob(r, n * 2.1, 16), mat, x, 0.0016, z, g, false); d.userData.r = n; });
+      g.position.copy(c); g.rotation.y = Math.atan2(-dir.z, dir.x); g.visible = false; root.add(g);
+      return { g, pool, drops: g.children.slice(1) };
+    })();
     // a drop with weight: everything is let go above the frame and falls freely (real gravity). The bags fall taller
     // and narrower, their contents hanging; on the floor they slump with a thud: squash with the volume kept that eases
     // back slowly without overshoot, a short rock on the base. A bag landing on top squashes the ones below once more,
@@ -4084,6 +4127,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
             pt.sh.material.opacity = pt.shOp * (0.15 + 0.85 * k * k);
           }
         });
+        { // the milk spreads after the carton's first impact: fast at first, slowing like a real puddle
+          const mp = parts.find((pt) => pt.g === milkG), u = done ? 9 : tS - mp.t0 - mp.tf;
+          spill.g.visible = u > 0.05;
+          if (spill.g.visible) { const k = 1 - Math.exp(-u / 0.35); spill.pool.scale.set(0.15 + 0.85 * k, 1, 0.15 + 0.85 * k); spill.drops.forEach((d, n) => d.scale.setScalar(sstep(0.1 + n * 0.07, 0.3 + n * 0.07, u) || 0.001)); }
+        }
         dust.forEach((m) => {
           const u = tS - (m.userData.pt.t0 + m.userData.pt.tf);
           m.visible = u > 0 && u < 1.6 && !done;
