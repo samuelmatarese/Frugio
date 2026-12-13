@@ -75,8 +75,8 @@
     // that only adds to the one before it is left out, the later one shows everything. Without it: every step.
     { id: 'start', time: '0:30', by: 'olivier', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, ax: 0.6, door: 0, dof: 0 })],
       notes: [
-        "[Titelfolie stehen lassen.] Guten Tag. Wir sind **Samuel, Olivier, Jannis und Nicolai** und stellen Ihnen **Frugio** vor: den Prototyp einer App gegen **Lebensmittelverschwendung im Haushalt**. [Weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.]",
-        "Frugio hält fest, **was zu Hause ist** und **wann es abläuft**, und erinnert rechtzeitig daran. Wir zeigen das **Problem**, die **Idee**, die **Abläufe im Prototyp** und was wir aus den **Tests mit Testpersonen** gelernt haben.",
+        "[Titelfolie stehen lassen.] Herzlich willkommen zu unserer finalen Projektvorstellung über **Frugio**: den Prototyp einer App gegen **Lebensmittelverschwendung im Haushalt**. [Weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.]",
+        "Frugio hält fest, **was zu Hause ist**, **wann es abläuft**, und erinnert rechtzeitig daran. Wir zeigen euch heute das **Problem**, die **Idee**, und vor allem die **Abläufe in unserem Prototyp**.",
       ] },
     { id: 'problem', time: '1:15', by: 'olivier', title: 'Problem', pdf: [1, 2, 3], views: [
         // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the
@@ -89,19 +89,19 @@
         // personas: the kitchen blurs behind the cards
         fr({ f: [0, 1, 0], d: 3.6, yaw: 0.1, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
       notes: [
-        "In der Schweiz gehen jedes Jahr rund **2,8 Millionen Tonnen** Lebensmittel verloren, **vom Feld bis zum Teller**, so das **Bundesamt für Umwelt**. Der Bund will diese Verluste **bis 2030 halbieren**.",
-        "Rund **90 Kilogramm pro Person und Jahr** davon entstehen **in den Haushalten**. Das zeigt eine Studie der **ETH Zürich** von 2019.",
-        "In unseren Interviews wirft kaum jemand **absichtlich** weg. Es fehlt der **Überblick**: Was **hinten im Kühlschrank** steht, gerät in Vergessenheit. **Hier setzt Frugio an**.",
-        "Daraus haben sich **drei Nutzergruppen** ergeben. **Luca wohnt in einer WG**, in der sich niemand für den Kühlschrank zuständig fühlt. Für ihn ist das **Foto vom Kassenbon** der einfachste Weg. **Berufstätige mit wenig Zeit** geben auf, wenn das Erfassen länger dauert. Ihnen helfen **Spracheingabe** und **Erinnerung**. **Monika kauft für ihre Familie ein** und achtet besonders auf **Fleisch und Milchprodukte**. Für sie sind die **Rezeptvorschläge** und die Markierung **heikler Lebensmittel** gedacht.",
+        "Starten wir also mit dem **Problem**: In der Schweiz gehen jedes Jahr rund **2,8 Millionen Tonnen** Lebensmittel verloren. So zumindest das **Bundesamt für Umwelt**. Der Bund will diese Verluste **bis 2030 halbieren**.",
+        "Rund **90 Kilogramm** Lebensmittel wandern **pro Person und Jahr** durchschnittlich **in den Abfall**. Das zeigt eine Studie der **ETH Zürich** von 2019.",
+        "In unseren Interviews haben wir herausgefunden, dass eigentlich niemand **absichtlich** Lebensmittel wegwirft. Es fehlt der **Überblick**: Was **hinten im Kühlschrank** steht, gerät in Vergessenheit. **Hier setzt Frugio an**.",
+        "Daraus haben sich **drei Nutzergruppen** ergeben. **Luca wohnt in einer WG**, in der sich niemand für den Kühlschrank zuständig fühlt. **Berufstätige mit wenig Zeit** geben auf, wenn das Erfassen länger dauert. **Monika kauft für ihre Familie ein** und achtet besonders auf **Fleisch und Milchprodukte**.",
       ] },
     { id: 'idee', time: '0:50', by: 'olivier', title: 'Idee', pdf: [2], views: [
         // the first view is wide: the waste heap right of the fridge turns into leaves that fly to the plant below the
         // calendar (world.js)
         fr({ f: [-1.0, 0.85, 0.2], d: 5.4, yaw: 0.04, pitch: 0.1, tags: 'urgent', ax: 0.5 }), fr({ tags: 'urgent', yaw: 0.34, ax: 0.66 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6, ax: 0.66 })],
       notes: [
-        "[Der Haufen löst sich in Blätter auf, unter dem Kalender wächst eine Pflanze.] Unsere Idee: Frugio speichert **jedes Produkt mit seinem Ablaufdatum**. Die Schilder zeigen, was drängt: **Grün** hat noch Zeit, **Orange** läuft bald ab, **Rot** muss heute oder morgen weg.",
+        "[Der Haufen löst sich in Blätter auf, unter dem Kalender wächst eine Pflanze.] Nun zu unserer **Idee**: Frugio speichert **jedes Produkt mit seinem Ablaufdatum**. Die Schilder hier auf dem Bild zeigen, was noch **wie lange haltbar** ist: **Grün** hat noch Zeit, **Orange** läuft bald ab, **Rot** muss heute oder morgen weg.",
         "Das funktioniert nur, wenn das Erfassen **schnell** geht. Darum gibt es **drei Wege**: ein **Foto vom Kassenbon**, die **Spracheingabe**, auch auf **Schweizerdeutsch**, und die **manuelle Eingabe**. Sie funktioniert **immer**, auch wenn die KI nicht erreichbar ist.",
-        "Dazu kommt **jeden Abend um 18 Uhr** eine Erinnerung an das, was bald abläuft. Bewusst **nur eine pro Tag**, und dann, wenn man **ans Abendessen** denkt.",
+        "Dazu kommt **jeden Abend um 18 Uhr** eine Erinnerung daran, was bald abläuft. Dies ist bewusst **nur eine pro Tag** und gezielt dann, wenn man **ans Abendessen** denkt.",
       ] },
     // the core flow in the kitchen: the phone photographs the receipt on the worktop (cam), the products rise out of
     // it (rise), and after the review they are put away into the fridge and the pantry corner (store)
@@ -111,7 +111,7 @@
         fr({ f: [0.88, 0.95, -0.03], d: 1.5, yaw: 0.1, pitch: 0.42, shift: 0.15, ax: 0.68, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
       notes: [
         "Zuerst das **Foto**. Es ersetzt das Eintippen jedes einzelnen Produkts. Unser Ziel sind **weniger als 30 Sekunden pro Einkauf**. Dauert es **länger als das Einräumen**, macht es niemand.",
-        "Die KI **liest die Zeilen des Bons**, **schreibt Abkürzungen aus** und **lässt weg**, was kein Lebensmittel ist, hier Abwaschmittel und Tragtasche. Ausgelegt ist das auf **Coop, Migros und Denner**. Dieser Bon ist ein **erfundenes Beispiel**.",
+        "Die KI **liest die Zeilen des Belegs**, **interpretiert Abkürzungen** und **lässt weg**, was kein Lebensmittel ist, hier Abwaschmittel und Tragtasche. Spezialisiert ist das auf **Schweizer Detailhändler** wie **Coop oder Migros**. Das **hebt uns auch von der Konkurrenz ab**, da diese bei unseren Tests einige **Eigenprodukte** nicht richtig identifiziert haben.",
         "[Die erkannten Produkte steigen aus dem Bon.] Das sind **Vorschläge**. Gespeichert wird erst, wenn die Liste **geprüft** ist. [Für Fragen: Ausgewertet wird mit Apertus, dem Sprachmodell der Swiss AI Initiative, über die Inference API des CSCS.]",
       ] },
     { id: 'pruefen', time: '0:55', by: 'samuel', title: 'Prüfen', pdf: [1, 2], html: true, views: [
