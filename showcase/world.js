@@ -1342,7 +1342,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       };
       paint(null);
       if (typeof photo === 'string') loadImg(photo).then(paint);
-      mk(curled(PW2, PH2, 0.005), phys({ color: '#ffffff', map: tex, roughness: 1, roughnessMap: rtex, clearcoat: 0.4, clearcoatRoughness: 0.3, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.15, 0.15) }), 0, 0, 0.0004, g);
+      mk(curled(PW2, PH2, 0.005), phys({ color: '#ffffff', map: tex, roughness: 1, roughnessMap: rtex, clearcoat: 0.4, clearcoatRoughness: 0.3, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.15, 0.15) }), 0, 0, 0.0012, g);
       decal(g, PW2, PH2, 0.42);
       return g;
     };
@@ -1365,7 +1365,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const items = [['Milch', 1], ['Rüebli', 1], ['Brot', 0], ['Basilikum', 0], ['Joghurt? (hat noch!)', 0]];
       cx.font = `500 46px ${HAND}`; items.forEach(([t3, done], i) => { const yy = 164 + i * 56; cx.fillText(t3, 80, yy); if (done) { const wd = cx.measureText(t3).width; cx.strokeStyle = '#1d3a78'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(74, yy - 14); cx.lineTo(86 + wd, yy - 18); cx.stroke(); } });
       nt.needsUpdate = true; })();
-    mk(curled(0.075, 0.105, 0.006), phys({ color: '#ffffff', map: nt, roughness: 0.75, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) }), 0, 0, 0.0004, note);
+    mk(curled(0.075, 0.105, 0.006), phys({ color: '#ffffff', map: nt, roughness: 0.75, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) }), 0, 0, 0.0012, note);
     decal(note, 0.075, 0.105, 0.38);
     // the receipt the talk opens on: its head is the title slide, printed (app.js pptSlide in thermal mode). The
     // camera starts on it, filling the view, while the page shows the same slide in colour; pulling back, the colour
@@ -1401,7 +1401,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       // edge), so the page's flat slide can sit exactly on it at every moment of the hand-over
       const t1 = 5 / 16; // grid row just below the slide (it ends at (TOP + SH) / RL = 0.29)
       const paperGeo = displace(new T.PlaneGeometry(RW, RL, 6, 16), (p) => { const t = (RL / 2 - p.y) / RL, u = Math.max(0, (t - t1) / (1 - t1)), xn = p.x / (RW / 2); p.z = 0.008 * u * u + 0.0015 * xn * xn * u; });
-      const paper = mk(paperGeo, phys({ color: '#ffffff', map: rt, roughness: 0.7, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12), emissive: '#ffffff', emissiveMap: rt, emissiveIntensity: 0 }), 0, 0, 0.0004, g);
+      // 1.2 mm off its item (1.4 mm off the door): at 0.4 mm the soft shadow under it, pulled forward by its polygon
+      // offset, and the door showed through the paper in the wide shots, a few steps of depth precision away
+      const paper = mk(paperGeo, phys({ color: '#ffffff', map: rt, roughness: 0.7, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12), emissive: '#ffffff', emissiveMap: rt, emissiveIntensity: 0 }), 0, 0, 0.0012, g);
       decal(g, RW, RL, 0.4);
       roundMagnet(g, 0.0, RL / 2 - 0.012, '#2e6b46');
       const c3 = new V3(), n3 = new V3(), u3 = new V3(), q3 = new T.Quaternion(), loc = new V3(0, RL / 2 - (top / pxW) * RW - SH / 2, 0), /* where the print really starts (whole pixels) */ k3 = [new V3(), new V3(), new V3(), new V3()];
