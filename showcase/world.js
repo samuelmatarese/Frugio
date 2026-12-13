@@ -3912,7 +3912,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     bag(2.6, 1.2, 0.14, 0.66, 0.3, 0.86, -1.32, 0.1);
     // food thrown out with them: produce well past its best (dark, dull, shrunk, furred with mould and sunken brown
     // rot), grey mince, and packs dented and crushed in the bag
-    const ROTC = new T.Color('#5a4128'), MEATC = new T.Color('#7a6e5c');
+    const ROTC = new T.Color('#3e2c1b'), MEATC = new T.Color('#7a6e5c');
     const ROT_COLS = ['#1f170e', '#2a1d10', '#17110a', '#33241a'].map((c) => new T.Color(c));
     // mould as it grows on old fruit: small grey-green and blue-green tufts, only a few nearly white
     const HEAP_MOULD = ['#4f5e47', '#5f6e52', '#42574d', '#6c7862', '#3d4f45', '#7f8872'].map((c) => new T.Color(c));
@@ -3925,8 +3925,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         // the skin's photo colour goes (a red apple times brown stays red): a dull brown with the normal map's relief
         mats.forEach((m) => { if (!o.meat) m.map = null; if (o.meat) m.color.lerp(MEATC, o.spoil); else m.color.copy(o.rotC || ROTC); m.roughness = 1; m.roughnessMap = null; if (!o.meat) { m.metalnessMap = null; if (m.specularIntensity !== undefined) m.specularIntensity = 0.15; m.envMapIntensity = 0.35; } if (m.clearcoat !== undefined) m.clearcoat = 0; if (m.sheen !== undefined) m.sheen = 0; m.needsUpdate = true; });
         if (!o.meat) {
-          const rot = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 26, ROT_COLS, 0.009, 0.02); if (rot) growSpots(rot, 0.1);
-          const fur = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 70, HEAP_MOULD, 0.0025, 0.0065); if (fur) growSpots(fur, 0.35);
+          // one colour per spot set: the heap's dissolve shader drops the per-instance colours
+          const solid = (sp, cols) => { if (!sp) return; const c = new T.Color(0, 0, 0); cols.forEach((x) => c.add(x)); sp.material.color.copy(c.multiplyScalar(1 / cols.length)); sp.instanceColor = null; };
+          const rot = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 22, ROT_COLS, 0.006, 0.012); if (rot) { growSpots(rot, 0.1); solid(rot, ROT_COLS); }
+          const fur = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 60, HEAP_MOULD, 0.0022, 0.005); if (fur) { growSpots(fur, 0.35); solid(fur, HEAP_MOULD); }
         }
       }
       if (o.crush) { const k = new V3(...o.crush); g.children.forEach((ch) => { ch.position.multiply(k); ch.scale.multiply(k); }); } // on the contents: the drop animation sets g's own scale
@@ -3942,7 +3944,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.9, sy: 0.78 });
     item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.85, sy: 0.8 });
     item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.034, crush: [1, 0.86, 0.8] });
-    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.85, sy: 0.74, rotC: new T.Color('#4b3220') });
+    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.85, sy: 0.74, rotC: new T.Color('#3d2817') });
     const milkG = item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.03, crush: [0.94, 0.86, 0.9] });
     item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3, { spoil: 0.75, meat: true });
     item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.85, sy: 0.62, rotC: new T.Color('#4a2c1c') });
