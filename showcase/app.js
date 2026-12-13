@@ -126,12 +126,12 @@
     { id: 'sprache', time: '0:50', by: 'samuel', title: 'Sprache', pdf: [2], html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, ax: 0.7, slide: 1, door: 0, veil: 1, scrim: 0 })),
       notes: [
         "Der zweite Weg ist die **Sprache**. Man zählt den Einkauf auf, **so wie man spricht**, auch in **Mundart**. Genau solche **Hürden** entscheiden, ob jemand eine App nach einer Woche noch benutzt.",
-        "Die KI macht daraus eine **Produktliste**. **«Zwöi Joghurt»** wird zu zwei Rahmjoghurt, **«es Kilo Rüebli»** zu einem Kilo Rüebli, jeweils mit **Kategorie und Lagerort**. Das hat ihr niemand beigebracht, das Sprachmodell **kennt die Mundart**.",
+        "Die KI macht daraus eine **Produktliste**. **«Zwei Joghurt»** wird zu zwei Rahmjoghurt, **«es Kilo Rüebli»** zu einem Kilo Rüebli, jeweils mit **Kategorie und Lagerort**. Das hat ihr niemand beigebracht, das Sprachmodell **kennt die Mundart**.",
         "Praktisch ist das, wenn die **Hände voll** sind. Bestehende Apps erkennen **Schweizer Produkte** oft nicht. In unserem Test kannte **«NoWaste»** zum Beispiel die Migros-Eigenmarken nicht.",
       ] },
     { id: 'regel', time: '0:35', by: 'nicolai', title: 'Regel', pdf: [1], views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' })],
       notes: [
-        "[Kategorien antippen.] Bei Fleisch, Fisch, Milchprodukten und Fertiggerichten geht es um **Gesundheit**. Ob ein Produkt heikel ist, entscheidet darum **nicht die KI**, sondern eine **feste Regel anhand der Kategorie**. Dann fordert die App auf, das **Datum auf der Packung zu prüfen**.",
+        "Bei Fleisch, Fisch, Milchprodukten und Fertiggerichten geht es um **Gesundheit**. Ob ein Produkt heikel ist, entscheidet darum **nicht die KI**, sondern eine **feste Regel anhand der Kategorie**. Dann fordert die App auf, das **Datum auf der Packung zu prüfen**.",
         "Dabei verwenden wir **die Begriffe der Packung**. **«Zu verbrauchen bis»** heisst: **danach nicht mehr essen**. **«Mindestens haltbar bis»** heisst: **oft noch geniessbar**, also erst **anschauen, riechen und probieren**.",
       ] },
     { id: 'zeit', time: '0:30', by: 'nicolai', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, ax: 0.724, tags: 'time' })], // wide enough to see the room change from night to day
@@ -550,10 +550,10 @@
   };
 
   // Voice: Swiss German sentence, waveform, entity mapping
-  const SENT = [['Ich'], ['ha'], ['grad'], ['zwöi', 'c'], ['Joghurt,', 'c'], ['es', 'c'], ['Pouletbrüstli,', 'c'], ['es', 'n'], ['Kilo', 'n'], ['Rüebli', 'n'], ['und'], ['vier', 'n'], ['Öpfel', 'n'], ['poschtet.', 'v']];
+  const SENT = [['Ich'], ['ha'], ['grad'], ['zwei', 'c'], ['Joghurt,', 'c'], ['Pouletbrüstli,', 'c'], ['es', 'n'], ['Kilo', 'n'], ['Rüebli', 'n'], ['und'], ['vier', 'n'], ['Öpfel', 'n'], ['poschtet.', 'v']];
   const VMAP = [
-    ['zwöi Joghurt', 'Rahmjoghurt, 2 Stk.', 'Milchprodukte · Kühlschrank · heikel'],
-    ['es Pouletbrüstli', 'Pouletbrust, 1 Stk.', 'Fleisch & Geflügel · Kühlschrank · heikel'],
+    ['zwei Joghurt', 'Rahmjoghurt, 2 Stk.', 'Milchprodukte · Kühlschrank · heikel'],
+    ['Pouletbrüstli', 'Pouletbrust, 1 Stk.', 'Fleisch & Geflügel · Kühlschrank · heikel'],
     ['es Kilo Rüebli', 'Rüebli 1 kg', 'Gemüse · Kühlschrank'],
     ['vier Öpfel', 'Äpfel, 4 Stk.', 'Früchte · Vorrat'],
   ];

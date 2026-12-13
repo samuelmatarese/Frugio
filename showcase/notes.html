@@ -55,6 +55,10 @@ footer .nx b{color:var(--ink);font-weight:700}
 footer kbd{font:500 13px 'JetBrains Mono',monospace;padding:2px 7px;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
 button{font:600 14px Figtree,system-ui,sans-serif;color:var(--ink);background:#151514;border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
 button:hover{background:#222220}
+/* the prototype in a new tab, for the questions: only at the end of the talk and on the backup slides, not on the slide itself */
+#tryapp{display:none;font:600 14px Figtree,system-ui,sans-serif;color:var(--ink);background:#151514;border:1px solid var(--line);border-radius:999px;padding:8px 16px;text-decoration:none;white-space:nowrap}
+#tryapp:hover{background:#222220}
+body.atend #tryapp{display:inline-block}
 #off{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.92);text-align:center;padding:24px;font-size:20px;color:var(--muted)}
 #off b{display:block;color:var(--amber);font-size:26px;margin-bottom:8px}
 body.offline #off{display:grid}
@@ -162,6 +166,7 @@ body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
     <div class="dots" id="dots"></div>
     <span class="who" id="who" title="Spricht jetzt"></span>
   </div>
+  <a id="tryapp" href="https://samuelmatarese.github.io/Frugio/app/" target="_blank" rel="noopener" title="Öffnet den Prototyp in einem neuen Tab, mit Beispieldaten und ohne Anmeldung">Prototyp im Browser öffnen ↗</a>
   <button id="bkbtn" title="Reserve-Folien für Fragen ein- und ausblenden">Reserve</button>
   <span id="blankst" title="Die Leinwand ist schwarz. Eine beliebige Taste holt die Folie zurück.">Leinwand schwarz</span>
   <div class="clock" title="Vortragszeit (startet mit dem ersten Blättern, R setzt zurück)"><div id="watch" class="idle">00:00</div><div id="pace"></div></div>
@@ -307,6 +312,7 @@ body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
     $('#pos').textContent = c.backup ? 'Reserve' : `${st.ch + 1}/${st.main || st.chapters.length}`;
     $('#dots').title = c.steps > 1 ? `Schritt ${st.step + 1} von ${c.steps}` : '';
     $('#title').textContent = c.title;
+    document.body.classList.toggle('atend', !!c.backup || st.ch === (st.main || st.chapters.length) - 1);
     $('#dots').innerHTML = c.steps > 1 ? Array.from({ length: c.steps }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('') : '';
     renderList();
     renderBack();
