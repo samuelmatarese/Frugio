@@ -3545,7 +3545,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     pass.warm = () => { const tmp = new T.WebGLRenderTarget(2, 2, o), prev = R.getRenderTarget(); copyHist.uniforms.t.value = ha.texture; quad.material = copyHist; R.setRenderTarget(tmp); quad.render(R); R.setRenderTarget(prev); tmp.dispose(); };
     pass.setSize = (w2, h2) => {
       if (ha.width === w2 && ha.height === h2) return;
-      velRT.setSize(w2, h2); U.tVel.value = velRT.texture;
+      velRT.setSize(w2, h2); U.tVel.value = velRT.texture; R.initRenderTarget(velRT); // allocated now: it is first drawn into when something moves, which was the first step of the talk
       // the resolution drops while the camera travels: keep the history, resampled to the new size, instead of starting over
       const na = new T.WebGLRenderTarget(w2, h2, o), nb = new T.WebGLRenderTarget(w2, h2, o);
       if (!fresh && ha.width > 2) { copyHist.uniforms.t.value = ha.texture; quad.material = copyHist; const prev = R.getRenderTarget(); R.setRenderTarget(na); quad.render(R); R.setRenderTarget(prev); }
