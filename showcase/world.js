@@ -2859,21 +2859,28 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const flat = (pts, mat, y, depth, dz) => { const s = new T.Shape(); s.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 6) s.bezierCurveTo(...pts.slice(i, i + 6)); const g = new T.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }); return mk(g, mat, 0, y, frontZ(0) + dz, torso, false); };
     flat([-1.755, 0, -1.35, -2.025, 1.35, -2.025, 1.755, 0], ink, 9.045, 0.15, -0.05); // mouth
     const tongue = flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
-    // sunglasses: two rounded wayfarer lenses of dark glass in a black frame with a bridge and temples back along the
-    // sides. As it pops up a white light runs once around both rims (a comet with a tail, it blooms), then the glow
-    // fades and the glasses shrink away: only an entrance, it dances without them. The glow is one additive shader compiled at warm-up like the rest (the glow is hidden then)
-    const LX = 3.15, LY = 11.6, LZ = D / 2 + 1.1, glassC = [], shades = new T.Group(); torso.add(shades);
+    // sunglasses, the cool kind: angular wayfarers with a heavy flat brow, mirror-black glass that catches the room, a
+    // slanted cartoon glint on each lens, wrapped a little round the face; the temples run straight back into the head.
+    // As it pops up a white light runs once around both rims (a comet with a tail, it blooms), then the glow fades and
+    // the glasses shrink away: only an entrance, it dances without them. The glow is one additive shader, compiled at
+    // warm-up like the rest (the glow is hidden then)
+    const LX = 3.15, LY = 11.6, LZ = D / 2 + 0.35, glassC = [], lensGs = [], shades = new T.Group(); torso.add(shades);
+    shades.position.set(0, LY, LZ);
+    const shadeM = phys({ color: '#070908', metalness: 0.55, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.02 }), frameM = phys({ color: '#0c0e0d', roughness: 0.3, clearcoat: 0.8 });
+    const glintM = std('#ffffff', 0.4, 0, { transparent: true, opacity: 0.4, depthWrite: false });
     for (const sx of [-1, 1]) {
-      // outline from the inner top corner round the outside: a little wider at the top, rounded corners
-      const pts = [[-0.3, 1.75], [2.2, 1.85], [2.75, 1.2], [2.6, -0.6], [1.6, -1.6], [-0.9, -1.65], [-2.4, -0.9], [-2.6, 1.0], [-2.0, 1.75]]
-        .map(([x, y]) => new V3(sx * x + sx * LX, LY + y, LZ));
-      const curve = new T.CatmullRomCurve3(pts, true, 'centripetal'); glassC.push(curve);
-      mk(new T.TubeGeometry(curve, 72, 0.36, 6, true), ink, 0, 0, 0, shades, false);
-      const s = new T.Shape(curve.getPoints(48).map((p) => new T.Vector2(p.x, p.y)));
-      mk(new T.ShapeGeometry(s), std(sc('#151a18'), 0.08, 0.3, { side: T.DoubleSide }), 0, 0, LZ - 0.05, shades, false); // lens
-      mk(new T.TubeGeometry(new T.CatmullRomCurve3([new V3(sx * (LX + 2.7), LY + 1.2, LZ), new V3(sx * (W / 2 + 0.45), LY + 1.2, LZ - 2.2), new V3(sx * (W / 2 + 0.45), LY + 0.9, -1.5)]), 16, 0.3, 6), ink, 0, 0, 0, shades, false); // temple
+      const lg = new T.Group(); lg.position.x = sx * LX; lg.rotation.y = sx * 0.14; shades.add(lg); lensGs.push(lg);
+      // flat top, wide outer corner, the bottom slanting up toward the nose
+      const pts = [[-2.6, 1.55], [3.1, 1.65], [3.2, 0.3], [2.5, -1.35], [0.5, -1.7], [-1.7, -1.3], [-2.6, -0.1]].map(([x, y]) => new V3(sx * x, y, 0.66));
+      const curve = new T.CatmullRomCurve3(pts, true, 'catmullrom', 0.12); glassC.push({ curve, lg });
+      const shp = new T.Shape(curve.getPoints(60).map((q) => new T.Vector2(q.x, q.y)));
+      mk(new T.ExtrudeGeometry(shp, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.16, bevelSegments: 2, curveSegments: 4 }), shadeM, 0, 0, 0, lg, false);
+      mk(new T.RoundedBoxGeometry(6.2, 0.8, 0.9, 2, 0.3), frameM, sx * 0.3, 1.45, 0.3, lg, false); // the brow
+      const tm = mk(new T.RoundedBoxGeometry(0.55, 0.6, 3.2, 2, 0.22), frameM, sx * 3.15, 1.3, -1.4, lg, false); tm.rotation.y = -sx * 0.25; // temple, into the head
+      const gs = new T.Shape([new T.Vector2(-1.55, 1.05), new T.Vector2(-0.9, 1.05), new T.Vector2(0.15, -1.0), new T.Vector2(-0.5, -1.0)]);
+      mk(new T.ShapeGeometry(gs), glintM, sx * 0.2, 0, 0.82, lg, false).renderOrder = 4; // the glint, same slant on both
     }
-    mk(new T.TubeGeometry(new T.QuadraticBezierCurve3(new V3(-LX + 0.3, LY + 1.4, LZ), new V3(0, LY + 2.1, LZ + 0.2), new V3(LX - 0.3, LY + 1.4, LZ)), 12, 0.3, 6), ink, 0, 0, 0, shades, false); // bridge
+    mk(new T.RoundedBoxGeometry(1.8, 0.6, 0.7, 2, 0.25), frameM, 0, 1.3, 0.25, shades, false); // bridge
     const rimGlowM = new T.ShaderMaterial({
       uniforms: { uHead: { value: -1 }, uFade: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader: 'varying float vU; void main(){ vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -2882,8 +2889,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           float tail = d >= 0.0 ? pow(max(0.0, 1.0 - d / 0.45), 2.0) : 0.0, head = exp(-d * d * 900.0);
           float a = (tail * 0.9 + head * 2.6) * uFade; if (a < 0.002) discard;
           gl_FragColor = vec4(vec3(1.0, 0.98, 0.94) * a * 6.0, 1.0); }` });
-    const rimGlow = glassC.map((c) => { const m = mk(new T.TubeGeometry(c, 96, 0.85, 8, true), rimGlowM, 0, 0, 0.05, shades, false); m.receiveShadow = false; m.renderOrder = 5; m.visible = false; return m; });
-    { const pv = new V3(0, LY + 0.3, LZ); shades.children.forEach((m) => m.position.sub(pv)); shades.position.copy(pv); } // pivot between the lenses, so they shrink into themselves
+    const rimGlow = glassC.map(({ curve, lg }) => { const m = mk(new T.TubeGeometry(curve, 96, 0.5, 8, true), rimGlowM, 0, 0, 0, lg, false); m.receiveShadow = false; m.renderOrder = 5; m.visible = false; return m; });
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
