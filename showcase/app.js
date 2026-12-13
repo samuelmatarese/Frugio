@@ -61,22 +61,24 @@
   // Speakers for the notes tab (notes.html): id → name and an optional colour (otherwise one from the palette there).
   // Assign them per chapter with `by: 'id'`, or per step with an array (`by: ['a', 'a', 'b']`, the last one covers the
   // remaining steps). Chapters without `by` stay unassigned.
-  // ASSUMPTION: names and the split are filled in by the team; until then nothing is coloured.
+  // The team's split: Olivier 1-4, Samuel 5-6, Nicolai 7-9, Jannis 10 to the end (backup slides unassigned).
   const PRESENTERS = {
-    // a: { name: 'Anna' },
-    // b: { name: 'Ben', color: '#5ab8ff' },
+    olivier: { name: 'Olivier' },
+    samuel: { name: 'Samuel' },
+    nicolai: { name: 'Nicolai' },
+    jannis: { name: 'Jannis' },
   };
   const CH = [
     // the first step looks like a plain slide show; it is the head of a receipt on the fridge door (world.js), and the
     // next step pulls the camera back from it into the kitchen
     // pdf: the steps that become pages of the PDF handout (scripts/showcase-pdf.cjs), each in its end state; a step
     // that only adds to the one before it is left out, the later one shows everything. Without it: every step.
-    { id: 'start', time: '0:30', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, ax: 0.6, door: 0, dof: 0 })],
+    { id: 'start', time: '0:30', by: 'olivier', title: 'Start', views: [fr({ intro: 1, door: 0, dof: 0, scrim: 0 }), fr({ f: [0.55, 1.08, 0], d: 6.0, yaw: 0.36, pitch: 0.05, shift: 0.17, ax: 0.6, door: 0, dof: 0 })],
       notes: [
         "[Titelfolie stehen lassen.] Guten Tag. Wir sind **Samuel, Olivier, Jannis und Nicolai** und stellen Ihnen **Frugio** vor: den Prototyp einer App gegen **Lebensmittelverschwendung im Haushalt**. [Weiterklicken: Die Folie ist der Kopf eines Kassenbons am Kühlschrank, die Kamera fährt zurück in die Küche.]",
-        "Frugio hält fest, **was zu Hause ist** und **wann es abläuft**, und erinnert rechtzeitig daran. Wir zeigen das **Problem**, die **Idee**, die **Abläufe im Prototyp** und was wir aus den **Tests mit Testpersonen** gelernt haben.",
+        "Frugio hält fest, **was zu Hause ist** und **wann es abläuft**, und erinnert rechtzeitig daran. Wir zeigen das **Problem**, die **Idee**, die **Abläufe im Prototyp** und wie wir ihn mit **Testpersonen** prüfen.",
       ] },
-    { id: 'problem', time: '1:15', title: 'Problem', pdf: [1, 2, 3], views: [
+    { id: 'problem', time: '1:15', by: 'olivier', title: 'Problem', pdf: [1, 2, 3], views: [
         // the problem drains the colour from the kitchen (sat: saturation of the 3D image); it returns with the
         // forgotten things at the back, the moment the problem gets a concrete cause
         // the waste heap beside the fridge (world.js) drops in while the number counts up; the second step holds
@@ -92,7 +94,7 @@
         "In unseren Interviews wirft kaum jemand **absichtlich** weg. Es fehlt der **Überblick**: Was **hinten im Kühlschrank** steht, gerät in Vergessenheit. **Hier setzt Frugio an**.",
         "Daraus haben sich **drei Nutzergruppen** ergeben. **Luca wohnt in einer WG**, in der sich niemand für den Kühlschrank zuständig fühlt. Für ihn ist das **Foto vom Kassenbon** der einfachste Weg. **Berufstätige mit wenig Zeit** geben auf, wenn das Erfassen länger dauert. Ihnen helfen **Spracheingabe** und **Erinnerung**. **Monika kauft für ihre Familie ein** und achtet besonders auf **Fleisch und Milchprodukte**. Für sie sind die **Rezeptvorschläge** und die Markierung **heikler Lebensmittel** gedacht.",
       ] },
-    { id: 'idee', time: '0:50', title: 'Idee', pdf: [2], views: [
+    { id: 'idee', time: '0:50', by: 'olivier', title: 'Idee', pdf: [2], views: [
         // the first view is wide: the waste heap right of the fridge turns into leaves that fly to the plant below the
         // calendar (world.js)
         fr({ f: [-1.0, 0.85, 0.2], d: 5.4, yaw: 0.04, pitch: 0.1, tags: 'urgent', ax: 0.5 }), fr({ tags: 'urgent', yaw: 0.34, ax: 0.66 }), fr({ tags: 'urgent', yaw: 0.2, d: 2.6, ax: 0.66 })],
@@ -103,7 +105,7 @@
       ] },
     // the core flow in the kitchen: the phone photographs the receipt on the worktop (cam), the products rise out of
     // it (rise), and after the review they are put away into the fridge and the pantry corner (store)
-    { id: 'foto', time: '0:40', title: 'Foto', pdf: [1, 2], views: [
+    { id: 'foto', time: '0:40', by: 'olivier', title: 'Foto', pdf: [1, 2], views: [
         fr({ f: [0.95, 1.0, 0.05], d: 0.85, yaw: 0.15, pitch: 0.85, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
         fr({ f: [0.95, 1.0, 0.05], d: 0.8, yaw: 0.18, pitch: 0.88, shift: 0, door: 0, cam: 1, dof: 0.12, scrim: 0.85 }),
         fr({ f: [0.88, 0.95, -0.03], d: 1.5, yaw: 0.1, pitch: 0.42, shift: 0.15, ax: 0.68, door: 0, rise: 1, tags: 'buy', dof: 0.3 })],
@@ -112,7 +114,7 @@
         "Die KI **liest die Zeilen des Bons**, **schreibt Abkürzungen aus** und **lässt weg**, was kein Lebensmittel ist, hier Abwaschmittel und Tragtasche. Ausgelegt ist das auf **Coop, Migros und Denner**. Dieser Bon ist ein **erfundenes Beispiel**.",
         "[Die erkannten Produkte steigen aus dem Bon.] Das sind **Vorschläge**. Gespeichert wird erst, wenn die Liste **geprüft** ist. [Für Fragen: Ausgewertet wird mit Apertus, dem Sprachmodell der Swiss AI Initiative, über die Inference API des CSCS.]",
       ] },
-    { id: 'pruefen', time: '0:55', title: 'Prüfen', pdf: [1, 2], html: true, views: [
+    { id: 'pruefen', time: '0:55', by: 'samuel', title: 'Prüfen', pdf: [1, 2], html: true, views: [
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
         fr({ f: [0.86, 0.95, -0.03], d: 1.45, yaw: 0.1, pitch: 0.42, shift: 0, door: 0, rise: 1, veil: 1, scrim: 0 }),
         fr({ f: [0.62, 0.86, -0.02], d: 3.0, yaw: 0.36, pitch: 0.16, shift: 0.24, ax: 0.68, door: 1, rise: 1, store: 1, tags: 'buy', dof: 0.12 })],
@@ -121,25 +123,25 @@
         "Dahinter stehen **drei Grundsätze**. **Heikle Lebensmittel stehen zuoberst**, mit dem Hinweis, das Datum auf der Packung zu prüfen. Geschätzte Daten sind **als Schätzung gekennzeichnet**. Und das **Foto wird nach der Auswertung gelöscht**, auch bei einem Fehler.",
         "[«Artikel hinzufügen» antippen: Der Kühlschrank geht auf, die Produkte werden eingeräumt.] Gespeichert ist der Einkauf im **Inventar, nach Lagerort geordnet**: Gekühltes im Kühlschrank, der Rest im Vorrat.",
       ] },
-    { id: 'sprache', time: '0:50', title: 'Sprache', pdf: [2], html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, ax: 0.7, slide: 1, door: 0, veil: 1, scrim: 0 })),
+    { id: 'sprache', time: '0:50', by: 'samuel', title: 'Sprache', pdf: [2], html: true, views: [0, 1, 2].map(() => fr({ f: [0, 1, 0], d: 3.4, yaw: 0.55, pitch: 0.08, shift: 0, ax: 0.7, slide: 1, door: 0, veil: 1, scrim: 0 })),
       notes: [
         "Der zweite Weg ist die **Sprache**. Man zählt den Einkauf auf, **so wie man spricht**, auch in **Mundart**. Genau solche **Hürden** entscheiden, ob jemand eine App nach einer Woche noch benutzt.",
         "Die KI macht daraus eine **Produktliste**. **«Zwöi Joghurt»** wird zu zwei Rahmjoghurt, **«es Kilo Rüebli»** zu einem Kilo Rüebli, jeweils mit **Kategorie und Lagerort**. Das hat ihr niemand beigebracht, das Sprachmodell **kennt die Mundart**.",
         "Praktisch ist das, wenn die **Hände voll** sind. Bestehende Apps erkennen **Schweizer Produkte** oft nicht. In unserem Test kannte **«NoWaste»** zum Beispiel die Migros-Eigenmarken nicht.",
       ] },
-    { id: 'regel', time: '0:35', title: 'Regel', pdf: [1], views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' })],
+    { id: 'regel', time: '0:35', by: 'nicolai', title: 'Regel', pdf: [1], views: [fr({ f: [0, 1.02, 0.1], d: 2.3, yaw: 0.12, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' }), fr({ f: [0, 1.02, 0.1], d: 2.4, yaw: 0.16, pitch: 0.05, shift: 0.42, ax: 0.724, tags: 'rule' })],
       notes: [
         "[Kategorien antippen.] Bei Fleisch, Fisch, Milchprodukten und Fertiggerichten geht es um **Gesundheit**. Ob ein Produkt heikel ist, entscheidet darum **nicht die KI**, sondern eine **feste Regel anhand der Kategorie**. Dann fordert die App auf, das **Datum auf der Packung zu prüfen**.",
         "Dabei verwenden wir **die Begriffe der Packung**. **«Zu verbrauchen bis»** heisst: **danach nicht mehr essen**. **«Mindestens haltbar bis»** heisst: **oft noch geniessbar**, also erst **anschauen, riechen und probieren**.",
       ] },
-    { id: 'zeit', time: '0:30', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, ax: 0.724, tags: 'time' })], // wide enough to see the room change from night to day
-      notes: "[Regler ziehen oder abspielen.] Eine **Woche im Zeitraffer**, mit der Erinnerung **jeden Abend**. Ein Tipp auf das Schild trägt ein Produkt als **gegessen** oder **weggeworfen** aus. [Ein Schild antippen.] Der Zähler zeigt die **Bilanz der Woche**." },
-    { id: 'rezept', time: '0:30', title: 'Rezepte', pdf: [1], views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, ax: 0.618, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, ax: 0.618, fly: 1, cook: 1, dof: 1.2 })],
+    { id: 'zeit', time: '0:30', by: 'nicolai', title: 'Zeit', views: [fr({ d: 3.5, yaw: 0.3, pitch: 0.1, shift: 0.3, ax: 0.724, tags: 'time' })], // wide enough to see the room change from night to day
+      notes: "[Regler ziehen oder abspielen.] Eine **Woche im Zeitraffer**, mit der Erinnerung **jeden Abend**. Der Zähler zeigt die **Bilanz der Woche**." },
+    { id: 'rezept', time: '0:30', by: 'nicolai', title: 'Rezepte', pdf: [1], views: [fr({ f: [0.42, 1.12, 0.92], d: 1.5, yaw: 0.22, pitch: 0.06, shift: 0.27, ax: 0.618, fly: 1, dof: 1.2 }), fr({ f: [0.42, 1.12, 0.92], d: 1.4, yaw: 0.26, pitch: 0.08, shift: 0.3, ax: 0.618, fly: 1, cook: 1, dof: 1.2 })],
       notes: [
         "Was tun mit dem, was **bald abläuft**? Hier eine **Pouletbrust**, die heute weg muss, und **Blattspinat**, der morgen abläuft.",
         "[Aus den beiden Zutaten wird das Gericht.] Dafür schlägt die KI ein **passendes Rezept** vor, hier eine **Pouletbrust-Pfanne mit Spinat in 25 Minuten**. Was noch **fehlt**, hier der Reis, steht **separat**.",
       ] },
-    { id: 'prototyp', time: '1:15', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
+    { id: 'prototyp', time: '2:25', by: 'jannis', title: 'Prototyp', views: [0, 1, 2, 3, 4].map((i) => fr({ f: PH, d: 1.9, yaw: 0.06 + i * 0.03, pitch: 0.03, shift: 0.3, ax: 0.724, door: 0, phone: 1, dof: 1.4 })),
       notes: [
         "Das alles gibt es als **echte App** für **iOS und Android**, die Screens stammen direkt daraus. Der Startbildschirm beantwortet die Frage: **Was muss heute weg?** [Auf GitHub Pages läuft auf dem Handy die Web-Version mit Beispieldaten. Mit I in den Bedienmodus, I beendet ihn. Die App hier in den Notizen ist mit dem Handy gekoppelt: Was du hier antippst, passiert auch dort, mit sichtbarem Zeiger.]",
         "Im Kühlschrank sieht man, **wo was liegt**: **Kühlschrank, Tiefkühler und Vorrat**. [Die nächsten drei Screens kennt das Publikum schon: zügig weiterklicken.]",
@@ -147,9 +149,9 @@
         "die **Spracheingabe**",
         "und die **Rezeptvorschläge**.",
       ] },
-    { id: 'gelernt', time: '1:50', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
-      notes: "[Ergebnisse der Nutzertests einsetzen, gelb markierte Felder.] N Testpersonen haben Frugio **eine Woche lang im eigenen Haushalt** benutzt. Uns haben **vier Fragen** interessiert. [Pro Frage: was wir beobachtet haben und was wir deshalb ändern.] [Mit dem stärksten Zitat einer Testperson schliessen.]" },
-    { id: 'ende', time: '0:20', title: 'Ende', pdf: [1], views: [
+    { id: 'gelernt', time: '0:40', by: 'jannis', title: 'Nutzertest', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: "Hier hätten wir Ihnen gern die Ergebnisse unseres **Nutzertests** gezeigt. Geplant war er für **letzten Freitag**, aber die Testperson ist **krank geworden**. Darum **wiederholen wir den Test diese Woche**. Herausfinden wollen wir vor allem vier Dinge: ob das **Foto schneller** ist als das Einräumen, ob man **lieber auf Mundart** erfasst, ob die **Erinnerung um 18 Uhr** hilft und ob man den **geschätzten Daten vertraut**." },
+    { id: 'ende', time: '0:20', by: 'jannis', title: 'Ende', pdf: [1], views: [
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, ax: 0.68, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
         fr({ f: [0.77, 1.235, -0.42], d: 1.1, yaw: 0, pitch: 0, shift: 0.22, door: 0, qr: 1, dof: 0, scrim: 0.6 })],
