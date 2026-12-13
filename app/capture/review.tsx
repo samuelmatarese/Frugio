@@ -4,7 +4,6 @@
 // (typed or spoken); tapping the rest of the row opens the item for correcting or removing.
 // The main button walks through the open dates and only saves once all critical dates are checked.
 
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -28,6 +27,7 @@ import { useApp } from '@/state/AppProvider';
 import { useReviewDraft } from '@/state/ReviewDraft';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
+import { TintedImage } from '@/components/TintedImage';
 
 export default function ReviewScreen() {
   const { draft, clear, updateItem } = useReviewDraft();
@@ -116,7 +116,7 @@ export default function ReviewScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {purchase.captureMethod !== 'manual' && (
           <View style={styles.meta}>
-            <Image source={ICONS.receipt} style={styles.metaIcon} tintColor={colors.inkMuted} />
+            <TintedImage source={ICONS.receipt} style={styles.metaIcon} tintColor={colors.inkMuted} />
             <Text style={[typography.caption, styles.muted, styles.flex]}>
               {items.length > 0 ? de.review.recognized(items.length, draft.ignoredItems) : de.review.noneRecognized}
             </Text>
