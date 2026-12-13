@@ -2048,7 +2048,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     });
     if (!tris.length) return null;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), std('#ffffff', 1, 0, { envMapIntensity: 0.1 }), COUNT);
+    const mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), phys({ color: '#ffffff', roughness: 1, specularIntensity: 0, envMapIntensity: 0.1 }), COUNT); // no specular: seen at a grazing angle the flat spots would turn grey with sheen
     const base = [], q = new T.Quaternion(), up = new V3(0, 1, 0);
     for (let i = 0; i < COUNT; i++) {
       const r = rnd() * total; const t = tris.find((x) => x.cum >= r) || tris[tris.length - 1];
