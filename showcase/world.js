@@ -2931,7 +2931,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const BEAT = 0.5, DOWN = new V3(0, -1, 0), dA = new V3(), dB = new V3();
     const P = new V3(QR_C.x, 0.92, -0.33), SC = 0.0042; // on the stone under the code's centre, a hand's width from the wall
     root.position.copy(P); root.rotation.y = Math.atan2(QR_EYE.x - P.x, QR_EYE.z - P.z); root.visible = false; root.scale.setScalar(0.001);
-    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    root.traverse((o) => { if (o.isMesh) { const fx2 = o.material.transparent; o.castShadow = !fx2; o.receiveShadow = !fx2; } }); // light effects (glints, twinkle) cast and take no shadow
     scene.add(root);
     // after a minute of dancing it falls asleep, so it does not distract during the questions that follow: it sinks
     // down, arms hanging, head tilted, eyes shut, the sprout wilting, and breathes slowly while little Zs rise from it.
