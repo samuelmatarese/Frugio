@@ -2961,7 +2961,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         if (g > 0 && g < 1.2) { shades.updateMatrixWorld(true); sweep.uInv.value.copy(shades.matrixWorld).invert(); }
         const tw = (t - 0.9) / 0.5, twOn = tw > 0 && tw < 1; // the twinkle as the bar leaves the outer corner
         twinkle.visible = twOn;
-        if (twOn) { const a = Math.sin(Math.PI * tw); twinkleM.opacity = a; twinkle.scale.setScalar(Math.max(0.001, 3.2 * a)); twinkle.rotation.z = tw * 1.2; }
+        if (twOn) { const a = Math.sin(Math.PI * tw); twinkleM.opacity = a; twinkle.scale.setScalar(Math.max(0.001, 6.5 * a)); twinkle.rotation.z = tw * 1.2; }
         const gone = sstep(1.75, 2.0, t); // then the glasses go: a quick shrink with a small turn, eased in
         shades.visible = gone < 1; shades.scale.setScalar(Math.max(0.001, 1 - gone * gone)); shades.rotation.z = 0.5 * gone * gone;
       }
@@ -4085,11 +4085,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // the floor is clean again: where the heap stood, short star glints pop up one after another as the dissolve
     // finishes and are gone a moment later (only on the way forward, never when going back to the problem)
     const sparkles = new T.Group(); sparkles.visible = false; scene.add(sparkles);
-    const spark = Array.from({ length: 26 }, (_, i) => {
+    const spark = Array.from({ length: 34 }, (_, i) => {
       const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? '#fff4dc' : '#e8fff0', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
-      sp.position.set(HP.x + (hsh(i, 11) - 0.5) * 1.15, 0.006 + hsh(i, 12) * 0.03, HP.z + (hsh(i, 13) - 0.5) * 0.7);
+      sp.position.set(HP.x + (hsh(i, 11) - 0.5) * 1.6, 0.004 + hsh(i, 12) * 0.015, HP.z + (hsh(i, 13) - 0.5) * 0.9);
       sparkles.add(sp); fx.push(sp);
-      return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.035 + hsh(i, 15) * 0.045, rot: hsh(i, 16) * 0.8 };
+      return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.012 + hsh(i, 15) * 0.018, rot: hsh(i, 16) * 0.8 };
     });
     const PROB = ctx.chIndex('problem');
     const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), QB = new T.Quaternion(), S4 = new V3(), P4 = new V3();
@@ -4110,7 +4110,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       sparkles.visible = sparkOn && mk2 > 0.28 && mk2 < 0.8;
       if (sparkles.visible) spark.forEach((k) => {
         const u = (mk2 - k.t) / 0.12, a = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0;
-        k.sp.material.opacity = a * a * 0.95; k.sp.material.rotation = k.rot + u * 0.6;
+        k.sp.material.opacity = a * a * 0.85; k.sp.material.rotation = k.rot + u * 0.6;
         k.sp.scale.setScalar(k.size * (0.4 + 0.6 * a));
       });
       root.visible = hk > 0.001 && heapDis.value < 0.999;
