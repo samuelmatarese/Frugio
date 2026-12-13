@@ -3913,7 +3913,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const ROTC = new T.Color('#5a4128'), MEATC = new T.Color('#7a6e5c');
     const ROT_COLS = ['#1f170e', '#2a1d10', '#17110a', '#33241a'].map((c) => new T.Color(c));
     // mould as it grows on old fruit: small grey-green and blue-green tufts, only a few nearly white
-    const HEAP_MOULD = ['#7d8f74', '#94a28a', '#5f7a6c', '#a9b3a0', '#6d8478', '#c3c8b8'].map((c) => new T.Color(c));
+    const HEAP_MOULD = ['#4f5e47', '#5f6e52', '#42574d', '#6c7862', '#3d4f45', '#7f8872'].map((c) => new T.Color(c));
     const food0 = food.length;
     let spotSeed = 4271;
     const item = (build, x, y, z, ry, o = {}) => {
@@ -3921,7 +3921,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const mats = food.slice(f0).map((f) => f.m);
       if (o.spoil) {
         // the skin's photo colour goes (a red apple times brown stays red): a dull brown with the normal map's relief
-        mats.forEach((m) => { if (!o.meat) m.map = null; if (o.meat) m.color.lerp(MEATC, o.spoil); else m.color.copy(o.rotC || ROTC); m.roughness = 0.95; if (m.clearcoat !== undefined) m.clearcoat = 0.04; if (m.sheen !== undefined) m.sheen = 0; m.needsUpdate = true; });
+        mats.forEach((m) => { if (!o.meat) m.map = null; if (o.meat) m.color.lerp(MEATC, o.spoil); else m.color.copy(o.rotC || ROTC); m.roughness = 1; m.roughnessMap = null; if (!o.meat) { m.metalnessMap = null; if (m.specularIntensity !== undefined) m.specularIntensity = 0.15; m.envMapIntensity = 0.35; } if (m.clearcoat !== undefined) m.clearcoat = 0; if (m.sheen !== undefined) m.sheen = 0; m.needsUpdate = true; });
         if (!o.meat) {
           const rot = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 26, ROT_COLS, 0.009, 0.02); if (rot) growSpots(rot, 0.1);
           const fur = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 70, HEAP_MOULD, 0.0025, 0.0065); if (fur) growSpots(fur, 0.35);
