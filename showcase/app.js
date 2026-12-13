@@ -149,8 +149,8 @@
         "die **Spracheingabe**",
         "und die **Rezeptvorschläge**.",
       ] },
-    { id: 'gelernt', time: '1:50', by: 'jannis', title: 'Gelernt', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
-      notes: "[Ergebnisse der Nutzertests einsetzen, gelb markierte Felder.] N Testpersonen haben Frugio **eine Woche lang im eigenen Haushalt** benutzt. Uns haben **vier Fragen** interessiert. [Pro Frage: was wir beobachtet haben und was wir deshalb ändern.] [Mit dem stärksten Zitat einer Testperson schliessen.]" },
+    { id: 'gelernt', time: '1:50', by: 'jannis', title: 'Nutzertest', html: true, views: [fr({ f: [0, 1, 0], d: 3.6, yaw: 0.3, pitch: 0.06, shift: 0, door: 0, veil: 1, scrim: 0 })],
+      notes: "Unseren ersten **Nutzertest** mussten wir **krankheitshalber verschieben**, er findet **am Dienstag** statt. [Nur kurz erwähnen, nicht weiter darauf eingehen.] Dort wollen wir **vier Fragen** beantworten: ob das **Foto vom Kassenbon** schneller ist als das Einräumen, ob die Testpersonen lieber **auf Mundart** erfassen, ob die **Erinnerung um 18 Uhr** hilft oder stört, und ob sie den **geschätzten Daten** vertrauen." },
     { id: 'ende', time: '0:20', by: 'jannis', title: 'Ende', pdf: [1], views: [
         fr({ f: [0, 0.95, 0], d: 5.3, yaw: -0.15, pitch: 0.05, shift: 0.22, ax: 0.68, door: 0 }),
         // the mosaic tiles behind the worktop flip over in a wave: their gold backs form a QR code
