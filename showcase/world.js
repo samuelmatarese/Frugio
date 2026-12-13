@@ -2905,8 +2905,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       };
       mat.customProgramCacheKey = () => 'shades-gleam';
     });
-    const twinkle = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: '#ffffff', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
-    twinkle.position.set(LX + 3.0, 1.55, 1.0); twinkle.renderOrder = 6; twinkle.visible = false; shades.add(twinkle);
+    // the twinkle: a flat four-pointed star (four long points, four short) facing out, bright enough to bloom
+    const starShape = new T.Shape(); for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + Math.PI / 2, r = i % 4 === 0 ? 1 : i % 2 === 0 ? 0.42 : 0.09; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? starShape.lineTo(x, y) : starShape.moveTo(x, y); }
+    const twinkleM = new T.MeshBasicMaterial({ color: new T.Color(4, 3.9, 3.7), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const twinkle = mk(new T.ShapeGeometry(starShape), twinkleM, LX + 3.0, 1.55, 1.2, shades, false); twinkle.receiveShadow = false; twinkle.renderOrder = 6; twinkle.visible = false;
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
@@ -2959,7 +2961,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         if (g > 0 && g < 1.2) { shades.updateMatrixWorld(true); sweep.uInv.value.copy(shades.matrixWorld).invert(); }
         const tw = (t - 0.9) / 0.5, twOn = tw > 0 && tw < 1; // the twinkle as the bar leaves the outer corner
         twinkle.visible = twOn;
-        if (twOn) { const a = Math.sin(Math.PI * tw); twinkle.material.opacity = a; twinkle.scale.setScalar(7 * a); twinkle.material.rotation = tw * 1.2; }
+        if (twOn) { const a = Math.sin(Math.PI * tw); twinkleM.opacity = a; twinkle.scale.setScalar(Math.max(0.001, 3.2 * a)); twinkle.rotation.z = tw * 1.2; }
         const gone = sstep(1.75, 2.0, t); // then the glasses go: a quick shrink with a small turn, eased in
         shades.visible = gone < 1; shades.scale.setScalar(Math.max(0.001, 1 - gone * gone)); shades.rotation.z = 0.5 * gone * gone;
       }
