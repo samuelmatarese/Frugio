@@ -42,6 +42,12 @@ export function Screen({
   );
 }
 
+/** Back one screen; where there is none (a screen opened directly, e.g. by the presentation), to `fallback`. */
+export function goBack(fallback: '/' | '/capture/review' = '/') {
+  if (router.canGoBack()) router.back();
+  else router.replace(fallback);
+}
+
 export function Header({
   title,
   subtitle,
@@ -55,7 +61,7 @@ export function Header({
   right?: ReactNode;
   large?: boolean;
 }) {
-  const back = onBack === true ? () => router.back() : onBack;
+  const back = onBack === true ? () => goBack() : onBack;
   return (
     <View style={styles.header}>
       {back && (

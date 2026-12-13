@@ -16,7 +16,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AiErrorPanel } from '@/components/AiErrorPanel';
 import { ICON_SOURCES } from '@/components/Icon';
 import { ScanFrame } from '@/components/ScanFrame';
-import { Badge, Button, Notice } from '@/components/ui';
+import { Badge, Button, goBack, Notice } from '@/components/ui';
 import { today, type RecognitionResult } from '@/domain';
 import { getAi } from '@/services/ai';
 import { buildReviewItems } from '@/services/capture';
@@ -161,7 +161,7 @@ export default function PhotoScreen() {
 
           <View style={styles.topBar}>
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => goBack()}
               style={styles.roundButton}
               hitSlop={8}
               accessibilityRole="button"
@@ -316,6 +316,8 @@ const styles = StyleSheet.create({
   still: { backgroundColor: darkColors.surfaceRaised },
   topBar: {
     position: 'absolute',
+    // above the permission panel and the overlays, which come later in the tree and would cover the close button
+    zIndex: 2,
     top: 12,
     left: 0,
     right: 0,

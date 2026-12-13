@@ -7,14 +7,15 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ICONS } from '@/components/assets';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DateInputSheet } from '@/components/DateInputSheet';
 import { Icon } from '@/components/Icon';
 import { ProductIllustration } from '@/components/ProductIllustration';
-import { Badge, Button, EmptyState, Header, Notice, Screen } from '@/components/ui';
+import { Badge, Button, EmptyState, goBack, Header, Notice, Screen } from '@/components/ui';
 import {
   findInStock,
   formatSwissDate,
@@ -39,6 +40,7 @@ export default function ReviewScreen() {
    * moves on to the next open date; `step` of `total` is shown as progress.
    */
   const [dateInput, setDateInput] = useState<{ key: string; walk?: { step: number; total: number } } | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   if (!draft) {
     return (
@@ -63,20 +65,17 @@ export default function ReviewScreen() {
   const leave = () => {
     if (items.length === 0) {
       clear();
-      router.back();
+      goBack();
       return;
     }
-    Alert.alert(de.review.discardTitle, de.review.discardMessage, [
-      { text: de.common.cancel, style: 'cancel' },
-      {
-        text: de.review.discard,
-        style: 'destructive',
-        onPress: () => {
-          clear();
-          router.dismissTo('/');
-        },
-      },
-    ]);
+    setConfirmDiscard(true);
+  };
+
+  const discard = () => {
+    setConfirmDiscard(false);
+    clear();
+    if (router.canDismiss()) router.dismissTo('/');
+    else router.replace('/');
   };
 
   const save = async () => {
@@ -194,8 +193,17 @@ export default function ReviewScreen() {
           type: dateItem?.expiry.type ?? 'useBy',
         }}
         applyLabel={openAfter.length > 0 ? de.dateInput.applyAndNext : de.dateInput.apply}
+        product={dateItem?.product}
         onApply={applyDate}
         onClose={() => setDateInput(null)}
+      />
+      <ConfirmDialog
+        visible={confirmDiscard}
+        title={de.review.discardTitle}
+        message={de.review.discardMessage}
+        confirmLabel={de.review.discard}
+        onConfirm={discard}
+        onCancel={() => setConfirmDiscard(false)}
       />
     </Screen>
   );
