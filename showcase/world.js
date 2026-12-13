@@ -3680,7 +3680,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         c = c * uPG.x / (1. + (uPG.x - 1.) * c);
         c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, uPG.y), 0.);
         #endif
-        float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-l*.5);
+        // l is the HDR luminance before the tone curve: unclamped, (1 - l/2) turned large and negative on emitters
+        // (lamp bulb, the scanner's additive beam) and the grain grew to black and white specks there
+        float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-.5*clamp(l,0.,1.));
         gl_FragColor=vec4(c,1.);
       }`,
   });
