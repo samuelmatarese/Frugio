@@ -3916,9 +3916,6 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // food thrown out with them: produce well past its best (dark, dull, shrunk, furred with mould and sunken brown
     // rot), grey mince, and packs dented and crushed in the bag
     const ROTC = new T.Color('#3e2c1b'), MEATC = new T.Color('#7a6e5c');
-    const ROT_COLS = ['#1f170e', '#2a1d10', '#17110a', '#33241a'].map((c) => new T.Color(c));
-    // mould as it grows on old fruit: small grey-green and blue-green tufts, only a few nearly white
-    const HEAP_MOULD = ['#4f5e47', '#5f6e52', '#42574d', '#6c7862', '#3d4f45', '#7f8872'].map((c) => new T.Color(c));
     const food0 = food.length;
     let spotSeed = 4271;
     const item = (build, x, y, z, ry, o = {}) => {
@@ -3928,10 +3925,22 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         // the skin's photo colour goes (a red apple times brown stays red): a dull brown with the normal map's relief
         mats.forEach((m) => { if (!o.meat) m.map = null; if (o.meat) m.color.lerp(MEATC, o.spoil); else m.color.copy(o.rotC || ROTC); m.roughness = 1; m.roughnessMap = null; if (!o.meat) { m.metalnessMap = null; if (m.specularIntensity !== undefined) m.specularIntensity = 0.15; m.envMapIntensity = 0.35; } if (m.clearcoat !== undefined) m.clearcoat = 0; if (m.sheen !== undefined) m.sheen = 0; m.needsUpdate = true; });
         if (!o.meat) {
-          // one colour per spot set: the heap's dissolve shader drops the per-instance colours
-          const solid = (sp, cols) => { if (!sp) return; const c = new T.Color(0, 0, 0); cols.forEach((x) => c.add(x)); sp.material.color.copy(c.multiplyScalar(1 / cols.length)); sp.instanceColor = null; };
-          const rot = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 22, ROT_COLS, 0.006, 0.012); if (rot) { growSpots(rot, 0.1); solid(rot, ROT_COLS); }
-          const fur = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 60, HEAP_MOULD, 0.0022, 0.005); if (fur) { growSpots(fur, 0.35); solid(fur, HEAP_MOULD); }
+          // rot and mould painted into the skin as vertex colours: dark sunken-brown patches, grey-green fuzzy mould
+          // with a few pale flecks. (Separate spot meshes turned light under the lamp, in the heap's lighting.)
+          const base = o.rotC || ROTC, rotDark = new T.Color('#1a120a'), mouldC = new T.Color('#5d6b55'), fleck = new T.Color('#a7ae98'), c = new T.Color();
+          const sd = (spotSeed += 7919) % 1000;
+          const nz = (x, y, z, f, k) => 0.5 + 0.25 * Math.sin(x * f + sd + k) * Math.sin(y * f * 1.3 + k * 2.1) + 0.25 * Math.sin(z * f * 0.9 + sd * 0.7 + k * 3.7) * Math.sin((x + y) * f * 1.7 + k);
+          g.traverse((ms) => {
+            if (!ms.isMesh || !mats.includes(ms.material)) return;
+            const pos = ms.geometry.attributes.position, col = new Float32Array(pos.count * 3);
+            for (let i = 0; i < pos.count; i++) {
+              const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+              const rot = sstep(0.56, 0.66, nz(x, y, z, 140, 1)), mould = sstep(0.6, 0.68, nz(x, y, z, 210, 5)) * (0.6 + 0.4 * nz(x, y, z, 900, 9));
+              c.copy(base).lerp(rotDark, rot * 0.85).lerp(mouldC, mould).lerp(fleck, mould * sstep(0.62, 0.7, nz(x, y, z, 1400, 13)));
+              col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+            }
+            ms.geometry.setAttribute('color', new T.BufferAttribute(col, 3)); ms.material.vertexColors = true; ms.material.color.set('#ffffff'); ms.material.needsUpdate = true;
+          });
         }
       }
       if (o.crush) { const k = new V3(...o.crush); g.children.forEach((ch) => { ch.position.multiply(k); ch.scale.multiply(k); }); } // on the contents: the drop animation sets g's own scale
@@ -4089,10 +4098,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // finishes and are gone a moment later (only on the way forward, never when going back to the problem)
     const sparkles = new T.Group(); sparkles.visible = false; scene.add(sparkles);
     const spark = Array.from({ length: 34 }, (_, i) => {
-      const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? '#fff4dc' : '#e8fff0', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: true, alphaTest: 0.04 })); // the star writes its depth: the depth of field blurs it as on the floor, not as the wall behind
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? new T.Color(2.4, 2.3, 2.1) : new T.Color(2.1, 2.4, 2.2), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: true, alphaTest: 0.04 })); // the star writes its depth: the depth of field blurs it as on the floor, not as the wall behind
       sp.position.set(HP.x + (hsh(i, 11) - 0.5) * 1.6, 0.004 + hsh(i, 12) * 0.015, HP.z + (hsh(i, 13) - 0.5) * 0.9);
       sparkles.add(sp); fx.push(sp);
-      return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.012 + hsh(i, 15) * 0.018, rot: hsh(i, 16) * 0.8 };
+      return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.03 + hsh(i, 15) * 0.035, rot: hsh(i, 16) * 0.8 };
     });
     const PROB = ctx.chIndex('problem');
     const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), QB = new T.Quaternion(), S4 = new V3(), P4 = new V3();
