@@ -474,17 +474,22 @@ body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
   async function catchUp(id, log) {
     if (live.syncing !== id) return;
     clearTimeout(live.syncT); live.syncing = 'run';
-    if (log.start) liveNav(log.start);
-    await wait(log.list.length ? 900 : 0);
-    let prev = log.list.length ? log.list[0].at : 0;
-    for (const e of log.list) {
-      if (!live.ready || live.syncing !== 'run') return; // restarted meanwhile
-      await wait(Math.min(Math.max(e.at - prev, 30), 700)); prev = e.at;
-      if (e.t === 'nav') { liveNav(e.path); await wait(500); continue; }
-      for (let t = 0; t < 80 && !live.mirror.ready(e); t++) await wait(100); // up to 8 s, e.g. for the recognition
-      live.mirror.replay(e);
-    }
-    const q = live.queue; live.queue = null; live.syncing = null;
+    try {
+      if (log.start) liveNav(log.start);
+      await wait(log.list.length ? 900 : 0);
+      let prev = log.list.length ? log.list[0].at : 0;
+      for (const e of log.list) {
+        if (!live.ready || live.syncing !== 'run') return; // restarted meanwhile
+        await wait(Math.min(Math.max(e.at - prev, 30), 700)); prev = e.at;
+        if (e.t === 'nav') { liveNav(e.path); await wait(500); continue; }
+        for (let t = 0; t < 80 && !live.mirror.ready(e); t++) await wait(100); // up to 8 s, e.g. for the recognition
+        live.mirror.replay(e);
+      }
+    } catch (er) { console.warn('catch-up stopped:', er); } // whatever happens, this copy ends up usable (below)
+    finally { if (live.syncing === 'run') finishSync(); }
+  }
+  function finishSync() {
+    const q = live.queue || []; live.queue = null; live.syncing = null;
     for (const m of q) { if (m.type === 'mirror') live.mirror.replay(m.ev); else liveNav(m.path); }
     document.body.classList.remove('lvsync'); $('#mst').textContent = 'Was du hier antippst, passiert auch auf dem Handy.';
   }

@@ -3489,7 +3489,13 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         vec4 h = hist(puv);
         if (bad(h)) w = 1.0;
         // stored depth against expected depth: a moved object or a surface that just came into view
-        float dz = abs(h.a - pz) / max(pz, 1e-3);
+        // the closest of it and its four neighbours: at an edge the nearest depth flips between foreground and
+        // background as the sub-pixel jitter moves, and taken alone that read as movement, so edges threw their
+        // history away every other frame and showed the raw, stair-stepped sample (dotted outlines)
+        float hz = h.a;
+        for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(texel.x, 0.0) : k == 1 ? vec2(-texel.x, 0.0) : k == 2 ? vec2(0.0, texel.y) : vec2(0.0, -texel.y);
+          float a2 = texture2D(tHist, puv + o).a; if (abs(a2 - pz) < abs(hz - pz)) hz = a2; }
+        float dz = abs(hz - pz) / max(pz, 1e-3);
         w = max(w, 0.6 * smoothstep(0.02, 0.1, dz));
         vec3 hy = clamp(toY(h.rgb), lo, hi);
         // the clamp is a box in YCoCg: for a saturated colour (the green scan beam) its corners lie outside RGB, and
@@ -5148,7 +5154,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (acc.a.width !== bw || acc.a.height !== bh) { acc.a.setSize(bw, bh); acc.b.setSize(bw, bh); R.initRenderTarget(acc.a); R.initRenderTarget(acc.b); } // both now: they swap, and the second was first drawn into at the next rest
     cam.setViewOffset(bw, bh, halton(n + 1, 2) - 0.5, halton(n + 1, 3) - 0.5, bw, bh); // sub-pixel shift (n = 0: none)
     refl.seed(n * 0.618034); // the reflection's blur pattern too, so its grain averages out
+    // without TAA: this average of shifted frames is the supersampling itself. TAA in between kept its history in
+    // place against the shift (as it should while moving), so the still image only averaged TAA's own result
+    const taaOn = taa.enabled; taa.enabled = false;
     composer.renderToScreen = false; composer.render(0);
+    taa.enabled = taaOn;
     cam.clearViewOffset();
     accMat.uniforms.tNew.value = composer.readBuffer.texture; accMat.uniforms.tPrev.value = acc.a.texture; accMat.uniforms.w.value = 1 / (n + 1);
     accQuad.material = accMat; R.setRenderTarget(acc.b); R.render(accScene, accCam);
