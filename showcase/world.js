@@ -4006,6 +4006,24 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     ($('#tags') || document.body).appendChild(tagEl);
     const tag = { id: 'heap', name: '≈ 90 kg', tag: tagEl, anchor: new V3(1.0, 0.62, 0.38) };
 
+    // the floor is clean again: where the heap stood, short star glints pop up one after another as the dissolve
+    // finishes and are gone a moment later (only on the way forward, never when going back to the problem)
+    const starTex = draw(128, 128, (g, w) => {
+      const c = w / 2, gr = g.createRadialGradient(c, c, 0, c, c, c * 0.42); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, w);
+      [[1, 0.06], [0, 0.06], [0.7, 0.035], [-0.7, 0.035]].forEach(([d, th]) => { // four long rays and four short ones
+        g.save(); g.translate(c, c); g.rotate(d * Math.PI / 4 + (d === 0 ? Math.PI / 2 : 0)); const L = Math.abs(d) === 0.7 ? c * 0.55 : c * 0.98, ly = g.createLinearGradient(-L, 0, L, 0);
+        ly.addColorStop(0, 'rgba(255,255,255,0)'); ly.addColorStop(0.5, 'rgba(255,255,255,.95)'); ly.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = ly; g.beginPath(); g.moveTo(-L, 0); g.lineTo(0, -w * th); g.lineTo(L, 0); g.lineTo(0, w * th); g.fill(); g.restore();
+      });
+    }, { srgb: true });
+    const sparkles = new T.Group(); sparkles.visible = false; scene.add(sparkles);
+    const spark = Array.from({ length: 26 }, (_, i) => {
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? '#fff4dc' : '#e8fff0', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+      sp.position.set(HP.x + (hsh(i, 11) - 0.5) * 1.15, 0.006 + hsh(i, 12) * 0.03, HP.z + (hsh(i, 13) - 0.5) * 0.7);
+      sparkles.add(sp); fx.push(sp);
+      return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.035 + hsh(i, 15) * 0.045, rot: hsh(i, 16) * 0.8 };
+    });
     const PROB = ctx.chIndex('problem');
     const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), QB = new T.Quaternion(), S4 = new V3(), P4 = new V3();
     let wasMoving = false;
@@ -4020,6 +4038,14 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       }
       const hk = C.heap, mk2 = C.morph;
       heapDis.value = sstep(0.08, 0.4, mk2);
+      // glints: each lives for a stretch of 0.12 of the morph (about half a second), rising and fading like a twinkle
+      const sparkOn = SNAP ? !!window.__spark : mk2 > m0 && hk > 0.5 && !reduce; // test hook: __spark with __morph
+      sparkles.visible = sparkOn && mk2 > 0.28 && mk2 < 0.8;
+      if (sparkles.visible) spark.forEach((k) => {
+        const u = (mk2 - k.t) / 0.12, a = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0;
+        k.sp.material.opacity = a * a * 0.95; k.sp.material.rotation = k.rot + u * 0.6;
+        k.sp.scale.setScalar(k.size * (0.4 + 0.6 * a));
+      });
       root.visible = hk > 0.001 && heapDis.value < 0.999;
       shake = 0;
       if (root.visible) {
