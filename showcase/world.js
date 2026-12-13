@@ -2860,8 +2860,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     flat([-1.755, 0, -1.35, -2.025, 1.35, -2.025, 1.755, 0], ink, 9.045, 0.15, -0.05); // mouth
     const tongue = flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
     // sunglasses: two rounded wayfarer lenses of dark glass in a black frame with a bridge and temples back along the
-    // sides. As it pops up a white light runs once around both rims (a comet with a tail, it blooms), then fades out;
-    // the glasses stay. The glow is one additive shader compiled at warm-up like the rest (the glow is hidden then)
+    // sides. As it pops up a white light runs once around both rims (a comet with a tail, it blooms), then the glow
+    // fades and the glasses shrink away: only an entrance, it dances without them. The glow is one additive shader compiled at warm-up like the rest (the glow is hidden then)
     const LX = 3.15, LY = 11.6, LZ = D / 2 + 0.7, glassC = [], shades = new T.Group(); torso.add(shades);
     for (const sx of [-1, 1]) {
       // outline from the inner top corner round the outside: a little wider at the top, rounded corners
@@ -2883,6 +2883,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           float a = (tail * 0.9 + head * 2.6) * uFade; if (a < 0.002) discard;
           gl_FragColor = vec4(vec3(1.0, 0.98, 0.94) * a * 3.0, 1.0); }` });
     const rimGlow = glassC.map((c) => { const m = mk(new T.TubeGeometry(c, 96, 0.6, 8, true), rimGlowM, 0, 0, 0.05, shades, false); m.receiveShadow = false; m.renderOrder = 5; m.visible = false; return m; });
+    { const pv = new V3(0, LY + 0.3, LZ); shades.children.forEach((m) => m.position.sub(pv)); shades.position.copy(pv); } // pivot between the lenses, so they shrink into themselves
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
@@ -2933,6 +2934,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         const g = (t - 0.35) / 1.1, on = g > 0 && g < 1.5;
         rimGlow.forEach((m) => { m.visible = on; });
         if (on) { rimGlowM.uniforms.uHead.value = g * 1.25; rimGlowM.uniforms.uFade.value = sstep(0, 0.1, g) * (1 - sstep(1.0, 1.5, g)); }
+        const gone = sstep(1.75, 2.0, t); // then the glasses go: a quick shrink with a small turn, eased in
+        shades.visible = gone < 1; shades.scale.setScalar(Math.max(0.001, 1 - gone * gone)); shades.rotation.z = 0.5 * gone * gone;
       }
       root.scale.setScalar(SC * Math.max(0.001, pop)); root.position.y = P.y + L('hop') * SC;
       torso.position.y = BY - L('dy') * 0.9; torso.rotation.set(0.14 * sl, L('tw'), L('tl'));
