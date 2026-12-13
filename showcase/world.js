@@ -3988,7 +3988,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       pt.t0 = pt.bag ? bagT[i] : 1.05 + (i - 5) * 0.085;
       pt.h = pt.bag ? 1.35 - pt.pos.y : 0.95 + hsh(i, 1) * 0.3;
       pt.tf = Math.sqrt(2 * pt.h / G);
-      pt.e = pt.bag ? 0 : 0.2 + 0.15 * hsh(i, 5);
+      pt.e = pt.bag ? 0 : 0.07 + 0.06 * hsh(i, 5); // soft, spoiled food: a small hop, no rubber-ball bounce
       pt.tx = (hsh(i, 2) - 0.5) * (pt.bag ? 0.5 : 0.9); pt.tz = (hsh(i, 3) - 0.5) * (pt.bag ? 0.5 : 0.9);
       pt.spin = (hsh(i, 4) - 0.5) * (pt.bag ? 1.0 : 2.4);
       pt.hits = [[pt.t0 + pt.tf, 1]];
@@ -4146,10 +4146,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
               const r = Math.exp(-9 * tl) * Math.cos(7 * tl); tx = pt.tx * 0.6 * r; tz = pt.tz * 0.6 * r;
               const u = tl; shake += 0.009 * (pt.h / 1.35) * Math.exp(-13 * u) * Math.sin(52 * u);
             } else {
-              let v = G * pt.tf * pt.e, u = tl; // bounces: each a little lower
-              for (let n = 0; n < 3 && v > 0.05; n++) { const d = 2 * v / G; if (u < d) { y = v * u - 0.5 * G * u * u; break; } u -= d; v *= pt.e; }
-              const r = Math.exp(-6 * tl) * Math.cos(14 * tl); tx = pt.tx * 0.5 * r; tz = pt.tz * 0.5 * r;
-              sq = 1 - 0.1 * Math.exp(-14 * tl) * Math.sin(30 * tl); sxz = 1 / Math.sqrt(sq);
+              let v = G * pt.tf * pt.e, u = tl; // one low hop, then it stays down
+              for (let n = 0; n < 1 && v > 0.05; n++) { const d = 2 * v / G; if (u < d) { y = v * u - 0.5 * G * u * u; break; } u -= d; v *= pt.e; }
+              const r = Math.exp(-11 * tl) * Math.cos(12 * tl); tx = pt.tx * 0.3 * r; tz = pt.tz * 0.3 * r;
+              sq = 1 - 0.08 * Math.exp(-20 * tl) * Math.sin(30 * tl); sxz = 1 / Math.sqrt(sq);
             }
           }
           const s0 = pt.s, sy0 = pt.sy || 1;
