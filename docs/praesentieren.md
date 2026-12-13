@@ -71,7 +71,7 @@ Neue Reserve-Folien: ein Kapitel mit `backup: true` in `showcase/app.js` und ein
 **Wozu:** Orientierung, ob man im Plan ist, ohne dass eine Uhr hektisch macht.
 
 - **Stoppuhr** oben rechts in den Notizen. Sie startet mit dem ersten Blättern per Taste, nicht beim Öffnen.
-- **Plan pro Kapitel:** Über jeder Notiz steht die geplante Dauer und bis wann das Kapitel fertig sein sollte (z. B. «ca. 0:30 · bis 15:00»).
+- **Plan pro Kapitel:** Über jeder Notiz steht die geplante Dauer und bis wann das Kapitel fertig sein sollte (z. B. «ca. 0:20 · bis 10:00»).
 - **Ruhiger Hinweis unter der Stoppuhr:** Solange man weniger als eine Minute vom Plan abweicht, steht dort nichts. Ist man voraus, steht dezent grün «1:20 Luft». Ist man hinten, steht in grau «2 Min. über Plan». Bewusst keine roten Farben, kein Blinken, kein Countdown.
 - **Mehrere Vortragende:** Jede Person hat eine Farbe; ihre Notizen, die Kopfzeile und das Menü tragen sie. Kurz vor einer Übergabe erscheint am Ende der Notiz «Übergabe an …» mit einem pulsierenden Punkt.
 - **Vor jedem Durchgang «Zurücksetzen» (`R`):** Stoppuhr auf null und Reserve-Folien wieder gesperrt.
