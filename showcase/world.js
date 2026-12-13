@@ -5135,7 +5135,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   accQuad.frustumCulled = false; accScene.add(accQuad);
   function accumulate() {
     const bw = R.domElement.width, bh = R.domElement.height, n = acc.n;
-    if (acc.a.width !== bw || acc.a.height !== bh) { acc.a.setSize(bw, bh); acc.b.setSize(bw, bh); }
+    if (acc.a.width !== bw || acc.a.height !== bh) { acc.a.setSize(bw, bh); acc.b.setSize(bw, bh); R.initRenderTarget(acc.a); R.initRenderTarget(acc.b); } // both now: they swap, and the second was first drawn into at the next rest
     cam.setViewOffset(bw, bh, halton(n + 1, 2) - 0.5, halton(n + 1, 3) - 0.5, bw, bh); // sub-pixel shift (n = 0: none)
     refl.seed(n * 0.618034); // the reflection's blur pattern too, so its grain averages out
     composer.renderToScreen = false; composer.render(0);
