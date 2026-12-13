@@ -115,6 +115,7 @@ export default function HomeScreen() {
             >
               <View style={styles.teaserArt}>
                 <Image
+                  loading="eager"
                   source={PRODUCT_ILLUSTRATIONS.pot.source}
                   style={{ width: PRODUCT_ILLUSTRATIONS.pot.width, height: PRODUCT_ILLUSTRATIONS.pot.height }}
                   contentFit="contain"

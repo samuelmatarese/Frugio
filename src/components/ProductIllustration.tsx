@@ -67,7 +67,14 @@ export function ProductIllustration({
         },
       ]}
     >
-      <Image source={art.source} style={{ width: art.width, height: art.height }} contentFit="contain" />
+      {/* eager: expo-image loads lazily on the web by default, and inside the presentation's 3D-transformed
+          phone the browser never counts the image as visible, so it never loaded (same for all app images) */}
+      <Image
+        loading="eager"
+        source={art.source}
+        style={{ width: art.width, height: art.height }}
+        contentFit="contain"
+      />
     </View>
   );
 }

@@ -152,6 +152,7 @@ export default function PhotoScreen() {
           {granted && <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} />}
           {still && (
             <Image
+              loading="eager"
               source={{ uri: still }}
               style={[StyleSheet.absoluteFill, styles.still]}
               contentFit="contain"

@@ -16,6 +16,7 @@ export type TintedImageProps = {
 export function TintedImage({ source, tintColor, style, accessible, accessibilityLabel }: TintedImageProps) {
   return (
     <Image
+      loading="eager"
       source={source}
       style={style}
       tintColor={tintColor}

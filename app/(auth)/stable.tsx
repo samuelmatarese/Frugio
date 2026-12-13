@@ -126,7 +126,9 @@ export default function HorseScreen() {
   const shakeHead = useCallback(() => {
     shake.setValue(0);
     Animated.sequence(
-      [1, -1, 1, -1, 0].map((toValue) => Animated.timing(shake, { toValue, duration: 60, useNativeDriver: NATIVE_DRIVER })),
+      [1, -1, 1, -1, 0].map((toValue) =>
+        Animated.timing(shake, { toValue, duration: 60, useNativeDriver: NATIVE_DRIVER }),
+      ),
     ).start();
   }, [shake]);
 
@@ -309,7 +311,13 @@ export default function HorseScreen() {
             <Text style={[typography.bodyStrong, styles.ink]}>{bubble}</Text>
           </View>
           <Animated.View style={horseStyle}>
-            <Image source={HORSE} style={styles.horse} contentFit="contain" accessibilityIgnoresInvertColors />
+            <Image
+              loading="eager"
+              source={HORSE}
+              style={styles.horse}
+              contentFit="contain"
+              accessibilityIgnoresInvertColors
+            />
           </Animated.View>
         </View>
 
@@ -432,7 +440,12 @@ function Slot({
   if (!item) {
     return (
       <View style={[styles.slot, styles.slotEmpty]} accessible accessibilityLabel={t.emptySlot}>
-        <Image source={PRODUCT_ILLUSTRATIONS.eaten.source} style={styles.emptyArt} contentFit="contain" />
+        <Image
+          loading="eager"
+          source={PRODUCT_ILLUSTRATIONS.eaten.source}
+          style={styles.emptyArt}
+          contentFit="contain"
+        />
       </View>
     );
   }
@@ -466,7 +479,12 @@ function Slot({
       )}
       {/* Not interactive, so the browser does not start dragging the picture instead of the swipe. */}
       <View style={styles.noPointer}>
-        <Image source={art.source} style={{ width: art.width * 1.5, height: art.height * 1.5 }} contentFit="contain" />
+        <Image
+          loading="eager"
+          source={art.source}
+          style={{ width: art.width * 1.5, height: art.height * 1.5 }}
+          contentFit="contain"
+        />
       </View>
       <Text style={[typography.caption, { color: barColor }]}>{t.daysLeft(item.daysLeft)}</Text>
       <View style={styles.bar}>
