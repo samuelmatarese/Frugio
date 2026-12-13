@@ -1459,6 +1459,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
 
   // ------------------------------------------------------------------ products
   const food = [];
+  const MOULD_COLS = ['#dfe3d2', '#c9d3b8', '#9fb39a', '#eef0e6', '#7f9a86'].map((c) => new T.Color(c));
   const foodMat = (m) => { food.push({ m, base: m.color.clone() }); return m; };
   const label = (w, h, fn) => draw(w, h, fn, { srgb: true });
   const plastic = (o) => phys(Object.assign({ roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.2, normalMap: peelN, normalScale: new T.Vector2(0.06, 0.06) }, o));
@@ -2020,42 +2021,52 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // upward-facing surfaces of the food itself and appear one after another as it spoils
     p.produce = p.cat === 'vegetables' || p.cat === 'fruit';
     if (p.produce) {
-      g.updateMatrixWorld(true);
-      const inv = new T.Matrix4().copy(g.matrixWorld).invert(), tris = [], va = new V3(), vb = new V3(), vc = new V3(), nn = new V3();
-      let total = 0;
-      g.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || !p.food.some((f) => f.m === o.material)) return;
-        const m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), pos = o.geometry.attributes.position, idx = o.geometry.index;
-        const n = idx ? idx.count / 3 : pos.count / 3;
-        for (let t = 0; t < n; t++) {
-          const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-          va.fromBufferAttribute(pos, i0).applyMatrix4(m); vb.fromBufferAttribute(pos, i1).applyMatrix4(m); vc.fromBufferAttribute(pos, i2).applyMatrix4(m);
-          nn.subVectors(vb, va).cross(vc.clone().sub(va)); const area = nn.length() / 2; nn.normalize();
-          if (area < 1e-9 || nn.y < 0.25) continue; // only surfaces that face up
-          total += area; tris.push({ a: va.clone(), b: vb.clone(), c: vc.clone(), n: nn.clone(), cum: total });
-        }
-      });
-      if (tris.length) {
-        let seed = [...p.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
-        const COUNT = 26, rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-        const mould = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), std('#ffffff', 1, 0, { envMapIntensity: 0.1 }), COUNT);
-        const base = [], cols = ['#dfe3d2', '#c9d3b8', '#9fb39a', '#eef0e6', '#7f9a86'].map((c) => new T.Color(c));
-        const q = new T.Quaternion(), up = new V3(0, 1, 0);
-        for (let i = 0; i < COUNT; i++) {
-          const r = rnd() * total; const t = tris.find((x) => x.cum >= r) || tris[tris.length - 1];
-          let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
-          const pt = t.a.clone().addScaledVector(t.b.clone().sub(t.a), u).addScaledVector(t.c.clone().sub(t.a), v);
-          q.setFromUnitVectors(up, t.n);
-          base.push({ pt, q: q.clone(), size: 0.003 + rnd() * 0.006, th: 0.15 + rnd() * 0.6 });
-          mould.setColorAt(i, cols[i % cols.length]);
-          mould.setMatrixAt(i, new T.Matrix4().makeScale(1e-5, 1e-5, 1e-5)); // grown in later by setMould
-        }
-        mould.frustumCulled = false; mould.castShadow = false; mould.visible = false; mould.userData.base = base; mould.count = COUNT; g.add(mould);
-        p.mould = mould; p.mouldV = -1;
-      }
+      const seed = [...p.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
+      const mould = surfaceSpots(g, (o) => p.food.some((f) => f.m === o.material), seed, 34, MOULD_COLS, 0.004, 0.009);
+      if (mould) { mould.visible = false; p.mould = mould; p.mouldV = -1; }
     }
   });
   const mouldM = new T.Matrix4(), mouldS = new V3();
+  // spots on the upward-facing surfaces of an object's meshes (those `use` accepts), spread by area: mould on
+  // spoiling food. One instanced mesh; each spot starts invisible (grown by setMould, or at once by growSpots).
+  // `th` is the degree of spoiling at which a spot starts to grow.
+  function surfaceSpots(g, use, seed, COUNT, cols, size0, size1) {
+    g.updateMatrixWorld(true);
+    const inv = new T.Matrix4().copy(g.matrixWorld).invert(), tris = [], va = new V3(), vb = new V3(), vc = new V3(), nn = new V3();
+    let total = 0;
+    g.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !use(o)) return;
+      const m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), pos = o.geometry.attributes.position, idx = o.geometry.index;
+      const n = idx ? idx.count / 3 : pos.count / 3;
+      for (let t = 0; t < n; t++) {
+        const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        va.fromBufferAttribute(pos, i0).applyMatrix4(m); vb.fromBufferAttribute(pos, i1).applyMatrix4(m); vc.fromBufferAttribute(pos, i2).applyMatrix4(m);
+        nn.subVectors(vb, va).cross(vc.clone().sub(va)); const area = nn.length() / 2; nn.normalize();
+        if (area < 1e-9 || nn.y < 0.25) continue; // only surfaces that face up
+        total += area; tris.push({ a: va.clone(), b: vb.clone(), c: vc.clone(), n: nn.clone(), cum: total });
+      }
+    });
+    if (!tris.length) return null;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), std('#ffffff', 1, 0, { envMapIntensity: 0.1 }), COUNT);
+    const base = [], q = new T.Quaternion(), up = new V3(0, 1, 0);
+    for (let i = 0; i < COUNT; i++) {
+      const r = rnd() * total; const t = tris.find((x) => x.cum >= r) || tris[tris.length - 1];
+      let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      const pt = t.a.clone().addScaledVector(t.b.clone().sub(t.a), u).addScaledVector(t.c.clone().sub(t.a), v);
+      q.setFromUnitVectors(up, t.n);
+      base.push({ pt, q: q.clone(), size: size0 + rnd() * (size1 - size0), th: 0.15 + rnd() * 0.6 });
+      mesh.setColorAt(i, cols[i % cols.length]);
+      mesh.setMatrixAt(i, new T.Matrix4().makeScale(1e-5, 1e-5, 1e-5));
+    }
+    mesh.frustumCulled = false; mesh.castShadow = false; mesh.userData.base = base; mesh.count = COUNT; g.add(mesh);
+    return mesh;
+  }
+  // all spots at full size; flat = height relative to width (fuzzy mould ~0.45, a sunken rot patch much flatter)
+  function growSpots(mesh, flat) {
+    mesh.userData.base.forEach((b, i) => { mouldS.set(b.size, b.size * flat, b.size); mouldM.compose(b.pt, b.q, mouldS); mesh.setMatrixAt(i, mouldM); });
+    mesh.instanceMatrix.needsUpdate = true;
+  }
   // place the mould spots for a degree of spoiling k (0 fresh, 1 fully spoiled): fuzzy flattened dots that grow in
   function setMould(p, k) {
     if (!p.mould || Math.abs(k - p.mouldV) < 0.004) return; p.mouldV = k;
@@ -3839,12 +3850,23 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     bag(1.3, 1.39, 0, 0.4, 1.2, 0.93);
     bag(1.9, 0.83, 0.27, 0.33, 2.2, 0.86, 0.05, 0.5);
     bag(2.6, 1.2, 0.14, 0.66, 0.3, 0.86, -1.32, 0.1);
-    // food thrown out with them: produce past its best (browned, a little shrunk), packs never opened
-    const ROTC = new T.Color('#6b5d45');
+    // food thrown out with them: produce well past its best (dark, dull, shrunk, furred with mould and sunken brown
+    // rot), grey mince, and packs dented and crushed in the bag
+    const ROTC = new T.Color('#4a3d2a'), MEATC = new T.Color('#7a6e5c');
+    const ROT_COLS = ['#3a2a18', '#4d3820', '#2e2416', '#5a4426'].map((c) => new T.Color(c));
     const food0 = food.length;
+    let spotSeed = 4271;
     const item = (build, x, y, z, ry, o = {}) => {
       const g = new T.Group(), f0 = food.length; build(g);
-      if (o.spoil) food.slice(f0).forEach((f) => f.m.color.lerp(ROTC, o.spoil));
+      const mats = food.slice(f0).map((f) => f.m);
+      if (o.spoil) {
+        mats.forEach((m) => { m.color.lerp(o.meat ? MEATC : ROTC, o.spoil); m.roughness = 0.95; if (m.clearcoat !== undefined) m.clearcoat = 0.04; if (m.sheen !== undefined) m.sheen = 0; });
+        if (!o.meat) {
+          const rot = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 16, ROT_COLS, 0.008, 0.016); if (rot) growSpots(rot, 0.12);
+          const fur = surfaceSpots(g, (m) => mats.includes(m.material), (spotSeed += 7919), 34, MOULD_COLS, 0.004, 0.011); if (fur) growSpots(fur, 0.5);
+        }
+      }
+      if (o.crush) { const k = new V3(...o.crush); g.children.forEach((ch) => { ch.position.multiply(k); ch.scale.multiply(k); }); } // on the contents: the drop animation sets g's own scale
       if (o.rx || o.rz) { g.rotation.set(o.rx || 0, 0, o.rz || 0); const w = new T.Group(); w.add(g); g.position.y = o.lift || 0; const b2 = new T.Group(); b2.add(w); return place(b2, x, y, z, ry, o); }
       return place(g, x, y, z, ry, o);
     };
@@ -3854,15 +3876,15 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       parts.push({ g, pos: new V3(x, y, z), rot: new T.Euler(0, ry, 0), s: 1, sy: o.sy || 1, t0: 0.5 + (parts.length - 5) * 0.045 });
       root.add(g); return g;
     };
-    item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.88, sy: 0.86 });
-    item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.8, sy: 0.88 });
-    item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.037 });
-    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.72, sy: 0.82 });
-    item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.034 });
-    item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3);
-    item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.7, sy: 0.85 });
-    item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2);
-    item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.9, sy: 0.85 });
+    item((g) => B.apple(g, 1), 0.5, 0, 0.62, 0.4, { spoil: 0.9, sy: 0.78 });
+    item((g) => B.apple(g, 1), 0.6, 0, 0.71, 2.1, { spoil: 0.85, sy: 0.8 });
+    item((g) => B.yogurt(g), 0.86, 0, 0.64, 0.9, { rz: Math.PI / 2, lift: 0.034, crush: [1, 0.86, 0.8] });
+    item((g) => B.carrots(g), 0.66, 0, 0.84, -0.4, { spoil: 0.85, sy: 0.74 });
+    item((g) => B.milk(g), 1.02, 0, 0.9, 0.5, { rz: Math.PI / 2, lift: 0.03, crush: [0.94, 0.86, 0.9] });
+    item((g) => B.tray(g, 'hack'), 1.38, 0, 0.82, 0.3, { spoil: 0.75, meat: true });
+    item((g) => B.tomato(g), 1.6, 0, 0.7, 1.1, { spoil: 0.8, sy: 0.7 });
+    item((g) => B.yogurt(g), 1.68, 0, 0.45, 0.2, { crush: [1.08, 0.82, 0.92] });
+    item((g) => B.apple(g, 1), 1.5, 0, 0.98, 1.3, { spoil: 0.92, sy: 0.78 });
     food.length = food0; // not part of the products' spoiling (time chapter)
     // a drop with weight: everything is let go above the frame and falls freely (real gravity). The bags fall taller
     // and narrower, their contents hanging; on the floor they slump with a thud: squash with the volume kept that eases
@@ -4972,7 +4994,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
 
   const tmp = new V3(), tmp2 = new V3();
   const orbit = new V3(0.42, 1.12, 0.92);
-  const ROT = new T.Color('#6b5d45');
+  const ROT = new T.Color('#4a3d2a');
   let last = performance.now(), elapsed = 0, ftAcc = 0, ftN = 0;
   // ---- rest refinement. After ~1 s without input and with nothing moving, the idle motion (camera breathing,
   // floating phone, dust, steam, drifting beans) eases to a stop, and the still frame is refined: each new frame is
@@ -5153,7 +5175,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     PRODUCTS.forEach((p, i) => {
       const L = p.days - tDay, n = Math.floor(L + 1e-6);
       p.rotV = damp(p.rotV, clamp(-L / 4, 0, 1), 3, dt);
-      for (const f of p.food) f.m.color.copy(f.base).lerp(ROT, p.rotV * (p.produce ? 0.8 : 0.6));
+      for (const f of p.food) f.m.color.copy(f.base).lerp(ROT, p.rotV * (p.produce ? 0.88 : 0.6));
       if (p.produce) setMould(p, S.ch === TIME_CH ? p.rotV : 0);
       p.outT = damp(p.outT, p.out ? 1 : 0, 3, dt);
       const flying = p.id === 'poulet' || p.id === 'spinat';
