@@ -4089,7 +4089,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     // finishes and are gone a moment later (only on the way forward, never when going back to the problem)
     const sparkles = new T.Group(); sparkles.visible = false; scene.add(sparkles);
     const spark = Array.from({ length: 34 }, (_, i) => {
-      const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? '#fff4dc' : '#e8fff0', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? '#fff4dc' : '#e8fff0', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: true, alphaTest: 0.04 })); // the star writes its depth: the depth of field blurs it as on the floor, not as the wall behind
       sp.position.set(HP.x + (hsh(i, 11) - 0.5) * 1.6, 0.004 + hsh(i, 12) * 0.015, HP.z + (hsh(i, 13) - 0.5) * 0.9);
       sparkles.add(sp); fx.push(sp);
       return { sp, t: 0.3 + hsh(i, 14) * 0.34, size: 0.012 + hsh(i, 15) * 0.018, rot: hsh(i, 16) * 0.8 };
