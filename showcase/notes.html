@@ -77,6 +77,7 @@ body.proto #protob{background:var(--basil);border-color:var(--basil);color:#000}
 body.proto #protob kbd{color:#000;border-color:rgba(0,0,0,.3)}
 #proto .ph{position:relative;padding:9px;border-radius:calc(var(--pr,40px) + 9px);background:#1b1b1a;box-shadow:0 0 0 1px #333 inset,0 20px 60px rgba(0,0,0,.6)}
 #proto .scr{position:relative;overflow:hidden;border-radius:var(--pr,40px);background:#f7f5ef;transform-origin:0 0}
+body.lvsync #scr{pointer-events:none} /* catching up with the phone: no taps until it has */
 #proto iframe{display:block;border:0;width:100%;height:100%;background:#f7f5ef}
 #proto .st{font-size:12px;color:var(--dim)}
 /* folded: only the slim bar stays; the app keeps running (laid out but invisible), so the mirror stays in step */
@@ -457,22 +458,51 @@ body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
     if (e.origin !== location.origin || !live.frame || e.source !== live.frame.contentWindow) return;
     const d = e.data || {};
     if (d.type === 'frugio:ready' && !live.ready) {
-      live.ready = true; $('#mst').textContent = 'Was du hier antippst, passiert auch auf dem Handy.';
-      liveNav(live.path || (st && st.live && st.live.path)); live.mirror.reset(); live.mirror.attach();
+      live.ready = true; live.mirror.reset(); live.mirror.attach();
+      if (live.noSync) { live.noSync = false; liveNav(live.path || (st && st.live && st.live.path)); $('#mst').textContent = 'Was du hier antippst, passiert auch auf dem Handy.'; return; } // both restarted together: nothing to catch up on
+      // catch up with what the phone went through before this copy started (see catchUp)
+      live.syncing = Math.random().toString(36).slice(2); live.queue = [];
+      $('#mst').textContent = 'Wird mit dem Handy abgeglichen …'; document.body.classList.add('lvsync');
+      bc.postMessage({ type: 'mirror-sync', id: live.syncing });
+      // an older presentation without the log never answers: then as before, the current screen only
+      live.syncT = setTimeout(() => catchUp(live.syncing, { start: live.path || (st && st.live && st.live.path), list: [] }), 2500);
     } else if (d.type === 'frugio:key' && typeof d.key === 'string') bc.postMessage(d.key === 'i' || d.key === 'I' ? { type: 'proto' } : { type: 'key', key: d.key });
   });
+  // replays the phone's log in this fresh copy, in order and with its pauses (shortened), each tap only once its
+  // element is on screen here; live input that arrives meanwhile waits behind it
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function catchUp(id, log) {
+    if (live.syncing !== id) return;
+    clearTimeout(live.syncT); live.syncing = 'run';
+    if (log.start) liveNav(log.start);
+    await wait(log.list.length ? 900 : 0);
+    let prev = log.list.length ? log.list[0].at : 0;
+    for (const e of log.list) {
+      if (!live.ready || live.syncing !== 'run') return; // restarted meanwhile
+      await wait(Math.min(Math.max(e.at - prev, 30), 700)); prev = e.at;
+      if (e.t === 'nav') { liveNav(e.path); await wait(500); continue; }
+      for (let t = 0; t < 80 && !live.mirror.ready(e); t++) await wait(100); // up to 8 s, e.g. for the recognition
+      live.mirror.replay(e);
+    }
+    const q = live.queue; live.queue = null; live.syncing = null;
+    for (const m of q) { if (m.type === 'mirror') live.mirror.replay(m.ev); else liveNav(m.path); }
+    document.body.classList.remove('lvsync'); $('#mst').textContent = 'Was du hier antippst, passiert auch auf dem Handy.';
+  }
   addEventListener('resize', fitLive);
   $('#protob').onclick = (e) => { e.currentTarget.blur(); bc.postMessage({ type: 'proto' }); };
   $('#pfold').onclick = (e) => { e.currentTarget.blur(); setFold(!folded); };
   $('#mreset').onclick = (e) => {
     e.currentTarget.blur(); if (!live.frame) return;
     bc.postMessage({ type: 'mirror-reset' });
-    live.ready = false; $('#mst').textContent = 'App wird neu gestartet …'; live.frame.src = appUrl();
+    live.ready = false; live.noSync = true; live.syncing = null; clearTimeout(live.syncT); live.queue = null; document.body.classList.remove('lvsync');
+    $('#mst').textContent = 'App wird neu gestartet …'; live.frame.src = appUrl();
     const ping = setInterval(() => { if (live.ready) return clearInterval(ping); try { live.frame.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (er) { /* loading */ } }, 700);
   };
 
   bc.onmessage = (e) => {
     const m = e.data || {};
+    if (m.type === 'mirror-log') return catchUp(m.id, m);
+    if ((m.type === 'mirror' && m.ev) || m.type === 'live-nav') { if (live.queue) { live.queue.push(m); return; } } // catching up: after the log
     if (m.type === 'mirror' && m.ev && live.mirror) return live.mirror.replay(m.ev);
     if (m.type === 'live-nav') return liveNav(m.path);
     if (m.type !== 'state') return;

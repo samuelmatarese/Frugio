@@ -345,7 +345,8 @@
     else if (m.type === 'goto' && Number.isInteger(m.ch) && Number.isInteger(m.step) && (!CH[m.ch] || !CH[m.ch].backup || backupOpen || SNAP)) go(m.ch, m.step, m.ch > S.ch || (m.ch === S.ch && m.step >= S.step) ? 1 : -1);
     else if (m.type === 'reset') { watchStart = null; if (CH[S.ch].backup) go(LAST, 0); backupOpen = false; notesSync(); } // a new run of the talk
     else if (m.type === 'proto') setProto(!S.proto);
-    else if (m.type === 'mirror' && m.ev && mirror) mirror.replay(m.ev);
+    else if (m.type === 'mirror' && m.ev && mirror) { logEv(m.ev); mirror.replay(m.ev); }
+    else if (m.type === 'mirror-sync') { try { bc.postMessage({ type: 'mirror-log', id: m.id, start: liveLog.start, list: liveLog.list }); } catch (e) { /* closed */ } }
     else if (m.type === 'mirror-reset' && three && three.live) three.live.reload();
   };
 
@@ -366,12 +367,19 @@
   function protoNudge() { const el = $('#protobadge'); el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); clearTimeout(nudgeT); nudgeT = setTimeout(() => el.classList.remove('nudge'), 700); }
   // the speaker notes show a second copy of the app; taps there are replayed here (and the other way round), with a
   // virtual pointer over the phone, see mirror.js
+  // Everything the phone's copy went through since it last started (its own input, the notes' input replayed here,
+  // the screens the chapters opened) is kept, so a notes window opened later can replay it and catch up: it starts
+  // with a fresh copy of the app, and live mirroring alone would leave it on the start state.
   let mirror = null;
+  const liveLog = { start: null, list: [] };
+  const logEv = (e) => { if (e && e.t !== 'move' && e.t !== 'leave' && liveLog.list.length < 5000) liveLog.list.push({ ...e, at: performance.now() }); };
   function liveEvent(kind, path) {
     if (kind === 'ready' && !mirror && bc && window.FrugioMirror && three && three.live) {
-      mirror = window.FrugioMirror({ frame: three.live.frame, overlay: three.live.box, send: (ev) => { try { bc.postMessage({ type: 'mirror', ev }); } catch (e) { /* closed */ } } });
+      mirror = window.FrugioMirror({ frame: three.live.frame, overlay: three.live.box, send: (ev) => { logEv(ev); try { bc.postMessage({ type: 'mirror', ev }); } catch (e) { /* closed */ } } });
     }
+    if (kind === 'ready') { liveLog.start = three && three.live ? three.live.path() : null; liveLog.list = []; } // a fresh copy: nothing to catch up on
     if (kind === 'ready' && mirror) { mirror.reset(); mirror.attach(); }
+    if (kind === 'nav') liveLog.list.push({ t: 'nav', path, at: performance.now() });
     if (kind === 'nav' && bc) try { bc.postMessage({ type: 'live-nav', path }); } catch (e) { /* closed */ }
     notesSync();
   }
