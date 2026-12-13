@@ -2836,6 +2836,16 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   // keeps the real lights and the probe grid and is left out of the bake.
   // The dance is hand-keyed after the well-known default dance emote, an approximation from memory, not motion data:
   // four beats of both arms swinging across the body with a bounce, four beats of alternating arm pumps with side kicks.
+  // a four-pointed twinkle (glints on the clean floor, the gleam on the mascot's sunglasses)
+  const starTex = draw(128, 128, (g, w) => {
+      const c = w / 2, gr = g.createRadialGradient(c, c, 0, c, c, c * 0.42); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, w);
+      [[1, 0.06], [0, 0.06], [0.7, 0.035], [-0.7, 0.035]].forEach(([d, th]) => { // four long rays and four short ones
+        g.save(); g.translate(c, c); g.rotate(d * Math.PI / 4 + (d === 0 ? Math.PI / 2 : 0)); const L = Math.abs(d) === 0.7 ? c * 0.55 : c * 0.98, ly = g.createLinearGradient(-L, 0, L, 0);
+        ly.addColorStop(0, 'rgba(255,255,255,0)'); ly.addColorStop(0.5, 'rgba(255,255,255,.95)'); ly.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = ly; g.beginPath(); g.moveTo(-L, 0); g.lineTo(0, -w * th); g.lineTo(L, 0); g.lineTo(0, w * th); g.fill(); g.restore();
+      });
+    }, { srgb: true });
   const mascot = (() => {
     const sc = (h) => new T.Color(h).convertSRGBToLinear(); // the SVG's colours are sRGB, the scene's are linear
     const cream = std(sc('#FFFDF8'), 0.45), seam = std(sc('#E6DCC8'), 0.55), green = std(sc('#1F4E33'), 0.5), ink = std(sc('#1C2621'), 0.25);
@@ -2861,9 +2871,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const tongue = flat([-0.918, -1.107, -0.378, -0.513, 0.378, -0.513, 0.918, -1.107, 0.432, -1.566, -0.432, -1.566, -0.918, -1.107], std(sc('#F08A7A'), 0.5), 9.045, 0.15, 0.02); // tongue
     // sunglasses, the cool kind: angular wayfarers with a heavy flat brow, mirror-black glass that catches the room, a
     // slanted cartoon glint on each lens, wrapped a little round the face; the temples run straight back into the head.
-    // As it pops up a white light runs once around both rims (a comet with a tail, it blooms), then the glow fades and
-    // the glasses shrink away: only an entrance, it dances without them. The glow is one additive shader, compiled at
-    // warm-up like the rest (the glow is hidden then)
+    // As it pops up a light gleams across them once (below), then the glasses shrink away: only an entrance, it
+    // dances without them
     const LX = 3.15, LY = 11.6, LZ = D / 2 + 0.35, glassC = [], lensGs = [], shades = new T.Group(); torso.add(shades);
     shades.position.set(0, LY, LZ);
     const shadeM = phys({ color: '#070908', metalness: 0.55, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.02 }), frameM = phys({ color: '#0c0e0d', roughness: 0.3, clearcoat: 0.8 });
@@ -2881,15 +2890,44 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       mk(new T.ShapeGeometry(gs), glintM, sx * 0.2, 0, 0.82, lg, false).renderOrder = 4; // the glint, same slant on both
     }
     mk(new T.RoundedBoxGeometry(1.8, 0.6, 0.7, 2, 0.25), frameM, 0, 1.3, 0.25, shades, false); // bridge
-    const rimGlowM = new T.ShaderMaterial({
-      uniforms: { uHead: { value: -1 }, uFade: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: 'varying float vU; void main(){ vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uHead, uFade; varying float vU;
-        void main(){ float d = uHead - vU; // distance behind the head along the rim
-          float tail = d >= 0.0 ? pow(max(0.0, 1.0 - d / 0.45), 2.0) : 0.0, head = exp(-d * d * 900.0);
-          float a = (tail * 0.9 + head * 2.6) * uFade; if (a < 0.002) discard;
-          gl_FragColor = vec4(vec3(1.0, 0.98, 0.94) * a * 6.0, 1.0); }` });
-    const rimGlow = glassC.map(({ curve, lg }) => { const m = mk(new T.TubeGeometry(curve, 96, 0.5, 8, true), rimGlowM, 0, 0, 0, lg, false); m.receiveShadow = false; m.renderOrder = 5; m.visible = false; return m; });
+    // the gleam: a slanted bar of light sweeps across the glasses once, left to right, as if a light were moved past
+    // them: faint on the flat glass, bright where it catches the rims and bevels (grazing angles), then a twinkle
+    // flashes on the outer corner with a "shing". Computed in the glasses' own space, so it ignores the dance
+    const sweep = { uHead: { value: -99 }, uInv: { value: new T.Matrix4() } };
+    [shadeM, frameM].forEach((mat) => {
+      mat.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, sweep);
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uInv; varying vec3 vSL;').replace('#include <project_vertex>', '#include <project_vertex>\nvSL = (uInv * modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHead; varying vec3 vSL;').replace('#include <opaque_fragment>', `{ float s = vSL.x + 0.5 * vSL.y - uHead, band = exp(-s * s / 0.5);
+          float graze = pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 1.5);
+          outgoingLight += vec3(1.0, 0.98, 0.95) * band * (0.6 + 9.0 * graze); }
+        #include <opaque_fragment>`);
+      };
+      mat.customProgramCacheKey = () => 'shades-gleam';
+    });
+    const twinkle = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: '#ffffff', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+    twinkle.position.set(LX + 3.0, 1.55, 1.0); twinkle.renderOrder = 6; twinkle.visible = false; shades.add(twinkle);
+    // the "shing": synthesised (no sound file): a bright metallic ring of a few detuned high partials over a short
+    // airy noise swish. Only live, once per entrance; the browser allows it after the presenter's first key or click
+    let actx = null;
+    const shing = () => {
+      try {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+        const t0 = actx.currentTime + 0.01, out = actx.createGain(); out.gain.value = 0.16; out.connect(actx.destination);
+        [[2637, 1], [3951, 0.55], [5274, 0.35], [7040, 0.2]].forEach(([f, a], n) => {
+          const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine';
+          o.frequency.setValueAtTime(f * 0.97, t0); o.frequency.exponentialRampToValueAtTime(f * (1.003 + n * 0.001), t0 + 0.08);
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(a, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9 - n * 0.12);
+          o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 1);
+        });
+        const len = Math.floor(actx.sampleRate * 0.25), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+        const ns = actx.createBufferSource(), hp = actx.createBiquadFilter(), ng = actx.createGain(); ns.buffer = buf;
+        hp.type = 'highpass'; hp.frequency.setValueAtTime(3000, t0); hp.frequency.exponentialRampToValueAtTime(9000, t0 + 0.2); ng.gain.value = 0.35;
+        ns.connect(hp); hp.connect(ng); ng.connect(out); ns.start(t0 - 0.005);
+      } catch (e) { /* no audio: the gleam alone */ }
+    };
+    let lastT = 0;
     // sprout: stem and two leaves (the leaves turned a little out of the plane so they read as 3D)
     sprout.position.y = H; torso.add(sprout);
     mk(new T.TubeGeometry(new T.CubicBezierCurve3(new V3(0, -0.6, 0), new V3(0, 1.35, 0), new V3(0.27, 2.7, 0), new V3(0.945, 4.05, 0)), 12, 0.432, 6), std(sc('#4F9A62'), 0.6), 0, 0, 0, sprout);
@@ -2937,9 +2975,14 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const sl = sstep(SLEEP_AT, SLEEP_AT + SLEEP_IN, t), br = Math.sin(((t - SLEEP_AT) * Math.PI * 2) / 3.6) * sl; // asleep 0..1, breathing
       const L = (key) => lerp(lerp(A[key], B[key], e), SLEEP[key], sl);
       { // the light round the rims, once: 0.35 s after it appears, 1.1 s round, then gone
-        const g = (t - 0.35) / 1.1, on = g > 0 && g < 1.5;
-        rimGlow.forEach((m) => { m.visible = on; });
-        if (on) { rimGlowM.uniforms.uHead.value = g * 1.25; rimGlowM.uniforms.uFade.value = sstep(0, 0.1, g) * (1 - sstep(1.0, 1.5, g)); }
+        const g = (t - 0.45) / 0.6; // the bar crosses in 0.6 s, from beyond the left rim to beyond the right
+        sweep.uHead.value = g > 0 && g < 1 ? lerp(-10, 11, g) : -99;
+        if (g > 0 && g < 1.2) { shades.updateMatrixWorld(true); sweep.uInv.value.copy(shades.matrixWorld).invert(); }
+        const tw = (t - 0.9) / 0.5, twOn = tw > 0 && tw < 1; // the twinkle as the bar leaves the outer corner
+        twinkle.visible = twOn;
+        if (twOn) { const a = Math.sin(Math.PI * tw); twinkle.material.opacity = a; twinkle.scale.setScalar(7 * a); twinkle.material.rotation = tw * 1.2; }
+        if (!SNAP && !reduce && lastT < 0.9 && t >= 0.9 && t < 1.5) shing();
+        lastT = t;
         const gone = sstep(1.75, 2.0, t); // then the glasses go: a quick shrink with a small turn, eased in
         shades.visible = gone < 1; shades.scale.setScalar(Math.max(0.001, 1 - gone * gone)); shades.rotation.z = 0.5 * gone * gone;
       }
@@ -2969,7 +3012,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         m.rotation.set(0, -0.3, -0.25 + 0.3 * Math.sin(u * 4 + n));
       });
     }
-    const nodes = [root, torso, sprout, shades, ...legs, ...arms, ...eyes, ...zs, bubble, ...rimGlow];
+    const nodes = [root, torso, sprout, shades, ...legs, ...arms, ...eyes, ...zs, bubble];
     return { root, nodes, update, glow: cream };
   })();
   // disco lights while the mascot starts dancing, run like a stage show rather than random party lights: a row of six
@@ -4060,15 +4103,6 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
 
     // the floor is clean again: where the heap stood, short star glints pop up one after another as the dissolve
     // finishes and are gone a moment later (only on the way forward, never when going back to the problem)
-    const starTex = draw(128, 128, (g, w) => {
-      const c = w / 2, gr = g.createRadialGradient(c, c, 0, c, c, c * 0.42); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, w, w);
-      [[1, 0.06], [0, 0.06], [0.7, 0.035], [-0.7, 0.035]].forEach(([d, th]) => { // four long rays and four short ones
-        g.save(); g.translate(c, c); g.rotate(d * Math.PI / 4 + (d === 0 ? Math.PI / 2 : 0)); const L = Math.abs(d) === 0.7 ? c * 0.55 : c * 0.98, ly = g.createLinearGradient(-L, 0, L, 0);
-        ly.addColorStop(0, 'rgba(255,255,255,0)'); ly.addColorStop(0.5, 'rgba(255,255,255,.95)'); ly.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = ly; g.beginPath(); g.moveTo(-L, 0); g.lineTo(0, -w * th); g.lineTo(L, 0); g.lineTo(0, w * th); g.fill(); g.restore();
-      });
-    }, { srgb: true });
     const sparkles = new T.Group(); sparkles.visible = false; scene.add(sparkles);
     const spark = Array.from({ length: 26 }, (_, i) => {
       const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 3 ? '#fff4dc' : '#e8fff0', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
