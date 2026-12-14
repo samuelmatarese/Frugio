@@ -1342,7 +1342,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       };
       paint(null);
       if (typeof photo === 'string') loadImg(photo).then(paint);
-      mk(curled(PW2, PH2, 0.005), phys({ color: '#ffffff', map: tex, roughness: 1, roughnessMap: rtex, clearcoat: 0.4, clearcoatRoughness: 0.3, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.15, 0.15) }), 0, 0, 0.0004, g);
+      mk(curled(PW2, PH2, 0.005), phys({ color: '#ffffff', map: tex, roughness: 1, roughnessMap: rtex, clearcoat: 0.4, clearcoatRoughness: 0.3, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.15, 0.15) }), 0, 0, 0.0012, g);
       decal(g, PW2, PH2, 0.42);
       return g;
     };
@@ -1365,7 +1365,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       const items = [['Milch', 1], ['Rüebli', 1], ['Brot', 0], ['Basilikum', 0], ['Joghurt? (hat noch!)', 0]];
       cx.font = `500 46px ${HAND}`; items.forEach(([t3, done], i) => { const yy = 164 + i * 56; cx.fillText(t3, 80, yy); if (done) { const wd = cx.measureText(t3).width; cx.strokeStyle = '#1d3a78'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(74, yy - 14); cx.lineTo(86 + wd, yy - 18); cx.stroke(); } });
       nt.needsUpdate = true; })();
-    mk(curled(0.075, 0.105, 0.006), phys({ color: '#ffffff', map: nt, roughness: 0.75, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) }), 0, 0, 0.0004, note);
+    mk(curled(0.075, 0.105, 0.006), phys({ color: '#ffffff', map: nt, roughness: 0.75, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.3, 0.3) }), 0, 0, 0.0012, note);
     decal(note, 0.075, 0.105, 0.38);
     // the receipt the talk opens on: its head is the title slide, printed (app.js pptSlide in thermal mode). The
     // camera starts on it, filling the view, while the page shows the same slide in colour; pulling back, the colour
@@ -1401,7 +1401,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       // edge), so the page's flat slide can sit exactly on it at every moment of the hand-over
       const t1 = 5 / 16; // grid row just below the slide (it ends at (TOP + SH) / RL = 0.29)
       const paperGeo = displace(new T.PlaneGeometry(RW, RL, 6, 16), (p) => { const t = (RL / 2 - p.y) / RL, u = Math.max(0, (t - t1) / (1 - t1)), xn = p.x / (RW / 2); p.z = 0.008 * u * u + 0.0015 * xn * xn * u; });
-      const paper = mk(paperGeo, phys({ color: '#ffffff', map: rt, roughness: 0.7, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12), emissive: '#ffffff', emissiveMap: rt, emissiveIntensity: 0 }), 0, 0, 0.0004, g);
+      // 1.2 mm off its item (1.4 mm off the door): at 0.4 mm the soft shadow under it, pulled forward by its polygon
+      // offset, and the door showed through the paper in the wide shots, a few steps of depth precision away
+      const paper = mk(paperGeo, phys({ color: '#ffffff', map: rt, roughness: 0.7, side: T.DoubleSide, normalMap: paperN, normalScale: new T.Vector2(0.12, 0.12), emissive: '#ffffff', emissiveMap: rt, emissiveIntensity: 0 }), 0, 0, 0.0012, g);
       decal(g, RW, RL, 0.4);
       roundMagnet(g, 0.0, RL / 2 - 0.012, '#2e6b46');
       const c3 = new V3(), n3 = new V3(), u3 = new V3(), q3 = new T.Quaternion(), loc = new V3(0, RL / 2 - (top / pxW) * RW - SH / 2, 0), /* where the print really starts (whole pixels) */ k3 = [new V3(), new V3(), new V3(), new V3()];
@@ -3346,7 +3348,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
           float d=texture2D(tDepth,vUv).x; if(d>=.99999){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
           vec3 P=viewPosD(vUv,d); vec3 N=normalize(texture2D(tNormal,vUv).xyz*2.-1.);
           float a=hash(vUv*res)*6.2831853; vec3 rv=vec3(cos(a),sin(a),0.);
-          vec3 Tn=normalize(rv-N*dot(rv,N)); vec3 Bn=cross(N,Tn); mat3 TBN=mat3(Tn,Bn,N);
+          // rv can fall (almost) along N: its projection is then zero and normalize() NaN, which the blur spreads into a
+          // flickering square without occlusion; take a fixed other direction there
+          vec3 tp=rv-N*dot(rv,N); if(dot(tp,tp)<1e-6) tp=vec3(-N.y,N.x,0.); vec3 Tn=normalize(tp); vec3 Bn=cross(N,Tn); mat3 TBN=mat3(Tn,Bn,N);
           float occ=0.; vec3 ind=vec3(0.);
           for(int i=0;i<SAMPLES;i++){
             float fi=float(i); float z=1.-(fi+.5)/float(SAMPLES); float r=sqrt(1.-z*z); float ph=fi*2.3999632+a*.0;
@@ -3485,10 +3489,18 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         vec4 h = hist(puv);
         if (bad(h)) w = 1.0;
         // stored depth against expected depth: a moved object or a surface that just came into view
-        float dz = abs(h.a - pz) / max(pz, 1e-3);
+        // the closest of it and its four neighbours: at an edge the nearest depth flips between foreground and
+        // background as the sub-pixel jitter moves, and taken alone that read as movement, so edges threw their
+        // history away every other frame and showed the raw, stair-stepped sample (dotted outlines)
+        float hz = h.a;
+        for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(texel.x, 0.0) : k == 1 ? vec2(-texel.x, 0.0) : k == 2 ? vec2(0.0, texel.y) : vec2(0.0, -texel.y);
+          float a2 = texture2D(tHist, puv + o).a; if (abs(a2 - pz) < abs(hz - pz)) hz = a2; }
+        float dz = abs(hz - pz) / max(pz, 1e-3);
         w = max(w, 0.6 * smoothstep(0.02, 0.1, dz));
         vec3 hy = clamp(toY(h.rgb), lo, hi);
-        vec3 res = fromY(mix(hy, toY(c), w));
+        // the clamp is a box in YCoCg: for a saturated colour (the green scan beam) its corners lie outside RGB, and
+        // the negative channels that come back turned to black specks in the beam
+        vec3 res = max(fromY(mix(hy, toY(c), w)), 0.0);
         if (bad(vec4(res, 0.0))) res = c;
         gl_FragColor = vec4(res, linZ(dn)); // the nearest depth around it, like the lookup above: silhouettes stay consistent
       }` });
@@ -3557,9 +3569,12 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       unj.copy(cam.projectionMatrix); if (on) { v.enabled = true; cam.updateProjectionMatrix(); }
     };
     pass.render = (r, writeBuffer, readBuffer) => {
-      // this frame's (jittered) inverse view-projection, and the unjittered one kept for the next frame
-      invVP.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
+      // the unjittered view-projection, kept for the next frame, and its inverse: the output pixel stands for the
+      // unjittered image, so where it was a frame ago is found without this frame's sub-pixel shift. (With the
+      // jittered inverse the history was read up to half a pixel off, a different way every frame, and the whole
+      // picture shimmered while the camera moved or the idle motion ran, until the still image took over.)
       unjitter(); curVP.multiplyMatrices(unj, cam.matrixWorldInverse);
+      invVP.copy(unj).invert().premultiply(cam.matrixWorld);
       velocity(r);
       U.tCur.value = readBuffer.texture; U.tHist.value = ha.texture; U.reset.value = fresh ? 1 : 0;
       U.near.value = cam.near; U.far.value = cam.far;
@@ -3640,7 +3655,8 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       vec3 aces(vec3 c){ const mat3 I=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,0.90834,0.13383),vec3(0.04823,0.01566,0.83777));
         const mat3 O=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
         c*=uExp*uTExp/0.6; c=I*c; c=RRTAndODTFit(c); c=O*c; return clamp(c,0.,1.); }
-      vec3 toSRGB(vec3 c){ return mix(pow(c,vec3(0.41666))*1.055-0.055, c*12.92, vec3(lessThanEqual(c,vec3(0.0031308)))); }
+      // pow() of a negative is NaN, and mix() with weight 1 still carries it (NaN * 0): a black pixel
+      vec3 toSRGB(vec3 c){ c=max(c,0.); return mix(pow(c,vec3(0.41666))*1.055-0.055, c*12.92, vec3(lessThanEqual(c,vec3(0.0031308)))); }
       float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){
         vec2 d=vUv-.5; float r2=dot(d,d);
@@ -3664,7 +3680,9 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
         c = c * uPG.x / (1. + (uPG.x - 1.) * c);
         c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, uPG.y), 0.);
         #endif
-        float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-l*.5);
+        // l is the HDR luminance before the tone curve: unclamped, (1 - l/2) turned large and negative on emitters
+        // (lamp bulb, the scanner's additive beam) and the grain grew to black and white specks there
+        float n=hash(vUv*uRes+fract(uTime*7.31)*100.)-.5; c+=n*uGrain*(1.-.5*clamp(l,0.,1.));
         gl_FragColor=vec4(c,1.);
       }`,
   });
@@ -3988,7 +4006,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
       pt.t0 = pt.bag ? bagT[i] : 1.05 + (i - 5) * 0.085;
       pt.h = pt.bag ? 1.35 - pt.pos.y : 0.95 + hsh(i, 1) * 0.3;
       pt.tf = Math.sqrt(2 * pt.h / G);
-      pt.e = pt.bag ? 0 : 0.2 + 0.15 * hsh(i, 5);
+      pt.e = pt.bag ? 0 : 0.07 + 0.06 * hsh(i, 5); // soft, spoiled food: a small hop, no rubber-ball bounce
       pt.tx = (hsh(i, 2) - 0.5) * (pt.bag ? 0.5 : 0.9); pt.tz = (hsh(i, 3) - 0.5) * (pt.bag ? 0.5 : 0.9);
       pt.spin = (hsh(i, 4) - 0.5) * (pt.bag ? 1.0 : 2.4);
       pt.hits = [[pt.t0 + pt.tf, 1]];
@@ -4146,10 +4164,10 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
               const r = Math.exp(-9 * tl) * Math.cos(7 * tl); tx = pt.tx * 0.6 * r; tz = pt.tz * 0.6 * r;
               const u = tl; shake += 0.009 * (pt.h / 1.35) * Math.exp(-13 * u) * Math.sin(52 * u);
             } else {
-              let v = G * pt.tf * pt.e, u = tl; // bounces: each a little lower
-              for (let n = 0; n < 3 && v > 0.05; n++) { const d = 2 * v / G; if (u < d) { y = v * u - 0.5 * G * u * u; break; } u -= d; v *= pt.e; }
-              const r = Math.exp(-6 * tl) * Math.cos(14 * tl); tx = pt.tx * 0.5 * r; tz = pt.tz * 0.5 * r;
-              sq = 1 - 0.1 * Math.exp(-14 * tl) * Math.sin(30 * tl); sxz = 1 / Math.sqrt(sq);
+              let v = G * pt.tf * pt.e, u = tl; // one low hop, then it stays down
+              for (let n = 0; n < 1 && v > 0.05; n++) { const d = 2 * v / G; if (u < d) { y = v * u - 0.5 * G * u * u; break; } u -= d; v *= pt.e; }
+              const r = Math.exp(-11 * tl) * Math.cos(12 * tl); tx = pt.tx * 0.3 * r; tz = pt.tz * 0.3 * r;
+              sq = 1 - 0.08 * Math.exp(-20 * tl) * Math.sin(30 * tl); sxz = 1 / Math.sqrt(sq);
             }
           }
           const s0 = pt.s, sy0 = pt.sy || 1;
@@ -5138,7 +5156,11 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (acc.a.width !== bw || acc.a.height !== bh) { acc.a.setSize(bw, bh); acc.b.setSize(bw, bh); R.initRenderTarget(acc.a); R.initRenderTarget(acc.b); } // both now: they swap, and the second was first drawn into at the next rest
     cam.setViewOffset(bw, bh, halton(n + 1, 2) - 0.5, halton(n + 1, 3) - 0.5, bw, bh); // sub-pixel shift (n = 0: none)
     refl.seed(n * 0.618034); // the reflection's blur pattern too, so its grain averages out
+    // without TAA: this average of shifted frames is the supersampling itself. TAA in between kept its history in
+    // place against the shift (as it should while moving), so the still image only averaged TAA's own result
+    const taaOn = taa.enabled; taa.enabled = false;
     composer.renderToScreen = false; composer.render(0);
+    taa.enabled = taaOn;
     cam.clearViewOffset();
     accMat.uniforms.tNew.value = composer.readBuffer.texture; accMat.uniforms.tPrev.value = acc.a.texture; accMat.uniforms.w.value = 1 / (n + 1);
     accQuad.material = accMat; R.setRenderTarget(acc.b); R.render(accScene, accCam);

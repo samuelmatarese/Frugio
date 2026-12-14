@@ -70,8 +70,7 @@ function Chat({ variant }: { variant: SpeechVariant }) {
   const [thinking, setThinking] = useState(false);
   const [text, setText] = useState('');
 
-  const push = (message: NewMessage) =>
-    setMessages((list) => [...list, { ...message, id: nextId++ } as Message]);
+  const push = (message: NewMessage) => setMessages((list) => [...list, { ...message, id: nextId++ } as Message]);
   const updateResult = (id: number, state: Extract<Message, { from: 'result' }>['state']) =>
     setMessages((list) => list.map((m) => (m.id === id && m.from === 'result' ? { ...m, state } : m)));
 
@@ -212,7 +211,11 @@ function Chat({ variant }: { variant: SpeechVariant }) {
             accessibilityRole="button"
             accessibilityLabel={de.voice.send}
           >
-            <TintedImage source={ICONS.send} style={styles.icon20} tintColor={text.trim() ? colors.basil : colors.inkMuted} />
+            <TintedImage
+              source={ICONS.send}
+              style={styles.icon20}
+              tintColor={text.trim() ? colors.basil : colors.inkMuted}
+            />
           </Pressable>
         </View>
       </View>
@@ -237,7 +240,7 @@ function FrugioBubble({ text, thinking = false, onRetry }: { text: string; think
   return (
     <View style={styles.frugioRow}>
       <View style={styles.mascotAvatar}>
-        <Image source={MASCOT.avatar} style={styles.mascotAvatarImage} contentFit="contain" />
+        <Image loading="eager" source={MASCOT.avatar} style={styles.mascotAvatarImage} contentFit="contain" />
       </View>
       <View style={styles.frugioBubble}>
         <View style={styles.frugioText}>
@@ -340,8 +343,18 @@ function MicControl({ listening, busy, onPress }: { listening: boolean; busy: bo
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: NATIVE_DRIVER }),
-        Animated.timing(pulse, { toValue: 0, duration: 500, easing: Easing.inOut(Easing.ease), useNativeDriver: NATIVE_DRIVER }),
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 500,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: NATIVE_DRIVER,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 500,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: NATIVE_DRIVER,
+        }),
       ]),
     );
     loop.start();
@@ -375,7 +388,7 @@ function MicControl({ listening, busy, onPress }: { listening: boolean; busy: bo
         {wave(BARS, 'left')}
         <View style={styles.mascotCircle}>
           <Animated.View style={[styles.mascotWrap, { transform: [{ translateY: bob }] }]}>
-            <Image source={MASCOT.listening} style={styles.mascot} contentFit="contain" />
+            <Image loading="eager" source={MASCOT.listening} style={styles.mascot} contentFit="contain" />
           </Animated.View>
           <View style={[styles.micBadge, listening && { backgroundColor: colors.tomato }]}>
             <TintedImage source={ICONS.mic} style={styles.icon16} tintColor={colors.onBasil} />

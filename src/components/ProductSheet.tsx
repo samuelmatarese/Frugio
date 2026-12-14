@@ -251,7 +251,7 @@ function Option({
       style={[styles.option, selected && styles.optionSelected]}
     >
       <View style={[styles.optionArt, { backgroundColor: artBackground }]}>
-        <Image source={art} style={styles.art32} contentFit="contain" />
+        <Image loading="eager" source={art} style={styles.art32} contentFit="contain" />
       </View>
       {/* Three cards side by side leave «Weggeworfen» about 80 px on a 320 px phone: smaller label there
           instead of «Weggewo…». */}

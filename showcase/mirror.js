@@ -130,5 +130,17 @@ window.FrugioMirror = function FrugioMirror(opts) {
       if (m.key === 'Escape') el.blur();
     }
   }
-  return { attach, replay, reset: () => { attached = null; } };
+  // whether an event can be replayed yet: its element is there and, for a tap, is what lies under the pointer (the
+  // catch-up of a notes window opened later waits for that, e.g. until the review screen has come after a scan)
+  function ready(m) {
+    const f = frame(); const win = f && f.contentWindow;
+    let doc = null; try { doc = win && win.document; } catch (e) { return true; }
+    if (!doc || !doc.documentElement) return false;
+    if (!m.path) return true;
+    const el = byPath(m.path, doc); if (!el) return false;
+    if (m.x === undefined) return true;
+    const hit = doc.elementFromPoint(m.x, m.y);
+    return !!hit && (hit === el || el.contains(hit) || hit.contains(el));
+  }
+  return { attach, replay, ready, reset: () => { attached = null; } };
 };

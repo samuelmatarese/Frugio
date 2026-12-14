@@ -82,12 +82,12 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.screen}>
-      <Image source={ASSETS.background} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <Image loading="eager" source={ASSETS.background} style={StyleSheet.absoluteFill} contentFit="cover" />
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View style={styles.brand}>
-              <Image source={ASSETS.appIcon} style={styles.appIcon} contentFit="contain" />
+              <Image loading="eager" source={ASSETS.appIcon} style={styles.appIcon} contentFit="contain" />
               <Text style={[typography.display, { color: colors.ink }]}>{de.appName}</Text>
               <Text style={[typography.body, { color: colors.inkMuted }]}>{de.tagline}</Text>
             </View>
@@ -238,7 +238,7 @@ function ProviderButton({
       style={({ pressed }) => [styles.provider, (pressed || disabled) && { opacity: 0.7 }]}
     >
       <View style={styles.providerIcon}>
-        <Image source={icon} style={styles.providerGlyph} contentFit="contain" />
+        <Image loading="eager" source={icon} style={styles.providerGlyph} contentFit="contain" />
       </View>
       <Text style={[typography.label, { color: colors.basil }]}>{label}</Text>
     </Pressable>

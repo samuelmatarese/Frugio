@@ -60,6 +60,15 @@ body.proto #protobadge{transform:translate(-50%,0)}
 #deck{position:fixed;inset:0;pointer-events:none}
 .ch{position:absolute;inset:0;padding:calc(env(safe-area-inset-top,0px) + clamp(28px,6vh,72px)) var(--gutr) calc(96px + env(safe-area-inset-bottom,0px)) var(--gut);display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden;transition:opacity .7s ease,visibility 0s linear .7s}
 .ch.on{opacity:1;visibility:visible;transition:opacity .9s ease .15s,visibility 0s}
+/* slides with a frosted pane: a backdrop blur only sees what lies inside its nearest ancestor with opacity below 1,
+   so while the whole slide faded the pane stayed clear and the frost popped in at the end. These slides stay opaque
+   and their pane (and the rest, which fades with data-s anyway) fades on its own instead */
+.ch[data-id=sprache],.ch[data-id=pruefen],.ch[data-id=daten],.ch[data-id=gelernt]{opacity:1;transition:visibility 0s linear .7s}
+.ch[data-id=sprache].on,.ch[data-id=pruefen].on,.ch[data-id=daten].on,.ch[data-id=gelernt].on{transition:visibility 0s}
+.voice>div:first-child,.review>.copy,.trust>div:first-child,.ch[data-id=gelernt]>div{opacity:0;transition:opacity .7s ease}
+.ch.on .voice>div:first-child,.ch.on .review>.copy,.ch.on .trust>div:first-child,.ch.on[data-id=gelernt]>div{opacity:1;transition:opacity .9s ease .15s}
+.ch[data-id=sprache]:not(.on) [data-s],.ch[data-id=pruefen]:not(.on) [data-s],.ch[data-id=daten]:not(.on) [data-s],.ch[data-id=gelernt]:not(.on) [data-s]{opacity:0}
+.ch[data-id=gelernt]>div{max-width:min(860px,100%)!important;margin:0!important} /* a pane, not a band across the fridge */ /* leaving: the steps fade out with the pane */
 .ch a,.ch button,.ch input,.ch .live{pointer-events:auto}
 [data-s]{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 [data-s].vis{opacity:1;transform:none}
@@ -128,6 +137,8 @@ body:not(.no3d) .ch[data-id=foto][data-step="2"] #aip{opacity:0;transform:transl
 .stat-row b{color:var(--cream);font-size:22px;display:block;font-variant-numeric:tabular-nums}
 
 /* Voice chapter */
+/* the text columns of the voice, review, data and test slides stand over the kitchen: a dark pane behind it (frosted where html.glass, below) */
+.voice>div:first-child,.review>.copy,.trust>div:first-child,.ch[data-id=gelernt]>div{background:rgba(7,11,9,.74);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,2.4vw,36px)}
 .voice{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,60px);align-items:center;max-width:1300px;width:100%;margin:0 auto}
 .wave-box{position:relative;height:min(300px,32vh);border-radius:24px;background:radial-gradient(80% 120% at 50% 50%,rgba(95,174,125,.16),rgba(0,0,0,0) 70%);}
 #wave{position:absolute;inset:0;width:100%;height:100%}
@@ -375,6 +386,7 @@ body.mouse .nav button{opacity:1;pointer-events:auto}
 html.glass{--panel:rgba(18,26,21,.56)}
 html.glass :is(.mode,.pc,.mp,.liv div,.persona,.sc.cur,.tm,#notes,.why-cut){backdrop-filter:blur(16px) saturate(1.45);-webkit-backdrop-filter:blur(16px) saturate(1.45);border-top-color:rgba(243,239,230,.22)}
 html.glass .tm{background:rgba(14,21,17,.6)}
+html.glass .voice>div:first-child,html.glass .review>.copy,html.glass .trust>div:first-child,html.glass .ch[data-id=gelernt]>div{background:rgba(7,11,9,.52);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-top-color:rgba(243,239,230,.22)}
 html.glass #notes{background:rgba(12,18,14,.7)}
 html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8)}
 @media (max-width:820px){
@@ -393,6 +405,12 @@ html.glass .notif{background:rgba(236,240,235,.78);backdrop-filter:blur(22px) sa
 .why-cut s{text-decoration-thickness:1.5px;color:var(--muted)}
 .why-cut span{flex-basis:100%}
 /* black screen (clicker «B» / «.», see app.js) */
+#gllost{position:fixed;inset:0;z-index:210;display:grid;place-items:center;background:var(--night);color:#fff;text-align:center}
+#gllost section{width:min(420px,calc(100vw - 32px))}
+#gllost strong{display:block;font-size:24px;font-weight:800;letter-spacing:-.01em}
+#gllost p{margin:10px 0 20px;color:var(--muted);font-size:15px;line-height:1.4}
+#gllost button{font:inherit;font-weight:700;font-size:16px;padding:12px 24px;border:0;border-radius:999px;background:var(--basil);color:#fff;cursor:pointer}
+#gllost small{display:block;margin-top:12px;color:var(--muted);font-size:13px}
 #blank{position:fixed;inset:0;z-index:200;background:#000;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s;cursor:none}
 #blank.on{opacity:1;visibility:visible;transition:opacity .35s ease}
 @media (prefers-reduced-motion:reduce){[data-s]{transition:opacity .3s}.ch.on .flow .pk{animation:none;opacity:1}}

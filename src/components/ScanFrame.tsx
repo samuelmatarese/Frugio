@@ -88,13 +88,19 @@ export function ScanFrame({ scanning = true }: { scanning?: boolean }) {
                     transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, travel] }) }],
                   }}
                 >
-                  <Image source={SCAN_LINE} style={{ width: '100%', height: LINE_HEIGHT }} contentFit="fill" />
+                  <Image
+                    loading="eager"
+                    source={SCAN_LINE}
+                    style={{ width: '100%', height: LINE_HEIGHT }}
+                    contentFit="fill"
+                  />
                 </Animated.View>
               )}
             </View>
           </View>
           {/* White corners («Ecken», 318 × 484 incl. 4 px around the frame). */}
           <Image
+            loading="eager"
             source={CORNERS}
             style={{
               position: 'absolute',

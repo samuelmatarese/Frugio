@@ -71,7 +71,7 @@ export function FridgeView({ products, onOpen, zoom }: ViewProps) {
   return (
     <View style={styles.body}>
       <Animated.View style={[StyleSheet.absoluteFill, fixtures]} pointerEvents="none">
-        <Image source={LIGHT_GLOW} style={styles.glow} contentFit="fill" />
+        <Image loading="eager" source={LIGHT_GLOW} style={styles.glow} contentFit="fill" />
         <View style={styles.innerLight} />
       </Animated.View>
       <View style={styles.mainColumn}>
@@ -209,7 +209,7 @@ function CompartmentFace({
           },
         ]}
       >
-        <Image source={illustration.source} style={styles.fill} contentFit="contain" />
+        <Image loading="eager" source={illustration.source} style={styles.fill} contentFit="contain" />
       </View>
       {kind === 'door' && <View style={styles.doorFront} />}
       {kind === 'drawer' && <View style={styles.drawerHandle} />}

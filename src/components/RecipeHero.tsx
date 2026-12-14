@@ -29,9 +29,16 @@ export function RecipeHero({
   return (
     <View style={[styles.hero, { height }]}>
       {photo ? (
-        <Image source={PHOTOS[photo]} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+        <Image
+          loading="eager"
+          source={PHOTOS[photo]}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          accessible={false}
+        />
       ) : (
         <Image
+          loading="eager"
           source={PRODUCT_ILLUSTRATIONS.pot.source}
           style={{ width: 108 * scale, height: 84 * scale }}
           contentFit="contain"
