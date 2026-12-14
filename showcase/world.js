@@ -2328,8 +2328,28 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   if (liveBase && T.CSS3DRenderer && PROTO_CH >= 0 && /^https?:$/.test(location.protocol) && !/[?&]live=0/.test(location.search) && (!SNAP || /[?&]live=1/.test(location.search))) {
     live.probe = fetch(liveBase.href, { method: 'HEAD', cache: 'no-store' }).then((r) => { if (r.ok && /html/.test(r.headers.get('content-type') || '')) live.state = 'available'; }).catch(() => { /* no app next to this page */ });
   }
+  // a fresh query string each start: neither the browser cache nor the CDN holds a stale copy of that URL (right after
+  // a deploy, a cached index.html asks for app bundles that no longer exist and the frame stays white)
+  const liveSrc = () => liveBase.href + '?embed=1&r=' + Date.now().toString(36);
+  // Watchdog: an app that does not answer within LIVE_BOOT ms after a (re)start is started again, up to LIVE_TRIES
+  // times in a row; one that stops answering while running (crashed, white) is restarted too. Meanwhile, and if it
+  // never comes, the phone keeps showing its screenshots.
+  const LIVE_BOOT = 12000, LIVE_LOST = 7000, LIVE_TRIES = 4;
+  function restartLive(why) {
+    const was = live.state === 'ready';
+    live.state = 'loading'; live.sent = -1; live.loadT = performance.now(); live.pinged = 0;
+    document.body.classList.remove('live-ok');
+    live.frame.src = liveSrc();
+    if (was && ctx.onLive) ctx.onLive('lost', why);
+  }
+  // on its own timer: the frame loop pauses while the still image is finished
+  function watchLive() {
+    const nowL = performance.now(), ping = () => { live.pinged = nowL; try { live.frame.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (e) { /* not loaded yet */ } };
+    if (live.state === 'loading') { ping(); if (nowL - live.loadT > LIVE_BOOT && live.tries < LIVE_TRIES) { live.tries++; restartLive('boot'); } }
+    else if (live.state === 'ready') { if (nowL - (live.pinged || 0) > 1900) ping(); if (nowL - (live.pong || nowL) > LIVE_LOST) restartLive('lost'); }
+  }
   function buildLive() {
-    live.state = 'loading';
+    live.state = 'loading'; live.loadT = performance.now(); live.tries = 0;
     live.css = new T.CSS3DRenderer(); live.el = live.css.domElement; live.el.id = 'live';
     Object.assign(live.el.style, { position: 'fixed', left: 0, top: 0, zIndex: 2, pointerEvents: 'none', visibility: 'hidden' });
     // The layer is far larger than the window once laid out in 3D, so with overflow:hidden it is a scroll container:
@@ -2342,7 +2362,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     const box = live.box = document.createElement('div');
     Object.assign(box.style, { width: LIVE_W + 'px', height: LIVE_H + 'px', borderRadius: Math.round((SR / SW) * LIVE_W) + 'px', overflow: 'hidden', background: '#f7f5ef', opacity: 0 });
     const frame = live.frame = document.createElement('iframe');
-    frame.src = liveBase.href + '?embed=1'; frame.title = 'Frugio Prototyp (live)'; frame.setAttribute('allow', 'microphone; camera; autoplay');
+    frame.src = liveSrc(); frame.title = 'Frugio Prototyp (live)'; frame.setAttribute('allow', 'microphone; camera; autoplay');
     Object.assign(frame.style, { width: '100%', height: '100%', border: 0, display: 'block', background: '#f7f5ef' });
     // a touch of dimming, like the screen in the scene, so the live app does not glow brighter than its surroundings
     const dim = document.createElement('div'); Object.assign(dim.style, { position: 'absolute', inset: 0, background: 'rgba(0,0,0,.06)', pointerEvents: 'none' });
@@ -2350,12 +2370,16 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     live.obj = new T.CSS3DObject(box); live.obj.matrixAutoUpdate = false;
     live.scene = new T.Scene(); live.scene.matrixWorldAutoUpdate = false; live.scene.add(live.obj);
     live.css.render(live.scene, cam); // puts the iframe into the page (hidden), so the app starts loading now
+    setInterval(watchLive, 1000);
     addEventListener('resize', () => live.css.setSize(innerWidth, innerHeight));
   }
+  // back from a background tab nothing is overdue: the app had no chance to answer meanwhile
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { live.loadT = live.pong = performance.now(); } });
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || !live.frame || e.source !== live.frame.contentWindow) return;
     const d = e.data || {};
-    if (d.type === 'frugio:ready' && live.state !== 'ready') { live.state = 'ready'; live.sent = -1; document.body.classList.add('live-ok'); if (ctx.onLive) ctx.onLive('ready'); }
+    if (d.type === 'frugio:ready') live.pong = performance.now(); // every answer, also to the watchdog's pings
+    if (d.type === 'frugio:ready' && live.state !== 'ready') { live.state = 'ready'; live.sent = -1; live.tries = 0; document.body.classList.add('live-ok'); if (ctx.onLive) ctx.onLive('ready'); }
     // keys pressed inside the app still step through the presentation
     else if (d.type === 'frugio:key' && typeof d.key === 'string') document.dispatchEvent(new KeyboardEvent('keydown', { key: d.key, bubbles: true }));
   });
@@ -2363,7 +2387,6 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
     if (live.state === 'available' && S.ch >= PROTO_CH - 2 && S.ch <= PROTO_CH + 1) buildLive(); // load shortly before it is needed
     if (!live.el) return;
     // ask until the app answers (it answers once the demo account is signed in)
-    if (live.state === 'loading' && performance.now() - (live.pinged || 0) > 1000) { live.pinged = performance.now(); try { live.frame.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (e) { /* not loaded yet */ } }
     const want = live.state === 'ready' && S.ch === PROTO_CH && C.phone > 0.97 && (C.veilV || 0) < 0.05;
     live.k = damp(live.k, want ? 1 : 0, want ? 3 : 8, dt); if (!want && live.k < 0.01) live.k = 0;
     if (want && live.sent !== S.screen) {
@@ -5800,7 +5823,7 @@ material.roughness = sqrt( sqrt( saA2 ) );`); }
   const liveApi = {
     frame: () => (live.state === 'ready' ? live.frame : null), box: () => live.box, size: [LIVE_W, LIVE_H],
     ready: () => live.state === 'ready', path: () => live.path || null,
-    reload() { if (!live.frame || live.state !== 'ready') return; live.state = 'loading'; live.sent = -1; live.frame.src = liveBase.href + '?embed=1'; },
+    reload() { if (!live.frame) return; live.tries = 0; live.state = 'loading'; live.sent = -1; live.loadT = performance.now(); document.body.classList.remove('live-ok'); live.frame.src = liveSrc(); },
   };
   return { prewarm, scanLines, live: liveApi, start: () => { if (SNAP) last = performance.now() - 3000; requestAnimationFrame(frame); } };
 };

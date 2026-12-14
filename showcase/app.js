@@ -379,6 +379,9 @@
     }
     if (kind === 'ready') { liveLog.start = three && three.live ? three.live.path() : null; liveLog.list = []; } // a fresh copy: nothing to catch up on
     if (kind === 'ready' && mirror) { mirror.reset(); mirror.attach(); }
+    // the phone's copy stopped answering and starts again (world.js watchdog): out of operating mode, and the notes'
+    // copy starts afresh with it, so both begin from the same demo data again
+    if (kind === 'lost') { if (S.proto) setProto(false); if (bc) try { bc.postMessage({ type: 'live-restart' }); } catch (e) { /* closed */ } }
     if (kind === 'nav') liveLog.list.push({ t: 'nav', path, at: performance.now() });
     if (kind === 'nav' && bc) try { bc.postMessage({ type: 'live-nav', path }); } catch (e) { /* closed */ }
     notesSync();

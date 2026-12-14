@@ -419,7 +419,24 @@ body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
 
   // ---- the live prototype, mirrored with the presentation's phone (only where the web app is next to this page)
   const live = { frame: null, ready: false, path: null, mirror: null, w: 0, h: 0 };
-  const appUrl = () => new URL('app/?embed=1', location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '')).href;
+  // a fresh query string each start, so no stale cached copy of the app's page is used (see world.js, liveSrc)
+  const appUrl = () => new URL('app/?embed=1&r=' + Date.now().toString(36), location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '')).href;
+  // Restarts this copy. sync: catch up with the phone afterwards (the phone's copy kept running); otherwise both
+  // copies restarted together and start from the same fresh state.
+  function restartCopy(sync, text) {
+    live.ready = false; live.noSync = !sync; live.syncing = null; clearTimeout(live.syncT); live.queue = null; document.body.classList.remove('lvsync');
+    $('#mst').textContent = text || 'App wird neu gestartet …'; live.loadT = performance.now(); live.frame.src = appUrl();
+  }
+  // Watchdog, as on the phone (world.js): no answer within 12 s of a start → start again (up to 4 times in a row);
+  // no answer for 7 s while running (crashed, white) → start again and catch up with the phone.
+  setInterval(() => {
+    if (!live.frame) return;
+    const now = performance.now();
+    try { if (!live.ready || now - (live.pinged || 0) > 1900) { live.pinged = now; live.frame.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } } catch (e) { /* loading */ }
+    if (!live.ready && now - live.loadT > 12000 && (live.tries || 0) < 4) { live.tries = (live.tries || 0) + 1; restartCopy(!live.noSync, 'App reagiert nicht, wird neu gestartet …'); }
+    else if (live.ready && now - (live.pong || now) > 7000) restartCopy(true, 'App reagiert nicht, wird neu gestartet …');
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) live.loadT = live.pong = performance.now(); });
   function fitLive() {
     if (!live.w) return;
     // what is left of the panel's height once its bar (one or two lines) and the status line are placed
@@ -451,14 +468,15 @@ body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
     f.title = 'Frugio Prototyp (gespiegelt)'; f.src = appUrl(); f.setAttribute('allow', 'microphone; camera; autoplay');
     $('#scr').append(f);
     live.mirror = window.FrugioMirror({ frame: () => (live.ready ? live.frame : null), overlay: () => $('#scr'), send: (ev) => bc.postMessage({ type: 'mirror', ev }) });
-    const ping = setInterval(() => { if (live.ready) return clearInterval(ping); try { f.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (e) { /* loading */ } }, 700);
+    live.loadT = performance.now(); live.tries = 0;
   }
   function liveNav(path) { live.path = path; if (live.ready && path) live.frame.contentWindow.postMessage({ type: 'frugio:navigate', path }, location.origin); }
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || !live.frame || e.source !== live.frame.contentWindow) return;
     const d = e.data || {};
+    if (d.type === 'frugio:ready') live.pong = performance.now();
     if (d.type === 'frugio:ready' && !live.ready) {
-      live.ready = true; live.mirror.reset(); live.mirror.attach();
+      live.ready = true; live.tries = 0; live.mirror.reset(); live.mirror.attach();
       if (live.noSync) { live.noSync = false; liveNav(live.path || (st && st.live && st.live.path)); $('#mst').textContent = 'Was du hier antippst, passiert auch auf dem Handy.'; return; } // both restarted together: nothing to catch up on
       // catch up with what the phone went through before this copy started (see catchUp)
       live.syncing = Math.random().toString(36).slice(2); live.queue = [];
@@ -498,15 +516,14 @@ body.bk #bkbtn{background:var(--basil);color:#000;border-color:var(--basil)}
   $('#pfold').onclick = (e) => { e.currentTarget.blur(); setFold(!folded); };
   $('#mreset').onclick = (e) => {
     e.currentTarget.blur(); if (!live.frame) return;
-    bc.postMessage({ type: 'mirror-reset' });
-    live.ready = false; live.noSync = true; live.syncing = null; clearTimeout(live.syncT); live.queue = null; document.body.classList.remove('lvsync');
-    $('#mst').textContent = 'App wird neu gestartet …'; live.frame.src = appUrl();
-    const ping = setInterval(() => { if (live.ready) return clearInterval(ping); try { live.frame.contentWindow.postMessage({ type: 'frugio:hello' }, location.origin); } catch (er) { /* loading */ } }, 700);
+    bc.postMessage({ type: 'mirror-reset' }); live.tries = 0; restartCopy(false);
   };
 
   bc.onmessage = (e) => {
     const m = e.data || {};
     if (m.type === 'mirror-log') return catchUp(m.id, m);
+    // the phone's copy stopped answering and started again: this one starts afresh with it
+    if (m.type === 'live-restart') { if (live.frame) { live.tries = 0; restartCopy(false); } return; }
     if ((m.type === 'mirror' && m.ev) || m.type === 'live-nav') { if (live.queue) { live.queue.push(m); return; } } // catching up: after the log
     if (m.type === 'mirror' && m.ev && live.mirror) return live.mirror.replay(m.ev);
     if (m.type === 'live-nav') return liveNav(m.path);
