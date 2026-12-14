@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 
 import { isCritical, today, type ReviewItem } from '@/domain';
+import { onMirroredSpeech, pressIsMirrored, sendSpeech, type SpeechMirror } from '@/embed';
 import { getAi } from '@/services/ai';
 import { buildReviewItems } from '@/services/capture';
 import { getDevSettings, type SpeechVariant } from '@/services/devSettings';
@@ -69,6 +70,9 @@ function Chat({ variant }: { variant: SpeechVariant }) {
   const [messages, setMessages] = useState<Message[]>([{ id: 0, from: 'frugio', text: de.voice.greeting }]);
   const [thinking, setThinking] = useState(false);
   const [text, setText] = useState('');
+  // In the presentation: what the other copy of the app heard (see src/embed.ts), and whether this copy listened last
+  const [remote, setRemote] = useState<SpeechMirror | null>(null);
+  const listenedHere = useRef(false);
 
   const push = (message: NewMessage) => setMessages((list) => [...list, { ...message, id: nextId++ } as Message]);
   const updateResult = (id: number, state: Extract<Message, { from: 'result' }>['state']) =>
@@ -110,13 +114,32 @@ function Chat({ variant }: { variant: SpeechVariant }) {
   };
 
   const toggleMic = async () => {
+    // a tap replayed from the other copy: that copy listens and sends what it hears (below)
+    if (pressIsMirrored()) return;
     if (speech.state === 'listening') {
       const heard = await speech.stop();
+      sendSpeech({ state: 'idle', transcript: heard, problem: null, final: heard });
       if (heard) await evaluate(heard);
     } else if (speech.state === 'idle') {
+      setRemote(null);
+      listenedHere.current = true;
       await speech.start();
     }
   };
+
+  const evaluateRef = useRef(evaluate);
+  useEffect(() => {
+    evaluateRef.current = evaluate;
+  });
+  useEffect(
+    () =>
+      onMirroredSpeech((m) => {
+        listenedHere.current = false;
+        setRemote(m);
+        if (m.final) evaluateRef.current(m.final);
+      }),
+    [],
+  );
 
   const send = () => {
     const value = text;
@@ -158,8 +181,16 @@ function Chat({ variant }: { variant: SpeechVariant }) {
             ? aiErrorText(speech.aiError)
             : null;
 
-  const listening = speech.state === 'listening';
-  const busy = thinking || speech.state === 'transcribing';
+  const shownProblem = remote ? remote.problem : problem;
+  // this copy listened: the other copy shows the same (state, live text, problem)
+  useEffect(() => {
+    if (listenedHere.current)
+      sendSpeech({ state: speech.state, transcript: speech.transcript, problem: shownProblem, final: null });
+  }, [speech.state, speech.transcript, shownProblem]);
+
+  const listening = speech.state === 'listening' || remote?.state === 'listening';
+  const liveTranscript = remote ? remote.transcript : speech.transcript;
+  const busy = thinking || speech.state === 'transcribing' || remote?.state === 'transcribing';
   const initials = (user?.name ?? '').slice(0, 2).toUpperCase();
 
   return (
@@ -180,10 +211,10 @@ function Chat({ variant }: { variant: SpeechVariant }) {
             <ResultCard key={m.id} message={m} onAdd={() => add(m)} onEdit={() => edit(m)} />
           ),
         )}
-        {listening && speech.transcript ? <UserBubble text={speech.transcript} initials={initials} live /> : null}
+        {listening && liveTranscript ? <UserBubble text={liveTranscript} initials={initials} live /> : null}
         {busy && <FrugioBubble text={de.voice.thinking} thinking />}
         {speech.usedFallbackLocale && <FrugioBubble text={de.voice.localeMissing} />}
-        {problem && !busy && <FrugioBubble text={problem} />}
+        {shownProblem && !busy && <FrugioBubble text={shownProblem} />}
         {messages.length === 1 && !busy && !listening && (
           <Pressable onPress={() => evaluate(de.voice.exampleSentence)} accessibilityRole="button" hitSlop={8}>
             <Text style={[typography.label, styles.exampleLink]}>{de.voice.useExample}</Text>
