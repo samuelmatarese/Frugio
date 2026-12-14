@@ -30,6 +30,9 @@ cp showcase/app.js showcase/world.js showcase/mirror.js showcase/bake.js showcas
 cp -r showcase/img "$OUT/img"
 cp -r showcase/vendor "$OUT/vendor"   # three.js and fonts: no external servers needed during the talk
 
+# 3) a visit right after a deploy must not break: see scripts/pages-failsafe.cjs
+node scripts/pages-failsafe.cjs "$OUT" "${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || date +%s)}"
+
 # GitHub Pages: serve files as they are (no Jekyll processing)
 touch "$OUT/.nojekyll"
 echo "Built $OUT: presentation at /, app at /app/"

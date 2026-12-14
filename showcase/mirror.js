@@ -25,13 +25,33 @@ window.FrugioMirror = function FrugioMirror(opts) {
     for (const i of p || []) { n = n && n.children[i]; if (!n) return null; }
     return n;
   }
-  // the element to act on: by path, if it is where the pointer is, else whatever lies under the pointer
+  // the element to act on: what lies under the pointer (cx/cy: the middle of a text field for typing), unless the
+  // path names that very element or one inside it. The two copies' pages can differ in structure (each keeps the
+  // screens it visited before mounted), so the same path may name a large container elsewhere that merely covers the
+  // point; the tap then went to that container and not to the button under it.
   function target(m, doc) {
     const el = byPath(m.path, doc);
-    if (el && m.x === undefined) return el;
-    if (el) { const r = el.getBoundingClientRect(); if (m.x >= r.left - 1 && m.x <= r.right + 1 && m.y >= r.top - 1 && m.y <= r.bottom + 1) return el; }
-    return m.x === undefined ? null : doc.elementFromPoint(m.x, m.y);
+    const x = m.x !== undefined ? m.x : m.cx, y = m.x !== undefined ? m.y : m.cy;
+    if (x === undefined) return el;
+    const hit = doc.elementFromPoint(x, y);
+    if (!hit) return el;
+    return el && (el === hit || hit.contains(el)) ? el : hit;
   }
+  // the list to scroll (same idea as target): of the scrollable elements under the middle of the list scrolled in the
+  // other copy, the one the path names, else the one closest to its size (a sideways row inside a scrolling page
+  // lies under the same point as the page); by path only when nothing scrollable lies under the point
+  const canScroll = (n, win) => { if (n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1) return false; const o = win.getComputedStyle(n); return /auto|scroll/.test(o.overflowY + o.overflowX); };
+  function scroller(m, doc) {
+    const el = byPath(m.path, doc), win = doc.defaultView;
+    if (m.cx === undefined) return el;
+    const lists = [];
+    for (let n = doc.elementFromPoint(m.cx, m.cy); n && n !== doc.documentElement; n = n.parentElement) if (canScroll(n, win)) lists.push(n);
+    if (!lists.length) return el;
+    if (el && lists.includes(el)) return el;
+    const off = (n) => Math.abs(n.clientWidth - m.cw) + Math.abs(n.clientHeight - m.ch);
+    return lists.reduce((a, b) => (off(b) < off(a) ? b : a));
+  }
+  const mid = (el) => { const r = el.getBoundingClientRect(); return { cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) }; };
 
   function flush() {
     raf = 0;
@@ -59,11 +79,18 @@ window.FrugioMirror = function FrugioMirror(opts) {
       const q = quiet.get(el);
       if (q && performance.now() < q.until && Math.abs(el.scrollTop - q.top) < 2 && Math.abs(el.scrollLeft - q.left) < 2) return; // our own replay
       const path = pathOf(el, doc);
-      scrollQ.set(path.join('.'), { t: 'scroll', path, top: el.scrollTop, left: el.scrollLeft }); later();
+      scrollQ.set(path.join('.'), { t: 'scroll', path, ...(el === doc.scrollingElement ? {} : { ...mid(el), cw: el.clientWidth, ch: el.clientHeight }), top: el.scrollTop, left: el.scrollLeft }); later();
     });
-    on('input', (e) => { if ('value' in e.target) send({ t: 'input', path: pathOf(e.target, doc), value: e.target.value }); });
-    on('keydown', (e) => { if (/INPUT|TEXTAREA/.test(e.target.tagName) && (e.key === 'Enter' || e.key === 'Escape')) send({ t: 'key', path: pathOf(e.target, doc), key: e.key, shift: e.shiftKey }); });
+    on('input', (e) => { if ('value' in e.target) send({ t: 'input', path: pathOf(e.target, doc), ...mid(e.target), value: e.target.value }); });
+    on('keydown', (e) => { if (/INPUT|TEXTAREA/.test(e.target.tagName) && (e.key === 'Enter' || e.key === 'Escape')) send({ t: 'key', path: pathOf(e.target, doc), ...mid(e.target), key: e.key, shift: e.shiftKey }); });
   }
+
+  // ---- spoken input of this copy (see the app's src/embed.ts): passed on like a tap
+  addEventListener('message', (e) => {
+    const f = frame(); const d = e.data || {};
+    if (e.origin !== location.origin || !f || e.source !== f.contentWindow || d.type !== 'frugio:speech') return;
+    send({ t: 'speech', state: d.state, transcript: typeof d.transcript === 'string' ? d.transcript : '', problem: typeof d.problem === 'string' ? d.problem : null, final: typeof d.final === 'string' ? d.final : null });
+  });
 
   // ---- the virtual pointer: a ring that follows the other copy's pointer, fills while pressed, ripples on a tap
   let dot = null, hideT = 0;
@@ -96,7 +123,11 @@ window.FrugioMirror = function FrugioMirror(opts) {
     const f = frame(); const win = f && f.contentWindow;
     let doc = null; try { doc = win && win.document; } catch (e) { return; }
     if (!doc || m.t === 'move' || m.t === 'leave') return;
-    const el = target(m, doc); if (!el) return;
+    // spoken input: only the copy that was tapped listens (one microphone); the other gets what it heard
+    if (m.t === 'speech') { win.postMessage({ type: 'frugio:speech-in', state: m.state, transcript: m.transcript, problem: m.problem, final: m.final }, location.origin); return; }
+    let el = m.t === 'scroll' ? scroller(m, doc) : target(m, doc); if (!el) return;
+    // typing: the field itself (the point may land on its wrapper)
+    if ((m.t === 'input' || m.t === 'key') && !/INPUT|TEXTAREA/.test(el.tagName)) { const f2 = el.querySelector && el.querySelector('input, textarea'); if (!f2) return; el = f2; }
     const mouse = (type, buttons) => ({ bubbles: true, cancelable: true, composed: true, view: win, clientX: m.x, clientY: m.y, screenX: m.x, screenY: m.y, button: 0, buttons });
     if (m.t === 'down') {
       el.dispatchEvent(new win.PointerEvent('pointerdown', { ...mouse('pointerdown', 1), pointerId: 1, pointerType: 'mouse', isPrimary: true }));
@@ -137,10 +168,11 @@ window.FrugioMirror = function FrugioMirror(opts) {
     let doc = null; try { doc = win && win.document; } catch (e) { return true; }
     if (!doc || !doc.documentElement) return false;
     if (!m.path) return true;
-    const el = byPath(m.path, doc); if (!el) return false;
-    if (m.x === undefined) return true;
+    const el = byPath(m.path, doc);
+    if (m.x === undefined) return !!el;
     const hit = doc.elementFromPoint(m.x, m.y);
-    return !!hit && (hit === el || el.contains(hit) || hit.contains(el));
+    // the path may differ between the copies (see target): then the point alone decides
+    return !!hit && (!el || hit === el || el.contains(hit) || hit.contains(el));
   }
   return { attach, replay, ready, reset: () => { attached = null; } };
 };
