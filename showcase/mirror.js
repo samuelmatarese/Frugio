@@ -37,6 +37,20 @@ window.FrugioMirror = function FrugioMirror(opts) {
     if (!hit) return el;
     return el && (el === hit || hit.contains(el)) ? el : hit;
   }
+  // the list to scroll (same idea as target): of the scrollable elements under the middle of the list scrolled in the
+  // other copy, the one the path names, else the one closest to its size (a sideways row inside a scrolling page
+  // lies under the same point as the page); by path only when nothing scrollable lies under the point
+  const canScroll = (n, win) => { if (n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1) return false; const o = win.getComputedStyle(n); return /auto|scroll/.test(o.overflowY + o.overflowX); };
+  function scroller(m, doc) {
+    const el = byPath(m.path, doc), win = doc.defaultView;
+    if (m.cx === undefined) return el;
+    const lists = [];
+    for (let n = doc.elementFromPoint(m.cx, m.cy); n && n !== doc.documentElement; n = n.parentElement) if (canScroll(n, win)) lists.push(n);
+    if (!lists.length) return el;
+    if (el && lists.includes(el)) return el;
+    const off = (n) => Math.abs(n.clientWidth - m.cw) + Math.abs(n.clientHeight - m.ch);
+    return lists.reduce((a, b) => (off(b) < off(a) ? b : a));
+  }
   const mid = (el) => { const r = el.getBoundingClientRect(); return { cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) }; };
 
   function flush() {
@@ -65,7 +79,7 @@ window.FrugioMirror = function FrugioMirror(opts) {
       const q = quiet.get(el);
       if (q && performance.now() < q.until && Math.abs(el.scrollTop - q.top) < 2 && Math.abs(el.scrollLeft - q.left) < 2) return; // our own replay
       const path = pathOf(el, doc);
-      scrollQ.set(path.join('.'), { t: 'scroll', path, top: el.scrollTop, left: el.scrollLeft }); later();
+      scrollQ.set(path.join('.'), { t: 'scroll', path, ...(el === doc.scrollingElement ? {} : { ...mid(el), cw: el.clientWidth, ch: el.clientHeight }), top: el.scrollTop, left: el.scrollLeft }); later();
     });
     on('input', (e) => { if ('value' in e.target) send({ t: 'input', path: pathOf(e.target, doc), ...mid(e.target), value: e.target.value }); });
     on('keydown', (e) => { if (/INPUT|TEXTAREA/.test(e.target.tagName) && (e.key === 'Enter' || e.key === 'Escape')) send({ t: 'key', path: pathOf(e.target, doc), ...mid(e.target), key: e.key, shift: e.shiftKey }); });
@@ -111,7 +125,7 @@ window.FrugioMirror = function FrugioMirror(opts) {
     if (!doc || m.t === 'move' || m.t === 'leave') return;
     // spoken input: only the copy that was tapped listens (one microphone); the other gets what it heard
     if (m.t === 'speech') { win.postMessage({ type: 'frugio:speech-in', state: m.state, transcript: m.transcript, problem: m.problem, final: m.final }, location.origin); return; }
-    let el = target(m, doc); if (!el) return;
+    let el = m.t === 'scroll' ? scroller(m, doc) : target(m, doc); if (!el) return;
     // typing: the field itself (the point may land on its wrapper)
     if ((m.t === 'input' || m.t === 'key') && !/INPUT|TEXTAREA/.test(el.tagName)) { const f2 = el.querySelector && el.querySelector('input, textarea'); if (!f2) return; el = f2; }
     const mouse = (type, buttons) => ({ bubbles: true, cancelable: true, composed: true, view: win, clientX: m.x, clientY: m.y, screenX: m.x, screenY: m.y, button: 0, buttons });
