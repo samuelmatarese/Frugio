@@ -527,9 +527,7 @@
     foto.done = true;
     beam.style.opacity = 0;
     $('#aip').classList.remove('busy');
-    const fi = chIndex('foto');
-    // (not in stills: the picture of this step shows the finished scan, the next step has its own)
-    if (S.step < 2 && !SNAP) setTimeout(() => { if (id === runId && S.ch === fi && S.step === 1) go(fi, 2); }, 900);
+    // the finished scan stays until the speaker steps on (its notes have more to say than the scan takes)
   }
   function fotoCards() {
     $('#pcards').innerHTML = RECEIPT.filter((r) => r[2]).map((r) => r[2]).sort((a, b) => isCritical(b.category) - isCritical(a.category))
