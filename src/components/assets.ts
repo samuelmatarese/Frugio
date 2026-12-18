@@ -65,8 +65,105 @@ export const ICONS = {
 } as const;
 
 export const MASCOT = {
-  /** «Frugio hört zu» (80 × 100). */
-  listening: require('../../assets/mascot/listening.svg'),
-  /** Chat avatar (32.4 × 40.5). */
-  avatar: require('../../assets/mascot/avatar.svg'),
+  /** Frugi as an ink sketch (47 × 83 incl. the sprout), default mood. */
+  frugi: require('../../assets/mascot/frugi.svg'),
+  /** Frugi with his brush (76 × 83), the painter on Willkommen and empty states. */
+  brush: require('../../assets/mascot/frugi-brush.svg'),
+  /** Waiting / listening. */
+  wait: require('../../assets/mascot/frugi-wait.svg'),
+  /** Something went wrong (AI unreachable). */
+  error: require('../../assets/mascot/frugi-error.svg'),
+  /** «Frugio hört zu» (kept name for the voice screen). */
+  listening: require('../../assets/mascot/frugi-wait.svg'),
+  /** Chat avatar. */
+  avatar: require('../../assets/mascot/frugi.svg'),
+} as const;
+
+/** Aspect ratio (width / height) of the Frugi sketches. */
+export const MASCOT_RATIO = { frugi: 47 / 83, brush: 76 / 83, wait: 47 / 83, error: 47 / 83 } as const;
+
+export type PaintedFood = Category | 'butter' | 'milk';
+
+// Painted food (oil-paint strokes, made for Frugio; see ROADMAP «Entscheide»).
+// object: the food alone · small: with a small shadow dab · large: on its painted ground (Home shelf).
+export const PAINTED: Record<PaintedFood, { object: number; small: number; large: number }> = {
+  readyMeals: {
+    object: require('../../assets/paint/food/readyMeals-object.png'),
+    small: require('../../assets/paint/food/readyMeals-small.png'),
+    large: require('../../assets/paint/food/readyMeals.png'),
+  },
+  other: {
+    object: require('../../assets/paint/food/other-object.png'),
+    small: require('../../assets/paint/food/other-small.png'),
+    large: require('../../assets/paint/food/other.png'),
+  },
+  dairy: {
+    object: require('../../assets/paint/food/dairy-object.png'),
+    small: require('../../assets/paint/food/dairy-small.png'),
+    large: require('../../assets/paint/food/dairy.png'),
+  },
+  meat: {
+    object: require('../../assets/paint/food/meat-object.png'),
+    small: require('../../assets/paint/food/meat-small.png'),
+    large: require('../../assets/paint/food/meat.png'),
+  },
+  fish: {
+    object: require('../../assets/paint/food/fish-object.png'),
+    small: require('../../assets/paint/food/fish-small.png'),
+    large: require('../../assets/paint/food/fish.png'),
+  },
+  vegetables: {
+    object: require('../../assets/paint/food/vegetables-object.png'),
+    small: require('../../assets/paint/food/vegetables-small.png'),
+    large: require('../../assets/paint/food/vegetables.png'),
+  },
+  fruit: {
+    object: require('../../assets/paint/food/fruit-object.png'),
+    small: require('../../assets/paint/food/fruit-small.png'),
+    large: require('../../assets/paint/food/fruit.png'),
+  },
+  sauces: {
+    object: require('../../assets/paint/food/sauces-object.png'),
+    small: require('../../assets/paint/food/sauces-small.png'),
+    large: require('../../assets/paint/food/sauces.png'),
+  },
+  drinks: {
+    object: require('../../assets/paint/food/drinks-object.png'),
+    small: require('../../assets/paint/food/drinks-small.png'),
+    large: require('../../assets/paint/food/drinks.png'),
+  },
+  milk: {
+    object: require('../../assets/paint/food/milk-object.png'),
+    small: require('../../assets/paint/food/milk-small.png'),
+    large: require('../../assets/paint/food/milk.png'),
+  },
+  butter: {
+    object: require('../../assets/paint/food/butter-object.png'),
+    small: require('../../assets/paint/food/butter-small.png'),
+    large: require('../../assets/paint/food/butter.png'),
+  },
+};
+
+/** Which painting shows a product: the category, with butter and milk as their own pictures (the dairy
+ * painting is a cheese wedge, which is wrong for both). */
+export function paintedFood(product: { name: string; category: Category }): PaintedFood {
+  const name = product.name.toLowerCase();
+  if (product.category === 'dairy' && (name.includes('butter') || name.includes('anke'))) return 'butter';
+  if (product.category === 'dairy' && (name.includes('milch') || name.includes('milk') || name.includes('drink'))) return 'milk';
+  return product.category;
+}
+
+/** Painted UI pieces: brush ends of the freshness bars, the cream button swipe, the fridge light. */
+export const PAINT_UI = {
+  barLeft: require('../../assets/paint/ui/bar-l.png'),
+  barMiddle: require('../../assets/paint/ui/bar-m.png'),
+  barRight: require('../../assets/paint/ui/bar-r.png'),
+  barTexture: require('../../assets/paint/ui/bar-tex.png'),
+  buttonCream: require('../../assets/paint/ui/btn-cream2.png'),
+  underline: require('../../assets/paint/ui/under-cream.png'),
+  fridgeGlow: require('../../assets/paint/ui/fx-glow.png'),
+  tagToday: require('../../assets/paint/ui/tag-today.png'),
+  tagSoon: require('../../assets/paint/ui/tag-soon.png'),
+  stillLife: require('../../assets/paint/ui/login.png'),
+  stillLifeGround: require('../../assets/paint/ui/ground.png'),
 } as const;

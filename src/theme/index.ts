@@ -1,36 +1,60 @@
 import type { TextStyle } from 'react-native';
 
-// Design tokens from the Figma file «UCD-Prototype» (variables collection).
-// Names follow the Figma variables so design and code can be compared 1:1.
+// Design tokens of the painted redesign («Frugi malt», mockup frugio-redesign.html, Dec 2026).
+// The token names stay those of the Figma file «UCD-Prototype» so the screens did not need renaming;
+// only the values changed: a dark old-green night, cream text, cream for everything you tap,
+// and the freshness colours only for freshness.
 
 export const colors = {
-  ink: '#1c2621',
-  inkMuted: '#5a6560',
-  surface: '#faf8f3',
-  surfaceRaised: '#ffffff',
-  border: '#e2ded3',
-  basil: '#2e6b46',
-  basilSoft: '#e2efe6',
-  onBasil: '#ffffff',
-  amber: '#9c5500',
-  amberSoft: '#fcefd9',
-  tomato: '#b3261e',
-  tomatoSoft: '#fbe5e2',
-  // Fridge illustration (Figma «Kühlschrank-Illustration», raw values, no variable in Figma)
-  fridgeHandle: '#9ebfa8',
+  /** Text (cream). */
+  ink: '#f3efe6',
+  inkMuted: 'rgba(243, 239, 230, 0.64)',
+  inkFaint: 'rgba(243, 239, 230, 0.4)',
+  /** Screen background («night»). */
+  surface: '#14201b',
+  /** Cards and sheets. */
+  surfaceRaised: '#1d2c25',
+  /** Raised a little more (selected cards, pressed rows). */
+  raised: '#22332b',
+  /** Sunken wells: inputs, date boxes, steppers. */
+  niche: '#101a16',
+  deep: '#0b120f',
+  /** Hairlines. */
+  border: 'rgba(243, 239, 230, 0.1)',
+  // «basil» was the green action colour. In the redesign everything you tap is cream; green is freshness only.
+  basil: '#efe6d2',
+  basilSoft: '#22332b',
+  onBasil: '#2a1f16',
+  /** Underlines of text links. */
+  link: '#d6c9ad',
+  linkLine: '#8a7457',
+  amber: '#eaa53f',
+  amberSoft: 'rgba(234, 165, 63, 0.14)',
+  tomato: '#e0703f',
+  tomatoSoft: 'rgba(224, 112, 63, 0.14)',
+  // Fridge illustration
+  fridgeHandle: 'rgba(243, 239, 230, 0.18)',
   fridgeLight: '#f5d18c',
-  doorShelf: 'rgba(255, 255, 255, 0.4)',
+  doorShelf: 'rgba(243, 239, 230, 0.12)',
 } as const;
 
-/** Dark camera screens (Figma variables «dunkel/…», «03 · Kamera»). */
+/** Freshness colours, fixed steps (style tile «Pegel»). Only for freshness, never for buttons. */
+export const freshness = {
+  today: '#e0703f',
+  tomorrow: '#eaa53f',
+  days2to3: '#d8c35a',
+  fresh: '#7fd19b',
+  track: '#efe6d2',
+} as const;
+
+/** Dark camera screens. */
 export const darkColors = {
-  surface: '#121613',
-  surfaceRaised: '#1c211d',
-  ink: '#ecf0eb',
-  inkMuted: '#a3ada6',
-  // Raw values from the Figma camera layers (no variable in Figma).
-  scrim: 'rgba(18, 23, 18, 0.45)',
-  frame: 'rgba(255, 255, 255, 0.35)',
+  surface: '#0c0d0b',
+  surfaceRaised: '#1a1f1b',
+  ink: '#f3efe6',
+  inkMuted: 'rgba(243, 239, 230, 0.64)',
+  scrim: 'rgba(12, 13, 11, 0.5)',
+  frame: 'rgba(243, 239, 230, 0.4)',
 } as const;
 
 export const space = {
@@ -41,29 +65,38 @@ export const space = {
 } as const;
 
 export const radius = {
-  sm: 8,
+  sm: 9,
   lg: 16,
   pill: 999,
 } as const;
 
-// Figma uses the font «Figtree» (loaded in app/_layout.tsx).
-// Android picks a custom font's weight only from the family name, so every
-// weight has its own family and fontWeight is not set.
+// Schibsted Grotesk for everything you read as controls (titles, labels, names, numbers, buttons);
+// EB Garamond only for Frugi's voice and the name Frugio (loaded in app/_layout.tsx).
+// Android picks a custom font's weight only from the family name, so every weight has its own family
+// and fontWeight is not set.
 export const fonts = {
-  regular: 'Figtree_400Regular',
-  medium: 'Figtree_500Medium',
-  semiBold: 'Figtree_600SemiBold',
-  bold: 'Figtree_700Bold',
+  regular: 'SchibstedGrotesk_400Regular',
+  medium: 'SchibstedGrotesk_500Medium',
+  semiBold: 'SchibstedGrotesk_600SemiBold',
+  bold: 'SchibstedGrotesk_700Bold',
+  voice: 'EBGaramond_500Medium',
+  voiceItalic: 'EBGaramond_500Medium_Italic',
+  quote: 'EBGaramond_400Regular_Italic',
 } as const;
 
 export const typography = {
-  display: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34 },
-  title: { fontFamily: fonts.semiBold, fontSize: 20, lineHeight: 26 },
-  bodyStrong: { fontFamily: fonts.semiBold, fontSize: 16, lineHeight: 24 },
-  body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
+  display: { fontFamily: fonts.semiBold, fontSize: 26, lineHeight: 32 },
+  title: { fontFamily: fonts.semiBold, fontSize: 19, lineHeight: 25 },
+  bodyStrong: { fontFamily: fonts.semiBold, fontSize: 16, lineHeight: 22 },
+  body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 23 },
   bodySmall: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
-  label: { fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 20 },
-  caption: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
+  label: { fontFamily: fonts.semiBold, fontSize: 15, lineHeight: 20 },
+  caption: { fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 16 },
+  /** Frugi's sentences (speech bubbles, the Home header). */
+  voice: { fontFamily: fonts.voice, fontSize: 22, lineHeight: 26 },
+  voiceSmall: { fontFamily: fonts.voice, fontSize: 17, lineHeight: 21 },
+  /** The wordmark «Frugio». */
+  wordmark: { fontFamily: fonts.voice, fontSize: 44, lineHeight: 50 },
 } as const satisfies Record<string, TextStyle>;
 
-export const theme = { colors, space, radius, fonts, typography } as const;
+export const theme = { colors, freshness, space, radius, fonts, typography } as const;

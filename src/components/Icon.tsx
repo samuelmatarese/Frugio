@@ -53,6 +53,9 @@ export const ICON_SOURCES = {
   jar: require('../../assets/icons/jar.svg'),
   dots: require('../../assets/icons/dots.svg'),
   refresh: require('../../assets/icons/refresh.svg'),
+  bowl: require('../../assets/icons/bowl.svg'),
+  takeout: require('../../assets/icons/takeout.svg'),
+  menu: require('../../assets/icons/menu.svg'),
 } as const;
 
 export type IconName = keyof typeof ICON_SOURCES;

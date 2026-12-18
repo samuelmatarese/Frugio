@@ -1,10 +1,15 @@
 import {
-  Figtree_400Regular,
-  Figtree_500Medium,
-  Figtree_600SemiBold,
-  Figtree_700Bold,
-  useFonts,
-} from '@expo-google-fonts/figtree';
+  EBGaramond_400Regular_Italic,
+  EBGaramond_500Medium,
+  EBGaramond_500Medium_Italic,
+} from '@expo-google-fonts/eb-garamond';
+import {
+  SchibstedGrotesk_400Regular,
+  SchibstedGrotesk_500Medium,
+  SchibstedGrotesk_600SemiBold,
+  SchibstedGrotesk_700Bold,
+} from '@expo-google-fonts/schibsted-grotesk';
+import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -24,10 +29,13 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Figtree_400Regular,
-    Figtree_500Medium,
-    Figtree_600SemiBold,
-    Figtree_700Bold,
+    SchibstedGrotesk_400Regular,
+    SchibstedGrotesk_500Medium,
+    SchibstedGrotesk_600SemiBold,
+    SchibstedGrotesk_700Bold,
+    EBGaramond_500Medium,
+    EBGaramond_500Medium_Italic,
+    EBGaramond_400Regular_Italic,
   });
   // A font error must not block the app: fall back to the system font.
   const fontsReady = fontsLoaded || fontError !== null;
@@ -37,7 +45,7 @@ export default function RootLayout() {
       <AppProvider>
         <ReviewDraftProvider>
           {fontsReady ? <RootNavigator /> : null}
-          <StatusBar style="dark" />
+          <StatusBar style="light" />
         </ReviewDraftProvider>
       </AppProvider>
     </SafeAreaProvider>
