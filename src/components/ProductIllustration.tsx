@@ -1,78 +1,37 @@
-// Product picture in a round badge (Figma «04 · Prüfen», 40 px).
-// Uses the product illustrations from Figma where one exists, otherwise the fridge illustration
-// of the category, scaled down.
+// Painted picture of a product (redesign: «Essen ist gemalt»). One painting per category, butter has its own.
+// The painting is a little larger than its box and overlaps it, as in the mockups, so the food reads
+// at list size while rows keep their height.
 
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
-import { isCritical, type RecognizedProduct } from '@/domain';
-import { colors, radius } from '@/theme';
+import type { RecognizedProduct } from '@/domain';
 
-import { FRIDGE_ILLUSTRATIONS, PRODUCT_ILLUSTRATIONS } from './assets';
+import { PAINTED, paintedFood } from './assets';
 
-const MAX = 28;
-
-function pick(product: Pick<RecognizedProduct, 'name' | 'category'>) {
-  const name = product.name.toLowerCase();
-  const has = (...words: string[]) => words.some((w) => name.includes(w));
-  switch (product.category) {
-    case 'meat':
-      return has('poulet', 'huhn', 'hähnchen', 'geflügel', 'trute', 'chicken')
-        ? PRODUCT_ILLUSTRATIONS.chicken
-        : PRODUCT_ILLUSTRATIONS.mincedMeat;
-    case 'dairy':
-      return has('milch', 'drink') ? PRODUCT_ILLUSTRATIONS.milk : PRODUCT_ILLUSTRATIONS.yoghurt;
-    case 'vegetables':
-      return has('spinat', 'salat', 'blatt', 'kohl', 'lauch')
-        ? PRODUCT_ILLUSTRATIONS.spinach
-        : PRODUCT_ILLUSTRATIONS.carrots;
-    case 'fruit':
-      return PRODUCT_ILLUSTRATIONS.apple;
-    case 'other':
-      // ASSUMPTION: «other» is mostly dry goods from the pantry (pasta, rice, flour), so the pasta
-      // pack stands in for everything that is not bread. A neutral picture would need a new design.
-      return has('brot', 'toast', 'zopf', 'gipfeli', 'brötli')
-        ? PRODUCT_ILLUSTRATIONS.toast
-        : PRODUCT_ILLUSTRATIONS.pasta;
-    default: {
-      const fridge = FRIDGE_ILLUSTRATIONS[product.category];
-      const scale = Math.min(MAX / fridge.width, MAX / fridge.height);
-      return { source: fridge.source, width: fridge.width * scale, height: fridge.height * scale };
-    }
-  }
-}
-
-/**
- * @param highlightCritical amber background for critical items (Figma «04 · Prüfen»); elsewhere neutral
- *   (Figma «02 · Home»).
- */
 export function ProductIllustration({
   product,
-  size = 40,
-  highlightCritical = false,
+  size = 48,
+  variant = 'small',
 }: {
   product: Pick<RecognizedProduct, 'name' | 'category'>;
   size?: number;
+  /** small: with a shadow dab (lists) · object: the food alone (fridge compartments) · large: on its painted ground. */
+  variant?: 'small' | 'object' | 'large';
+  /** @deprecated the redesign has no amber badge; kept so older call sites still compile. */
   highlightCritical?: boolean;
 }) {
-  const art = pick(product);
+  const art = PAINTED[paintedFood(product)][variant];
+  const paint = Math.round(size * 1.32);
+  const inset = (paint - size) / 2;
   return (
-    <View
-      style={[
-        styles.badge,
-        {
-          width: size,
-          height: size,
-          backgroundColor: highlightCritical && isCritical(product) ? colors.amberSoft : colors.surface,
-        },
-      ]}
-    >
+    <View style={[styles.box, { width: size, height: size }]} accessibilityElementsHidden importantForAccessibility="no">
       {/* eager: expo-image loads lazily on the web by default, and inside the presentation's 3D-transformed
           phone the browser never counts the image as visible, so it never loaded (same for all app images) */}
       <Image
         loading="eager"
-        source={art.source}
-        style={{ width: art.width, height: art.height }}
+        source={art}
+        style={{ width: paint, height: paint, marginLeft: -inset, marginTop: -inset }}
         contentFit="contain"
       />
     </View>
@@ -80,5 +39,5 @@ export function ProductIllustration({
 }
 
 const styles = StyleSheet.create({
-  badge: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  box: { overflow: 'visible' },
 });

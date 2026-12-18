@@ -1,54 +1,42 @@
-// Header area of a recipe, Figma «12 · Rezepte» and «13 · Rezept»: a food photo.
-// The AI does not deliver photos, so the app uses the two photos from Figma where they fit the dish
-// (see `recipePhoto`) and the Figma pot illustration on basil-soft for all other recipes.
+// Header area of a recipe (redesign «Rezepte»): instead of made-up food photos, the painted ingredients
+// from your kitchen that the recipe uses up, overlapping like a small still life.
 
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { RecipePhoto } from '@/domain';
-import { colors } from '@/theme';
+import type { Product } from '@/domain';
 
-import { PRODUCT_ILLUSTRATIONS } from './assets';
-
-const PHOTOS: Record<RecipePhoto, number> = {
-  chickenPan: require('../../assets/recipes/chicken-spinach-pan.jpg'),
-  lentilSoup: require('../../assets/recipes/lentil-soup.jpg'),
-};
+import { PAINTED, paintedFood } from './assets';
 
 export function RecipeHero({
   height,
-  photo,
+  products,
   children,
 }: {
   height: number;
-  photo: RecipePhoto | null;
+  /** The recipe's products from the inventory, most urgent first. */
+  products: Pick<Product, 'id' | 'name' | 'category'>[];
   children?: ReactNode;
 }) {
-  const scale = height / 150;
+  const size = height;
   return (
     <View style={[styles.hero, { height }]}>
-      {photo ? (
+      {products.slice(0, 3).map((p, i) => (
         <Image
+          key={p.id}
           loading="eager"
-          source={PHOTOS[photo]}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
+          source={PAINTED[paintedFood(p)].object}
+          style={{ width: size, height: size, marginLeft: i === 0 ? 0 : -size * 0.32 }}
+          contentFit="contain"
           accessible={false}
         />
-      ) : (
-        <Image
-          loading="eager"
-          source={PRODUCT_ILLUSTRATIONS.pot.source}
-          style={{ width: 108 * scale, height: 84 * scale }}
-          contentFit="contain"
-        />
-      )}
+      ))}
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: colors.basilSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  hero: { flexDirection: 'row', alignItems: 'center' },
 });

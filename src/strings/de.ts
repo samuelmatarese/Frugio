@@ -75,6 +75,16 @@ export const de = {
     forgotTitle: 'Passwort vergessen',
     forgotText: 'Im Prototyp kann das Passwort noch nicht zurückgesetzt werden. Registriere dich neu oder nutze das Demo-Konto.',
     demoHint: (email: string, password: string) => `Demo-Konto: ${email} / ${password}`,
+    /** Welcome screen (redesign «Willkommen»). Frugi's sentence; «frisch» is set in italics. */
+    welcome: 'Willkommen bei',
+    welcomeSay: ['Ein Stillleben bleibt ewig ', 'frisch', '. Dein Kühlschrank hat dafür mich.'] as const,
+    start: 'Loslegen',
+    apple: 'Apple',
+    google: 'Google',
+    already: 'Schon dabei?',
+    signInSay: 'Schön, dass du wieder da bist.',
+    signUpSay: 'Wie darf ich dich nennen?',
+    back: 'Zurück',
     errors: {
       invalidCredentials: 'E-Mail-Adresse oder Passwort stimmt nicht.',
       emailTaken: 'Für diese E-Mail-Adresse gibt es schon ein Konto.',
@@ -97,6 +107,18 @@ export const de = {
     recipeUses: (n: number, minutes: number) =>
       `Nutzt ${n} ${n === 1 ? 'Artikel' : 'Artikel'} aus «Bald verbrauchen» · ${minutes} Min.`,
     openMenu: 'Menü öffnen',
+    /** Frugi's sentence on Home: «Der Braten ist heute dran.» The middle part is emphasised. */
+    sayDue: (name: string, when: string) => [`${name} ist `, when, ' dran.'] as const,
+    sayExpired: (name: string) => [`${name} ist `, 'abgelaufen', '.'] as const,
+    sayNothing: ['Gerade ist nichts ', 'dran', '.'] as const,
+    sayEmpty: ['Noch nichts zum ', 'Malen', '.'] as const,
+    showAll: (n: number) => `Alle ${n} anzeigen`,
+    next: 'Als Nächstes',
+    photograph: 'Einkauf fotografieren',
+    reminderSay: 'Möchtest du täglich erinnert werden?',
+    reminderText: 'Einmal am Tag, nur wenn etwas bald abläuft.',
+    reminderYes: 'Ja, erinnern',
+    reminderLater: 'Später',
   },
 
   actions: {
@@ -119,6 +141,8 @@ export const de = {
     } as Record<DiscardReason, string>,
     undo: 'Rückgängig',
     remove: 'Entfernen',
+    takeOut: 'Austragen',
+    changeOutcome: 'ändern',
     confirmEaten: 'Als gegessen eintragen',
     confirmNone: 'Eintragen',
     confirmDiscarded: 'Als weggeworfen eintragen',
@@ -131,6 +155,9 @@ export const de = {
     inDays: (n: number) => `In ${n} Tagen`,
     expired: 'Abgelaufen',
     check: 'Bald prüfen',
+    /** Remaining time next to the painted bar (redesign: no badge, just the words). */
+    left: (days: number) =>
+      days < 0 ? 'abgelaufen' : days === 0 ? 'heute' : days === 1 ? 'morgen' : `in ${days} Tagen`,
   },
 
   critical: {
@@ -150,7 +177,7 @@ export const de = {
       ({ fridge: 'Mein Kühlschrank', freezer: 'Mein Tiefkühler', pantry: 'Mein Vorrat' })[location],
     all: 'Alle Artikel',
     hint: 'Tippe auf ein Fach, um seine Artikel zu sehen.',
-    listHint: 'Nach links wischen, um einen Artikel zu entfernen. Antippen öffnet die Details.',
+    listHint: 'Nach links wischen oder antippen, um auszutragen.',
     empty: 'Hier ist noch nichts drin.',
     search: 'Alle Artikel durchsuchen',
     noResults: 'Nichts gefunden.',
@@ -178,6 +205,9 @@ export const de = {
       manual: 'Von dir eingegeben.',
     },
     sourcePill: { estimate: 'Schätzung', label: 'Vom Etikett', manual: 'Von Hand' },
+    /** Caption above the date in the product sheet. */
+    dateCaption: { estimate: 'Geschätzt', label: 'Auf der Packung', manual: 'Auf der Packung' },
+    editDate: 'Datum ändern',
     fresh: 'Frisch',
     /** Relative time for the date box and list rows: «heute», «morgen», «in 2 Tagen», «seit 3 Tagen abgelaufen». */
     relative: (daysLeft: number) =>
@@ -268,6 +298,8 @@ export const de = {
     save: (n: number) => `${n} Artikel hinzufügen`,
     nextDate: (open: number) => `Nächstes Datum eingeben · ${open} offen`,
     addMissing: 'Artikel hinzufügen',
+    sectionPackage: 'Datum von der Packung',
+    sectionEstimate: 'Geschätzt',
     empty: 'Noch keine Artikel. Füge einen hinzu.',
     discardTitle: 'Einkauf verwerfen?',
     discardMessage: 'Die erkannten Artikel gehen verloren.',

@@ -20,7 +20,7 @@ import {
 } from '@/services/notifications';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
-import { colors, radius, space, typography } from '@/theme';
+import { colors, space, typography } from '@/theme';
 import { NATIVE_DRIVER } from '@/components/motion';
 
 export default function MenuScreen() {
@@ -64,17 +64,12 @@ export default function MenuScreen() {
 
   const changeDev = async (patch: Partial<DevSettings>) => setDev(await updateDevSettings(patch));
 
-  const initials = user.name.slice(0, 2).toUpperCase();
-
   return (
     <View style={styles.overlay}>
       <Pressable style={styles.scrim} onPress={() => router.back()} accessibilityLabel={de.common.close} />
       <Animated.View style={[styles.panel, { paddingTop: insets.top + 20, transform: [{ translateX: slide }] }]}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.profile}>
-            <View style={styles.avatar}>
-              <Text style={[typography.title, { color: colors.basil }]}>{initials}</Text>
-            </View>
             <Text style={[typography.title, styles.ink]}>{user.name}</Text>
             <Text style={[typography.caption, styles.muted]}>{user.email}</Text>
           </View>
@@ -159,8 +154,8 @@ export default function MenuScreen() {
             accessibilityRole="button"
             style={styles.menuRow}
           >
-            <Icon name="logout" size={22} color={colors.tomato} />
-            <Text style={[typography.body, { color: colors.tomato }]}>{de.menu.signOut}</Text>
+            <Icon name="logout" size={22} color={colors.inkMuted} />
+            <Text style={[typography.body, styles.muted]}>{de.menu.signOut}</Text>
           </Pressable>
         </View>
       </Animated.View>
@@ -172,7 +167,7 @@ const PANEL_WIDTH = 320;
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, flexDirection: 'row' },
-  scrim: { flex: 1, backgroundColor: 'rgba(28, 38, 33, 0.45)' },
+  scrim: { flex: 1, backgroundColor: 'rgba(8, 14, 11, 0.6)' },
   // Figma «Sidebar»: 320 px from the right, rounded left corners, 20 px padding.
   panel: {
     position: 'absolute',
@@ -187,14 +182,6 @@ const styles = StyleSheet.create({
   },
   content: { paddingHorizontal: 20, gap: space[1], paddingBottom: space[4] },
   profile: { gap: space[2], paddingHorizontal: space[1], paddingBottom: space[4] },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.pill,
-    backgroundColor: colors.basilSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   ink: { color: colors.ink },
   muted: { color: colors.inkMuted },
   flex: { flex: 1 },

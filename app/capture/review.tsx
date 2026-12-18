@@ -1,5 +1,5 @@
 // Review screen (Nr. 10, 11), simplified version of Figma «04 · Prüfen» (Entscheid 2026-12-07).
-// One list: critical items on top (amber bar while their date is an estimate), the rest below.
+// Two sections: «Datum von der Packung» (critical items) on top, «Geschätzt» below; no per-row tags.
 // One banner says how many dates from the package are missing. Tapping the date pill opens the date input
 // (typed or spoken); tapping the rest of the row opens the item for correcting or removing.
 // The main button walks through the open dates and only saves once all critical dates are checked.
@@ -26,7 +26,7 @@ import {
 import { useApp } from '@/state/AppProvider';
 import { useReviewDraft } from '@/state/ReviewDraft';
 import { de } from '@/strings/de';
-import { colors, radius, space, typography } from '@/theme';
+import { colors, freshness, radius, space, typography } from '@/theme';
 import { TintedImage } from '@/components/TintedImage';
 
 export default function ReviewScreen() {
@@ -129,7 +129,8 @@ export default function ReviewScreen() {
         {critical.length > 0 && <Banner open={open.length} />}
 
         {items.length > 0 ? (
-          <View style={styles.card}>
+          <>
+            {critical.length > 0 && <Text style={styles.section}>{de.review.sectionPackage}</Text>}
             {critical.map((item, index) => (
               <Row
                 key={item.key}
@@ -140,22 +141,19 @@ export default function ReviewScreen() {
                 onDate={() => setDateInput({ key: item.key })}
               />
             ))}
-            {critical.length > 0 && other.length > 0 && <View style={styles.gap} />}
+            {other.length > 0 && <Text style={styles.section}>{de.review.sectionEstimate}</Text>}
             {other.map((item, index) => (
               <Row
                 key={item.key}
                 item={item}
-                first={critical.length === 0 && index === 0}
+                first={index === 0}
                 inStock={null}
                 onEdit={() => edit(item)}
                 onDate={() => setDateInput({ key: item.key })}
               />
             ))}
-            <Pressable onPress={addMissing} accessibilityRole="button" style={[styles.row, styles.addRow]}>
-              <Icon name="plus" size={20} color={colors.basil} />
-              <Text style={[typography.bodyStrong, { color: colors.basil }]}>{de.review.addMissing}</Text>
-            </Pressable>
-          </View>
+            <Button label={de.review.addMissing} icon="plus" variant="link" small onPress={addMissing} />
+          </>
         ) : (
           <>
             <EmptyState text={de.review.empty} />
@@ -211,17 +209,15 @@ export default function ReviewScreen() {
 
 function Banner({ open }: { open: number }) {
   const done = open === 0;
-  const tone = done
-    ? { background: colors.basilSoft, text: colors.basil }
-    : { background: colors.amberSoft, text: colors.amber };
+  const tone = { text: done ? colors.ink : colors.amber };
   return (
-    <View style={[styles.banner, { backgroundColor: tone.background }]} accessibilityRole="summary">
-      <Icon name={done ? 'check' : 'alert'} size={20} color={tone.text} />
+    <View style={styles.banner} accessibilityRole="summary">
+      <Icon name={done ? 'check' : 'alert'} size={20} color={done ? freshness.fresh : tone.text} />
       <View style={styles.flex}>
         <Text style={[typography.label, { color: tone.text }]}>
           {done ? de.review.doneTitle : de.review.openTitle(open)}
         </Text>
-        <Text style={[typography.caption, { color: tone.text }]}>{done ? de.review.doneText : de.review.openText}</Text>
+        <Text style={[typography.caption, styles.muted]}>{done ? de.review.doneText : de.review.openText}</Text>
       </View>
     </View>
   );
@@ -248,14 +244,13 @@ function Row({
 
   return (
     <View style={[styles.row, !first && styles.divider]}>
-      {open && <View style={styles.bar} />}
       <Pressable
         onPress={onEdit}
         accessibilityRole="button"
         accessibilityHint={de.common.edit}
         style={styles.rowMain}
       >
-        <ProductIllustration product={product} highlightCritical />
+        <ProductIllustration product={product} size={46} />
         <View style={styles.flex}>
           <Text style={[typography.bodyStrong, { color: colors.ink }]} numberOfLines={2}>
             {displayName(item)}
@@ -284,9 +279,6 @@ function Row({
             {estimate ? `≈ ${date}` : date}
           </Text>
         </View>
-        {estimate && (
-          <Text style={[styles.pillNote, { color: open ? colors.amber : colors.inkMuted }]}>{de.common.estimate}</Text>
-        )}
       </Pressable>
     </View>
   );
@@ -301,47 +293,31 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: space[1], paddingBottom: space[6], gap: 14 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   metaIcon: { width: 16, height: 16 },
-  banner: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: radius.lg, alignItems: 'flex-start' },
-  card: {
-    backgroundColor: colors.surfaceRaised,
+  banner: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 14,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
+    alignItems: 'flex-start',
+    backgroundColor: colors.niche,
   },
-  gap: { height: 6, backgroundColor: colors.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: space[4], paddingRight: 14, paddingVertical: 11 },
+  section: { ...typography.caption, color: colors.inkMuted, marginTop: space[2], marginBottom: -6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  bar: {
-    position: 'absolute',
-    left: 0,
-    top: 10,
-    bottom: 10,
-    width: 3,
-    borderTopRightRadius: 3,
-    borderBottomRightRadius: 3,
-    backgroundColor: colors.amber,
-  },
   inStock: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
   pill: { alignItems: 'flex-end' },
   pillOpen: {
     alignItems: 'center',
     backgroundColor: colors.amberSoft,
-    borderWidth: 1,
-    borderColor: '#f1d6a8',
-    borderRadius: 12,
+    borderRadius: radius.sm,
     paddingHorizontal: 11,
     paddingVertical: 5,
   },
   pillLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  pillNote: { ...typography.caption, fontSize: 11, lineHeight: 14 },
-  addRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 14, gap: 10 },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surface,
   },
 });

@@ -145,7 +145,7 @@ function Content({
   return (
     <>
       <View style={styles.headRow}>
-        {product ? <ProductIllustration product={product} highlightCritical /> : null}
+        {product ? <ProductIllustration product={product} /> : null}
         <View style={[styles.head, styles.flex]}>
           <Text style={[typography.title, { color: colors.ink }]}>{de.dateInput.title}</Text>
           {title ? <Text style={[typography.bodySmall, styles.muted]}>{title}</Text> : null}

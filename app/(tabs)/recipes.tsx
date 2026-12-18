@@ -6,10 +6,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { aiErrorText } from '@/components/AiErrorPanel';
 import { AvatarButton } from '@/components/AvatarButton';
-import { Icon } from '@/components/Icon';
 import { RecipeHero } from '@/components/RecipeHero';
-import { Badge, Button, Card, EmptyState, Header, Loading, Screen } from '@/components/ui';
-import { keepRecipesUsingSoon, recipeInput, recipePhoto, shortProductName, today } from '@/domain';
+import { Button, Card, EmptyState, Header, Loading, Screen } from '@/components/ui';
+import { keepRecipesUsingSoon, recipeInput, shortProductName, sortByExpiry, today, type Product } from '@/domain';
 import { AiError, getAi } from '@/services/ai';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
@@ -60,6 +59,8 @@ export default function RecipesScreen() {
   const { others } = recipeInput(products, today());
   const inKitchen = soon.length + others.length;
   const shortName = (id: string) => shortProductName(products.find((p) => p.id === id)?.name ?? '');
+  const recipeProducts = (ids: string[]) =>
+    sortByExpiry(ids.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p));
 
   return (
     <Screen>
@@ -71,7 +72,7 @@ export default function RecipesScreen() {
       ) : error !== null ? (
         <View style={styles.content}>
           <Card style={styles.errorCard}>
-            <Text style={[typography.bodyStrong, { color: colors.tomato }]}>{de.ai.unavailableTitle}</Text>
+            <Text style={[typography.bodyStrong, { color: colors.ink }]}>{de.ai.unavailableTitle}</Text>
             <Text style={[typography.bodySmall, { color: colors.ink }]}>
               {error instanceof AiError && error.code === 'notConfigured' ? aiErrorText(error) : de.recipes.aiError}
             </Text>
@@ -91,28 +92,13 @@ export default function RecipesScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.card, pressed && styles.pressed]}
               >
-                <RecipeHero height={150} photo={recipePhoto(recipe, products)}>
-                  {saved.length > 0 && (
-                    <View style={styles.heroPill}>
-                      <Badge label={de.recipes.saves(saved)} tone="basil" icon="leaf" />
-                    </View>
-                  )}
-                </RecipeHero>
-                <View style={styles.cardBody}>
-                  <Text style={[typography.title, styles.ink]}>{recipe.title}</Text>
-                  <View style={styles.meta}>
-                    <Icon name="clock" size={16} color={colors.inkMuted} />
-                    <Text style={[typography.bodySmall, styles.muted]}>
-                      {de.recipes.minutes(recipe.durationMinutes)}
-                    </Text>
-                  </View>
-                  <View style={styles.pills}>
-                    <Badge label={de.recipes.usesCount(recipe.productIds.length)} tone="basil" icon="check" />
-                    {recipe.missingIngredients.length > 0 && (
-                      <Badge label={de.recipes.missingCount(recipe.missingIngredients.length)} />
-                    )}
-                  </View>
-                </View>
+                <RecipeHero height={64} products={recipeProducts(recipe.productIds)} />
+                <Text style={[typography.bodyStrong, styles.ink]}>{recipe.title}</Text>
+                <Text style={[typography.caption, styles.muted]}>
+                  {de.recipes.minutes(recipe.durationMinutes)}
+                  {saved.length > 0 ? ' · ' : ''}
+                  {saved.length > 0 && <Text style={styles.saved}>{saved.join(', ')}</Text>}
+                </Text>
               </Pressable>
             );
           })}
@@ -124,20 +110,11 @@ export default function RecipesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: space[1], gap: space[4], paddingBottom: space[6] * 2 },
+  content: { paddingHorizontal: 18, paddingTop: space[1], gap: 12, paddingBottom: space[6] * 2 },
   ink: { color: colors.ink },
   muted: { color: colors.inkMuted },
-  card: {
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-  },
+  saved: { fontFamily: typography.caption.fontFamily, fontStyle: 'normal', color: colors.inkMuted },
+  card: { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, padding: 14, paddingTop: 10, gap: 3 },
   pressed: { opacity: 0.85 },
-  heroPill: { position: 'absolute', left: 12, top: 12 },
-  cardBody: { paddingHorizontal: space[4], paddingTop: 12, paddingBottom: space[4], gap: space[2] },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  errorCard: { backgroundColor: colors.tomatoSoft, borderColor: colors.tomatoSoft, borderRadius: radius.lg },
+  errorCard: { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg },
 });

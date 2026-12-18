@@ -9,8 +9,16 @@ import type { TintedImageProps } from './TintedImage';
 
 export type { TintedImageProps } from './TintedImage';
 
-export function TintedImage({ source, tintColor, style, accessible, accessibilityLabel }: TintedImageProps) {
-  const mask = `url("${Asset.fromModule(source).uri}") center / contain no-repeat`;
+export function TintedImage({
+  source,
+  tintColor,
+  style,
+  contentFit = 'contain',
+  accessible,
+  accessibilityLabel,
+}: TintedImageProps) {
+  const size = contentFit === 'fill' ? '100% 100%' : 'contain';
+  const mask = `url("${Asset.fromModule(source).uri}") center / ${size} no-repeat`;
   return (
     <View
       style={style as StyleProp<ViewStyle>}

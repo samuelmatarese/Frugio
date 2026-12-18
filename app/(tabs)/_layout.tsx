@@ -1,17 +1,19 @@
-// Bottom bar as in Figma «Bottom Bar» (Design System): Home, Kühlschrank, Erfassen (camera, centre),
-// Rezepte, Sprechen. Icons 24 px, labels Caption; active tab basil, others ink-muted.
+// Bottom bar (kept from Figma, restyled for the redesign): Home, Kühlschrank, Erfassen (camera, centre),
+// Rezepte, Sprechen. Active tab cream, others muted; the camera is a cream dab.
 // «Erfassen» opens the camera screen instead of a tab.
 
+import { Image } from 'expo-image';
 import { router, Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { PAINT_UI } from '@/components/assets';
 import { useTabBarZoomStyle } from '@/components/CompartmentZoom';
 import { Icon, type IconName } from '@/components/Icon';
 import { de } from '@/strings/de';
 import { colors, radius, typography } from '@/theme';
 
 function TabIcon({ name, focused }: { name: IconName; focused: boolean }) {
-  return <Icon name={name} size={24} color={focused ? colors.basil : colors.inkMuted} />;
+  return <Icon name={name} size={22} color={focused ? colors.ink : colors.inkFaint} />;
 }
 
 const tabIcon = (name: IconName) => {
@@ -27,19 +29,19 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.basil,
-        tabBarInactiveTintColor: colors.inkMuted,
+        tabBarActiveTintColor: colors.ink,
+        tabBarInactiveTintColor: colors.inkFaint,
         tabBarStyle: [
           {
-            backgroundColor: colors.surfaceRaised,
+            backgroundColor: colors.surface,
             borderTopColor: colors.border,
             borderTopWidth: 1,
-            paddingTop: 10,
-            height: 92,
+            paddingTop: 8,
+            height: 84,
           },
           zoomStyle,
         ],
-        tabBarLabelStyle: [typography.caption, { marginTop: 4 }],
+        tabBarLabelStyle: [typography.caption, { fontSize: 11, marginTop: 2 }],
         sceneStyle: { backgroundColor: colors.surface },
       }}
     >
@@ -51,10 +53,11 @@ export default function TabLayout() {
           title: de.tabs.capture,
           tabBarIcon: () => (
             <View style={styles.captureButton}>
-              <Icon name="camera" size={28} color={colors.onBasil} />
+              <Image source={PAINT_UI.buttonCream} style={StyleSheet.absoluteFill} contentFit="fill" loading="eager" />
+              <Icon name="camera" size={24} color={colors.onBasil} />
             </View>
           ),
-          tabBarLabelStyle: [typography.caption, { color: colors.ink, marginTop: 4 }],
+          tabBarLabelStyle: [typography.caption, { fontSize: 11, color: colors.ink, marginTop: 2 }],
         }}
         listeners={{
           tabPress: (event) => {
@@ -70,21 +73,15 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  // Figma «Capture button»: 64 px, basil, 4 px white border, soft green shadow, lifted by 26 px.
+  // Capture: a cream dab, slightly lifted, no shadow.
   captureButton: {
-    width: 64,
-    height: 64,
+    width: 46,
+    height: 46,
     borderRadius: radius.pill,
-    marginTop: -30,
+    marginTop: -6,
+    overflow: 'hidden',
     backgroundColor: colors.basil,
-    borderWidth: 4,
-    borderColor: colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.basil,
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
   },
 });

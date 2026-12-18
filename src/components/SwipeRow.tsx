@@ -1,15 +1,15 @@
-// List row that reveals an action when swiped to the left (Figma «09»: «Entfernen» in tomato-soft, 92 px).
+// List row that reveals an icon action when swiped to the left; the row slides with its picture (52 px).
 // Built with React Native's PanResponder, no extra library.
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, space, typography } from '@/theme';
+import { colors } from '@/theme';
 
 import { Icon } from './Icon';
 import { NATIVE_DRIVER } from './motion';
 
-const ACTION_WIDTH = 92;
+const ACTION_WIDTH = 52;
 
 export function SwipeRow({
   children,
@@ -61,8 +61,7 @@ export function SwipeRow({
         accessibilityRole="button"
         accessibilityLabel={actionLabel}
       >
-        <Icon name="trash" size={20} color={colors.tomato} />
-        <Text style={[typography.caption, { color: colors.tomato }]}>{actionLabel}</Text>
+        <Icon name="takeout" size={22} color={colors.onBasil} />
       </Pressable>
       <Animated.View style={{ transform: [{ translateX: offset }] }} {...responder.panHandlers}>
         <Pressable
@@ -83,12 +82,12 @@ const styles = StyleSheet.create({
   action: {
     position: 'absolute',
     right: 0,
-    top: 0,
-    bottom: 0,
     width: ACTION_WIDTH,
-    backgroundColor: colors.tomatoSoft,
+    backgroundColor: colors.basil,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[1],
+    top: 10,
+    bottom: 10,
   },
 });

@@ -194,7 +194,7 @@ export default function ManualScreen() {
 
           <View style={[styles.card, styles.nameCard, nameError ? styles.cardError : null]}>
             {name.trim() || categoryMode !== 'open' ? (
-              <ProductIllustration product={{ name: illustrationName, category }} size={44} highlightCritical />
+              <ProductIllustration product={{ name: illustrationName, category }} size={44} />
             ) : (
               <View style={styles.emptyIllustration}>
                 <Icon name="pen" size={20} color={colors.inkMuted} />

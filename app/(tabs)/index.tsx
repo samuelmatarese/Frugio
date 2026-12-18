@@ -1,19 +1,21 @@
-// Home (Figma «02 · Home»): «Bald verbrauchen» – everything due within 3 days (Phase 1),
-// recipe idea and reminder permission. «Einfrieren» and «Meine Bilanz» from Figma are not built
-// (no requirement, see ROADMAP.md).
+// Home (redesign «Home»): one header row with Frugi's sentence about the most urgent item and the menu,
+// then a shelf of the painted food that is due within 3 days (Phase 1) with its freshness bars, and the
+// recipe idea. When nothing is due, a calm preview of what comes next; with an empty inventory, one cream
+// button to photograph the first purchase. The reminder question (Nr. 6) is asked once, in Frugi's voice.
 
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { PRODUCT_ILLUSTRATIONS } from '@/components/assets';
+import { PAINTED, paintedFood } from '@/components/assets';
 import { AvatarButton } from '@/components/AvatarButton';
-import { Icon } from '@/components/Icon';
-import { ProductRow } from '@/components/product';
+import { FreshnessBar } from '@/components/FreshnessBar';
+import { Em, FrugiSays } from '@/components/Frugi';
+import { ProductRow, UrgencyBadge } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
-import { Button, Card, EmptyState, Header, Loading, Screen } from '@/components/ui';
-import { dueSoon, inStock, today, type Product } from '@/domain';
+import { Button, Card, Loading, Screen } from '@/components/ui';
+import { daysLeft, dueSoon, inStock, sortByExpiry, today, type Product } from '@/domain';
 import {
   getNotificationPermission,
   requestNotificationPermission,
@@ -21,10 +23,12 @@ import {
 } from '@/services/notifications';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
-import { colors, radius, space, typography } from '@/theme';
+import { colors, freshness, space, typography } from '@/theme';
+
+const SHELF_MAX = 6;
 
 export default function HomeScreen() {
-  const { user, products, productsLoaded, updateProduct, refreshReminders, recipes } = useApp();
+  const { user, products, productsLoaded, refreshReminders, recipes } = useApp();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [permission, setPermission] = useState<PermissionState | null>(null);
 
@@ -36,10 +40,10 @@ export default function HomeScreen() {
 
   if (!user) return null;
   const selected: Product | null = products.find((p) => p.id === selectedId && p.status === 'inStock') ?? null;
-  const now = new Date();
-  const soon = dueSoon(products, today());
-  const soonIds = new Set(soon.map((p) => p.id));
+  const stock = sortByExpiry(inStock(products));
+  const soon = sortByExpiry(dueSoon(products, today()));
   const idea = recipes?.[0];
+  const ideaProducts = idea ? idea.productIds.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p) : [];
 
   const askPermission = async () => {
     setPermission(await requestNotificationPermission());
@@ -48,90 +52,80 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <Header title={de.home.title} large right={<AvatarButton />} />
       {!productsLoaded ? (
         <Loading />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.greeting}>
-            <Text style={[typography.title, styles.ink]}>{de.home.greeting(now.getHours(), user.name)}</Text>
-            <Text style={[typography.bodySmall, styles.muted]}>{de.format.longDate(today())}</Text>
-          </View>
+          <FrugiSays right={<AvatarButton />} style={styles.say}>
+            <Say stock={stock} soon={soon} />
+          </FrugiSays>
 
-          {permission === 'undetermined' && (
-            <Card>
-              <Text style={[typography.bodyStrong, styles.ink]}>{de.notifications.permissionTitle}</Text>
-              <Text style={[typography.bodySmall, styles.muted]}>{de.notifications.permissionText}</Text>
-              <View style={styles.row}>
-                <Button label={de.notifications.allow} small onPress={askPermission} />
-                <Button label={de.notifications.later} small variant="link" onPress={() => setPermission('denied')} />
+          {stock.length === 0 ? (
+            <View style={styles.emptyBlock}>
+              <Button label={de.home.photograph} icon="camera" onPress={() => router.push('/capture/photo')} />
+            </View>
+          ) : soon.length > 0 ? (
+            <>
+              <View style={styles.shelf}>
+                {soon.slice(0, SHELF_MAX).map((product) => (
+                  <ShelfItem key={product.id} product={product} onPress={() => setSelectedId(product.id)} />
+                ))}
               </View>
-            </Card>
-          )}
-
-          <View style={styles.sectionHead}>
-            <Text style={[typography.title, styles.ink, styles.flex]}>{de.home.dueSoon}</Text>
-            <Text style={[typography.caption, styles.muted]}>{de.common.items(soon.length)}</Text>
-          </View>
-          <View style={styles.list}>
-            {inStock(products).length === 0 ? (
-              <EmptyState text={de.home.emptyInventory} icon="camera" />
-            ) : soon.length === 0 ? (
-              <EmptyState text={de.home.empty} icon="leaf" />
-            ) : (
-              soon.map((product, index) => (
+              {soon.length > SHELF_MAX && (
+                <Button
+                  label={de.home.showAll(soon.length)}
+                  variant="link"
+                  small
+                  onPress={() => router.navigate('/inventory')}
+                  style={styles.showAll}
+                />
+              )}
+              <Pressable
+                onPress={() => router.navigate('/recipes')}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.recipe, pressed && styles.pressed]}
+              >
+                <View style={styles.trio}>
+                  {(ideaProducts.length > 0 ? ideaProducts : soon).slice(0, 3).map((p, i) => (
+                    <Image
+                      key={p.id}
+                      loading="eager"
+                      source={PAINTED[paintedFood(p)].object}
+                      style={[styles.trioImage, i > 0 && styles.trioOverlap]}
+                      contentFit="contain"
+                    />
+                  ))}
+                </View>
+                <View style={styles.recipeText}>
+                  <Text style={[typography.caption, styles.faint]}>{de.home.recipeIdea}</Text>
+                  <Text style={[typography.bodyStrong, styles.ink]} numberOfLines={2}>
+                    {idea ? idea.title : de.home.recipeIdeaHint}
+                  </Text>
+                  <Text style={[typography.caption, styles.muted]}>
+                    {idea ? `${idea.durationMinutes} Min.` : de.home.recipeIdeaOpen}
+                  </Text>
+                </View>
+              </Pressable>
+            </>
+          ) : (
+            <View>
+              <Text style={[typography.caption, styles.muted, styles.sectionLabel]}>{de.home.next}</Text>
+              {stock.slice(0, 3).map((product, index) => (
                 <View key={product.id}>
                   {index > 0 && <View style={styles.divider} />}
-                  <ProductRow product={product} onPress={() => setSelectedId(product.id)}>
-                    {index === 0 && (
-                      <View style={styles.actions}>
-                        <Button
-                          label={de.actions.eaten}
-                          small
-                          variant="soft"
-                          style={styles.flex}
-                          onPress={() => updateProduct(product.id, { status: 'eaten' })}
-                        />
-                        <Button
-                          label={de.actions.discarded}
-                          small
-                          variant="neutral"
-                          style={styles.flex}
-                          onPress={() => updateProduct(product.id, { status: 'discarded' })}
-                        />
-                      </View>
-                    )}
-                  </ProductRow>
+                  <ProductRow product={product} onPress={() => setSelectedId(product.id)} />
                 </View>
-              ))
-            )}
-          </View>
+              ))}
+            </View>
+          )}
 
-          {soon.length > 0 && (
-            <Pressable
-              onPress={() => router.navigate('/recipes')}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.teaser, pressed && styles.pressed]}
-            >
-              <View style={styles.teaserArt}>
-                <Image
-                  loading="eager"
-                  source={PRODUCT_ILLUSTRATIONS.pot.source}
-                  style={{ width: PRODUCT_ILLUSTRATIONS.pot.width, height: PRODUCT_ILLUSTRATIONS.pot.height }}
-                  contentFit="contain"
-                />
-              </View>
-              <View style={styles.teaserText}>
-                <Text style={[typography.caption, styles.muted]}>{de.home.recipeIdea}</Text>
-                <Text style={[typography.bodyStrong, styles.ink]}>{idea ? idea.title : de.home.recipeIdeaHint}</Text>
-                <Text style={[typography.caption, styles.muted]}>
-                  {idea
-                    ? de.home.recipeUses(idea.productIds.filter((id) => soonIds.has(id)).length, idea.durationMinutes)
-                    : de.home.recipeIdeaOpen}
-                </Text>
-              </View>
-              <Icon name="chev" size={20} />
-            </Pressable>
+          {permission === 'undetermined' && stock.length > 0 && (
+            <Card style={styles.reminder}>
+              <FrugiSays size="small">{de.home.reminderSay}</FrugiSays>
+              <Text style={[typography.bodySmall, styles.muted]}>{de.home.reminderText}</Text>
+              <Button label={de.home.reminderYes} onPress={askPermission} />
+              <Button label={de.home.reminderLater} variant="link" small onPress={() => setPermission('denied')} />
+            </Card>
           )}
         </ScrollView>
       )}
@@ -140,43 +134,84 @@ export default function HomeScreen() {
   );
 }
 
+/** Frugi's sentence: the most urgent item, or that nothing is due, or that there is nothing yet. */
+function Say({ stock, soon }: { stock: Product[]; soon: Product[] }) {
+  if (stock.length === 0) {
+    const [a, em, b] = de.home.sayEmpty;
+    return (
+      <>
+        {a}
+        <Em color={freshness.today}>{em}</Em>
+        {b}
+      </>
+    );
+  }
+  const first = soon[0];
+  if (!first) {
+    const [a, em, b] = de.home.sayNothing;
+    return (
+      <>
+        {a}
+        <Em color={freshness.fresh}>{em}</Em>
+        {b}
+      </>
+    );
+  }
+  const days = daysLeft(first.expiry, today());
+  const [a, em, b] = days < 0 ? de.home.sayExpired(first.name) : de.home.sayDue(first.name, de.badge.left(days));
+  return (
+    <>
+      {a}
+      <Em color={days <= 0 ? freshness.today : days === 1 ? freshness.tomorrow : freshness.days2to3}>{em}</Em>
+      {b}
+    </>
+  );
+}
+
+function ShelfItem({ product, onPress }: { product: Product; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={product.name}
+      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+    >
+      <Image loading="eager" source={PAINTED[paintedFood(product)].large} style={styles.itemArt} contentFit="contain" />
+      <Text style={[typography.bodyStrong, styles.ink]} numberOfLines={1}>
+        {product.name}
+      </Text>
+      <UrgencyBadge expiry={product.expiry} />
+      <FreshnessBar expiry={product.expiry} width={96} style={styles.itemBar} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: space[1], gap: space[4], paddingBottom: space[6] * 2 },
-  flex: { flex: 1 },
+  content: { paddingHorizontal: 18, paddingTop: space[2], gap: space[4], paddingBottom: space[6] * 2 },
   ink: { color: colors.ink },
   muted: { color: colors.inkMuted },
-  greeting: { gap: 2 },
-  row: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  // Figma card «Bald verbrauchen»: 16 / 4 px padding, rows separated by 1 px lines.
-  list: {
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    paddingHorizontal: space[4],
-    paddingVertical: space[1],
-  },
-  divider: { height: 1, backgroundColor: colors.border },
-  actions: { flexDirection: 'row', gap: space[2], paddingBottom: 12 },
-  teaser: {
+  faint: { color: colors.inkFaint },
+  say: { marginBottom: space[1] },
+  pressed: { opacity: 0.75 },
+  emptyBlock: { paddingTop: 40 },
+  shelf: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
+  item: { width: '33.33%', paddingRight: 8, gap: 1 },
+  itemArt: { width: '100%', aspectRatio: 1, marginBottom: 2 },
+  itemBar: { marginTop: 6 },
+  showAll: { alignSelf: 'flex-end', marginTop: -8 },
+  recipe: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: space[4],
+    borderRadius: 16,
+    padding: 12,
   },
-  pressed: { opacity: 0.8 },
-  teaserArt: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.sm,
-    backgroundColor: colors.basilSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  teaserText: { flex: 1, gap: 2 },
+  trio: { flexDirection: 'row', alignItems: 'center', width: 112 },
+  trioImage: { width: 48, height: 48 },
+  trioOverlap: { marginLeft: -16 },
+  recipeText: { flex: 1, gap: 1 },
+  sectionLabel: { marginBottom: 2 },
+  divider: { height: 1, backgroundColor: colors.border },
+  reminder: { gap: 10, padding: space[4] },
 });

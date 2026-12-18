@@ -8,10 +8,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { expiryText, UrgencyBadge } from '@/components/product';
+import { UrgencyBadge } from '@/components/product';
+import { ProductIllustration } from '@/components/ProductIllustration';
 import { RecipeHero } from '@/components/RecipeHero';
-import { Badge, Button, EmptyState, Header, Screen } from '@/components/ui';
-import { recipePhoto, today, urgency, type Product } from '@/domain';
+import { Button, EmptyState, Header, Screen } from '@/components/ui';
+import { sortByExpiry, type Product } from '@/domain';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
@@ -32,9 +33,11 @@ export default function RecipeScreen() {
     );
   }
 
-  const used = recipe.productIds
-    .map((id) => products.find((p) => p.id === id && p.status === 'inStock'))
-    .filter((p): p is Product => p !== undefined);
+  const used = sortByExpiry(
+    recipe.productIds
+      .map((id) => products.find((p) => p.id === id && p.status === 'inStock'))
+      .filter((p): p is Product => p !== undefined),
+  );
   const steps = recipe.instructions
     .split('\n')
     .map((s) => s.trim())
@@ -54,7 +57,9 @@ export default function RecipeScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: space[6] }}>
-        <RecipeHero height={259} photo={recipePhoto(recipe, products)} />
+        <View style={[styles.heroWrap, { paddingTop: insets.top + 52 }]}>
+          <RecipeHero height={104} products={used} />
+        </View>
         <View style={styles.content}>
           <Text style={[typography.display, styles.ink]}>{recipe.title}</Text>
           <View style={styles.meta}>
@@ -68,19 +73,13 @@ export default function RecipeScreen() {
               <View key={product.id}>
                 {i > 0 && <View style={styles.divider} />}
                 <View style={styles.row}>
+                  <ProductIllustration product={product} size={36} />
                   <View style={styles.flex}>
                     <Text style={[typography.label, styles.ink]}>
                       {product.quantity > 1 ? `${product.name}, ${de.common.quantity(product.quantity)}` : product.name}
                     </Text>
-                    <Text style={[typography.caption, styles.muted]}>
-                      {de.storageLocation[product.storageLocation]} · {expiryText(product.expiry)}
-                    </Text>
                   </View>
-                  {urgency(product.expiry, today()).kind === 'none' ? (
-                    <Badge label={de.product.fresh} tone="basil" icon="leaf" />
-                  ) : (
-                    <UrgencyBadge expiry={product.expiry} />
-                  )}
+                  <UrgencyBadge expiry={product.expiry} />
                 </View>
               </View>
             ))}
@@ -111,7 +110,7 @@ export default function RecipeScreen() {
           {steps.map((step, i) => (
             <View key={i} style={styles.step}>
               <View style={styles.stepNumber}>
-                <Text style={[typography.label, { color: colors.basil }]}>{i + 1}</Text>
+                <Text style={[typography.label, styles.muted]}>{i + 1}</Text>
               </View>
               <Text style={[typography.bodySmall, styles.ink, styles.flex]}>{step}</Text>
             </View>
@@ -139,6 +138,7 @@ export default function RecipeScreen() {
 }
 
 const styles = StyleSheet.create({
+  heroWrap: { paddingHorizontal: 16 },
   screen: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1 },
   ink: { color: colors.ink },

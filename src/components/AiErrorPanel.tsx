@@ -7,6 +7,7 @@ import { AiError } from '@/services/ai';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
+import { FrugiSketch } from './Frugi';
 import { Button } from './ui';
 
 export function aiErrorText(error: unknown): string {
@@ -28,8 +29,13 @@ export function AiErrorPanel({
 }) {
   return (
     <View style={styles.panel} accessibilityRole="alert">
-      <Text style={[typography.bodyStrong, { color: colors.tomato }]}>{de.ai.unavailableTitle}</Text>
-      <Text style={[typography.bodySmall, { color: colors.ink }]}>{aiErrorText(error)}</Text>
+      <View style={styles.head}>
+        <FrugiSketch mood="error" height={56} />
+        <View style={styles.flex}>
+          <Text style={[typography.voiceSmall, { color: colors.ink }]}>{de.ai.unavailableTitle}</Text>
+          <Text style={[typography.bodySmall, { color: colors.inkMuted }]}>{aiErrorText(error)}</Text>
+        </View>
+      </View>
       <View style={styles.row}>
         <Button label={de.common.retry} icon="refresh" small onPress={onRetry} style={styles.flex} />
         {showManual && (
@@ -48,7 +54,8 @@ export function AiErrorPanel({
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: colors.tomatoSoft, borderRadius: radius.lg, padding: space[4], gap: space[2] },
-  row: { flexDirection: 'row', gap: space[2], marginTop: space[1] },
+  head: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  panel: { backgroundColor: colors.niche, borderRadius: radius.lg, padding: space[4], gap: space[2] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[1] },
   flex: { flex: 1 },
 });

@@ -1,6 +1,8 @@
-// Login and sign-up with e-mail and password (Nr. 15), Figma «01 · Login».
-// «Mit Apple / Google anmelden» are shown as in Figma but do not contact Apple or Google:
-// they sign in with the demo account (decision of the team, prototype only).
+// Welcome, login and sign-up (Nr. 15), redesign «Willkommen».
+// First a calm welcome: the name, the painted still life with Frugi as its painter, his sentence, one cream
+// «Loslegen» and Apple / Google as links. The fields come only in the next step.
+// Apple / Google do not contact Apple or Google: they sign in with the demo account (decision of the team,
+// prototype only).
 
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -19,6 +21,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ICON_SOURCES } from '@/components/Icon';
+import { PAINT_UI } from '@/components/assets';
+import { Em, FrugiSays, FrugiSketch } from '@/components/Frugi';
 import { Button, Field, Notice } from '@/components/ui';
 import { AuthError, BACKEND_KIND } from '@/data';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/data/mock';
@@ -26,12 +30,10 @@ import { isHorseLogin } from '@/domain/horseGame';
 import { useApp } from '@/state/AppProvider';
 import { setStableOpen, useStableOpen } from '@/state/secretStable';
 import { de } from '@/strings/de';
-import { colors, radius, space, typography } from '@/theme';
+import { colors, freshness, radius, space, typography } from '@/theme';
 import { TintedImage } from '@/components/TintedImage';
 
 const ASSETS = {
-  background: require('../../assets/login/background.png'),
-  appIcon: require('../../assets/login/app-icon.svg'),
   eye: ICON_SOURCES.eye,
   apple: require('../../assets/login/logo-apple.svg'),
   google: require('../../assets/login/logo-google.svg'),
@@ -39,7 +41,7 @@ const ASSETS = {
 
 export default function LoginScreen() {
   const { signIn, signUp } = useApp();
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
+  const [mode, setMode] = useState<'welcome' | 'signIn' | 'signUp'>('welcome');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -78,19 +80,67 @@ export default function LoginScreen() {
   // ASSUMPTION: Apple/Google login is only a visual placeholder; it uses the demo account.
   const signInWithProvider = (kind: 'apple' | 'google') => run(kind, () => signIn(DEMO_EMAIL, DEMO_PASSWORD));
 
+  if (mode === 'welcome') {
+    return (
+      <View style={styles.screen}>
+        <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
+          <View style={styles.welcome}>
+            <View style={styles.brand}>
+              <Text style={[typography.caption, styles.muted]}>{de.auth.welcome}</Text>
+              <Text style={[typography.wordmark, styles.ink]} accessibilityRole="header">
+                {de.appName}
+              </Text>
+            </View>
+            <View style={styles.stillLife}>
+              <Image loading="eager" source={PAINT_UI.stillLife} style={styles.painting} contentFit="contain" />
+              <FrugiSketch mood="brush" height={96} style={styles.painter} />
+            </View>
+            <View style={styles.sayWrap}>
+              <View style={styles.say}>
+                <Text style={[typography.voiceSmall, styles.ink]}>
+                  {de.auth.welcomeSay[0]}
+                  <Em color={freshness.fresh}>{de.auth.welcomeSay[1]}</Em>
+                  {de.auth.welcomeSay[2]}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.flex} />
+            <Button label={de.auth.start} onPress={() => setMode('signUp')} style={styles.wide} />
+            <View style={styles.providers}>
+              <ProviderLink icon={ASSETS.apple} tint label={de.auth.apple} loading={busy === 'apple'} onPress={() => signInWithProvider('apple')} />
+              <ProviderLink icon={ASSETS.google} label={de.auth.google} loading={busy === 'google'} onPress={() => signInWithProvider('google')} />
+            </View>
+            <View style={styles.switchRow}>
+              <Text style={[typography.bodySmall, styles.muted]}>{de.auth.already}</Text>
+              <Button label={de.auth.signIn} variant="link" small onPress={() => setMode('signIn')} style={styles.inlineLink} />
+            </View>
+            {error && <Notice text={error} tone="tomato" icon="alert" />}
+          </View>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
   const inputStyle = [typography.body, styles.inputText];
 
   return (
     <View style={styles.screen}>
-      <Image loading="eager" source={ASSETS.background} style={StyleSheet.absoluteFill} contentFit="cover" />
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <View style={styles.brand}>
-              <Image loading="eager" source={ASSETS.appIcon} style={styles.appIcon} contentFit="contain" />
-              <Text style={[typography.display, { color: colors.ink }]}>{de.appName}</Text>
-              <Text style={[typography.body, { color: colors.inkMuted }]}>{de.tagline}</Text>
-            </View>
+            <Button
+              label={de.auth.back}
+              variant="link"
+              small
+              onPress={() => {
+                setError(null);
+                setMode('welcome');
+              }}
+              style={styles.back}
+            />
+            <FrugiSays mood="frugi" bubble size="small">
+              {mode === 'signIn' ? de.auth.signInSay : de.auth.signUpSay}
+            </FrugiSays>
 
             {mode === 'signUp' && (
               <Field label={de.auth.name}>
@@ -139,7 +189,7 @@ export default function LoginScreen() {
                     <TintedImage
                       source={ASSETS.eye}
                       style={styles.icon20}
-                      tintColor={showPassword ? colors.basil : colors.ink}
+                      tintColor={showPassword ? colors.ink : colors.inkMuted}
                     />
                   </Pressable>
                 </View>
@@ -151,7 +201,7 @@ export default function LoginScreen() {
                   hitSlop={8}
                   style={styles.forgot}
                 >
-                  <Text style={[typography.label, { color: colors.basil }]}>{de.auth.forgotPassword}</Text>
+                  <Text style={[typography.caption, styles.linkText]}>{de.auth.forgotPassword}</Text>
                 </Pressable>
               )}
             </View>
@@ -165,43 +215,20 @@ export default function LoginScreen() {
               disabled={busy !== null}
             />
 
-            <View style={styles.divider}>
-              <View style={styles.line} />
-              <Text style={[typography.caption, { color: colors.inkMuted }]}>{de.auth.or}</Text>
-              <View style={styles.line} />
-            </View>
-
-            <ProviderButton
-              icon={ASSETS.apple}
-              label={de.auth.withApple}
-              loading={busy === 'apple'}
-              disabled={busy !== null}
-              onPress={() => signInWithProvider('apple')}
-            />
-            <ProviderButton
-              icon={ASSETS.google}
-              label={de.auth.withGoogle}
-              loading={busy === 'google'}
-              disabled={busy !== null}
-              onPress={() => signInWithProvider('google')}
-            />
-
             <View style={styles.switchRow}>
               <Text style={[typography.bodySmall, { color: colors.inkMuted }]}>
                 {mode === 'signIn' ? de.auth.noAccount : de.auth.hasAccount}
               </Text>
-              <Pressable
+              <Button
+                label={mode === 'signIn' ? de.auth.signUp : de.auth.signIn}
+                variant="link"
+                small
+                style={styles.inlineLink}
                 onPress={() => {
                   setError(null);
                   setMode(mode === 'signIn' ? 'signUp' : 'signIn');
                 }}
-                accessibilityRole="button"
-                hitSlop={8}
-              >
-                <Text style={[typography.label, { color: colors.basil }]}>
-                  {mode === 'signIn' ? de.auth.signUp : de.auth.signIn}
-                </Text>
-              </Pressable>
+              />
             </View>
 
             {BACKEND_KIND === 'mock' && (
@@ -214,33 +241,28 @@ export default function LoginScreen() {
   );
 }
 
-/** Apple and Google logos keep their original colours (Figma: «Nicht umfärben»). */
-function ProviderButton({
+/** Apple and Google as text links with their logos (the Google «G» keeps its colours). */
+function ProviderLink({
   icon,
   label,
   loading,
-  disabled,
   onPress,
+  tint = false,
 }: {
   icon: number;
   label: string;
   loading: boolean;
-  disabled: boolean;
   onPress: () => void;
+  tint?: boolean;
 }) {
-  return loading ? (
-    <Button label={label} variant="secondary" loading onPress={onPress} />
-  ) : (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.provider, (pressed || disabled) && { opacity: 0.7 }]}
-    >
-      <View style={styles.providerIcon}>
+  return (
+    <Pressable onPress={onPress} disabled={loading} accessibilityRole="button" hitSlop={8} style={styles.provider}>
+      {tint ? (
+        <TintedImage source={icon} tintColor={colors.ink} style={styles.providerGlyph} />
+      ) : (
         <Image loading="eager" source={icon} style={styles.providerGlyph} contentFit="contain" />
-      </View>
-      <Text style={[typography.label, { color: colors.basil }]}>{label}</Text>
+      )}
+      <Text style={[typography.bodySmall, styles.linkText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -248,16 +270,34 @@ function ProviderButton({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1 },
-  content: { paddingHorizontal: space[6], gap: space[4], paddingBottom: space[6] },
-  brand: { alignItems: 'center', gap: space[2], paddingTop: 48, paddingBottom: space[6] },
-  appIcon: { width: 72, height: 72, borderRadius: radius.lg },
+  ink: { color: colors.ink },
+  muted: { color: colors.inkMuted },
+  welcome: { flex: 1, paddingHorizontal: space[6], paddingBottom: space[4] },
+  brand: { alignItems: 'center', paddingTop: 36 },
+  stillLife: { alignItems: 'center', marginTop: 12, height: 250 },
+  painting: { width: 300, height: 250 },
+  painter: { position: 'absolute', right: 6, bottom: 0 },
+  sayWrap: { alignItems: 'flex-end', marginTop: -8 },
+  say: {
+    maxWidth: 270,
+    backgroundColor: colors.raised,
+    borderRadius: 14,
+    borderTopRightRadius: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  wide: { alignSelf: 'stretch' },
+  providers: { flexDirection: 'row', justifyContent: 'space-around', marginTop: space[4] },
+  provider: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 6 },
+  providerGlyph: { width: 15, height: 15 },
+  linkText: { color: colors.link, textDecorationLine: 'underline', textDecorationColor: colors.linkLine },
+  content: { paddingHorizontal: space[6], gap: space[4], paddingBottom: space[6], paddingTop: space[2] },
+  back: { alignSelf: 'flex-start' },
   input: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.inkMuted,
+    backgroundColor: colors.niche,
     borderRadius: radius.sm,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -266,21 +306,7 @@ const styles = StyleSheet.create({
   icon20: { width: 20, height: 20 },
   passwordBlock: { gap: space[2] },
   forgot: { alignSelf: 'flex-end' },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
-  line: { flex: 1, height: 1, backgroundColor: colors.border },
-  provider: {
-    minHeight: 52,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderColor: colors.basil,
-    backgroundColor: colors.surfaceRaised,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[2],
-  },
-  providerIcon: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
-  providerGlyph: { width: 16.7, height: 16.7 },
-  switchRow: { flexDirection: 'row', justifyContent: 'center', gap: space[1], paddingTop: space[2] },
-  demo: { textAlign: 'center', color: colors.inkMuted },
+  switchRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space[1], paddingTop: space[2] },
+  inlineLink: { minHeight: 0, paddingVertical: 0 },
+  demo: { textAlign: 'center', color: colors.inkFaint },
 });

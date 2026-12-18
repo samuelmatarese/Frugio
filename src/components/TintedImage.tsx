@@ -8,19 +8,27 @@ export type TintedImageProps = {
   source: number;
   tintColor: string;
   style?: StyleProp<ImageStyle>;
-  contentFit?: 'contain';
+  /** fill: stretch to the box (brush strokes); contain (default): keep the aspect ratio (icons). */
+  contentFit?: 'contain' | 'fill';
   accessible?: boolean;
   accessibilityLabel?: string;
 };
 
-export function TintedImage({ source, tintColor, style, accessible, accessibilityLabel }: TintedImageProps) {
+export function TintedImage({
+  source,
+  tintColor,
+  style,
+  contentFit = 'contain',
+  accessible,
+  accessibilityLabel,
+}: TintedImageProps) {
   return (
     <Image
       loading="eager"
       source={source}
       style={style}
       tintColor={tintColor}
-      contentFit="contain"
+      contentFit={contentFit}
       accessible={accessible}
       accessibilityLabel={accessibilityLabel}
     />

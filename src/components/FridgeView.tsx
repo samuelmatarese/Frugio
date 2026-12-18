@@ -6,35 +6,14 @@ import { Image } from 'expo-image';
 import { useRef, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type HostInstance, type ViewStyle } from 'react-native';
 
-import { CATEGORIES, compartmentAlert, today, type Category, type Product, type StorageLocation } from '@/domain';
+import { CATEGORIES, compartmentAlert, sortByExpiry, today, type Category, type Product, type StorageLocation } from '@/domain';
 import { de } from '@/strings/de';
 import { colors, radius, space, typography } from '@/theme';
 
-import { CATEGORY_ICONS, FRIDGE_ILLUSTRATIONS, ICONS as ICONS_UI } from './assets';
+import { ICONS as ICONS_UI, PAINT_UI, PAINTED, paintedFood } from './assets';
 import { otherCompartmentLayer, type CompartmentShape } from './CompartmentZoom';
 import { COMPARTMENT } from './metrics';
 import { TintedImage } from './TintedImage';
-
-const ICONS = CATEGORY_ICONS;
-
-/** Position of each illustration inside its compartment (bottom/right offsets in px, from Figma). */
-const PLACEMENT: Record<Category, { bottom: number; right: number }> = {
-  readyMeals: { bottom: 4, right: 8 },
-  other: { bottom: 4, right: 8 },
-  dairy: { bottom: -4, right: 8 },
-  meat: { bottom: 0, right: 0 },
-  fish: { bottom: 4, right: 6 },
-  vegetables: { bottom: -2, right: -4 },
-  fruit: { bottom: 0, right: 6 },
-  sauces: { bottom: 26, right: 8 },
-  drinks: { bottom: 24, right: 8 },
-};
-const ILLUSTRATIONS = Object.fromEntries(
-  (Object.keys(FRIDGE_ILLUSTRATIONS) as Category[]).map((c) => [c, { ...FRIDGE_ILLUSTRATIONS[c], ...PLACEMENT[c] }]),
-) as Record<Category, (typeof FRIDGE_ILLUSTRATIONS)[Category] & { bottom: number; right: number }>;
-
-const CLOCK = ICONS_UI.clock;
-const LIGHT_GLOW = require('../../assets/fridge/light-glow.svg');
 
 type CompartmentKind = 'shelf' | 'drawer' | 'door';
 
@@ -71,7 +50,8 @@ export function FridgeView({ products, onOpen, zoom }: ViewProps) {
   return (
     <View style={styles.body}>
       <Animated.View style={[StyleSheet.absoluteFill, fixtures]} pointerEvents="none">
-        <Image loading="eager" source={LIGHT_GLOW} style={styles.glow} contentFit="fill" />
+        {/* painted light from the lamp at the top, kept faint (redesign: «zu sichtbar» → 30 %) */}
+        <Image loading="eager" source={PAINT_UI.fridgeGlow} style={styles.glow} contentFit="fill" />
         <View style={styles.innerLight} />
       </Animated.View>
       <View style={styles.mainColumn}>
@@ -182,7 +162,8 @@ function Compartment({
   );
 }
 
-/** What a compartment shows: illustration, icon, count, name, alert pill. Also drawn by the transition overlay. */
+/** What a compartment shows: its name, a painted tag when something is due, and the painted food inside
+ * (redesign «Kühlschrank»). Also drawn by the transition overlay. */
 function CompartmentFace({
   category,
   products,
@@ -194,55 +175,52 @@ function CompartmentFace({
   kind: CompartmentKind;
   pressed: boolean;
 }) {
-  const illustration = ILLUSTRATIONS[category];
   const alert = compartmentAlert(products, today());
+  // One painting per kind of food, most urgent first, at most three (a door shelf shows them stacked).
+  const seen = new Set<string>();
+  const art = sortByExpiry(products)
+    .map((p) => paintedFood(p))
+    .filter((f) => (seen.has(f) ? false : (seen.add(f), true)))
+    .slice(0, kind === 'door' ? 3 : 2);
   return (
-    <View style={[styles.compartment, pressed && styles.compartmentPressed]}>
-      <View
-        style={[
-          styles.illustration,
-          {
-            width: illustration.width,
-            height: illustration.height,
-            bottom: illustration.bottom,
-            right: illustration.right,
-          },
-        ]}
-      >
-        <Image loading="eager" source={illustration.source} style={styles.fill} contentFit="contain" />
-      </View>
-      {kind === 'door' && <View style={styles.doorFront} />}
+    <View style={[styles.compartment, pressed && styles.compartmentPressed, products.length === 0 && styles.compartmentEmpty]}>
       {kind === 'drawer' && <View style={styles.drawerHandle} />}
       <View style={styles.labels}>
-        <View style={styles.compartmentTop}>
-          <TintedImage
-            source={ICONS[category]}
-            style={styles.icon}
-            tintColor={pressed ? colors.onBasil : colors.basil}
-            contentFit="contain"
-          />
-          <View style={styles.count}>
-            <Text style={[typography.caption, { color: colors.basil }]}>{products.length}</Text>
-          </View>
-        </View>
-        <Text style={[typography.caption, { color: pressed ? colors.onBasil : colors.basil }]}>
+        <Text style={[typography.caption, styles.name]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
           {de.category[category]}
         </Text>
-        {alert && <AlertPill alert={alert} />}
+        {alert && <AlertTag alert={alert} />}
+      </View>
+      <View style={kind === 'door' ? styles.doorItems : styles.items} pointerEvents="none">
+        {art.map((food, i) => (
+          <Image
+            key={food}
+            loading="eager"
+            source={PAINTED[food].object}
+            style={[kind === 'door' ? styles.doorArt : styles.art, kind !== 'door' && i > 0 && styles.artOverlap]}
+            contentFit="contain"
+          />
+        ))}
       </View>
     </View>
   );
 }
 
-function AlertPill({ alert }: { alert: NonNullable<ReturnType<typeof compartmentAlert>> }) {
-  const { mostUrgent, count } = alert;
+/** Painted tag: orange for today or expired, amber for soon. Words only, no clock. */
+function AlertTag({ alert }: { alert: NonNullable<ReturnType<typeof compartmentAlert>> }) {
+  const { mostUrgent } = alert;
   const urgent = mostUrgent.kind === 'expired' || mostUrgent.kind === 'today';
-  const tint = urgent ? colors.tomato : colors.amber;
+  const label =
+    mostUrgent.kind === 'expired'
+      ? de.badge.left(-1)
+      : mostUrgent.kind === 'today'
+        ? de.badge.left(0)
+        : de.badge.left(mostUrgent.kind === 'soon' ? mostUrgent.days : 3);
   return (
-    <View style={[styles.pill, { backgroundColor: urgent ? colors.tomatoSoft : colors.amberSoft }]}>
-      <TintedImage source={CLOCK} style={styles.clock} tintColor={tint} contentFit="contain" />
-      <Text style={[typography.caption, { color: tint }]} numberOfLines={1}>
-        {de.inventory.alert(count, mostUrgent.kind, mostUrgent.kind === 'soon' ? mostUrgent.days : 0)}
+    <View style={styles.tag}>
+      <Image loading="eager" source={urgent ? PAINT_UI.tagToday : PAINT_UI.tagSoon} style={StyleSheet.absoluteFill} contentFit="fill" />
+      <Text style={[typography.caption, styles.tagText]} numberOfLines={1}>
+        {label}
       </Text>
     </View>
   );
@@ -260,20 +238,19 @@ export function InfoHint({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   body: {
     flexDirection: 'row',
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: 24,
-    padding: 10,
+    backgroundColor: '#18251f',
+    borderRadius: 22,
+    padding: 8,
     overflow: 'hidden',
   },
   cabinet: { flexDirection: 'column' },
-  glow: { position: 'absolute', left: 54, top: -40, width: 152, height: 72 },
+  glow: { position: 'absolute', left: '-18%', top: -10, width: '135%', height: '70%', opacity: 0.3 },
   innerLight: {
     position: 'absolute',
-    left: 108,
-    top: 2,
-    width: 44,
+    left: '50%',
+    marginLeft: -38,
+    top: 0,
+    width: 76,
     height: 4,
     borderRadius: 2,
     backgroundColor: colors.fridgeLight,
@@ -288,13 +265,22 @@ const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
   compartment: {
     flex: 1,
-    backgroundColor: colors.basilSoft,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
     padding: COMPARTMENT.padding,
     gap: COMPARTMENT.gap,
     overflow: 'hidden',
   },
-  compartmentPressed: { backgroundColor: colors.basil },
+  compartmentPressed: { backgroundColor: colors.raised },
+  compartmentEmpty: { opacity: 0.75 },
+  name: { color: colors.ink, fontFamily: typography.label.fontFamily, fontSize: 13.5 },
+  items: { position: 'absolute', left: 4, bottom: 2, flexDirection: 'row', alignItems: 'flex-end' },
+  art: { width: 54, height: 54 },
+  artOverlap: { marginLeft: -12 },
+  doorItems: { position: 'absolute', left: 0, right: 0, top: 30, bottom: 6, justifyContent: 'space-around', alignItems: 'center' },
+  doorArt: { width: 48, height: 48 },
+  tag: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 2, marginLeft: -4 },
+  tagText: { color: '#2a1f16', fontFamily: typography.label.fontFamily, fontSize: 11 },
   compartmentTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   icon: { width: COMPARTMENT.iconSize, height: COMPARTMENT.iconSize },
   count: { backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingHorizontal: space[2] },

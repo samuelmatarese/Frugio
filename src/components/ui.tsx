@@ -1,5 +1,6 @@
 // Basic building blocks in the Figma style. Colours, spacing and type only from src/theme.
 
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import {
@@ -17,8 +18,9 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { de } from '@/strings/de';
-import { colors, radius, space, typography } from '@/theme';
+import { colors, fonts, radius, space, typography } from '@/theme';
 
+import { PAINT_UI } from './assets';
 import { Icon, type IconName } from './Icon';
 import { HEADER } from './metrics';
 
@@ -70,7 +72,11 @@ export function Header({
         </Pressable>
       )}
       <View style={styles.headerText}>
-        <Text style={large ? typography.display : typography.title} numberOfLines={1} accessibilityRole="header">
+        <Text
+          style={[large ? typography.display : typography.title, { color: colors.ink }]}
+          numberOfLines={1}
+          accessibilityRole="header"
+        >
           {title}
         </Text>
         {subtitle ? (
@@ -86,6 +92,10 @@ export function Header({
 
 type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'neutral' | 'danger' | 'link';
 
+// Redesign buttons: one primary per screen, a clean 9 px rectangle with a painted cream fill and no shadow.
+// Everything else is an underlined cream text link (with an optional line icon). The old variants
+// secondary / soft / neutral / danger all render as links: «Weggeworfen» gets no red and no warning
+// (neutral wording, no judging).
 export function Button({
   label,
   onPress,
@@ -105,8 +115,28 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   small?: boolean;
 }) {
-  const v = buttonVariants[variant];
   const inactive = disabled || loading;
+  if (variant !== 'primary') {
+    return (
+      <Pressable
+        onPress={onPress}
+        disabled={inactive}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: inactive, busy: loading }}
+        style={({ pressed }) => [styles.link, (pressed || inactive) && { opacity: inactive ? 0.5 : 0.7 }, style]}
+      >
+        {loading ? (
+          <ActivityIndicator color={colors.link} />
+        ) : (
+          <>
+            {icon && <Icon name={icon} size={16} color={colors.link} />}
+            <Text style={[small ? typography.bodySmall : typography.label, styles.linkText]}>{label}</Text>
+          </>
+        )}
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
@@ -116,33 +146,23 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         small && styles.buttonSmall,
-        { backgroundColor: v.background, borderColor: v.border },
-        variant === 'link' && styles.buttonLink,
-        (pressed || inactive) && { opacity: inactive ? 0.5 : 0.8 },
+        pressed && styles.buttonPressed,
+        inactive && { opacity: 0.5 },
         style,
       ]}
     >
+      <Image source={PAINT_UI.buttonCream} style={StyleSheet.absoluteFill} contentFit="fill" loading="eager" />
       {loading ? (
-        <ActivityIndicator color={v.text} />
+        <ActivityIndicator color={colors.onBasil} />
       ) : (
         <>
-          {icon && <Icon name={icon} size={20} color={v.text} />}
-          <Text style={[typography.label, { color: v.text }]}>{label}</Text>
+          {icon && <Icon name={icon} size={18} color={colors.onBasil} />}
+          <Text style={[typography.label, { color: colors.onBasil }]}>{label}</Text>
         </>
       )}
     </Pressable>
   );
 }
-
-const buttonVariants: Record<ButtonVariant, { background: string; border: string; text: string }> = {
-  primary: { background: colors.basil, border: colors.basil, text: colors.onBasil },
-  secondary: { background: colors.surfaceRaised, border: colors.basil, text: colors.basil },
-  soft: { background: colors.basilSoft, border: colors.basilSoft, text: colors.basil },
-  // Figma «02 · Home» quick action «Weggeworfen»: surface with border, ink text.
-  neutral: { background: colors.surface, border: colors.border, text: colors.ink },
-  danger: { background: colors.tomatoSoft, border: colors.tomatoSoft, text: colors.tomato },
-  link: { background: 'transparent', border: 'transparent', text: colors.basil },
-};
 
 export function IconButton({
   icon,
@@ -223,9 +243,12 @@ export function Segmented<T extends string>({
             disabled={disabled}
             accessibilityRole="tab"
             accessibilityState={{ selected, disabled }}
-            style={[styles.segment, selected && styles.segmentSelected, disabled && styles.segmentDisabled]}
+            style={[styles.segment, disabled && styles.segmentDisabled]}
           >
-            <Text style={[typography.label, { color: selected ? colors.onBasil : colors.ink }]}>{option.label}</Text>
+            <Text style={[typography.label, { color: selected ? colors.ink : colors.inkMuted }]}>{option.label}</Text>
+            {selected && (
+              <Image source={PAINT_UI.underline} style={styles.segmentUnderline} contentFit="fill" loading="eager" />
+            )}
           </Pressable>
         );
       })}
@@ -251,9 +274,14 @@ export function Toggle({
       accessibilityState={{ checked: value }}
       aria-checked={value}
       hitSlop={8}
-      style={[styles.toggle, { backgroundColor: value ? colors.basil : colors.border }]}
+      style={[styles.toggle, { backgroundColor: value ? colors.basil : 'rgba(243, 239, 230, 0.16)' }]}
     >
-      <View style={[styles.toggleKnob, { alignSelf: value ? 'flex-end' : 'flex-start' }]} />
+      <View
+        style={[
+          styles.toggleKnob,
+          { alignSelf: value ? 'flex-end' : 'flex-start', backgroundColor: value ? colors.surface : colors.basil },
+        ]}
+      />
     </Pressable>
   );
 }
@@ -379,27 +407,41 @@ export const styles = StyleSheet.create({
     paddingVertical: HEADER.paddingVertical,
   },
   headerText: { flex: 1, gap: HEADER.textGap },
-  // Figma «Button»: M = 14/20 px padding (48 px high), S = 8/12 px (36 px), label 14 px SemiBold.
-  // The 1.5 px border is part of the height (transparent for all but Secondary).
+  // Primary: 48 px high, 9 px corners, painted cream fill, no border, no shadow.
   button: {
     minHeight: 48,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    paddingHorizontal: 20,
-    paddingVertical: 14 - 1.5,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+    backgroundColor: colors.basil,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[2],
+    gap: 7,
   },
-  buttonSmall: { minHeight: 36, paddingHorizontal: 12, paddingVertical: space[2] - 1.5 },
-  buttonLink: {},
+  buttonSmall: { minHeight: 40, paddingHorizontal: 16, paddingVertical: space[2] },
+  buttonPressed: { backgroundColor: '#ddd2bb', transform: [{ scale: 0.98 }] },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    minHeight: 32,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+  },
+  linkText: {
+    color: colors.link,
+    fontFamily: fonts.medium,
+    textDecorationLine: 'underline',
+    textDecorationColor: colors.linkLine,
+  },
   iconButton: { padding: space[1] },
   card: {
     backgroundColor: colors.surfaceRaised,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: space[4],
     gap: space[2],
   },
@@ -422,23 +464,20 @@ export const styles = StyleSheet.create({
     paddingVertical: space[2],
     alignItems: 'center',
   },
+  // Segmented selection: plain labels on a hairline, the selected one with a painted cream underline.
   segmented: {
     flexDirection: 'row',
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: space[1],
-    gap: space[1],
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  segment: { flex: 1, alignItems: 'center', paddingVertical: space[2], borderRadius: radius.pill },
-  segmentSelected: { backgroundColor: colors.basil },
+  segment: { flex: 1, alignItems: 'center', paddingTop: space[2], paddingBottom: 12 },
+  segmentUnderline: { position: 'absolute', bottom: -3, width: 56, height: 7 },
   segmentDisabled: { opacity: 0.4 },
   chip: {
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceRaised,
+    borderColor: 'rgba(243, 239, 230, 0.18)',
+    backgroundColor: 'transparent',
     paddingHorizontal: space[4],
     paddingVertical: space[2],
   },
@@ -450,10 +489,8 @@ export const styles = StyleSheet.create({
   input: {
     ...typography.body,
     color: colors.ink,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    // Figma «Input»: «Rahmen in ink-muted, nicht border».
-    borderColor: colors.inkMuted,
+    backgroundColor: colors.niche,
+    borderWidth: 0,
     borderRadius: radius.sm,
     paddingHorizontal: 14,
     paddingVertical: 12,
