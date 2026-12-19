@@ -75,16 +75,9 @@ export const de = {
     forgotTitle: 'Passwort vergessen',
     forgotText: 'Im Prototyp kann das Passwort noch nicht zurückgesetzt werden. Registriere dich neu oder nutze das Demo-Konto.',
     demoHint: (email: string, password: string) => `Demo-Konto: ${email} / ${password}`,
-    /** Welcome screen (redesign «Willkommen»). Frugi's sentence; «frisch» is set in italics. */
-    welcome: 'Willkommen bei',
-    welcomeSay: ['Ein Stillleben bleibt ewig ', 'frisch', '. Dein Kühlschrank hat dafür mich.'] as const,
-    start: 'Loslegen',
+    emailPlaceholder: 'name@beispiel.ch',
     apple: 'Apple',
     google: 'Google',
-    already: 'Schon dabei?',
-    signInSay: 'Schön, dass du wieder da bist.',
-    signUpSay: 'Wie darf ich dich nennen?',
-    back: 'Zurück',
     errors: {
       invalidCredentials: 'E-Mail-Adresse oder Passwort stimmt nicht.',
       emailTaken: 'Für diese E-Mail-Adresse gibt es schon ein Konto.',

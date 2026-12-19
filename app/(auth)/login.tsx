@@ -1,13 +1,14 @@
-// Welcome, login and sign-up (Nr. 15), redesign «Willkommen».
-// First a calm welcome: the name, the painted still life with Frugi as its painter, his sentence, one cream
-// «Loslegen» and Apple / Google as links. The fields come only in the next step.
+// Login and sign-up on one screen (Nr. 15), redesign option C «One screen» (decision 2026-12-19).
+// On top a small painted still life in warm light with Frugi as its painter, the name and what Frugio is for;
+// right below the form, then Apple / Google as two quiet buttons. Returning users sign in without an extra step.
 // Apple / Google do not contact Apple or Google: they sign in with the demo account (decision of the team,
 // prototype only).
 
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -17,21 +18,26 @@ import {
   Text,
   TextInput,
   View,
+  type TextStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ICON_SOURCES } from '@/components/Icon';
 import { PAINT_UI } from '@/components/assets';
-import { Em, FrugiSays, FrugiSketch } from '@/components/Frugi';
-import { Button, Field, Notice } from '@/components/ui';
+import { FrugiSketch } from '@/components/Frugi';
+import { Button, Notice } from '@/components/ui';
 import { AuthError, BACKEND_KIND } from '@/data';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/data/mock';
 import { isHorseLogin } from '@/domain/horseGame';
 import { useApp } from '@/state/AppProvider';
 import { setStableOpen, useStableOpen } from '@/state/secretStable';
 import { de } from '@/strings/de';
-import { colors, freshness, radius, space, typography } from '@/theme';
+import { colors, radius, space, typography } from '@/theme';
 import { TintedImage } from '@/components/TintedImage';
+
+// The field's own edge shows focus; on the web the browser would draw a second ring inside it. React Native's
+// types do not list outlineStyle «none», which react-native-web passes through to CSS.
+const NO_WEB_RING = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as TextStyle;
 
 const ASSETS = {
   eye: ICON_SOURCES.eye,
@@ -41,11 +47,12 @@ const ASSETS = {
 
 export default function LoginScreen() {
   const { signIn, signUp } = useApp();
-  const [mode, setMode] = useState<'welcome' | 'signIn' | 'signUp'>('welcome');
+  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [focused, setFocused] = useState<'name' | 'email' | 'password' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'form' | 'apple' | 'google' | null>(null);
   const stableOpen = useStableOpen();
@@ -80,97 +87,61 @@ export default function LoginScreen() {
   // ASSUMPTION: Apple/Google login is only a visual placeholder; it uses the demo account.
   const signInWithProvider = (kind: 'apple' | 'google') => run(kind, () => signIn(DEMO_EMAIL, DEMO_PASSWORD));
 
-  if (mode === 'welcome') {
-    return (
-      <View style={styles.screen}>
-        <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
-          <View style={styles.welcome}>
-            <View style={styles.brand}>
-              <Text style={[typography.caption, styles.muted]}>{de.auth.welcome}</Text>
-              <Text style={[typography.wordmark, styles.ink]} accessibilityRole="header">
-                {de.appName}
-              </Text>
-            </View>
-            <View style={styles.stillLife}>
-              <Image loading="eager" source={PAINT_UI.stillLife} style={styles.painting} contentFit="contain" />
-              <FrugiSketch mood="brush" height={96} style={styles.painter} />
-            </View>
-            <View style={styles.sayWrap}>
-              <View style={styles.say}>
-                <Text style={[typography.voiceSmall, styles.ink]}>
-                  {de.auth.welcomeSay[0]}
-                  <Em color={freshness.fresh}>{de.auth.welcomeSay[1]}</Em>
-                  {de.auth.welcomeSay[2]}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.flex} />
-            <Button label={de.auth.start} onPress={() => setMode('signUp')} style={styles.wide} />
-            <View style={styles.providers}>
-              <ProviderLink icon={ASSETS.apple} tint label={de.auth.apple} loading={busy === 'apple'} onPress={() => signInWithProvider('apple')} />
-              <ProviderLink icon={ASSETS.google} label={de.auth.google} loading={busy === 'google'} onPress={() => signInWithProvider('google')} />
-            </View>
-            <View style={styles.switchRow}>
-              <Text style={[typography.bodySmall, styles.muted]}>{de.auth.already}</Text>
-              <Button label={de.auth.signIn} variant="link" small onPress={() => setMode('signIn')} style={styles.inlineLink} />
-            </View>
-            {error && <Notice text={error} tone="tomato" icon="alert" />}
-          </View>
-        </SafeAreaView>
-      </View>
-    );
-  }
-
-  const inputStyle = [typography.body, styles.inputText];
+  const field = (key: 'name' | 'email' | 'password') => [styles.input, focused === key && styles.inputFocused];
+  const focus = (key: 'name' | 'email' | 'password') => ({
+    onFocus: () => setFocused(key),
+    onBlur: () => setFocused((f) => (f === key ? null : f)),
+  });
+  const inputStyle = [typography.body, styles.inputText, NO_WEB_RING];
 
   return (
     <View style={styles.screen}>
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Button
-              label={de.auth.back}
-              variant="link"
-              small
-              onPress={() => {
-                setError(null);
-                setMode('welcome');
-              }}
-              style={styles.back}
-            />
-            <FrugiSays mood="frugi" bubble size="small">
-              {mode === 'signIn' ? de.auth.signInSay : de.auth.signUpSay}
-            </FrugiSays>
+            <View style={styles.scene}>
+              <View style={styles.light} />
+              <Image loading="eager" source={PAINT_UI.stillLife} style={styles.painting} contentFit="contain" />
+              <FrugiSketch mood="brush" height={64} style={styles.painter} />
+            </View>
+            <Text style={[typography.wordmark, styles.ink, styles.center]} accessibilityRole="header">
+              {de.appName}
+            </Text>
+            <Text style={[typography.bodySmall, styles.muted, styles.center]}>{de.tagline}</Text>
 
-            {mode === 'signUp' && (
-              <Field label={de.auth.name}>
-                <View style={styles.input}>
+            <View style={styles.form}>
+              {mode === 'signUp' && (
+                <Labeled label={de.auth.name}>
+                  <View style={field('name')}>
+                    <TextInput
+                      value={name}
+                      onChangeText={setName}
+                      autoComplete="given-name"
+                      textContentType="givenName"
+                      style={inputStyle}
+                      {...focus('name')}
+                    />
+                  </View>
+                </Labeled>
+              )}
+              <Labeled label={de.auth.email}>
+                <View style={field('email')}>
                   <TextInput
-                    value={name}
-                    onChangeText={setName}
-                    autoComplete="given-name"
-                    textContentType="givenName"
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    keyboardType="email-address"
+                    textContentType="emailAddress"
+                    placeholder={de.auth.emailPlaceholder}
+                    placeholderTextColor={colors.inkFaint}
                     style={inputStyle}
+                    {...focus('email')}
                   />
                 </View>
-              </Field>
-            )}
-            <Field label={de.auth.email}>
-              <View style={styles.input}>
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  keyboardType="email-address"
-                  textContentType="emailAddress"
-                  style={inputStyle}
-                />
-              </View>
-            </Field>
-            <View style={styles.passwordBlock}>
-              <Field label={de.auth.password}>
-                <View style={styles.input}>
+              </Labeled>
+              <Labeled label={de.auth.password}>
+                <View style={field('password')}>
                   <TextInput
                     value={password}
                     onChangeText={setPassword}
@@ -179,6 +150,7 @@ export default function LoginScreen() {
                     textContentType={mode === 'signIn' ? 'password' : 'newPassword'}
                     onSubmitEditing={submit}
                     style={inputStyle}
+                    {...focus('password')}
                   />
                   <Pressable
                     onPress={() => setShowPassword((v) => !v)}
@@ -193,7 +165,7 @@ export default function LoginScreen() {
                     />
                   </Pressable>
                 </View>
-              </Field>
+              </Labeled>
               {mode === 'signIn' && (
                 <Pressable
                   onPress={() => Alert.alert(de.auth.forgotTitle, de.auth.forgotText)}
@@ -204,19 +176,44 @@ export default function LoginScreen() {
                   <Text style={[typography.caption, styles.linkText]}>{de.auth.forgotPassword}</Text>
                 </Pressable>
               )}
+
+              {error && <Notice text={error} tone="tomato" icon="alert" />}
+
+              <Button
+                label={mode === 'signIn' ? de.auth.signIn : de.auth.signUp}
+                onPress={submit}
+                loading={busy === 'form'}
+                disabled={busy !== null}
+              />
+
+              <View style={styles.or}>
+                <View style={styles.orLine} />
+                <Text style={[typography.caption, styles.faint]}>{de.auth.or}</Text>
+                <View style={styles.orLine} />
+              </View>
+              <View style={styles.providers}>
+                <ProviderButton
+                  icon={ASSETS.apple}
+                  tint
+                  label={de.auth.apple}
+                  accessibilityLabel={de.auth.withApple}
+                  loading={busy === 'apple'}
+                  disabled={busy !== null}
+                  onPress={() => signInWithProvider('apple')}
+                />
+                <ProviderButton
+                  icon={ASSETS.google}
+                  label={de.auth.google}
+                  accessibilityLabel={de.auth.withGoogle}
+                  loading={busy === 'google'}
+                  disabled={busy !== null}
+                  onPress={() => signInWithProvider('google')}
+                />
+              </View>
             </View>
 
-            {error && <Notice text={error} tone="tomato" icon="alert" />}
-
-            <Button
-              label={mode === 'signIn' ? de.auth.signIn : de.auth.signUp}
-              onPress={submit}
-              loading={busy === 'form'}
-              disabled={busy !== null}
-            />
-
             <View style={styles.switchRow}>
-              <Text style={[typography.bodySmall, { color: colors.inkMuted }]}>
+              <Text style={[typography.bodySmall, styles.muted]}>
                 {mode === 'signIn' ? de.auth.noAccount : de.auth.hasAccount}
               </Text>
               <Button
@@ -230,7 +227,6 @@ export default function LoginScreen() {
                 }}
               />
             </View>
-
             {BACKEND_KIND === 'mock' && (
               <Text style={[typography.caption, styles.demo]}>{de.auth.demoHint(DEMO_EMAIL, DEMO_PASSWORD)}</Text>
             )}
@@ -241,28 +237,53 @@ export default function LoginScreen() {
   );
 }
 
-/** Apple and Google as text links with their logos (the Google «G» keeps its colours). */
-function ProviderLink({
+function Labeled({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={styles.labeled}>
+      <Text style={[typography.caption, styles.muted]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+/** Apple and Google as two quiet buttons side by side (the Google «G» keeps its colours). */
+function ProviderButton({
   icon,
   label,
+  accessibilityLabel,
   loading,
+  disabled,
   onPress,
   tint = false,
 }: {
   icon: number;
   label: string;
+  accessibilityLabel: string;
   loading: boolean;
+  disabled: boolean;
   onPress: () => void;
   tint?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} disabled={loading} accessibilityRole="button" hitSlop={8} style={styles.provider}>
-      {tint ? (
-        <TintedImage source={icon} tintColor={colors.ink} style={styles.providerGlyph} />
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.provider, pressed && styles.pressed]}
+    >
+      {loading ? (
+        <ActivityIndicator color={colors.ink} />
       ) : (
-        <Image loading="eager" source={icon} style={styles.providerGlyph} contentFit="contain" />
+        <>
+          {tint ? (
+            <TintedImage source={icon} tintColor={colors.ink} style={styles.providerGlyph} />
+          ) : (
+            <Image loading="eager" source={icon} style={styles.providerGlyph} contentFit="contain" />
+          )}
+          <Text style={[typography.label, styles.ink]}>{label}</Text>
+        </>
       )}
-      <Text style={[typography.bodySmall, styles.linkText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -272,41 +293,63 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   ink: { color: colors.ink },
   muted: { color: colors.inkMuted },
-  welcome: { flex: 1, paddingHorizontal: space[6], paddingBottom: space[4] },
-  brand: { alignItems: 'center', paddingTop: 36 },
-  stillLife: { alignItems: 'center', marginTop: 12, height: 250 },
-  painting: { width: 300, height: 250 },
-  painter: { position: 'absolute', right: 6, bottom: 0 },
-  sayWrap: { alignItems: 'flex-end', marginTop: -8 },
-  say: {
-    maxWidth: 270,
-    backgroundColor: colors.raised,
-    borderRadius: 14,
-    borderTopRightRadius: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+  faint: { color: colors.inkFaint },
+  center: { textAlign: 'center' },
+  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: space[6], paddingVertical: space[6] },
+  scene: { alignItems: 'center', justifyContent: 'center', height: 176 },
+  // Warm light behind the still life: a soft blurred oval (boxShadow, works on iOS, Android and the web).
+  light: {
+    position: 'absolute',
+    width: 150,
+    height: 110,
+    borderRadius: 999,
+    backgroundColor: 'rgba(245, 209, 140, 0.10)',
+    boxShadow: '0 0 70px 50px rgba(245, 209, 140, 0.13)',
   },
-  wide: { alignSelf: 'stretch' },
-  providers: { flexDirection: 'row', justifyContent: 'space-around', marginTop: space[4] },
-  provider: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 6 },
-  providerGlyph: { width: 15, height: 15 },
-  linkText: { color: colors.link, textDecorationLine: 'underline', textDecorationColor: colors.linkLine },
-  content: { paddingHorizontal: space[6], gap: space[4], paddingBottom: space[6], paddingTop: space[2] },
-  back: { alignSelf: 'flex-start' },
+  painting: { width: 176, height: 176 },
+  painter: { position: 'absolute', right: 58, bottom: 2 },
+  form: { gap: 12, marginTop: 22 },
+  labeled: { gap: 6 },
   input: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
-    backgroundColor: colors.niche,
-    borderRadius: radius.sm,
+    backgroundColor: colors.raised,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(243, 239, 230, 0.16)',
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    minHeight: 46,
   },
-  inputText: { flex: 1, color: colors.ink, padding: 0 },
+  inputFocused: { borderColor: 'rgba(239, 230, 210, 0.7)' },
+  inputText: { flex: 1, color: colors.ink, padding: 0, paddingVertical: 11 },
   icon20: { width: 20, height: 20 },
-  passwordBlock: { gap: space[2] },
-  forgot: { alignSelf: 'flex-end' },
-  switchRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space[1], paddingTop: space[2] },
+  forgot: { alignSelf: 'flex-end', marginTop: -4 },
+  linkText: { color: colors.link, textDecorationLine: 'underline', textDecorationColor: colors.linkLine },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  providers: { flexDirection: 'row', gap: 10 },
+  provider: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: radius.sm,
+    backgroundColor: colors.niche,
+    borderWidth: 1,
+    borderColor: 'rgba(243, 239, 230, 0.14)',
+  },
+  pressed: { opacity: 0.75 },
+  providerGlyph: { width: 17, height: 17 },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: space[1],
+    paddingTop: space[6],
+  },
   inlineLink: { minHeight: 0, paddingVertical: 0 },
-  demo: { textAlign: 'center', color: colors.inkFaint },
+  demo: { textAlign: 'center', color: colors.inkFaint, marginTop: space[2] },
 });
