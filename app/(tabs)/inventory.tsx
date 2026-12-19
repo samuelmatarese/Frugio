@@ -12,7 +12,8 @@ import { chromeLayer, useCompartmentZoom, type CompartmentShape } from '@/compon
 import { InfoHint, StorageView } from '@/components/FridgeView';
 import { ProductRow } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
-import { Card, EmptyState, Header, Screen, Segmented } from '@/components/ui';
+import { Card, EmptyState, TabBar, Screen, Segmented } from '@/components/ui';
+import { TAB_BAR } from '@/components/metrics';
 import { byStorageLocation, inStock, sortByExpiry, type Category, type Product, type StorageLocation } from '@/domain';
 import { useApp } from '@/state/AppProvider';
 import { de } from '@/strings/de';
@@ -56,7 +57,7 @@ export default function InventoryScreen() {
   return (
     <Screen>
       <Animated.View style={chrome}>
-        <Header title={de.inventory.title(location)} large right={<AvatarButton />} />
+        <TabBar title={de.inventory.title(location)} right={<AvatarButton />} />
       </Animated.View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Animated.View style={[styles.search, chrome]}>
@@ -117,7 +118,12 @@ export default function InventoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: space[1], gap: space[4], paddingBottom: space[6] * 2 },
+  content: {
+    paddingHorizontal: TAB_BAR.paddingHorizontal,
+    paddingTop: space[1],
+    gap: space[4],
+    paddingBottom: space[6] * 2,
+  },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

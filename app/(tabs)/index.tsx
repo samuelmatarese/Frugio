@@ -1,4 +1,5 @@
-// Home (redesign «Home»): one header row with Frugi's sentence about the most urgent item and the menu,
+// Home (redesign «Home», header E): the tab bar with the wordmark and the menu, then Frugi's sentence about the
+// most urgent item on its own flat card,
 // then a shelf of the painted food that is due within 3 days (Phase 1) with its freshness bars, and the
 // recipe idea. When nothing is due, a calm preview of what comes next; with an empty inventory, one cream
 // button to photograph the first purchase. The reminder question (Nr. 6) is asked once, in Frugi's voice.
@@ -14,7 +15,8 @@ import { FreshnessBar } from '@/components/FreshnessBar';
 import { Em, FrugiSays } from '@/components/Frugi';
 import { ProductRow, UrgencyBadge } from '@/components/product';
 import { ProductSheet } from '@/components/ProductSheet';
-import { Button, Card, Loading, Screen } from '@/components/ui';
+import { TAB_BAR } from '@/components/metrics';
+import { Button, Card, Loading, Screen, TabBar } from '@/components/ui';
 import { daysLeft, dueSoon, inStock, sortByExpiry, today, type Product } from '@/domain';
 import {
   getNotificationPermission,
@@ -43,7 +45,9 @@ export default function HomeScreen() {
   const stock = sortByExpiry(inStock(products));
   const soon = sortByExpiry(dueSoon(products, today()));
   const idea = recipes?.[0];
-  const ideaProducts = idea ? idea.productIds.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p) : [];
+  const ideaProducts = idea
+    ? idea.productIds.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p)
+    : [];
 
   const askPermission = async () => {
     setPermission(await requestNotificationPermission());
@@ -55,79 +59,84 @@ export default function HomeScreen() {
       {!productsLoaded ? (
         <Loading />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <FrugiSays right={<AvatarButton />} style={styles.say}>
-            <Say stock={stock} soon={soon} />
-          </FrugiSays>
+        <>
+          <TabBar right={<AvatarButton />} />
+          <ScrollView contentContainerStyle={styles.content}>
+            <Card style={styles.say}>
+              <FrugiSays sketchHeight={52} style={styles.sayRow}>
+                <Say stock={stock} soon={soon} />
+              </FrugiSays>
+            </Card>
 
-          {stock.length === 0 ? (
-            <View style={styles.emptyBlock}>
-              <Button label={de.home.photograph} icon="camera" onPress={() => router.push('/capture/photo')} />
-            </View>
-          ) : soon.length > 0 ? (
-            <>
-              <View style={styles.shelf}>
-                {soon.slice(0, SHELF_MAX).map((product) => (
-                  <ShelfItem key={product.id} product={product} onPress={() => setSelectedId(product.id)} />
-                ))}
+            {stock.length === 0 ? (
+              <View style={styles.emptyBlock}>
+                <Button label={de.home.photograph} icon="camera" onPress={() => router.push('/capture/photo')} />
               </View>
-              {soon.length > SHELF_MAX && (
-                <Button
-                  label={de.home.showAll(soon.length)}
-                  variant="link"
-                  small
-                  onPress={() => router.navigate('/inventory')}
-                  style={styles.showAll}
-                />
-              )}
-              <Pressable
-                onPress={() => router.navigate('/recipes')}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.recipe, pressed && styles.pressed]}
-              >
-                <View style={styles.trio}>
-                  {(ideaProducts.length > 0 ? ideaProducts : soon).slice(0, 3).map((p, i) => (
-                    <Image
-                      key={p.id}
-                      loading="eager"
-                      source={PAINTED[paintedFood(p)].object}
-                      style={[styles.trioImage, i > 0 && styles.trioOverlap]}
-                      contentFit="contain"
-                    />
+            ) : soon.length > 0 ? (
+              <>
+                <View style={styles.shelf}>
+                  {soon.slice(0, SHELF_MAX).map((product) => (
+                    <ShelfItem key={product.id} product={product} onPress={() => setSelectedId(product.id)} />
                   ))}
                 </View>
-                <View style={styles.recipeText}>
-                  <Text style={[typography.caption, styles.faint]}>{de.home.recipeIdea}</Text>
-                  <Text style={[typography.bodyStrong, styles.ink]} numberOfLines={2}>
-                    {idea ? idea.title : de.home.recipeIdeaHint}
-                  </Text>
-                  <Text style={[typography.caption, styles.muted]}>
-                    {idea ? `${idea.durationMinutes} Min.` : de.home.recipeIdeaOpen}
-                  </Text>
-                </View>
-              </Pressable>
-            </>
-          ) : (
-            <View>
-              <Text style={[typography.caption, styles.muted, styles.sectionLabel]}>{de.home.next}</Text>
-              {stock.slice(0, 3).map((product, index) => (
-                <View key={product.id}>
-                  {index > 0 && <View style={styles.divider} />}
-                  <ProductRow product={product} onPress={() => setSelectedId(product.id)} />
-                </View>
-              ))}
-            </View>
-          )}
+                {soon.length > SHELF_MAX && (
+                  <Button
+                    label={de.home.showAll(soon.length)}
+                    variant="link"
+                    small
+                    onPress={() => router.navigate('/inventory')}
+                    style={styles.showAll}
+                  />
+                )}
+                <Pressable
+                  onPress={() => router.navigate('/recipes')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.recipe, pressed && styles.pressed]}
+                >
+                  <View style={styles.trio}>
+                    {(ideaProducts.length > 0 ? ideaProducts : soon).slice(0, 3).map((p, i) => (
+                      <Image
+                        key={p.id}
+                        loading="eager"
+                        source={PAINTED[paintedFood(p)].object}
+                        style={[styles.trioImage, i > 0 && styles.trioOverlap]}
+                        contentFit="contain"
+                      />
+                    ))}
+                  </View>
+                  <View style={styles.recipeText}>
+                    <Text style={[typography.caption, styles.faint]}>{de.home.recipeIdea}</Text>
+                    <Text style={[typography.bodyStrong, styles.ink]} numberOfLines={2}>
+                      {idea ? idea.title : de.home.recipeIdeaHint}
+                    </Text>
+                    <Text style={[typography.caption, styles.muted]}>
+                      {idea ? `${idea.durationMinutes} Min.` : de.home.recipeIdeaOpen}
+                    </Text>
+                  </View>
+                </Pressable>
+              </>
+            ) : (
+              <View>
+                <Text style={[typography.caption, styles.muted, styles.sectionLabel]}>{de.home.next}</Text>
+                {stock.slice(0, 3).map((product, index) => (
+                  <View key={product.id}>
+                    {index > 0 && <View style={styles.divider} />}
+                    <ProductRow product={product} onPress={() => setSelectedId(product.id)} />
+                  </View>
+                ))}
+              </View>
+            )}
 
-          {permission === 'undetermined' && stock.length > 0 && (
-            <Card style={styles.reminder}>
-              <FrugiSays size="small">{de.home.reminderSay}</FrugiSays>
-              <Text style={[typography.bodySmall, styles.muted]}>{de.home.reminderText}</Text>
-              <Button label={de.home.reminderYes} onPress={askPermission} />
-              <Button label={de.home.reminderLater} variant="link" small onPress={() => setPermission('denied')} />
-            </Card>
-          )}
-        </ScrollView>
+            {permission === 'undetermined' && stock.length > 0 && (
+              <Card style={styles.reminder}>
+                <FrugiSays size="small">{de.home.reminderSay}</FrugiSays>
+                <Text style={[typography.bodySmall, styles.muted]}>{de.home.reminderText}</Text>
+                <Button label={de.home.reminderYes} onPress={askPermission} />
+                <Button label={de.home.reminderLater} variant="link" small onPress={() => setPermission('denied')} />
+              </Card>
+            )}
+          </ScrollView>
+        </>
       )}
       <ProductSheet product={selected} onClose={() => setSelectedId(null)} />
     </Screen>
@@ -187,11 +196,17 @@ function ShelfItem({ product, onPress }: { product: Product; onPress: () => void
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingTop: space[2], gap: space[4], paddingBottom: space[6] * 2 },
+  content: {
+    paddingHorizontal: TAB_BAR.paddingHorizontal,
+    paddingTop: space[1],
+    gap: space[4],
+    paddingBottom: space[6] * 2,
+  },
   ink: { color: colors.ink },
   muted: { color: colors.inkMuted },
   faint: { color: colors.inkFaint },
-  say: { marginBottom: space[1] },
+  say: { paddingVertical: 12, paddingHorizontal: 14, marginBottom: space[1] },
+  sayRow: { alignItems: 'center' },
   pressed: { opacity: 0.75 },
   emptyBlock: { paddingTop: 40 },
   shelf: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },

@@ -13,6 +13,12 @@ export const HEADER = {
   textGap: 2,
 } as const;
 
+/** The bar at the top of every tab (`TabBar` in ui.tsx); tab content uses the same horizontal padding. */
+export const TAB_BAR = {
+  height: 44,
+  paddingHorizontal: 20,
+} as const;
+
 /** Where the title and subtitle of a header with a back arrow sit, relative to the top of the safe area. */
 export const headerTextFrame = () => {
   const titleHeight = typography.title.lineHeight ?? 26;

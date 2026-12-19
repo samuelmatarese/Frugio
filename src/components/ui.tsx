@@ -22,7 +22,7 @@ import { colors, fonts, radius, space, typography } from '@/theme';
 
 import { PAINT_UI } from './assets';
 import { Icon, type IconName } from './Icon';
-import { HEADER } from './metrics';
+import { HEADER, TAB_BAR } from './metrics';
 
 export type { IconName } from './Icon';
 
@@ -85,6 +85,23 @@ export function Header({
           </Text>
         ) : null}
       </View>
+      {right}
+    </View>
+  );
+}
+
+/** The bar at the top of every tab (header proposal A/E): 44 px high, the title (or the «Frugio» wordmark on Home) at the
+ * same left edge as the content, the menu at the right. Sub-screens keep `Header` with the back arrow. */
+export function TabBar({ title, right }: { title?: string; right?: ReactNode }) {
+  return (
+    <View style={styles.tabBar}>
+      <Text
+        style={[title ? typography.display : styles.tabBarWordmark, { color: colors.ink }, styles.tabBarTitle]}
+        numberOfLines={1}
+        accessibilityRole="header"
+      >
+        {title ?? de.appName}
+      </Text>
       {right}
     </View>
   );
@@ -407,6 +424,15 @@ export const styles = StyleSheet.create({
     paddingVertical: HEADER.paddingVertical,
   },
   headerText: { flex: 1, gap: HEADER.textGap },
+  tabBar: {
+    height: TAB_BAR.height,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: TAB_BAR.paddingHorizontal,
+    paddingRight: TAB_BAR.paddingHorizontal - 8,
+  },
+  tabBarTitle: { flex: 1 },
+  tabBarWordmark: { fontFamily: typography.wordmark.fontFamily, fontSize: 28, lineHeight: 34 },
   // Primary: 48 px high, 9 px corners, painted cream fill, no border, no shadow.
   button: {
     minHeight: 48,

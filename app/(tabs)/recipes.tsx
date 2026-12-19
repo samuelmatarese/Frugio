@@ -7,7 +7,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { aiErrorText } from '@/components/AiErrorPanel';
 import { AvatarButton } from '@/components/AvatarButton';
 import { RecipeHero } from '@/components/RecipeHero';
-import { Button, Card, EmptyState, Header, Loading, Screen } from '@/components/ui';
+import { Button, Card, EmptyState, TabBar, Loading, Screen } from '@/components/ui';
+import { TAB_BAR } from '@/components/metrics';
 import { keepRecipesUsingSoon, recipeInput, shortProductName, sortByExpiry, today, type Product } from '@/domain';
 import { AiError, getAi } from '@/services/ai';
 import { useApp } from '@/state/AppProvider';
@@ -64,7 +65,7 @@ export default function RecipesScreen() {
 
   return (
     <Screen>
-      <Header title={de.recipes.title} large right={<AvatarButton />} />
+      <TabBar title={de.recipes.title} right={<AvatarButton />} />
       {soon.length === 0 ? (
         <EmptyState text={de.recipes.empty} icon="book" />
       ) : loading ? (
@@ -110,7 +111,7 @@ export default function RecipesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingTop: space[1], gap: 12, paddingBottom: space[6] * 2 },
+  content: { paddingHorizontal: TAB_BAR.paddingHorizontal, paddingTop: space[1], gap: 12, paddingBottom: space[6] * 2 },
   ink: { color: colors.ink },
   muted: { color: colors.inkMuted },
   saved: { fontFamily: typography.caption.fontFamily, fontStyle: 'normal', color: colors.inkMuted },
