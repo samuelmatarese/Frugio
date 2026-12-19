@@ -82,7 +82,26 @@ export const MASCOT = {
 /** Aspect ratio (width / height) of the Frugi sketches. */
 export const MASCOT_RATIO = { frugi: 47 / 83, brush: 76 / 83, wait: 47 / 83, error: 47 / 83 } as const;
 
-export type PaintedFood = Category | 'butter' | 'milk' | 'yoghurt' | 'poultry' | 'greens';
+type SpecificFood =
+  | 'butter'
+  | 'milk'
+  | 'yoghurt'
+  | 'eggs'
+  | 'poultry'
+  | 'sausage'
+  | 'shrimp'
+  | 'greens'
+  | 'salad'
+  | 'potato'
+  | 'berries'
+  | 'grapes'
+  | 'banana'
+  | 'pear'
+  | 'orange'
+  | 'lemon'
+  | 'jam';
+
+export type PaintedFood = Category | SpecificFood;
 
 // Painted food (oil-paint strokes, made for Frugio; see ROADMAP «Entscheide»).
 // object: the food alone · small: with a small shadow dab · large: on its painted ground (Home shelf).
@@ -152,6 +171,66 @@ export const PAINTED: Record<PaintedFood, { object: number; small: number; large
     small: require('../../assets/paint/food/greens-small.png'),
     large: require('../../assets/paint/food/greens.png'),
   },
+  eggs: {
+    object: require('../../assets/paint/food/eggs-object.png'),
+    small: require('../../assets/paint/food/eggs-small.png'),
+    large: require('../../assets/paint/food/eggs.png'),
+  },
+  sausage: {
+    object: require('../../assets/paint/food/sausage-object.png'),
+    small: require('../../assets/paint/food/sausage-small.png'),
+    large: require('../../assets/paint/food/sausage.png'),
+  },
+  shrimp: {
+    object: require('../../assets/paint/food/shrimp-object.png'),
+    small: require('../../assets/paint/food/shrimp-small.png'),
+    large: require('../../assets/paint/food/shrimp.png'),
+  },
+  salad: {
+    object: require('../../assets/paint/food/salad-object.png'),
+    small: require('../../assets/paint/food/salad-small.png'),
+    large: require('../../assets/paint/food/salad.png'),
+  },
+  potato: {
+    object: require('../../assets/paint/food/potato-object.png'),
+    small: require('../../assets/paint/food/potato-small.png'),
+    large: require('../../assets/paint/food/potato.png'),
+  },
+  berries: {
+    object: require('../../assets/paint/food/berries-object.png'),
+    small: require('../../assets/paint/food/berries-small.png'),
+    large: require('../../assets/paint/food/berries.png'),
+  },
+  grapes: {
+    object: require('../../assets/paint/food/grapes-object.png'),
+    small: require('../../assets/paint/food/grapes-small.png'),
+    large: require('../../assets/paint/food/grapes.png'),
+  },
+  banana: {
+    object: require('../../assets/paint/food/banana-object.png'),
+    small: require('../../assets/paint/food/banana-small.png'),
+    large: require('../../assets/paint/food/banana.png'),
+  },
+  pear: {
+    object: require('../../assets/paint/food/pear-object.png'),
+    small: require('../../assets/paint/food/pear-small.png'),
+    large: require('../../assets/paint/food/pear.png'),
+  },
+  orange: {
+    object: require('../../assets/paint/food/orange-object.png'),
+    small: require('../../assets/paint/food/orange-small.png'),
+    large: require('../../assets/paint/food/orange.png'),
+  },
+  lemon: {
+    object: require('../../assets/paint/food/lemon-object.png'),
+    small: require('../../assets/paint/food/lemon-small.png'),
+    large: require('../../assets/paint/food/lemon.png'),
+  },
+  jam: {
+    object: require('../../assets/paint/food/jam-object.png'),
+    small: require('../../assets/paint/food/jam-small.png'),
+    large: require('../../assets/paint/food/jam.png'),
+  },
   butter: {
     object: require('../../assets/paint/food/butter-object.png'),
     small: require('../../assets/paint/food/butter-small.png'),
@@ -159,42 +238,84 @@ export const PAINTED: Record<PaintedFood, { object: number; small: number; large
   },
 };
 
-/** Which painting shows a product: the category, with butter, milk, yoghurt, poultry and leafy greens as their own pictures (the dairy
- * painting is a cheese wedge, which is wrong for these). */
-export function paintedFood(product: { name: string; category: Category }): PaintedFood {
-  const name = product.name.toLowerCase();
-  const has = (...words: string[]) => words.some((w) => name.includes(w));
-  if (product.category === 'dairy') {
-    if (has('butter', 'anke')) return 'butter';
-    if (has('joghurt', 'jogurt', 'yoghurt', 'yogurt', 'quark', 'skyr')) return 'yoghurt';
-    if (has('milch', 'milk', 'drink')) return 'milk';
-  }
-  // ASSUMPTION: poultry and leafy greens are recognised by common German and English words in the name.
-  if (
-    product.category === 'meat' &&
-    has('poulet', 'huhn', 'hühn', 'hähnchen', 'chicken', 'geflügel', 'truthahn', 'trute', 'ente', 'turkey')
-  )
-    return 'poultry';
-  if (
-    product.category === 'vegetables' &&
-    has(
+// ASSUMPTION: specific foods are recognised by common German, Swiss German and English words in the name, and only within
+// the category they belong to (so «Orangensaft» stays a drink and «Kartoffelsalat» a ready meal). First match wins.
+const FOOD_WORDS: {
+  food: SpecificFood;
+  categories: Category[] | 'any';
+  words: string[];
+  not?: string[];
+}[] = [
+  { food: 'butter', categories: ['dairy'], words: ['butter', 'anke'] },
+  { food: 'yoghurt', categories: ['dairy'], words: ['joghurt', 'jogurt', 'yoghurt', 'yogurt', 'quark', 'skyr'] },
+  { food: 'milk', categories: ['dairy'], words: ['milch', 'milk', 'drink'] },
+  {
+    food: 'eggs',
+    categories: 'any',
+    words: ['eier', 'eggs', ' egg ', ' ei '],
+    not: ['eierschwämm', 'eiernudel', 'eierteigwaren'],
+  },
+  {
+    food: 'poultry',
+    categories: ['meat'],
+    words: ['poulet', 'huhn', 'hühn', 'hähnchen', 'chicken', 'geflügel', 'truthahn', 'trute', 'ente', 'turkey'],
+  },
+  {
+    food: 'sausage',
+    categories: ['meat'],
+    words: [
+      'wurst',
+      'würst',
+      'cervelat',
+      'servelat',
+      'wienerli',
+      'schüblig',
+      'salami',
+      'landjäger',
+      'chipolata',
+      'sausage',
+    ],
+  },
+  { food: 'shrimp', categories: ['fish'], words: ['crevette', 'krevette', 'garnele', 'shrimp', 'scampi', 'prawn'] },
+  {
+    food: 'greens',
+    categories: ['vegetables'],
+    words: [
       'spinat',
-      'salat',
       'rucola',
       'mangold',
+      'nüssli',
       'nüssler',
-      'lattich',
       'kohlblätter',
       'grünkohl',
       'kale',
       'spinach',
-      'lettuce',
       'basilikum',
       'kräuter',
-    )
-  )
-    return 'greens';
-  return product.category;
+    ],
+  },
+  { food: 'salad', categories: ['vegetables'], words: ['salat', 'lattich', 'eisberg', 'endivie', 'lettuce'] },
+  { food: 'potato', categories: ['vegetables'], words: ['kartoffel', 'härdöpfel', 'herdöpfel', 'erdäpfel', 'potato'] },
+  { food: 'berries', categories: ['fruit'], words: ['beere', 'berry', 'berries'] },
+  { food: 'grapes', categories: ['fruit'], words: ['traube', 'grape'] },
+  { food: 'banana', categories: ['fruit'], words: ['banane', 'banana'] },
+  { food: 'pear', categories: ['fruit'], words: ['birne', 'pear'] },
+  { food: 'orange', categories: ['fruit'], words: ['orange', 'mandarine', 'clementine', 'klementine'] },
+  { food: 'lemon', categories: ['fruit'], words: ['zitrone', 'limette', 'lemon', 'lime'] },
+  { food: 'jam', categories: ['sauces', 'fruit', 'other'], words: ['konfi', 'marmelade', 'gelee', 'jam'] },
+];
+
+/** Which painting shows a product: the category, or a more specific painting when the name says what it is (the dairy painting
+ * is a cheese wedge and the fruit painting an apple, which is wrong for many products). */
+export function paintedFood(product: { name: string; category: Category }): PaintedFood {
+  const name = ` ${product.name.toLowerCase()} `;
+  const match = FOOD_WORDS.find(
+    (f) =>
+      (f.categories === 'any' || f.categories.includes(product.category)) &&
+      f.words.some((w) => name.includes(w)) &&
+      !f.not?.some((w) => name.includes(w)),
+  );
+  return match?.food ?? product.category;
 }
 
 /** Painted UI pieces: brush ends of the freshness bars, the cream button swipe, the fridge light. */
