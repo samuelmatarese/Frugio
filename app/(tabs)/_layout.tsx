@@ -41,7 +41,7 @@ export default function TabLayout() {
           },
           zoomStyle,
         ],
-        tabBarLabelStyle: [typography.caption, { fontSize: 11, marginTop: 2 }],
+        tabBarLabelStyle: [typography.caption, { fontSize: 11, marginTop: 4 }],
         sceneStyle: { backgroundColor: colors.surface },
       }}
     >
@@ -57,7 +57,6 @@ export default function TabLayout() {
               <Icon name="camera" size={24} color={colors.onBasil} />
             </View>
           ),
-          tabBarLabelStyle: [typography.caption, { fontSize: 11, color: colors.ink, marginTop: 2 }],
         }}
         listeners={{
           tabPress: (event) => {
@@ -73,12 +72,13 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  // Capture: a cream dab, slightly lifted, no shadow.
+  // Capture: a cream dab, lifted so its bottom stays above the label, no shadow. Its label is muted like the other
+  // tabs, so it never looks selected next to the active tab.
   captureButton: {
-    width: 46,
-    height: 46,
+    width: 38,
+    height: 38,
     borderRadius: radius.pill,
-    marginTop: -6,
+    marginTop: -14,
     overflow: 'hidden',
     backgroundColor: colors.basil,
     alignItems: 'center',
