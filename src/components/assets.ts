@@ -82,7 +82,7 @@ export const MASCOT = {
 /** Aspect ratio (width / height) of the Frugi sketches. */
 export const MASCOT_RATIO = { frugi: 47 / 83, brush: 76 / 83, wait: 47 / 83, error: 47 / 83 } as const;
 
-export type PaintedFood = Category | 'butter' | 'milk';
+export type PaintedFood = Category | 'butter' | 'milk' | 'yoghurt' | 'poultry' | 'greens';
 
 // Painted food (oil-paint strokes, made for Frugio; see ROADMAP «Entscheide»).
 // object: the food alone · small: with a small shadow dab · large: on its painted ground (Home shelf).
@@ -137,6 +137,21 @@ export const PAINTED: Record<PaintedFood, { object: number; small: number; large
     small: require('../../assets/paint/food/milk-small.png'),
     large: require('../../assets/paint/food/milk.png'),
   },
+  yoghurt: {
+    object: require('../../assets/paint/food/yoghurt-object.png'),
+    small: require('../../assets/paint/food/yoghurt-small.png'),
+    large: require('../../assets/paint/food/yoghurt.png'),
+  },
+  poultry: {
+    object: require('../../assets/paint/food/poultry-object.png'),
+    small: require('../../assets/paint/food/poultry-small.png'),
+    large: require('../../assets/paint/food/poultry.png'),
+  },
+  greens: {
+    object: require('../../assets/paint/food/greens-object.png'),
+    small: require('../../assets/paint/food/greens-small.png'),
+    large: require('../../assets/paint/food/greens.png'),
+  },
   butter: {
     object: require('../../assets/paint/food/butter-object.png'),
     small: require('../../assets/paint/food/butter-small.png'),
@@ -144,12 +159,41 @@ export const PAINTED: Record<PaintedFood, { object: number; small: number; large
   },
 };
 
-/** Which painting shows a product: the category, with butter and milk as their own pictures (the dairy
- * painting is a cheese wedge, which is wrong for both). */
+/** Which painting shows a product: the category, with butter, milk, yoghurt, poultry and leafy greens as their own pictures (the dairy
+ * painting is a cheese wedge, which is wrong for these). */
 export function paintedFood(product: { name: string; category: Category }): PaintedFood {
   const name = product.name.toLowerCase();
-  if (product.category === 'dairy' && (name.includes('butter') || name.includes('anke'))) return 'butter';
-  if (product.category === 'dairy' && (name.includes('milch') || name.includes('milk') || name.includes('drink'))) return 'milk';
+  const has = (...words: string[]) => words.some((w) => name.includes(w));
+  if (product.category === 'dairy') {
+    if (has('butter', 'anke')) return 'butter';
+    if (has('joghurt', 'jogurt', 'yoghurt', 'yogurt', 'quark', 'skyr')) return 'yoghurt';
+    if (has('milch', 'milk', 'drink')) return 'milk';
+  }
+  // ASSUMPTION: poultry and leafy greens are recognised by common German and English words in the name.
+  if (
+    product.category === 'meat' &&
+    has('poulet', 'huhn', 'hühn', 'hähnchen', 'chicken', 'geflügel', 'truthahn', 'trute', 'ente', 'turkey')
+  )
+    return 'poultry';
+  if (
+    product.category === 'vegetables' &&
+    has(
+      'spinat',
+      'salat',
+      'rucola',
+      'mangold',
+      'nüssler',
+      'lattich',
+      'kohlblätter',
+      'grünkohl',
+      'kale',
+      'spinach',
+      'lettuce',
+      'basilikum',
+      'kräuter',
+    )
+  )
+    return 'greens';
   return product.category;
 }
 
